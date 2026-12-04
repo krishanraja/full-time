@@ -1,3 +1,0 @@
-Status: The morning push now carries the synthetic-voice disclosure in its body (and the service worker's fallback), with who receives it unchanged. A local soundbite and club-opener tool cuts a stored variant's audio at natural pauses with ffmpeg silencedetect, burns the disclosure into every clip and keeps vendor and data-provider names out of metadata (docs/27-voice-tools.md). The per-take audio critic was not built: audio_reviews holds 0 human-labelled takes (read-only, 2026-12-04). Model spend: $0; TTS spend: $0.
-Next: make 9 clips from 3 stored variants with `pnpm run voice:clips` and listen to each on a phone before any use.
-North Star check (2026-12-04): holds.

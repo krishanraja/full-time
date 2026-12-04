@@ -1,7 +1,7 @@
 ---
 repo: krishanraja/full-time
 product: Full Time
-as_of: 2026-12-03
+as_of: 2026-12-04
 head: 785515a
 lifecycle: beta
 production_url: https://fulltime.fm
@@ -38,10 +38,11 @@ It is also proof, and that part survives anonymisation. The room_face buyer (`co
 Objection it answers: "AI-generated editorial cannot be held to a standard." Here is one held to twenty-five of them, daily, with the ledger open.
 
 
-## Where it is right now (as of 2026-12-03)
+## Where it is right now (as of 2026-12-04)
 
 <!-- north-star-state {"week_of":"2026-11-02","week_target":24,"current":0,"current_as_of":"2026-11-02","current_source":"Supabase FullTime listens: listeners with listens on two or more days in the last 7, read-only","urgency":5,"urgency_reason":"under 40% of the week's target two weeks running (0% now)"} --> **North Star number: U5, stalled.** Listeners who come back within the same week: 0, against 24 this week, on the way to 10,000 by 31 May 2027. Everything else pauses unless it moves the number.
 
+- The morning push now carries the synthetic-voice disclosure in its body (and the service worker's fallback), with who receives it unchanged. A local soundbite and club-opener tool cuts a stored variant's audio at natural pauses with ffmpeg silencedetect, burns the disclosure into every clip and keeps vendor and data-provider names out of metadata (docs/27-voice-tools.md). The per-take audio critic was not built: audio_reviews holds 0 human-labelled takes (read-only, 2026-12-04). Model spend: $0; TTS spend: $0. (2026-12-04)
 - A page-reading key (Firecrawl) and a web-search key (Parallel) were added on 2026-11-20 to the edge function secrets of the Supabase project this repository runs on. Checked by name only; no value was read. Nothing uses them yet and no spend has happened. They are readable only from that project's edge functions, not from GitHub Actions, a Vercel function or Python code unless mirrored there, which is a secret write and needs Krish's approval first. (2026-11-20)
 - **Dependencies:** the full audit, dev included, is clean (exact overrides for seroval, qs, minimatch, vitest, brace-expansion, launch-editor, shell-quote; 2026-11-13). Nothing has been built since 2026-11-14.
 - **Codex lane set up, not yet usable** (held on 2026-11-16, not re-read as of 2026-12-02): a session queues asset, motion and animation work as a card in `codex/queue/`, and Krish's home computer builds it and pushes `codex/<id>` (`codex/README.md`). Control Center holds this engine (`held: true`), so no card can be booked until he releases it.
@@ -62,11 +63,11 @@ Earlier bullets (2026-10-27 to 2026-10-23 are in `docs/history/LOG.md` under 202
 
 ## What is next and what is waiting on Krish
 
-- Next (2026-11-13, still open as of 2026-12-03: no non-steward commit since 2026-11-14): restore API-Football access after Krish reads its dashboard, make the receipt record the provider's sanitized refusal reason, then run the intake once on a known-completed window. The Firecrawl and Parallel keys have no use scheduled.
+- Next (2026-12-04): make 9 clips from 3 stored variants with `pnpm run voice:clips` and listen to each on a phone before any use.
 - Waiting on Krish (asked 2026-11-13, no answer recorded as of 2026-12-03): read the API-Football dashboard and say whether the key, the plan or the request quota is at fault; and decide whether to pay for a second statistics source (a football-data tier with match statistics, or another provider), since football-data currently corroborates scores only.
 - Waiting on Krish (asked 2026-11-01, no answer recorded as of 2026-12-03): release the growth-fulltime engine in Control Center, so the Codex lane can book cards (its Codex share is placed by control-center#646). Every video or animated asset starts as a direction pack he approves first (codex/README.md, "Direction first").
 - Waiting on Krish (asked 2026-10-29, no answer recorded as of 2026-12-03): the questions archived in `docs/history/LOG.md` under 2026-10-29: the RSS `itunes:owner` address, whether a subset diagnostic run may publish (`docs/06-ops.md` says it cannot; the code says it can), the standings licence basis, and whether the OpenAI judge posture outlasts 2026-10-01.
-- North Star check (2026-11-20): holds.
+- North Star check (2026-12-04): holds.
 
 ## Read next
 
