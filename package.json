@@ -23,7 +23,8 @@
     "research:scan": "node scripts/scan-research-drop.mjs",
     "research:audit": "node scripts/audit-research-week.mjs",
     "personas:check": "node --experimental-strip-types scripts/personality-system.mjs check",
-    "personas:export": "node --experimental-strip-types scripts/personality-system.mjs export"
+    "personas:export": "node --experimental-strip-types scripts/personality-system.mjs export",
+    "voice:clips": "node --experimental-strip-types scripts/voice/soundbites.ts"
   },
   "dependencies": {
     "@fontsource-variable/schibsted-grotesk": "^5.3.0",

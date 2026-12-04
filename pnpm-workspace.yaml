@@ -66,3 +66,9 @@ overrides:
   # TanStack devtools under @lovable.dev/vite-tanstack-config.
   launch-editor: 2.14.2
   shell-quote: 1.11.0
+  # 4 December audit: cross-spawn GHSA-m6qr-m48x-3xhh (high) and its critical
+  # Windows command-injection sibling, fixed in 7.1.0; ws GHSA-37g9-w4hg-h9qr
+  # (high), fixed in 8.23.0. Both reach production only through the workflow
+  # runtime's Vercel helpers. Latest patch on each fixed line, pinned exactly.
+  "cross-spawn@>=7.0.0 <7.1.0": 7.1.2
+  "ws@>=8.0.0 <8.23.0": 8.23.1
