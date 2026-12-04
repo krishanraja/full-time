@@ -32,6 +32,12 @@ Growth imports pinned product identity and owns ad-only execution; do not turn
 an ad's dialogue, aggression or fictional claims into product-wide facts or
 voice approval. Technical checks and owner listening judgments remain separate.
 
+Read `docs/27-voice-tools.md` before cutting clips from narration, changing the
+morning push copy, or adding audio checks. It holds the local soundbite and club
+opener tools (`scripts/voice/soundbites.ts`, $0 model and TTS spend), the
+synthetic-voice disclosure every push and clip must carry, and why the per-take
+audio critic is stopped until enough human-labelled takes exist.
+
 ## Quote the model spend, every time
 
 **Ruling (Krish, 2026-09-21): state what a task costs in API credits, before running it
