@@ -75,6 +75,7 @@ For the current alpha sprint, read the [alpha readiness handoff](./26-alpha-read
 | [`24-listening-standard.md`](./24-listening-standard.md)               | Current                          | Spoken writing, audition, recording and complete listening review bar                 |
 | [`25-personality-system.md`](./25-personality-system.md)               | Current                          | Versioned product persona ownership, voice continuity and growth boundary            |
 | [`26-alpha-readiness-handoff.md`](./26-alpha-readiness-handoff.md)     | Current continuation route       | Alpha decisions, latest failed evidence intake, editorial limits and next sequence   |
+| [`27-voice-tools.md`](./27-voice-tools.md)                             | Current, local tools only        | Soundbites and the club opener cut at pauses with the disclosure burned in, the morning push disclosure, and the audio critic stop |
 | [`premier-league-evidence-actions.md`](./premier-league-evidence-actions.md) | Current, internal only | Scheduled private evidence intake to Drive: cadence, secrets by name, failure modes, cutover |
 | [`history/LOG.md`](./history/LOG.md)                                   | Append-only log                  | Dated record of reconciliations, moves, and archived documents; never describes current behavior |
 

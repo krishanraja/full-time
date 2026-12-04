@@ -2,6 +2,7 @@
 // Uses the `web-push` package via VAPID. If keys are missing, no-ops.
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { morningPushPayload } from "./push-payload";
 
 export async function fanoutMorningPush(count: number): Promise<void> {
   const publicKey = process.env.VAPID_PUBLIC_KEY;
@@ -20,11 +21,8 @@ export async function fanoutMorningPush(count: number): Promise<void> {
     .select("id, endpoint, p256dh, auth");
   if (error) throw error;
 
-  const payload = JSON.stringify({
-    title: "Full Time",
-    body: `Today's recaps are live. ${count} match${count === 1 ? "" : "es"}, about ${Math.max(1, Math.round(count * 1.2))} min total.`,
-    url: "/",
-  });
+  // The body carries the synthetic-voice disclosure (docs/05-content-safety.md).
+  const payload = JSON.stringify(morningPushPayload(count));
 
   for (const s of subs ?? []) {
     try {

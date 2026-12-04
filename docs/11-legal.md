@@ -3,7 +3,7 @@
 - **Status:** Current operating posture; final launch requires qualified counsel
 - **Owner:** Founder and legal
 - **Purpose:** Record data, rights, disclosure, billing, processor, and incident requirements.
-- **Last reviewed:** 2026-10-16
+- **Last reviewed:** 2026-12-04
 
 > This document is an internal operating record, not legal advice.
 
@@ -100,7 +100,7 @@ The user must be able to understand that:
 - predictions are probabilistic, not guarantees;
 - no copyrighted broadcast audio is used.
 
-Disclosure appears in Settings and on relevant player or transcript surfaces. It is not removable through experimentation.
+Disclosure appears in Settings and on relevant player or transcript surfaces, in the morning push body, and burned into every soundbite or opener clip ([`05-content-safety.md`](./05-content-safety.md), "User disclosure"). It is not removable through experimentation.
 
 ## Billing and consumer terms
 
