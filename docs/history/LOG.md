@@ -4,6 +4,10 @@ Newest first. Entries are written by the docs steward (see the steward link in
 NOW.md) and by humans doing the same job by hand. Nothing in this file
 describes current behaviour; NOW.md and `docs/19-release-state.md` do.
 
+## 2026-12-05
+
+- reconciled at `bff3b11`: the voice-tools work (`5f242f3`, `b539a23`) was already closed out in NOW.md by its session; re-stamped head and as_of and added its "What changed recently" bullet. No other docs checked, no stamps bumped.
+
 ## 2026-11-27
 
 - reconciled at `785515a`: the only commit since `3480ffc` was a canon sync; no code or docs moved. NOW.md re-stamped.

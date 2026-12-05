@@ -1,8 +1,8 @@
 ---
 repo: krishanraja/full-time
 product: Full Time
-as_of: 2026-12-04
-head: 785515a
+as_of: 2026-12-05
+head: bff3b11
 lifecycle: beta
 production_url: https://fulltime.fm
 state_doc: docs/19-release-state.md
@@ -38,7 +38,7 @@ It is also proof, and that part survives anonymisation. The room_face buyer (`co
 Objection it answers: "AI-generated editorial cannot be held to a standard." Here is one held to twenty-five of them, daily, with the ledger open.
 
 
-## Where it is right now (as of 2026-12-04)
+## Where it is right now (as of 2026-12-05)
 
 <!-- north-star-state {"week_of":"2026-11-02","week_target":24,"current":0,"current_as_of":"2026-11-02","current_source":"Supabase FullTime listens: listeners with listens on two or more days in the last 7, read-only","urgency":5,"urgency_reason":"under 40% of the week's target two weeks running (0% now)"} --> **North Star number: U5, stalled.** Listeners who come back within the same week: 0, against 24 this week, on the way to 10,000 by 31 May 2027. Everything else pauses unless it moves the number.
 
@@ -55,6 +55,7 @@ Objection it answers: "AI-generated editorial cannot be held to a standard." Her
 
 ## What changed recently
 
+- 2026-12-04 **The morning push now says the voice is synthetic, and clips can be cut locally for $0** (`5f242f3`, PR #127; `docs/27-voice-tools.md`). The push body and the service worker fallback carry the disclosure; a local ffmpeg tool cuts stored narration at natural pauses and burns the disclosure into every clip. The per-take audio critic was not built because `audio_reviews` held 0 human-labelled takes (read-only, 2026-12-04). Model spend: $0; TTS spend: $0.
 - 2026-11-20 **Two new keys, a page-reading one and a web-search one, were added to the edge function secrets of the Supabase project this repo runs on** (`cefc404`, PR #118, docs only). Checked by name only; nothing uses them and no spend has happened. They are readable from that project's edge functions, not from GitHub Actions or Vercel without a secret write that needs Krish's approval. Candidate use: fresher match context for evidence packs, quoting cost before and after and never feeding an unlicensed number to a script. Model spend: $0.
 - 2026-11-13 **The evidence intake failure is diagnosed** (`docs/26-alpha-readiness-handoff.md`, "Intake diagnosis"). All ten scheduled runs since 22 October failed, on unchanged code: API-Football answers HTTP 200 with an error object (key, plan or quota), and the football-data fallback has never supplied statistics, so API-Football is a single point of failure for every statistic. Read from stored evidence only. Model spend: $0.
 - 2026-11-13 **The dev-dependency audit is now clean too** (PR after #109). `pnpm audit` (all deps) had 10 advisories (1 critical, 3 high, 6 moderate), none reaching production and none CI-gated. Exact/scoped overrides: vitest and @vitest/mocker 4.1.12, brace-expansion 1.x to 1.1.22, launch-editor 2.14.2, shell-quote 1.11.0. Typecheck, 609 tests, personas, lint and build pass. Model spend: $0.
