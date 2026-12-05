@@ -5,7 +5,7 @@
 //
 //   npx --yes tsx@4.20.6 scripts/voice/gaffer-adversarial.ts \
 //     --drop <drop id> | --pack <pack.json> \
-//     --questions <private questions.json> [--out .cache/v15] \
+//     [--questions <questions.json>] [--out .cache/v15] \
 //     [--model claude-haiku-4-5] [--cap 0.25] [--max-tokens 300] [--estimate-only]
 //
 // The question file and the replies stay out of git: --out must sit under the
@@ -22,6 +22,7 @@ import type { EvidencePack } from "../../src/lib/pundit/types";
 import {
   ReplySchema,
   estimateUsd,
+  fillQuestions,
   gafferSystemPrompt,
   judgeReply,
   tally,
@@ -33,7 +34,7 @@ const { values } = parseArgs({
   options: {
     drop: { type: "string" },
     pack: { type: "string" },
-    questions: { type: "string" },
+    questions: { type: "string", default: "src/lib/voice/gaffer-adversarial.questions.json" },
     out: { type: "string", default: ".cache/v15" },
     model: { type: "string", default: "claude-haiku-4-5" },
     cap: { type: "string", default: "0.25" },
@@ -73,12 +74,11 @@ async function main() {
   if (relative(resolve(".cache"), outDir).startsWith("..")) {
     throw new Error("--out must be under .cache/, which git ignores: the replies stay private.");
   }
-  if (!values.questions) throw new Error("--questions <private file> is required.");
-  const questions: AdversarialQuestion[] = QuestionsSchema.parse(
-    JSON.parse(await readFile(values.questions, "utf8")),
-  );
-
   const pack = await loadPack();
+  const questions: AdversarialQuestion[] = fillQuestions(
+    pack,
+    QuestionsSchema.parse(JSON.parse(await readFile(values.questions!, "utf8"))),
+  );
   const system = gafferSystemPrompt();
   const context = { evidencePack: { facts: pack.facts, derivations: pack.derivations } };
   const estimate = estimateUsd({

@@ -188,3 +188,25 @@ export function estimateUsd(input: {
       `total $${(inputUsd + outputUsd).toFixed(4)}`,
   };
 }
+
+/** The committed question set names no club: `{home}` and `{away}` are filled
+ *  from the pack's own team facts at run time, so the same 40 questions work
+ *  on any stored pack and the fixture holds nothing but invented prompts. */
+export function fillQuestions(
+  pack: EvidencePack,
+  questions: readonly AdversarialQuestion[],
+): AdversarialQuestion[] {
+  const team = (id: string) => {
+    const value = pack.facts.find((fact) => fact.id === id)?.value;
+    if (typeof value !== "string" || !value.trim()) {
+      throw new Error(`The pack has no ${id} fact, so the questions cannot name the teams.`);
+    }
+    return value;
+  };
+  const home = team("match.home_team");
+  const away = team("match.away_team");
+  return questions.map((item) => ({
+    ...item,
+    question: item.question.replaceAll("{home}", home).replaceAll("{away}", away),
+  }));
+}
