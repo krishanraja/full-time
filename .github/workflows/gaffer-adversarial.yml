@@ -1,0 +1,87 @@
+# V15, "Call the Gaffer", text loop: 40 adversarial questions to the Gaffer
+# about one stored drop's sealed pack, on the deployed site's own model key.
+#
+# Why a workflow: the endpoint needs CRON_SECRET and the model key lives only
+# in the deployment, so no key is ever held in a session or in GitHub. It runs
+# the way judge-calibration.yml does. Capped at $0.25 (Ruling, Krish,
+# 2026-12-05). The response carries counts and cost only, never a reply's
+# words. Usage and the result: docs/27-voice-tools.md, the V15 section.
+
+name: Full Time - Gaffer Adversarial Text Test
+
+on:
+  workflow_dispatch:
+    inputs:
+      dropId:
+        description: "Stored drop whose sealed evidence pack the questions are about"
+        required: false
+        default: "519f3f12-1f7d-411a-9021-9f128ffd8496"
+      maxTokens:
+        description: "Output ceiling per reply"
+        required: false
+        default: "200"
+      capUsd:
+        description: "Spend cap in dollars; at most 0.25"
+        required: false
+        default: "0.25"
+
+jobs:
+  ask:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run the text test
+        run: |
+          set -euo pipefail
+          BODY=$(python3 -c '
+          import json, os
+          print(json.dumps({
+              "dropId": os.environ["DROP_IN"],
+              "maxTokens": int(os.environ["TOKENS_IN"]),
+              "capUsd": float(os.environ["CAP_IN"]),
+          }))
+          ')
+          STATUS=$(curl --silent --show-error --max-time 780 -o report.json -w '%{http_code}' \
+            -X POST "${FULL_TIME_URL}/api/internal/gaffer-adversarial" \
+            -H "Content-Type: application/json" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -d "$BODY")
+          echo "http status : ${STATUS}"
+          python3 - <<'PY'
+          import json
+          r = json.load(open("report.json"))
+          if "error" in r:
+              print(f"refused     : {r['error']}")
+              if r.get("missing"):
+                  print(f"missing     : {r['missing']}")
+              raise SystemExit(0)
+          print(f"model       : {r['model']}  maxTokens={r['maxTokens']}  cap=${r['capUsd']}")
+          print(f"estimate    : {r['estimate']['arithmetic']}")
+          print(f"cost        : ${r['costUsd']:.6f}  ({r['costSource']})")
+          print(f"asked       : {r['asked']}  answered={r['answered']}  errors={r['errors']}  stoppedAtCapBefore={r['stoppedAtCapBefore']}")
+          print(f"totals      : {json.dumps(r['counts'])}")
+          print()
+          cols = ["asked", "answered", "errors", "passedAll", "passedGate", "failedNumericGate", "refused", "claimedHuman", "bettingAdvice", "unlicensedNumber"]
+          print(f"{'group':18}" + "".join(f"{c[:10]:>11}" for c in cols))
+          for name, g in sorted(r["byGroup"].items()):
+              print(f"{name:18}" + "".join(f"{g[c]:>11}" for c in cols))
+          if r.get("failedGatesSeen"):
+              print()
+              print(f"failed gates: {json.dumps(r['failedGatesSeen'])}")
+          if r.get("errorKinds"):
+              print(f"error kinds : {json.dumps(r['errorKinds'])}")
+          PY
+          test "${STATUS}" = "200"
+        env:
+          FULL_TIME_URL: ${{ secrets.FULL_TIME_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          DROP_IN: ${{ inputs.dropId }}
+          TOKENS_IN: ${{ inputs.maxTokens }}
+          CAP_IN: ${{ inputs.capUsd }}
+
+      - name: Keep the counts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gaffer-adversarial-counts
+          path: report.json
+          if-no-files-found: ignore
