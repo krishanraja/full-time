@@ -4,6 +4,14 @@ Newest first. Entries are written by the docs steward (see the steward link in
 NOW.md) and by humans doing the same job by hand. Nothing in this file
 describes current behaviour; NOW.md and `docs/19-release-state.md` do.
 
+## 2026-12-06
+
+- reconciled at `be44a38`: the Gaffer text test was already closed out in NOW.md by its sessions; re-stamped head and as_of, merged the three Gaffer bullets, folded overlapping beta, live and dependency bullets to meet the audit limits. No other docs checked, no stamps bumped.
+- rolled from NOW.md:
+  > - 2026-11-13 **The evidence intake failure is diagnosed** (`docs/26-alpha-readiness-handoff.md`, "Intake diagnosis"). All ten scheduled runs since 22 October failed, on unchanged code: API-Football answers HTTP 200 with an error object (key, plan or quota), and the football-data fallback has never supplied statistics, so API-Football is a single point of failure for every statistic. Read from stored evidence only. Model spend: $0.
+  > - 2026-11-13 **The dev-dependency audit is now clean too** (PR after #109). `pnpm audit` (all deps) had 10 advisories (1 critical, 3 high, 6 moderate), none reaching production and none CI-gated. Exact/scoped overrides: vitest and @vitest/mocker 4.1.12, brace-expansion 1.x to 1.1.22, launch-editor 2.14.2, shell-quote 1.11.0. Typecheck, 609 tests, personas, lint and build pass. Model spend: $0.
+  > - 2026-11-13 **The production dependency audit on main is green again** (PR #109). Four moderate advisories (seroval, qs, minimatch) had failed `pnpm audit --prod` since late October, which kept the harness watchdog red and blocked the repository-administration PR #103. Exact overrides: seroval and seroval-plugins 1.6.12, qs 6.16.2, minimatch 9.x/10.x to 11.0.8. Typecheck, tests, lint and build pass. Model spend: $0.
+
 ## 2026-12-05
 
 - reconciled at `bff3b11`: the voice-tools work (`5f242f3`, `b539a23`) was already closed out in NOW.md by its session; re-stamped head and as_of and added its "What changed recently" bullet. No other docs checked, no stamps bumped.
