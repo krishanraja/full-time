@@ -4,6 +4,10 @@ Newest first. Entries are written by the docs steward (see the steward link in
 NOW.md) and by humans doing the same job by hand. Nothing in this file
 describes current behaviour; NOW.md and `docs/19-release-state.md` do.
 
+## 2026-12-08
+
+- stamped at `15f80d5`: the only new commit is the canonical branch sweep copy from ai-harness (`.github/` only, no documentation consequence); re-stamped head and as_of. No other docs checked, no stamps bumped.
+
 ## 2026-12-06
 
 - reconciled at `be44a38`: the Gaffer text test was already closed out in NOW.md by its sessions; re-stamped head and as_of, merged the three Gaffer bullets, folded overlapping beta, live and dependency bullets to meet the audit limits. No other docs checked, no stamps bumped.
