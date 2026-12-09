@@ -4,6 +4,10 @@ Newest first. Entries are written by the docs steward (see the steward link in
 NOW.md) and by humans doing the same job by hand. Nothing in this file
 describes current behaviour; NOW.md and `docs/19-release-state.md` do.
 
+## 2026-12-09
+
+- stamped at `5dbd1a0`: the only new commit is the canon block sync to v2026.12.07.2 (`AGENTS.md` canon region, no documentation consequence); re-stamped head and as_of. No other docs checked, no stamps bumped.
+
 ## 2026-12-08
 
 - stamped at `15f80d5`: the only new commit is the canonical branch sweep copy from ai-harness (`.github/` only, no documentation consequence); re-stamped head and as_of. No other docs checked, no stamps bumped.
