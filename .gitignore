@@ -54,3 +54,6 @@ supabase/.temp/
 
 # Docs steward working files (control-center checkout and digest)
 .steward/
+
+# Private test inputs and outputs (V15 questions and replies) stay local.
+/.cache/

@@ -32,6 +32,7 @@ import { Route as ApiInternalEvaluationCorpusRouteImport } from './routes/api/in
 import { Route as ApiInternalEvaluationRunRouteImport } from './routes/api/internal/evaluation-run'
 import { Route as ApiInternalEvidenceIntakeRouteImport } from './routes/api/internal/evidence-intake'
 import { Route as ApiInternalForecastTrainRouteImport } from './routes/api/internal/forecast-train'
+import { Route as ApiInternalGafferAdversarialRouteImport } from './routes/api/internal/gaffer-adversarial'
 import { Route as ApiInternalJudgeCalibrationRouteImport } from './routes/api/internal/judge-calibration'
 import { Route as ApiInternalPredictionsRegisterRouteImport } from './routes/api/internal/predictions-register'
 import { Route as ApiInternalPreflightRouteImport } from './routes/api/internal/preflight'
@@ -170,6 +171,12 @@ const ApiInternalForecastTrainRoute =
     path: '/api/internal/forecast-train',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiInternalGafferAdversarialRoute =
+  ApiInternalGafferAdversarialRouteImport.update({
+    id: '/api/internal/gaffer-adversarial',
+    path: '/api/internal/gaffer-adversarial',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiInternalJudgeCalibrationRoute =
   ApiInternalJudgeCalibrationRouteImport.update({
     id: '/api/internal/judge-calibration',
@@ -287,6 +294,7 @@ export interface FileRoutesByFullPath {
   '/api/internal/evaluation-run': typeof ApiInternalEvaluationRunRoute
   '/api/internal/evidence-intake': typeof ApiInternalEvidenceIntakeRoute
   '/api/internal/forecast-train': typeof ApiInternalForecastTrainRoute
+  '/api/internal/gaffer-adversarial': typeof ApiInternalGafferAdversarialRoute
   '/api/internal/judge-calibration': typeof ApiInternalJudgeCalibrationRoute
   '/api/internal/predictions-register': typeof ApiInternalPredictionsRegisterRoute
   '/api/internal/preflight': typeof ApiInternalPreflightRoute
@@ -329,6 +337,7 @@ export interface FileRoutesByTo {
   '/api/internal/evaluation-run': typeof ApiInternalEvaluationRunRoute
   '/api/internal/evidence-intake': typeof ApiInternalEvidenceIntakeRoute
   '/api/internal/forecast-train': typeof ApiInternalForecastTrainRoute
+  '/api/internal/gaffer-adversarial': typeof ApiInternalGafferAdversarialRoute
   '/api/internal/judge-calibration': typeof ApiInternalJudgeCalibrationRoute
   '/api/internal/predictions-register': typeof ApiInternalPredictionsRegisterRoute
   '/api/internal/preflight': typeof ApiInternalPreflightRoute
@@ -372,6 +381,7 @@ export interface FileRoutesById {
   '/api/internal/evaluation-run': typeof ApiInternalEvaluationRunRoute
   '/api/internal/evidence-intake': typeof ApiInternalEvidenceIntakeRoute
   '/api/internal/forecast-train': typeof ApiInternalForecastTrainRoute
+  '/api/internal/gaffer-adversarial': typeof ApiInternalGafferAdversarialRoute
   '/api/internal/judge-calibration': typeof ApiInternalJudgeCalibrationRoute
   '/api/internal/predictions-register': typeof ApiInternalPredictionsRegisterRoute
   '/api/internal/preflight': typeof ApiInternalPreflightRoute
@@ -416,6 +426,7 @@ export interface FileRouteTypes {
     | '/api/internal/evaluation-run'
     | '/api/internal/evidence-intake'
     | '/api/internal/forecast-train'
+    | '/api/internal/gaffer-adversarial'
     | '/api/internal/judge-calibration'
     | '/api/internal/predictions-register'
     | '/api/internal/preflight'
@@ -458,6 +469,7 @@ export interface FileRouteTypes {
     | '/api/internal/evaluation-run'
     | '/api/internal/evidence-intake'
     | '/api/internal/forecast-train'
+    | '/api/internal/gaffer-adversarial'
     | '/api/internal/judge-calibration'
     | '/api/internal/predictions-register'
     | '/api/internal/preflight'
@@ -500,6 +512,7 @@ export interface FileRouteTypes {
     | '/api/internal/evaluation-run'
     | '/api/internal/evidence-intake'
     | '/api/internal/forecast-train'
+    | '/api/internal/gaffer-adversarial'
     | '/api/internal/judge-calibration'
     | '/api/internal/predictions-register'
     | '/api/internal/preflight'
@@ -543,6 +556,7 @@ export interface RootRouteChildren {
   ApiInternalEvaluationRunRoute: typeof ApiInternalEvaluationRunRoute
   ApiInternalEvidenceIntakeRoute: typeof ApiInternalEvidenceIntakeRoute
   ApiInternalForecastTrainRoute: typeof ApiInternalForecastTrainRoute
+  ApiInternalGafferAdversarialRoute: typeof ApiInternalGafferAdversarialRoute
   ApiInternalJudgeCalibrationRoute: typeof ApiInternalJudgeCalibrationRoute
   ApiInternalPredictionsRegisterRoute: typeof ApiInternalPredictionsRegisterRoute
   ApiInternalPreflightRoute: typeof ApiInternalPreflightRoute
@@ -723,6 +737,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiInternalForecastTrainRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/internal/gaffer-adversarial': {
+      id: '/api/internal/gaffer-adversarial'
+      path: '/api/internal/gaffer-adversarial'
+      fullPath: '/api/internal/gaffer-adversarial'
+      preLoaderRoute: typeof ApiInternalGafferAdversarialRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/internal/judge-calibration': {
       id: '/api/internal/judge-calibration'
       path: '/api/internal/judge-calibration'
@@ -882,6 +903,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiInternalEvaluationRunRoute: ApiInternalEvaluationRunRoute,
   ApiInternalEvidenceIntakeRoute: ApiInternalEvidenceIntakeRoute,
   ApiInternalForecastTrainRoute: ApiInternalForecastTrainRoute,
+  ApiInternalGafferAdversarialRoute: ApiInternalGafferAdversarialRoute,
   ApiInternalJudgeCalibrationRoute: ApiInternalJudgeCalibrationRoute,
   ApiInternalPredictionsRegisterRoute: ApiInternalPredictionsRegisterRoute,
   ApiInternalPreflightRoute: ApiInternalPreflightRoute,

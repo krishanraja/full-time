@@ -3,7 +3,7 @@
 - **Status:** Current and binding
 - **Owner:** Editorial, product, engineering, and legal
 - **Purpose:** Define what Full Time may claim, how humour works, what blocks publication, and how incidents are handled.
-- **Last reviewed:** 2026-09-21
+- **Last reviewed:** 2026-12-04
 
 ## Core rule
 
@@ -147,6 +147,11 @@ NotebookLM and approved video sources are research workbenches, not production w
 ## User disclosure
 
 Public settings and player surfaces must make clear that AI Pundits generate scripts from checked structured match data, voices are synthetic, and no copyrighted broadcast audio is used. Do not hide or soften that disclosure in an experiment.
+
+The same three facts travel with the audio wherever it goes outside the player (2026-12-04):
+
+- **The morning push** says them in its body, because it is the first thing a subscriber sees of a new show (`src/lib/api/push-payload.ts`, `SYNTHETIC_VOICE_DISCLOSURE`; the service worker's fallback body in `public/sw.js` carries the same line, and `push-payload.test.ts` holds both).
+- **Every soundbite and club opener clip** has the disclosure burned into the picture for its whole length and written into the file's comment tag (`src/lib/voice/soundbites.ts`, `CLIP_DISCLOSURE`). The voice vendor and the match data providers are never named in clip metadata, captions or the clip manifest; the renderer refuses to write them. See [`27-voice-tools.md`](./27-voice-tools.md).
 
 ## Incident response
 

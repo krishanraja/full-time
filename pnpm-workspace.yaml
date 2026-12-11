@@ -18,14 +18,18 @@ overrides:
   "@babel/core@": 7.29.7
   "@vercel/routing-utils@6.4.1>path-to-regexp": 6.3.0
   "@workflow/core@4.8.1>nanoid": 5.1.16
-  "@workflow/world-local@4.2.4>undici": 7.29.1
-  "@workflow/world-vercel@4.6.2>undici": 7.29.1
+  "@workflow/world-local@4.2.4>undici": 7.30.1
+  "@workflow/world-vercel@4.6.2>undici": 7.30.1
+  # 26 October audit: fixed collection bounds, compressed-body and HTTP parser advisories.
+  zod: 4.6.6
+  "body-parser@>=2.0.0 <2.4.0": 2.4.0
   # Advisories published after 2026-09-27 turned the prod audit red on main.
   # Each is the patch release on the line already in use, pinned exactly.
   "brace-expansion@>=2.0.0 <3.0.0": 2.1.7
   "brace-expansion@>=5.0.0 <6.0.0": 5.0.12
   "piscina@>=4.0.0 <5.0.0": 4.9.4
-  qs: ">=6.16.0"
+  # 13 November audit: GHSA-6pq8-jhm2-2vcw. Patch release on the 6.16 line, pinned exactly.
+  qs: 6.16.2
   # GHSA-ch52-4w7c-c8xp (high, 2026-09-18): max-stale handling can serve one
   # user's cached response to another. Reached only through got>cacheable-request
   # under @swc/cli's binary downloader. 4.3.0 is the first release after 4.2.0;
@@ -44,3 +48,27 @@ overrides:
   # and would do it quietly.
   devalue: 5.9.3
   js-yaml: 4.3.2
+  # 13 November audit. seroval GHSA-9wx9-5pv9-3349 and its sibling advisory are
+  # fixed in 1.6.11; 1.6.12 is the latest patch on the line @tanstack/router-core
+  # already pins. seroval-plugins moves with it so the pair stays in lockstep.
+  seroval: 1.6.12
+  seroval-plugins: 1.6.12
+  # minimatch GHSA-g3hv-75wg-m249 covers >=7 <11.0.1 with no 9.x or 10.x patch,
+  # so the 9 (@swc/cli) and 10 (@vercel/queue, @oclif/core) lines move to 11.
+  # 3.x and 5.x are outside the advisory and stay where they are.
+  "minimatch@>=9.0.0 <11.0.1": 11.0.8
+  # 13 November dev-dependency audit. All dev-only, none reach production.
+  # brace-expansion 1.x (eslint's minimatch 3): GHSA-6j4f-fj2g-mc7p,
+  # GHSA-qhr7-859c-m2p7 and GHSA-q2hr-2g5m-vwhr, latest patch on the 1.1 line.
+  "brace-expansion@<1.1.22": 1.1.22
+  # launch-editor GHSA-587h-7wmj-h5pm, GHSA-698v-4r3x-3vcv, GHSA-r825-w8mm-5pxw
+  # and shell-quote GHSA-pqg4-j6r4-53mv (critical), both reached through the
+  # TanStack devtools under @lovable.dev/vite-tanstack-config.
+  launch-editor: 2.14.2
+  shell-quote: 1.11.0
+  # 4 December audit: cross-spawn GHSA-m6qr-m48x-3xhh (high) and its critical
+  # Windows command-injection sibling, fixed in 7.1.0; ws GHSA-37g9-w4hg-h9qr
+  # (high), fixed in 8.23.0. Both reach production only through the workflow
+  # runtime's Vercel helpers. Latest patch on each fixed line, pinned exactly.
+  "cross-spawn@>=7.0.0 <7.1.0": 7.1.2
+  "ws@>=8.0.0 <8.23.0": 8.23.1

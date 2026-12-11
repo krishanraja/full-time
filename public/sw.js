@@ -10,7 +10,13 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("push", (event) => {
-  let data = { title: "Full Time", body: "Today's recaps are live.", url: "/" };
+  // The fallback body carries the synthetic-voice disclosure too
+  // (docs/05-content-safety.md; src/lib/api/push-payload.ts holds the line).
+  let data = {
+    title: "Full Time",
+    body: "Today's recaps are live. AI Pundits write every show from checked match data. The voices are synthetic; no broadcast audio is used.",
+    url: "/",
+  };
   try {
     if (event.data) data = { ...data, ...event.data.json() };
   } catch {
