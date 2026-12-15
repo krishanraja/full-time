@@ -1,11 +1,19 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { createElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
 import { ANSWER_POSTS, ANSWER_POST_FILES, type AnswerPost } from "@/content/answers";
+import { AnswerArticle, AnswersIndexArticle } from "@/components/AnswerPages";
 import {
   ANSWER_WORDS_MAX,
   ANSWER_WORDS_MIN,
+  ANSWERS_MARKDOWN_PATH,
   answerJsonLd,
+  answerMarkdown,
+  answerMarkdownPath,
+  answerMarkdownUrl,
+  answersIndexMarkdown,
   answerPath,
   answerSitemapEntries,
   answerUrl,
@@ -16,6 +24,13 @@ import {
   countWords,
   validateAnswerPosts,
 } from "./answers";
+
+// Render the real page components outside a router: Link becomes a plain <a>.
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+  Link: ({ children, to }: { children?: ReactNode; to?: string }) =>
+    createElement("a", { href: to }, children),
+}));
 
 const today = new Date().toISOString().slice(0, 10);
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
@@ -116,6 +131,99 @@ describe("every post appears on every discovery surface", () => {
   });
 });
 
+// The words a reader sees, in order: block tags separate text, inline tags
+// (links, time, strong) do not, entities decoded.
+function visibleWords(html: string): string[] {
+  return html
+    .replace(/<\/?(?:p|h[1-6]|li|ul|ol|dl|dt|dd|div|section|nav|article)\b[^>]*>/g, " ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&#x27;|&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+// The words a Markdown reader sees, in order: link targets and markup dropped.
+function markdownWords(markdown: string): string[] {
+  return markdown
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .split("\n")
+    .map((line) => line.replace(/^#{1,6} /, "").replace(/^- /, ""))
+    .join(" ")
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+describe("Markdown mirrors carry the page's words, no more and no fewer", () => {
+  it.each(ANSWER_POSTS.map((post) => [post.slug, post] as const))(
+    "/answers/%s.md matches the rendered page",
+    (_slug, post) => {
+      const html = renderToStaticMarkup(createElement(AnswerArticle, { post }));
+      const markdown = answerMarkdown(post);
+      expect(markdownWords(markdown)).toEqual(visibleWords(html));
+    },
+  );
+
+  it.each(ANSWER_POSTS.map((post) => [post.slug, post] as const))(
+    "/answers/%s.md holds the exact answer and every section paragraph",
+    (_slug, post) => {
+      const markdown = answerMarkdown(post);
+      expect(markdown).toContain(`\n${post.answer}\n`);
+      for (const section of post.sections) {
+        expect(markdown).toContain(`## ${section.heading}\n`);
+        for (const paragraph of section.paragraphs) expect(markdown).toContain(`\n${paragraph}\n`);
+        for (const bullet of section.bullets ?? []) expect(markdown).toContain(`\n- ${bullet}\n`);
+      }
+      for (const faq of post.faq) expect(markdown).toContain(`\n${faq.answer}\n`);
+    },
+  );
+
+  it("/answers.md matches the rendered index", () => {
+    const html = renderToStaticMarkup(createElement(AnswersIndexArticle, { posts: ANSWER_POSTS }));
+    expect(markdownWords(answersIndexMarkdown())).toEqual(visibleWords(html));
+    for (const post of ANSWER_POSTS) expect(answersIndexMarkdown()).toContain(`\n${post.answer}\n`);
+  });
+
+  it("the word check catches a mirror that differs from the page", () => {
+    const post = ANSWER_POSTS[0];
+    const html = renderToStaticMarkup(createElement(AnswerArticle, { post }));
+    const tampered = answerMarkdown(post).replace(
+      post.answer,
+      `${post.answer} Extra bot-only words.`,
+    );
+    expect(markdownWords(tampered)).not.toEqual(visibleWords(html));
+  });
+
+  it("lists each mirror in llms.txt beside its HTML page, and keeps them out of the sitemap", () => {
+    const llms = answersLlmsLines().join("\n");
+    expect(llms).toContain(ANSWERS_MARKDOWN_PATH);
+    for (const post of ANSWER_POSTS) {
+      const line = llms.split("\n").find((l) => l.includes(`](${answerUrl(post.slug)})`));
+      expect(line, post.slug).toContain(answerMarkdownUrl(post.slug));
+    }
+    const paths = answerSitemapEntries().map((entry) => entry.path);
+    for (const post of ANSWER_POSTS) expect(paths).not.toContain(answerMarkdownPath(post.slug));
+    expect(read("src/routes/sitemap[.]xml.ts")).not.toMatch(/\.md\b/);
+  });
+
+  it("serves the mirrors as text/markdown from the same builders, linked from each page", () => {
+    const post = read("src/routes/answers.{$slug}[.]md.ts");
+    expect(post).toContain('createFileRoute("/answers/{$slug}.md")');
+    expect(post).toContain("answerMarkdown(post)");
+    expect(post).toContain("markdownMirrorHeaders(");
+    expect(read("src/routes/answers[.]md.ts")).toContain("answersIndexMarkdown()");
+    expect(read("src/lib/answers.ts")).toContain('"Content-Type": "text/markdown; charset=utf-8"');
+    expect(read("src/routes/answers.$slug.tsx")).toMatch(
+      /rel: "alternate", type: "text\/markdown", href: answerMarkdownUrl\(post\.slug\)/,
+    );
+    expect(read("src/routes/answers.index.tsx")).toContain('type: "text/markdown"');
+  });
+});
+
 describe("answer hub structured data", () => {
   it("emits Article, FAQPage and BreadcrumbList with honest dates", () => {
     for (const post of ANSWER_POSTS) {
@@ -153,6 +261,9 @@ describe("the hub stays out of the app's navigation, without cloaking", () => {
       "src/routes/answers.$slug.tsx",
       "src/routes/answers.feed[.]xml.ts",
       "src/lib/answers.ts",
+      "src/components/AnswerPages.tsx",
+      "src/routes/answers.{$slug}[.]md.ts",
+      "src/routes/answers[.]md.ts",
     ]) {
       expect(read(path), path).not.toMatch(/user-agent|userAgent/i);
     }

@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AnswersDotmdRouteImport } from './routes/answers[.]md'
 import { Route as ArchiveRouteImport } from './routes/archive'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as FeedRouteImport } from './routes/feed'
@@ -24,6 +25,7 @@ import { Route as WaitlistRouteImport } from './routes/waitlist'
 import { Route as AnswersIndexRouteImport } from './routes/answers.index'
 import { Route as AnswersSlugRouteImport } from './routes/answers.$slug'
 import { Route as AnswersFeedDotxmlRouteImport } from './routes/answers.feed[.]xml'
+import { Route as AnswersChar123slugChar125DotmdRouteImport } from './routes/answers.{$slug}[.]md'
 import { Route as EpisodeIdRouteImport } from './routes/episode.$id'
 import { Route as LegalPrivacyRouteImport } from './routes/legal.privacy'
 import { Route as LegalTermsRouteImport } from './routes/legal.terms'
@@ -54,6 +56,11 @@ import { Route as ApiPublicDropsIdVariantsPunditRouteImport } from './routes/api
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AnswersDotmdRoute = AnswersDotmdRouteImport.update({
+  id: '/answers.md',
+  path: '/answers.md',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ArchiveRoute = ArchiveRouteImport.update({
@@ -126,6 +133,12 @@ const AnswersFeedDotxmlRoute = AnswersFeedDotxmlRouteImport.update({
   path: '/answers/feed.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AnswersChar123slugChar125DotmdRoute =
+  AnswersChar123slugChar125DotmdRouteImport.update({
+    id: '/answers/{$slug}.md',
+    path: '/answers/{$slug}.md',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const EpisodeIdRoute = EpisodeIdRouteImport.update({
   id: '/episode/$id',
   path: '/episode/$id',
@@ -272,6 +285,7 @@ const ApiPublicDropsIdVariantsPunditRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/answers.md': typeof AnswersDotmdRoute
   '/archive': typeof ArchiveRoute
   '/auth': typeof AuthRoute
   '/feed': typeof FeedRoute
@@ -285,6 +299,7 @@ export interface FileRoutesByFullPath {
   '/waitlist': typeof WaitlistRoute
   '/answers/$slug': typeof AnswersSlugRoute
   '/answers/feed.xml': typeof AnswersFeedDotxmlRoute
+  '/answers/{$slug}.md': typeof AnswersChar123slugChar125DotmdRoute
   '/episode/$id': typeof EpisodeIdRoute
   '/legal/privacy': typeof LegalPrivacyRoute
   '/legal/terms': typeof LegalTermsRoute
@@ -315,6 +330,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/answers.md': typeof AnswersDotmdRoute
   '/archive': typeof ArchiveRoute
   '/auth': typeof AuthRoute
   '/feed': typeof FeedRoute
@@ -328,6 +344,7 @@ export interface FileRoutesByTo {
   '/waitlist': typeof WaitlistRoute
   '/answers/$slug': typeof AnswersSlugRoute
   '/answers/feed.xml': typeof AnswersFeedDotxmlRoute
+  '/answers/{$slug}.md': typeof AnswersChar123slugChar125DotmdRoute
   '/episode/$id': typeof EpisodeIdRoute
   '/legal/privacy': typeof LegalPrivacyRoute
   '/legal/terms': typeof LegalTermsRoute
@@ -359,6 +376,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/answers.md': typeof AnswersDotmdRoute
   '/archive': typeof ArchiveRoute
   '/auth': typeof AuthRoute
   '/feed': typeof FeedRoute
@@ -372,6 +390,7 @@ export interface FileRoutesById {
   '/waitlist': typeof WaitlistRoute
   '/answers/$slug': typeof AnswersSlugRoute
   '/answers/feed.xml': typeof AnswersFeedDotxmlRoute
+  '/answers/{$slug}.md': typeof AnswersChar123slugChar125DotmdRoute
   '/episode/$id': typeof EpisodeIdRoute
   '/legal/privacy': typeof LegalPrivacyRoute
   '/legal/terms': typeof LegalTermsRoute
@@ -404,6 +423,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/answers.md'
     | '/archive'
     | '/auth'
     | '/feed'
@@ -417,6 +437,7 @@ export interface FileRouteTypes {
     | '/waitlist'
     | '/answers/$slug'
     | '/answers/feed.xml'
+    | '/answers/{$slug}.md'
     | '/episode/$id'
     | '/legal/privacy'
     | '/legal/terms'
@@ -447,6 +468,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/answers.md'
     | '/archive'
     | '/auth'
     | '/feed'
@@ -460,6 +482,7 @@ export interface FileRouteTypes {
     | '/waitlist'
     | '/answers/$slug'
     | '/answers/feed.xml'
+    | '/answers/{$slug}.md'
     | '/episode/$id'
     | '/legal/privacy'
     | '/legal/terms'
@@ -490,6 +513,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/answers.md'
     | '/archive'
     | '/auth'
     | '/feed'
@@ -503,6 +527,7 @@ export interface FileRouteTypes {
     | '/waitlist'
     | '/answers/$slug'
     | '/answers/feed.xml'
+    | '/answers/{$slug}.md'
     | '/episode/$id'
     | '/legal/privacy'
     | '/legal/terms'
@@ -534,6 +559,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AnswersDotmdRoute: typeof AnswersDotmdRoute
   ArchiveRoute: typeof ArchiveRoute
   AuthRoute: typeof AuthRoute
   FeedRoute: typeof FeedRoute
@@ -547,6 +573,7 @@ export interface RootRouteChildren {
   WaitlistRoute: typeof WaitlistRoute
   AnswersSlugRoute: typeof AnswersSlugRoute
   AnswersFeedDotxmlRoute: typeof AnswersFeedDotxmlRoute
+  AnswersChar123slugChar125DotmdRoute: typeof AnswersChar123slugChar125DotmdRoute
   EpisodeIdRoute: typeof EpisodeIdRoute
   LegalPrivacyRoute: typeof LegalPrivacyRoute
   LegalTermsRoute: typeof LegalTermsRoute
@@ -581,6 +608,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/answers.md': {
+      id: '/answers.md'
+      path: '/answers.md'
+      fullPath: '/answers.md'
+      preLoaderRoute: typeof AnswersDotmdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/archive': {
@@ -679,6 +713,13 @@ declare module '@tanstack/react-router' {
       path: '/answers/feed.xml'
       fullPath: '/answers/feed.xml'
       preLoaderRoute: typeof AnswersFeedDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/answers/{$slug}.md': {
+      id: '/answers/{$slug}.md'
+      path: '/answers/{$slug}.md'
+      fullPath: '/answers/{$slug}.md'
+      preLoaderRoute: typeof AnswersChar123slugChar125DotmdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/episode/$id': {
@@ -881,6 +922,7 @@ const ApiPublicPunditsRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AnswersDotmdRoute: AnswersDotmdRoute,
   ArchiveRoute: ArchiveRoute,
   AuthRoute: AuthRoute,
   FeedRoute: FeedRoute,
@@ -894,6 +936,7 @@ const rootRouteChildren: RootRouteChildren = {
   WaitlistRoute: WaitlistRoute,
   AnswersSlugRoute: AnswersSlugRoute,
   AnswersFeedDotxmlRoute: AnswersFeedDotxmlRoute,
+  AnswersChar123slugChar125DotmdRoute: AnswersChar123slugChar125DotmdRoute,
   EpisodeIdRoute: EpisodeIdRoute,
   LegalPrivacyRoute: LegalPrivacyRoute,
   LegalTermsRoute: LegalTermsRoute,

@@ -1,5 +1,7 @@
 import "./lib/error-capture";
 
+import { waitUntil } from "@vercel/functions";
+import { reportAiCrawlerVisit } from "./lib/ai-crawler-report";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 
@@ -37,12 +39,32 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   });
 }
 
+// AI crawler visit counts, after the response is built and without touching
+// it: fire-and-forget, off unless the ingest token is set, every error
+// swallowed. The classifier lives in src/lib/ai-crawlers.ts, away from the
+// answer-hub files, which never read the user agent.
+function countAiCrawlerVisit(request: Request): void {
+  try {
+    reportAiCrawlerVisit(request, {
+      env: process.env,
+      fetch: globalThis.fetch,
+      waitUntil: (promise) => {
+        waitUntil(promise);
+      },
+    });
+  } catch {
+    // Counting must never affect the visitor.
+  }
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      const normalized = await normalizeCatastrophicSsrResponse(response);
+      countAiCrawlerVisit(request);
+      return normalized;
     } catch (error) {
       console.error(error);
       return new Response(renderErrorPage(), {

@@ -26,7 +26,23 @@ export const ANSWER_WORDS_MAX = 60;
 
 export const answerPath = (slug: string) => `${ANSWERS_PATH}/${slug}`;
 export const answerUrl = (slug: string) => `${SITE_URL}${answerPath(slug)}`;
+
+// Markdown copies: the same words as the page, in the same order, served as
+// text/markdown at <page>.md for agents that prefer it to HTML. Linked from the
+// page with rel="alternate" and listed in /llms.txt, never in the sitemap.
+export const ANSWERS_MARKDOWN_PATH = `${ANSWERS_PATH}.md`;
+export const answerMarkdownPath = (slug: string) => `${answerPath(slug)}.md`;
+export const answerMarkdownUrl = (slug: string) => `${SITE_URL}${answerMarkdownPath(slug)}`;
 export const absoluteSourceUrl = (url: string) => (url.startsWith("/") ? `${SITE_URL}${url}` : url);
+
+/** "21 October 2026": the date as the page prints it. */
+export const dateLabel = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 
 export function countWords(text: string): number {
   return text.trim().split(/\s+/).filter(Boolean).length;
@@ -324,10 +340,10 @@ export function answersLlmsLines(posts: readonly AnswerPost[] = ANSWER_POSTS): s
   return [
     "## Answers",
     "",
-    `- [All answers](${SITE_URL}${ANSWERS_PATH}): index of the questions below. Atom feed: ${SITE_URL}${ANSWERS_FEED_PATH}`,
+    `- [All answers](${SITE_URL}${ANSWERS_PATH}) (Markdown: ${SITE_URL}${ANSWERS_MARKDOWN_PATH}): index of the questions below. Atom feed: ${SITE_URL}${ANSWERS_FEED_PATH}`,
     ...posts.map(
       (post) =>
-        `- [${post.question}](${answerUrl(post.slug)}): ${post.answer.replace(/\s+/g, " ")}`,
+        `- [${post.question}](${answerUrl(post.slug)}) (Markdown: ${answerMarkdownUrl(post.slug)}): ${post.answer.replace(/\s+/g, " ")}`,
     ),
   ];
 }
@@ -362,4 +378,88 @@ export function answersFullMarkdown(posts: readonly AnswerPost[] = ANSWER_POSTS)
       return lines.join("\n");
     })
     .join("\n");
+}
+
+// ---------------------------------------------------------------------------
+// Markdown mirrors. Each is the visible text of its page, block for block, in
+// the order src/components/AnswerPages.tsx renders it; answers.test.ts renders
+// that component and fails if a single word differs. Nothing here is written
+// for bots only.
+
+/** /answers/<slug>.md: the post page as Markdown. */
+export function answerMarkdown(post: AnswerPost, posts: readonly AnswerPost[] = ANSWER_POSTS) {
+  const dates = [`Published ${dateLabel(post.datePublished)}`];
+  if (post.dateModified !== post.datePublished) {
+    dates.push(`Updated ${dateLabel(post.dateModified)}`);
+  }
+  const lines = [
+    `[Full Time](${SITE_URL}/) / [Answers](${SITE_URL}${ANSWERS_PATH})`,
+    "",
+    `# ${post.question}`,
+    "",
+    `${dates.join(" · ")} · Full Time`,
+    "",
+    post.answer,
+    "",
+  ];
+  for (const section of post.sections) {
+    lines.push(`## ${section.heading}`, "");
+    for (const paragraph of section.paragraphs) lines.push(paragraph, "");
+    if (section.bullets?.length) lines.push(...section.bullets.map((b) => `- ${b}`), "");
+  }
+  lines.push("## Questions people also ask", "");
+  for (const faq of post.faq) lines.push(`### ${faq.question}`, "", faq.answer, "");
+  lines.push(
+    "## Sources",
+    "",
+    ...post.sources.map((s) => `- [${s.label}](${absoluteSourceUrl(s.url)})`),
+    "",
+  );
+  const related = relatedPosts(post, posts);
+  if (related.length > 0) {
+    lines.push(
+      "## Related answers",
+      "",
+      ...related.map((other) => `- [${other.question}](${answerUrl(other.slug)})`),
+      "",
+    );
+  }
+  lines.push(
+    `[All answers](${SITE_URL}${ANSWERS_PATH}) · Spotted something wrong? Email [krish@fulltime.fm](mailto:krish@fulltime.fm).`,
+    "",
+  );
+  return lines.join("\n");
+}
+
+/** /answers.md: the index page as Markdown. */
+export function answersIndexMarkdown(posts: readonly AnswerPost[] = ANSWER_POSTS) {
+  const lines = [
+    `[Full Time](${SITE_URL}/) / Answers`,
+    "",
+    `# ${ANSWERS_TITLE}`,
+    "",
+    ANSWERS_DESCRIPTION,
+    "",
+  ];
+  for (const post of posts) {
+    lines.push(
+      `## [${post.question}](${answerUrl(post.slug)})`,
+      "",
+      post.answer,
+      "",
+      `Updated ${post.dateModified}`,
+      "",
+    );
+  }
+  lines.push(`New answers also arrive in the [answers feed](${SITE_URL}${ANSWERS_FEED_PATH}).`, "");
+  return lines.join("\n");
+}
+
+/** Headers for a Markdown mirror: text/markdown, cacheable, canonical to the HTML page. */
+export function markdownMirrorHeaders(htmlUrl: string): Record<string, string> {
+  return {
+    "Content-Type": "text/markdown; charset=utf-8",
+    "Cache-Control": "public, max-age=600, s-maxage=3600",
+    Link: `<${htmlUrl}>; rel="canonical"`,
+  };
 }
