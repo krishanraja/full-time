@@ -1,7 +1,7 @@
 ---
 repo: krishanraja/full-time
 product: Full Time
-as_of: 2026-12-14
+as_of: 2026-12-15
 head: c9bc77d
 lifecycle: beta
 production_url: https://fulltime.fm
