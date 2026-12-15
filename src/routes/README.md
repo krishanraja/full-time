@@ -62,6 +62,8 @@ The app is a completely no-scroll experience (Ruling, Krish, 2026-09-27). The do
 | `/sitemap.xml`         | `sitemap[.]xml.ts`         | Public indexable routes, the answer hub, and published legacy episode pages |
 | `/llms-full.txt`       | `llms-full[.]txt.ts`       | `llms.txt` orientation plus every answer-hub post in full; static       |
 | `/answers/feed.xml`    | `answers.feed[.]xml.ts`    | Atom feed of the answer hub, newest first; static                       |
+| `/answers.md`          | `answers[.]md.ts`          | Markdown copy of `/answers`: the same words in the same order, `text/markdown`, canonical to the page; not in the sitemap |
+| `/answers/{$slug}.md`  | `answers.{$slug}[.]md.ts`  | Markdown copy of each answer post, built by `answerMarkdown()` from the same post file; a test proves its words equal the rendered page |
 | `/robots.txt`          | `public/robots.txt`        | Crawler rules and sitemap pointer                                       |
 
 ## Public AI Pundit API

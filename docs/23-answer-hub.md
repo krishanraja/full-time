@@ -3,7 +3,7 @@
 - **Status:** Current
 - **Owner:** Founder and product
 - **Purpose:** Define the answer hub at `/answers`: what it is for, its quality bar, where questions come from, the weekly cadence, and how to add a post.
-- **Last reviewed:** 2026-10-21
+- **Last reviewed:** 2026-12-15
 
 ## What it is
 
@@ -15,7 +15,9 @@ It is not the "SEO content farm" that [`00-product.md`](./00-product.md) rules o
 
 ## How it is served
 
-- **Same page for everyone.** Every visitor, human or crawler, gets the same server-rendered HTML. Nothing reads the user agent, nothing is hidden with CSS, and nothing is shown only to bots. A test fails if the hub's code mentions the user agent.
+- **Same page for everyone.** Every visitor, human or crawler, gets the same server-rendered HTML. Nothing in the hub reads the user agent, nothing is hidden with CSS, and nothing is shown only to bots. A test fails if the hub's code mentions the user agent.
+- **Markdown copies.** Each post is also served at `/answers/<slug>.md`, and the index at `/answers.md`, as `text/markdown` with a canonical `Link` header to the HTML page. They are built from the same post file, carry the same words in the same order, are linked from each page with `rel="alternate"` and listed in `/llms.txt` beside the HTML URL, and are kept out of the sitemap. `src/lib/answers.test.ts` renders the real page component and fails if a mirror's words differ from it by one word.
+- **AI crawler visit counts.** `src/server.ts` counts visits from named AI crawlers, by page, after the response is built and without touching it: `src/lib/ai-crawlers.ts` classifies the user agent and `src/lib/ai-crawler-report.ts` sends only the host, the path and the crawler's name to Control Center, fire-and-forget. It is off until its token is configured, never sends an IP, the full user agent, a query string or a cookie, and swallows every error.
 - **Reachable, not in the app's navigation.** The hub is not linked from the tab bar, header or footer (a test enforces this), because the app is a one-screen player (Ruling, Krish, 2026-09-27). It is public at `/answers` and `/answers/<slug>`, listed in `/sitemap.xml`, `/llms.txt` and `/llms-full.txt`, published as an Atom feed at `/answers/feed.xml` (advertised in every page's head), and each post links to related posts.
 - **Structured data.** Each post carries `Article`, `FAQPage` and `BreadcrumbList` JSON-LD with honest `datePublished` and `dateModified`, an absolute canonical, and the site Organization as author and publisher. The index carries `CollectionPage` with an `ItemList`.
 
@@ -24,6 +26,8 @@ It is not the "SEO content farm" that [`00-product.md`](./00-product.md) rules o
 | `/answers` | `src/routes/answers.index.tsx` |
 | `/answers/<slug>` | `src/routes/answers.$slug.tsx` |
 | `/answers/feed.xml` | `src/routes/answers.feed[.]xml.ts` |
+| `/answers.md`, `/answers/<slug>.md` | `src/routes/answers[.]md.ts`, `src/routes/answers.{$slug}[.]md.ts` |
+| Page components (shared with the mirror test) | `src/components/AnswerPages.tsx` |
 | `/llms-full.txt` | `src/routes/llms-full[.]txt.ts` |
 | Posts | `src/content/answers/posts/<slug>.ts` |
 | Question backlog | `src/content/answers/backlog.json` |
