@@ -390,3 +390,7 @@ describes current behaviour; NOW.md and `docs/19-release-state.md` do.
 - archived: `docs/15-access-and-waitlist-plan.md`, Historical decision record by its own header since 2026-08-11 (period 2026-07-06 to 2026-08-08). Left in place; this log indexes it.
 - not changed, waiting on Krish: `docs/07-marketing.md`, `docs/08-sales.md`, `docs/10-support.md`, `docs/21-go-to-market-agent.md` still describe pre-launch. Commercial wording is not the steward's to change.
 - decision: Krish 2026-09-07, the accepted review-date regex in `scripts/check-documentation.mjs` gained 2026-09-07 (the same lockstep mechanism as `asOf`). Stamped to 2026-09-07: `00-product`, `02-developer`, `03-architecture`, `04-data-model`, `05-content-safety`, `06-ops`, `12-roadmap`, `13-agent-handoff`, `18-world-class-pundit-system`, `19-release-state`, plus `docs/README.md` and `src/routes/README.md`. Left at their old stamps because their bodies were not checked: `01-brand`, `07`, `08`, `09`, `10`, `11`, `20`, `21`.
+
+## 2026-12-17
+
+- rolled from NOW.md: the 2026-11-20 "Where it is right now" bullet on the page-reading and web-search keys (added to the edge function secrets, checked by name only, nothing uses them, no spend). It stays in "What changed recently" under 2026-11-20.
