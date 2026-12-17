@@ -4,6 +4,10 @@ Newest first. Entries are written by the docs steward (see the steward link in
 NOW.md) and by humans doing the same job by hand. Nothing in this file
 describes current behaviour; NOW.md and `docs/19-release-state.md` do.
 
+## 2026-12-17
+
+- reconciled at `b17ba01`: the answer hub work (PR #142) was already closed out in NOW.md by its session; re-stamped head and as_of. Fixed the audit: merged the dependencies bullet into the page-reading bullet (nine bullets to eight in "Where it is right now") and reworded the Codex lane bullet. No other docs checked, no stamps bumped. The North Star check line is left as written.
+
 ## 2026-12-13
 
 - stamped at `c9bc77d`: the only new commits are the canon block syncs to v2026.12.10.9 and v2026.12.11.3 (`AGENTS.md` canon region, no documentation consequence); re-stamped head and as_of. No other docs checked, no stamps bumped. The North Star check line (2026-12-05) is left as written: only a session that re-read the North Star can re-date it.
