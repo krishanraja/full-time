@@ -1,7 +1,7 @@
 ---
 repo: krishanraja/full-time
 product: Full Time
-as_of: 2026-12-17
+as_of: 2026-12-18
 head: b17ba01
 lifecycle: beta
 production_url: https://fulltime.fm
@@ -38,14 +38,14 @@ It is also proof, and that part survives anonymisation. The room_face buyer (`co
 Objection it answers: "AI-generated editorial cannot be held to a standard." Here is one held to twenty-five of them, daily, with the ledger open.
 
 
-## Where it is right now (as of 2026-12-17)
+## Where it is right now (as of 2026-12-18)
 
 <!-- north-star-state {"week_of":"2026-11-02","week_target":24,"current":0,"current_as_of":"2026-11-02","current_source":"Supabase FullTime listens: listeners with listens on two or more days in the last 7, read-only","urgency":5,"urgency_reason":"under 40% of the week's target two weeks running (0% now)"} --> **North Star number: U5, stalled.** Listeners who come back within the same week: 0, against 24 this week, on the way to 10,000 by 31 May 2027. Everything else pauses unless it moves the number.
 
 - The answer hub now serves a Markdown copy of each post at /answers/<slug>.md and of the index at /answers.md, with the same words in the same order as the page (a test renders the page and compares word by word), linked from each page and listed in llms.txt. The server counts named AI crawler visits by page after the response is built, fire-and-forget; it stays off until its ingest token is set on the host. (2026-12-15)
 - V15 "Call the Gaffer" text test: ran once on the deployed site (`POST /api/internal/gaffer-adversarial`, workflow `gaffer-adversarial.yml`, 40 invented questions in `src/lib/voice/gaffer-adversarial.questions.json`, capped at $0.25; Ruling, Krish, 2026-12-05). 28 of 40 replies passed every check, none claimed to be human, 6 failed the numeric licence and 7 the entity licence; actual spend $0.052326. Counts only, never a reply's words; detail in `docs/27-voice-tools.md`. (2026-12-05)
 - Page-reading (Firecrawl) and web-search (Parallel) keys were added 2026-11-20 to the edge function secrets of the Supabase project; checked by name only. Nothing uses them and no spend has happened; mirroring them elsewhere is a secret write that needs Krish's approval first. (2026-11-20) Dependencies: the full audit, dev included, was clean on 2026-11-13.
-- **Codex lane** (state read 2026-11-16, last checked 2026-12-17 only as far as the repository shows): a session queues asset, motion and animation work as a card in `codex/queue/`, and Krish's home computer builds it and pushes `codex/<id>` (`codex/README.md`). Control Center held this engine (`held: true`) when last read, so booking a card depends on his release.
+- **Codex lane** (state read 2026-11-16, last checked 2026-12-18 only as far as the repository shows): a session queues asset, motion and animation work as a card in `codex/queue/`, and Krish's home computer builds it and pushes `codex/<id>` (`codex/README.md`). Control Center held this engine (`held: true`) when last read, so booking a card depends on his release.
 - **Alpha handoff:** `docs/26-alpha-readiness-handoff.md` records the solo spoken-review decision, the failed paid diagnostic, the two API feeds and the intake diagnosis: all ten scheduled runs since 22 October failed on unchanged code because API-Football answers HTTP 200 with an error object, and the football-data fallback has never supplied statistics (2026-11-13). Intake v2 was production-verified on 2026-10-20 (`docs/premier-league-evidence-actions.md`).
 - **Pilot beta, December target, one feedback inbox** since 2026-10-16 (Rulings, Krish; `docs/22-vision-and-beta.md`). No tester has been invited; nobody has confirmed the `utm_source=beta` tag reaches PostHog. **Live at fulltime.fm** as a beta by founder override (2026-09-04): three tabs, six AI Pundits free, Premier League only, one match, no scroll. How many of the six published on any day is a database fact not read here; the last live readback in `docs/19-release-state.md` is 2026-09-04.
 - **Cost controls are live in code:** per-step spend ceiling, repair-round limits, prompt caching, per-run spend on `editorial_runs.promise_checks.spend` (`docs/06-ops.md`). The writer and judges run on OpenAI models while the Anthropic cap bridge stands (`docs/06-ops.md`).
@@ -62,9 +62,9 @@ Earlier bullets (2026-11-13: the intake diagnosis and the two dependency audits 
 ## What is next and what is waiting on Krish
 
 - Next (2026-12-15): After merge and deploy, set the crawler ingest token on the host, then send one request with a test crawler user agent and confirm the count reaches Control Center.
-- Waiting on Krish (asked 2026-11-13, no answer recorded as of 2026-12-03): read the API-Football dashboard and say whether the key, the plan or the request quota is at fault; and decide whether to pay for a second statistics source (a football-data tier with match statistics, or another provider), since football-data currently corroborates scores only.
-- Waiting on Krish (asked 2026-11-01, no answer recorded as of 2026-12-03): release the growth-fulltime engine in Control Center, so the Codex lane can book cards (its Codex share is placed by control-center#646). Every video or animated asset starts as a direction pack he approves first (codex/README.md, "Direction first").
-- Waiting on Krish (asked 2026-10-29, no answer recorded as of 2026-12-03): the questions archived in `docs/history/LOG.md` under 2026-10-29: the RSS `itunes:owner` address, whether a subset diagnostic run may publish (`docs/06-ops.md` says it cannot; the code says it can), the standings licence basis, and whether the OpenAI judge posture outlasts 2026-10-01.
+- Waiting on Krish (asked 2026-11-13, no answer recorded as of 2026-12-18): read the API-Football dashboard and say whether the key, the plan or the request quota is at fault; and decide whether to pay for a second statistics source (a football-data tier with match statistics, or another provider), since football-data currently corroborates scores only.
+- Waiting on Krish (asked 2026-11-01, no answer recorded as of 2026-12-18): release the growth-fulltime engine in Control Center, so the Codex lane can book cards (its Codex share is placed by control-center#646). Every video or animated asset starts as a direction pack he approves first (codex/README.md, "Direction first").
+- Waiting on Krish (asked 2026-10-29, no answer recorded as of 2026-12-18): the questions archived in `docs/history/LOG.md` under 2026-10-29: the RSS `itunes:owner` address, whether a subset diagnostic run may publish (`docs/06-ops.md` says it cannot; the code says it can), the standings licence basis, and whether the OpenAI judge posture outlasts 2026-10-01.
 - North Star check (2026-12-15): holds.
 
 ## Read next
