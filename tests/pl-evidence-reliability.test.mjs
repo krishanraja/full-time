@@ -113,3 +113,15 @@ test('Drive commit is read last, reruns reuse identical bytes and corruption is 
   store.get(names.raw).content+=' ';
   await assert.rejects(()=>readSnapshot('2026-10-18',options),/hash/);
 });
+
+import { apiFootballRefusal, apiFootballFixtures as afFixtures, parseApiFootballEvents as afEvents } from '../scripts/pl-evidence/core.mjs';
+
+test('API-Football refusal keeps the provider reason in the error, never a credential', () => {
+  const plan={response:[],errors:{plan:'Free plans do not have access to this season, try from 2022 to 2024.'}};
+  assert.throws(()=>afFixtures(plan,['2026-12-14']),/fixture refused by provider \(plan: Free plans do not have access to this season/);
+  const token={response:[],errors:{token:'Error/Missing application key. abcdefghijklmnopqrstuvwxyz0123456789'}};
+  assert.throws(()=>afEvents(token,{home:'A',away:'B'}),err=>/events refused by provider \(token: /.test(err.message)&&!/abcdefghijklmnopqrstuvwxyz/.test(err.message));
+  assert.equal(apiFootballRefusal({response:[],errors:[]}),null);
+  assert.throws(()=>afFixtures({errors:[]},['2026-12-14']),/fixture schema: response is not an array/);
+  assert.deepEqual(afFixtures({response:[],errors:[]},['2026-12-14']),{matches:[],rejected:[]});
+});
