@@ -57,7 +57,7 @@ export async function discoverFixtures(dates,{footballDataKey,apiFootballKey,req
         source_status.push({date,domain:'api-football.com',url,status:'found',count:parsed.matches.length});
       }catch(error){
         errors.push(`API-Football fixture ${date}: ${error.message}`);
-        source_status.push({date,domain:'api-football.com',url,status:'error',error:String(error.message).slice(0,120)});
+        source_status.push({date,domain:'api-football.com',url,status:'error',error:String(error.message).slice(0,240)});
       }
     }
     primary=responses;
@@ -166,14 +166,14 @@ export async function collectMatchDetails(fixtures,{apiFootballKey,footballDataK
         raw.push(...stats.raw);errors.push(...stats.errors.map(s=>`${matchKey(fixture)}: ${s}`));
         coverage.push({match:matchKey(fixture),domain:'api-football.com',url,status:stats.errors.length?'partial':'found',items:stats.raw.length});
       }catch(error){errors.push(`${matchKey(fixture)} API-Football details: ${error.message}`);
-        coverage.push({match:matchKey(fixture),domain:'api-football.com',url,status:'error',error:String(error.message).slice(0,120)});}
+        coverage.push({match:matchKey(fixture),domain:'api-football.com',url,status:'error',error:String(error.message).slice(0,240)});}
       const eventUrl=`https://v3.football.api-sports.io/fixtures/events?fixture=${fixture.provider_id}`;
       try{
         const events=parseApiFootballEvents(await req(eventUrl,{headers:{'x-apisports-key':apiFootballKey}}),fixture);
         raw.push(...events.raw);errors.push(...events.errors);
         coverage.push({match:matchKey(fixture),domain:'api-football.com',url:eventUrl,status:events.errors.length?'partial':'found',items:events.raw.length});
       }catch(error){errors.push(`${matchKey(fixture)} API-Football events: ${error.message}`);
-        coverage.push({match:matchKey(fixture),domain:'api-football.com',url:eventUrl,status:'error',error:String(error.message).slice(0,120)});}
+        coverage.push({match:matchKey(fixture),domain:'api-football.com',url:eventUrl,status:'error',error:String(error.message).slice(0,240)});}
       continue;
     }
     if(fixture.source_domain==='football-data.org'){

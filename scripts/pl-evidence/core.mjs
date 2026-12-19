@@ -203,10 +203,29 @@ export function footballDataFixtures(payload,dates,known=CLUBS_2026){
   return {matches,rejected};
 }
 
+/** API-Football answers HTTP 200 with an `errors` object when it refuses a
+ *  request (bad key, a plan that does not cover the season, an exhausted
+ *  quota). The receipt must say which, or the intake fails for weeks with no
+ *  diagnosable reason (22 October to 13 November 2026). Keys and messages
+ *  only, bounded, and anything shaped like a credential is redacted. */
+export function apiFootballRefusal(payload){
+  const errors=payload?.errors;
+  if(!errors)return null;
+  const entries=Array.isArray(errors)?errors.map((v,i)=>[String(i),v]):Object.entries(errors);
+  if(!entries.length)return null;
+  const clean=v=>String(typeof v==='string'?v:JSON.stringify(v))
+    .replace(/[A-Za-z0-9_-]{24,}/g,'[redacted]').replace(/\s+/g,' ').slice(0,160);
+  return entries.slice(0,4).map(([k,v])=>`${clean(k).slice(0,40)}: ${clean(v)}`).join('; ');
+}
+function apiFootballGuard(payload,what){
+  const refusal=apiFootballRefusal(payload);
+  if(refusal)throw Error(`API-Football ${what} refused by provider (${refusal})`);
+  if(!Array.isArray(payload?.response))throw Error(`Invalid API-Football ${what} schema: response is not an array`);
+}
+
 /** The same authenticated provider and league ID used by the production ingest. */
 export function apiFootballFixtures(payload,dates,known=CLUBS_2026){
-  if(!Array.isArray(payload?.response) || (payload.errors && Object.keys(payload.errors).length))
-    throw Error('Invalid API-Football fixture schema or provider error');
+  apiFootballGuard(payload,'fixture');
   const matches=[],rejected=[];
   for(const row of payload.response){
     if(row.league?.id!==39 || row.fixture?.status?.short!=='FT')continue;
@@ -230,8 +249,7 @@ export function apiFootballFixtures(payload,dates,known=CLUBS_2026){
 }
 
 export function parseApiFootballStats(payload,match){
-  if(!Array.isArray(payload?.response) || (payload.errors && Object.keys(payload.errors).length))
-    throw Error('Invalid API-Football statistics schema or provider error');
+  apiFootballGuard(payload,'statistics');
   const raw=[],errors=[];let ordinal=0;
   for(const team of payload.response){
     const name=canonicalTeam(team.team?.name);
@@ -254,7 +272,7 @@ export function parseApiFootballStats(payload,match){
 }
 
 export function parseApiFootballEvents(payload,match){
-  if(!Array.isArray(payload?.response) || (payload.errors && Object.keys(payload.errors).length))throw Error('Invalid API-Football events schema or provider error');
+  apiFootballGuard(payload,'events');
   const raw=[],errors=[];
   for(const [index,event] of payload.response.entries()){
     const name=canonicalTeam(event.team?.name);
