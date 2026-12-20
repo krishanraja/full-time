@@ -87,7 +87,7 @@ function variant(match: FixtureMatch, pundit: PunditId): PublicVariant {
     performance_plan: [],
     audio_url: "__fixture_audio__",
     audio_bytes: null,
-    audio_duration_sec: 362,
+    audio_duration_sec: 12, // Match the synthetic WAV in today-show-model.ts.
     share_image_url: null,
     transcript: null,
     published_at: `${match.coverageDate}T06:00:00.000Z`,
