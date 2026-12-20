@@ -27,3 +27,13 @@ test('ESPN live scoreboard can enumerate finished Premier League fixtures', {tim
     assert.match(f.score,/^\d+-\d+$/);
   }
 });
+
+import {finalResult, leagueWindow, leagueStats} from '../scripts/pl-evidence/league.mjs';
+test('official calendar, exact match and both teams’ measurements agree', {timeout:90000},async()=>{
+  const matches=await leagueWindow(['2026-12-19'],requestJson);
+  assert.equal(matches.length,5);
+  const m=matches.find(m=>m.provider_id==='2645347');
+  assert.deepEqual(finalResult(await requestJson(m.provider_url)),m);
+  const stats=leagueStats(await requestJson(m.provider_url+'/stats'),m);
+  assert.deepEqual(new Set(stats.map(i=>i.side)),new Set(['home','away']));
+});

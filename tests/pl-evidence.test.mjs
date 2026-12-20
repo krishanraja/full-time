@@ -349,3 +349,36 @@ test('a season restriction never clears missing, disputed or mixed provider fail
   const mixed=await publicRecovery({denied:{plan:'Free plans do not have access to this season',token:'Invalid'}});
   assert.match(mixed.errors.join(' '),/token: Invalid/);
 });
+
+import {finalResult,leagueStats,leagueWindow} from '../scripts/pl-evidence/league.mjs';
+const finalRow={period:'FullTime',resultType:'NormalResult',season:'2026',competitionId:'8',
+  matchId:'12',kickoff:'2026-10-18 16:00:00',kickoffTimezoneString:'Europe/London',kickoffTimezone:'BST',
+  homeTeam:{name:'Arsenal',score:2,id:'8'},awayTeam:{name:'Chelsea',score:1,id:'9'}};
+test('official proof needs a complete calendar, final score and exact independent agreement',async()=>{
+  const page={pagination:{_next:null},data:Array.from({length:380},(_,i)=>({...finalRow,matchId:String(i+1),period:i===11?'FullTime':'Fixture'}))};
+  await assert.rejects(leagueWindow(['2026-10-18'],async()=>({...page,data:[finalRow]})),/Incomplete/);
+  assert.throws(()=>finalResult({...finalRow,period:'HalfTime'}));
+  assert.throws(()=>finalResult({...finalRow,season:'2025'}));
+  const run=home=>discoverFixtures(['2026-10-18'],{footballDataKey:'TEST',apiFootballKey:'TEST',req:async(url,options)=>{
+    if(url.includes('football-data.org'))return {matches:[{id:91,utcDate:'2026-10-18T15:00:00Z',status:'FINISHED',
+      homeTeam:{name:'Arsenal'},awayTeam:{name:'Chelsea'},score:{fullTime:{home,away:1}}}]};
+    if(url.includes('api-sports.io'))return {response:[],errors:{plan:'Free plans do not have access to this season, try from 2022 to 2024.'}};
+    assert.equal(options,undefined);
+    return page;
+  }});
+  const success=await run(2);
+  assert.deepEqual(success.errors,[]);
+  assert.deepEqual(success.verification[0].providers,['football-data.org','premierleague.com']);
+  assert.equal(success.matches[0].provider_id,'12');
+  assert.equal(success.matches[0].kickoffAt,'2026-10-18T15:00:00.000Z');
+  const conflict=await run(1);
+  assert.equal(conflict.matches.length,0);
+  assert.match(conflict.errors.join(' '),/score conflict/);
+});
+test('league measurements require the same team IDs and final goals on both sides',()=>{
+  const match=finalResult(finalRow);
+  const rows=[{side:'Home',teamId:'8',stats:{goals:2,saves:0}},{side:'Away',teamId:'9',stats:{goals:1,wonCorners:4}}];
+  assert.deepEqual(leagueStats(rows,match).map(i=>i.value),[0,4]);
+  assert.throws(()=>leagueStats([{...rows[0],teamId:'9'},rows[1]],match));
+  assert.throws(()=>leagueStats([rows[0],{...rows[1],stats:{goals:0}}],match));
+});
