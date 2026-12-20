@@ -55,7 +55,7 @@ async function main(){
     const fx=await discoverFixtures(days,{footballDataKey,apiFootballKey});
     fixtures=fx.matches;fixturesRejected=fx.rejected;source_status=fx.source_status;
     expectedFixtureKeys=fx.expected_fixture_keys;verification=fx.verification;
-    problems.push(...fx.errors);
+    problems.push(...fx.errors);warnings.push(...fx.warnings);
   }
   if(!fixtures.length && !(expectedFixtureKeys?.length===0 && source_status.filter(s=>s.domain==='api-football.com'&&s.status==='found').length===days.length))problems.push('No complete fixtures verified; cannot treat empty output as no games');
   if(fixturesRejected.some(x=>['team_unresolved','score_missing'].includes(x.reason)))
@@ -129,6 +129,9 @@ async function main(){
   await save(finalPath,normal);
   const receipt={window,run_status:problems.length?'partial':'complete',fixtures:fixtures.length,
     tally:normal.tally,raw_file:rawFile,normalised_file:finalFile,drive_files:uploaded,
+    fixture_sources:source_status.map(({date,domain,status,count,error})=>({
+      date,domain,status,count,http:error?.match(/^HTTP (\d{3})$/)?.[1],
+    })),
     errors:problems,warnings,drive_preflight:drivePreflight,
     source_queries:{expected:expectedDiscovery,attempted:attemptedDiscovery}};
   await save(join(base,'receipt.json'),receipt);

@@ -45,18 +45,25 @@ export async function discoverFixtures(dates,{footballDataKey,apiFootballKey,req
   }else errors.push('FOOTBALL_DATA_KEY not set; independent fixture/score reconciliation unavailable');
 
   let primary=null;
+  const seasonRefusals=new Map();
   if(apiFootballKey){
     const responses=[];
     for(const date of dates){
       const season=Number(date.slice(5,7))<7?Number(date.slice(0,4))-1:Number(date.slice(0,4));
       const url=`https://v3.football.api-sports.io/fixtures?league=39&season=${season}&date=${date}`;
+      let seasonDenied=false;
       try{
         const response=await req(url,{headers:{'x-apisports-key':apiFootballKey}});
+        // Only a single explicit plan restriction may use the public recovery path.
+        seasonDenied=Object.keys(response?.errors??{}).length===1 &&
+          /^Free plans do not have access to this season\b/i.test(response?.errors?.plan??'');
         const parsed=apiFootballFixtures(response,[date]);
         responses.push(...parsed.matches);rejected.push(...parsed.rejected);
         source_status.push({date,domain:'api-football.com',url,status:'found',count:parsed.matches.length});
       }catch(error){
-        errors.push(`API-Football fixture ${date}: ${error.message}`);
+        const reason=`API-Football fixture ${date}: ${error.message}`;
+        if(seasonDenied)seasonRefusals.set(date,reason);
+        else errors.push(reason);
         source_status.push({date,domain:'api-football.com',url,status:'error',error:String(error.message).slice(0,240)});
       }
     }
@@ -65,7 +72,7 @@ export async function discoverFixtures(dates,{footballDataKey,apiFootballKey,req
 
   for(const date of dates){
     // Authenticated providers are the normal route. Public endpoints are recovery only.
-    if (primary && verified && !errors.length) break;
+    if(primary && verified && !errors.length && !seasonRefusals.has(date))continue;
     const fotmobUrl=`https://www.fotmob.com/api/matches?date=${date.replaceAll('-','')}`;
     let found=false;
     try{
@@ -73,7 +80,8 @@ export async function discoverFixtures(dates,{footballDataKey,apiFootballKey,req
       matches.push(...x.matches.map(m=>({...m,source_domain:'fotmob.com',fixture_source_url:fotmobUrl})));
       rejected.push(...x.rejected);
       source_status.push({date,domain:'fotmob.com',url:fotmobUrl,status:'found',count:x.matches.length});
-      found=true;
+      const covered=new Set(x.matches.map(matchKey));
+      found=!verified?.matches.some(m=>m.date===date && !covered.has(matchKey(m)));
     }catch(error){
       source_status.push({date,domain:'fotmob.com',url:fotmobUrl,status:'error',error:String(error.message).slice(0,120)});
     }
@@ -151,7 +159,21 @@ export async function discoverFixtures(dates,{footballDataKey,apiFootballKey,req
   if(expected?.some(key=>!acceptedKeys.has(key)))errors.push('Independent registry fixtures missing from accepted collection');
   const verification=matches.map(m=>({match:matchKey(m),score:m.score,
     providers:[...new Set([m.source_domain,...(verified?.matches.some(v=>matchKey(v)===matchKey(m)&&v.score===m.score)?['football-data.org']:[])])].sort()}));
-  return {matches:matches.sort((a,b)=>matchKey(a).localeCompare(matchKey(b))),rejected,errors,source_status,
+  // Keep the denial in provenance. A blocked or incomplete alternative,
+  // including on a date with no fixtures, cannot prove recovery.
+  const warnings=[];
+  for(const [date,reason] of seasonRefusals){
+    const publicRead=source_status.some(s=>s.date===date && s.status==='found' &&
+      ['fotmob.com','espn.com'].includes(s.domain));
+    const covered=verified && !errors.length && publicRead && !rejected.some(r=>
+      r.reason!=='duplicate_fixture') && verified.matches.filter(m=>m.date===date).every(m=>
+        verification.some(v=>v.match===matchKey(m) && v.score===m.score &&
+          v.providers.includes('football-data.org') &&
+          v.providers.some(d=>d==='fotmob.com' || d==='espn.com')));
+    if(covered)warnings.push(reason);
+    else errors.push(reason);
+  }
+  return {matches:matches.sort((a,b)=>matchKey(a).localeCompare(matchKey(b))),rejected,errors,warnings,source_status,
     expected_fixture_keys:expected,verification,
     independent_check:verified?'football-data.org_accessible':'unavailable'};
 }
