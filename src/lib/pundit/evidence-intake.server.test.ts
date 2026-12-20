@@ -72,3 +72,42 @@ describe("configured product intake boundary", () => {
     await expect(loadIntakeEvidence(match)).rejects.toThrow("without configured Drive access");
   });
 });
+
+it("uses the actual league match only against the exact sealed window", async () => {
+  enable();
+  const { loadLeagueReadback } = await import("./evidence-intake.server");
+  const row = {
+    matchId: "42",
+    competitionId: "8",
+    seasonId: "2026",
+    period: "FullTime",
+    resultType: "NormalResult",
+    kickoff: "2026-10-18 16:00:00",
+    kickoffTimezone: "BST",
+    kickoffTimezoneString: "Europe/London",
+    homeTeam: { id: "1", name: "Arsenal", score: 2 },
+    awayTeam: { id: "2", name: "Chelsea", score: 1 },
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json(row)),
+  );
+  try {
+    vi.mocked(readSnapshot).mockResolvedValue({
+      raw: {},
+      normal: {},
+      commit: {},
+      commit_sha256: "TEST",
+    });
+    vi.mocked(productFacts).mockReturnValue([]);
+    await expect(loadLeagueReadback("pl_41", "2026-10-19")).rejects.toThrow("ID conflict");
+    const result = await loadLeagueReadback("pl_42", "2026-10-19");
+    expect(result.input.match).toMatchObject({ id: "pl_42", homeTeam: "Arsenal", awayScore: 1 });
+    expect(readSnapshot).toHaveBeenCalledWith(
+      "2026-10-19",
+      expect.objectContaining({ folderId: "TEST_FOLDER" }),
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

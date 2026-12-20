@@ -8,7 +8,7 @@ export async function handleEvidenceIntake({ request }: { request: Request }) {
   const evidenceEnd = new URL(request.url).searchParams.get("end") ?? undefined;
   if (evidenceEnd && !/^\d{4}-\d{2}-\d{2}$/.test(evidenceEnd))
     return Response.json({ error: "Invalid snapshot end date" }, { status: 400, headers });
-  if (!matchId || !/^af_\d+$/.test(matchId))
+  if (!matchId || (!/^af_\d+$/.test(matchId) && !(evidenceEnd && /^pl_\d+$/.test(matchId))))
     return Response.json({ error: "Exact matchId required" }, { status: 400, headers });
   if (process.env.FT_EVIDENCE_INTAKE_ENABLED !== "true")
     return Response.json({ status: "disabled" }, { status: 409, headers });
@@ -20,7 +20,12 @@ export async function handleEvidenceIntake({ request }: { request: Request }) {
     // The production match loader and pack builder, with no model, persistence,
     // narration or publication. Optional measurement conflicts are withheld
     // with their dependent derivations; identity/score conflicts still fail.
-    const { input, coverageDate } = await loadStructuredMatch(matchId, { evidenceEnd });
+    const { input, coverageDate } =
+      matchId.startsWith("pl_") && evidenceEnd
+        ? await (
+            await import("@/lib/pundit/evidence-intake.server")
+          ).loadLeagueReadback(matchId, evidenceEnd)
+        : await loadStructuredMatch(matchId, { evidenceEnd });
     const pack = buildEvidencePack(input);
     const intake = input.intakeEvidence;
     if (!intake || intake.unavailable.length)

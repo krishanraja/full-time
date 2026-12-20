@@ -13,8 +13,8 @@ try{
   const raw=await load(receipt.raw_file),normal=await load(receipt.normalised_file);
   validateSnapshot(raw,normal);
   for(const fixture of raw.fixtures){
-    if(fixture.source_domain!=='api-football.com')throw Error('Product fixture ID cannot be inferred from another provider');
-    const matchId=`af_${fixture.provider_id}`;
+    if(!['api-football.com','premierleague.com'].includes(fixture.source_domain))throw Error('Product fixture ID cannot be inferred from another provider');
+    const matchId=(fixture.source_domain==='premierleague.com'?'pl_':'af_')+fixture.provider_id;
     const end=raw.window.split(' to ')[1];
     const response=await fetch(new URL(`/api/internal/evidence-intake?matchId=${encodeURIComponent(matchId)}&end=${end}`,origin),{
       headers:{Authorization:`Bearer ${process.env.CRON_SECRET}`},signal:AbortSignal.timeout(90000),redirect:'error'});

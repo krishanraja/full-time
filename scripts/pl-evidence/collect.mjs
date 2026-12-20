@@ -1,3 +1,4 @@
+import { leagueWindow, leagueDomain, leagueBase, leagueStats } from './league.mjs';
 import { DOMAINS, leagueFixtures, espnFixtures, footballDataFixtures, apiFootballFixtures, ledgerItem, parseStats, parseEspnStats, parseApiFootballStats, parseApiFootballEvents, parseFootballDataStats, matchKey, canonicalTeam, toLondonDate } from './core.mjs';
 
 const AGENT='FullTimeEvidenceResearch/1.0 (+https://fulltime.fm; public match evidence only)';
@@ -70,7 +71,19 @@ export async function discoverFixtures(dates,{footballDataKey,apiFootballKey,req
     primary=responses;
   }
 
+  // The official calendar is a score source only. Never send provider keys to it.
+  if(verified && seasonRefusals.size){
+    try{
+      const official=await leagueWindow([...seasonRefusals.keys()],req);
+      matches.push(...official);
+      for(const date of seasonRefusals.keys())source_status.push({date,domain:leagueDomain,url:leagueBase,status:'found',
+        count:official.filter(m=>m.date===date).length});
+    }catch(error){
+      source_status.push({domain:leagueDomain,url:leagueBase,status:'error',error:String(error.message).slice(0,120)});
+    }
+  }
   for(const date of dates){
+    if(source_status.some(s=>s.date===date && s.domain===leagueDomain && s.status==='found'))continue;
     // Authenticated providers are the normal route. Public endpoints are recovery only.
     if(primary && verified && !errors.length && !seasonRefusals.has(date))continue;
     const fotmobUrl=`https://www.fotmob.com/api/matches?date=${date.replaceAll('-','')}`;
@@ -164,12 +177,12 @@ export async function discoverFixtures(dates,{footballDataKey,apiFootballKey,req
   const warnings=[];
   for(const [date,reason] of seasonRefusals){
     const publicRead=source_status.some(s=>s.date===date && s.status==='found' &&
-      ['fotmob.com','espn.com'].includes(s.domain));
+      ['fotmob.com','espn.com',leagueDomain].includes(s.domain));
     const covered=verified && !errors.length && publicRead && !rejected.some(r=>
       r.reason!=='duplicate_fixture') && verified.matches.filter(m=>m.date===date).every(m=>
         verification.some(v=>v.match===matchKey(m) && v.score===m.score &&
           v.providers.includes('football-data.org') &&
-          v.providers.some(d=>d==='fotmob.com' || d==='espn.com')));
+          v.providers.some(d=>d==='fotmob.com' || d==='espn.com' || d===leagueDomain)));
     if(covered)warnings.push(reason);
     else errors.push(reason);
   }
@@ -181,6 +194,18 @@ export async function discoverFixtures(dates,{footballDataKey,apiFootballKey,req
 export async function collectMatchDetails(fixtures,{apiFootballKey,footballDataKey,req=requestJson}={}){
   const raw=[];const errors=[];const coverage=[];
   for(const fixture of fixtures){
+    if(fixture.source_domain===leagueDomain){
+      const url=fixture.provider_url+'/stats';
+      try{
+        const items=leagueStats(await req(url),fixture);
+        raw.push(...items);
+        coverage.push({match:matchKey(fixture),domain:leagueDomain,url,status:'found',items:items.length});
+      }catch(error){
+        errors.push(matchKey(fixture)+' official statistics: '+error.message);
+        coverage.push({match:matchKey(fixture),domain:leagueDomain,url,status:'error',error:error.message});
+      }
+      continue;
+    }
     if(fixture.source_domain==='api-football.com' && apiFootballKey){
       const url=`https://v3.football.api-sports.io/fixtures/statistics?fixture=${fixture.provider_id}`;
       try{

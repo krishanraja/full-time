@@ -69,6 +69,9 @@ async function main(){
   let coverage=[];
   if(!arg('--fixtures')){
     const detailed=await collectMatchDetails(fixtures,{apiFootballKey,footballDataKey});
+    for(const f of fixtures.filter(f=>f.source_domain==='premierleague.com')){
+      if(!detailed.raw.some(r=>r.match===matchKey(f)))problems.push('Official measurements missing for '+matchKey(f));
+    }
     statsItems=detailed.raw;coverage.push(...detailed.coverage);warnings.push(...detailed.errors);
     const news=await collectNews(fixtures,{maxQueries:Number(process.env.FT_MAX_NEWS_QUERIES||350),concurrency:6});
     newsItems=news.raw;newsCoverage=news.coverage;coverage.push(...news.coverage);

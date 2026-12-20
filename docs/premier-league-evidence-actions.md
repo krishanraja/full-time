@@ -118,3 +118,7 @@ The authenticated fixture discovery and independent result verification remain b
 The 20 December 2026 retry (run 50631463212) confirmed the free API-Football plan excludes the current season. An explicit season-only refusal is retained in source status and may become a warning only after successful public reads for each affected date and exact independent football-data.org confirmation for every finished match. A missing match on a readable FotMob date also triggers ESPN. Every unmatched result, conflict, failed public date and other provider error stays blocking. A completely empty window still requires the existing authenticated proof. No new source or inferred statistic is allowed.
 
 The collection receipt lists fixture source status, counts and HTTP codes when available. The existing snapshot validation, Drive checks and live product verification remain mandatory.
+
+### Official results during a season restriction
+
+An explicit season refusal can use the official Premier League calendar, with all 380 distinct 2026/27 fixtures and exact football-data.org checks for every final in the affected dates. Only completed normal results qualify. The match statistics must agree on both team IDs and goals. The authenticated diagnostic reloads the exact official match under its own pl_ ID and checks the sealed snapshot against its teams, date and score through the production pack builder. This does not populate API-Football match rows or publish a show.

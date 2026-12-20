@@ -40,3 +40,34 @@ export async function loadIntakeEvidence(
     unavailable: ["Scheduled independent evidence snapshot is not available for this match yet"],
   };
 }
+
+// Only the authenticated intake diagnostic accepts pl_ identifiers. Never
+// insert these into the API-Football match table or pass them to a writer.
+export async function loadLeagueReadback(matchId: string, end: string) {
+  const { finalResult, leagueBase } = await import("../../../scripts/pl-evidence/league.mjs");
+  if (!/^pl_\d+$/.test(matchId)) throw new Error("Invalid league ID");
+  const response = await fetch(leagueBase + "/" + matchId.slice(3), {
+    redirect: "error",
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!response.ok) throw new Error("Official match unavailable");
+  const row = finalResult(await response.json());
+  if ("pl_" + row.provider_id !== matchId) throw new Error("Official ID conflict");
+  const [homeScore, awayScore] = row.score.split("-").map(Number);
+  const match = {
+    id: matchId,
+    homeTeam: row.home,
+    awayTeam: row.away,
+    homeScore,
+    awayScore,
+    competition: "Premier League",
+    kickoffAt: row.kickoffAt,
+    source: "premierleague.com",
+  };
+  const input: StructuredMatchInput = {
+    match,
+    events: [],
+    intakeEvidence: await loadIntakeEvidence(match, { end }),
+  };
+  return { input, coverageDate: row.date };
+}
