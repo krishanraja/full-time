@@ -3,10 +3,14 @@ import type { Episode } from "@/data/mockEpisodes";
 import { recordDailyListen } from "./daily-listen";
 import { resumeSeconds, saveProgress } from "./resume";
 
-const { insert, getSession } = vi.hoisted(() => ({ insert: vi.fn(), getSession: vi.fn() }));
+const { insert, getSession, probe } = vi.hoisted(() => ({
+  insert: vi.fn(),
+  getSession: vi.fn(),
+  probe: vi.fn().mockResolvedValue({ error: null }),
+}));
 vi.mock("./supabase-availability", () => ({ hasClientSupabaseConfig: () => true }));
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { auth: { getSession }, from: () => ({ insert }) },
+  supabase: { auth: { getSession }, from: () => ({ insert, select: () => ({ limit: probe }) }) },
 }));
 
 const show = {
@@ -73,4 +77,17 @@ it("keeps a single playable unfinished show and clears finished or expired progr
   expect(raw).toBeNull();
   raw = "broken";
   expect(resumeSeconds(show)).toBe(0);
+});
+
+it("avoids inserts into an unmigrated database and probes once per page", async () => {
+  vi.resetModules();
+  const fresh = await import("./daily-listen");
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  getSession.mockResolvedValue({ data: { session: { user: { id: "fan" } } } });
+  probe.mockResolvedValueOnce({ error: { code: "42703" } });
+  await fresh.recordDailyListen(show);
+  await fresh.recordDailyListen(show);
+  expect(insert).not.toHaveBeenCalled();
+  expect(probe).toHaveBeenCalledExactlyOnceWith(0);
+  expect(warn).toHaveBeenCalledOnce();
 });
