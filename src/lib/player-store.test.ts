@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Episode } from "@/data/mockEpisodes";
 
+const recordDailyListen = vi.hoisted(() => vi.fn());
+vi.mock("./daily-listen", () => ({ recordDailyListen }));
+
 type Listener = { callback: EventListener; once: boolean };
 
 class FakeAudio {
@@ -130,5 +133,23 @@ describe("transactional AI Pundit switching", () => {
     expect(playerStore.get()).toMatchObject({ isPlaying: false, status: "loading" });
     audio.emit("playing");
     expect(playerStore.get()).toMatchObject({ isPlaying: true, status: "playing" });
+  });
+
+  it("resumes at a bookmark and waits for playing before recording", async () => {
+    const { playerStore } = await import("./player-store");
+    recordDailyListen.mockClear();
+    const show = episode("bookmarked");
+    playerStore.play(show, [show], 74);
+    await Promise.resolve();
+    const audio = FakeAudio.all.at(-1)!;
+    expect(audio.currentTime).toBe(74);
+    expect(recordDailyListen).not.toHaveBeenCalled();
+    audio.emit("playing");
+    expect(recordDailyListen).toHaveBeenCalledWith(show);
+    const next = episode("next");
+    await playerStore.switchEpisode(next, { autoplay: true });
+    expect(recordDailyListen).toHaveBeenCalledWith(next);
+    audio.emit("playing");
+    expect(recordDailyListen).toHaveBeenCalledTimes(2);
   });
 });

@@ -11,6 +11,7 @@ import { playerStore, usePlayer } from "@/lib/player-store";
 import { clubDisplayName } from "@/lib/premier-league";
 import { PUNDIT_HUES } from "@/lib/pundit-cover";
 import type { PunditId } from "@/lib/pundit/types";
+import { resumeSeconds } from "@/lib/resume";
 import { editionEpisode, matchLabel, type TodayShow } from "@/lib/today-show-model";
 import { cn } from "@/lib/utils";
 import { Backdrop } from "./Backdrop";
@@ -335,6 +336,10 @@ export function TodayShowPlayer({
   const player = usePlayer();
   const [notice, setNotice] = useState<string | null>(null);
   const episode = useMemo(() => (show ? editionEpisode(show, show.fixture) : null), [show]);
+  const [saved, setSaved] = useState<{ id: string; seconds: number } | null>(null);
+  useEffect(() => {
+    setSaved(episode ? { id: episode.id, seconds: resumeSeconds(episode) } : null);
+  }, [episode]);
   useEffect(() => setNotice(null), [show?.variant.id]);
 
   if (!show || !episode) {
@@ -367,7 +372,8 @@ export function TodayShowPlayer({
 
   const active = player.episode?.id === episode.id;
   const playing = active && player.isPlaying;
-  const progress = active ? player.progress : 0;
+  const resume = !active && saved?.id === episode.id ? saved.seconds : 0;
+  const progress = active ? player.progress : resume ? resume / episode.durationSec : 0;
   const elapsed = progress * episode.durationSec;
   const busy = pending !== null;
   const playerState = busy
@@ -376,9 +382,13 @@ export function TodayShowPlayer({
       ? "PLAYING"
       : active && player.status === "loading"
         ? "LOADING"
-        : progress > 0
-          ? "PAUSED"
-          : "READY";
+        : resume > 0
+          ? "RESUME"
+          : active && player.status === "ended"
+            ? "REPLAY"
+            : progress > 0
+              ? "PAUSED"
+              : "READY";
 
   const shown = personality(pending?.dropId === match.dropId ? pending.pundit : madeBy);
   const status = switchError ? (
@@ -525,14 +535,16 @@ export function TodayShowPlayer({
               return;
             }
             onPlay(show);
-            playerStore.play(episode, [episode]);
+            playerStore.play(episode, [episode], resume);
           }}
           disabled={busy}
           className="grid h-[clamp(52px,7.6dvh,58px)] w-[clamp(52px,7.6dvh,58px)] shrink-0 place-items-center rounded-full border-0 bg-[var(--lime)] text-[var(--primary-foreground)] disabled:opacity-60"
           aria-label={
             playing
               ? `Pause ${shown.name} on ${matchLabel(fixture) ?? "this match"}`
-              : `Play ${shown.name} on ${matchLabel(fixture) ?? "this match"}`
+              : resume > 0
+                ? `Resume ${shown.name} from ${fmt(resume)}`
+                : `Play ${shown.name} on ${matchLabel(fixture) ?? "this match"}`
           }
         >
           {playing ? (
