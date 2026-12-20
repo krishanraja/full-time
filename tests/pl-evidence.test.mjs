@@ -315,3 +315,37 @@ test('Authenticated football-data registry recovers blocked FotMob and ESPN with
   assert.equal(detail.raw.length,0);
   assert.equal(detail.coverage[0].status,'not_attempted');
 });
+
+const publicRecovery = ({fotmob=[], espn=[espnFixture], goals=2, denied={plan:'Free plans do not have access to this season, try from 2022 to 2024.'}}={}) =>
+  discoverFixtures(['2026-10-18'],{
+    footballDataKey:'TEST',apiFootballKey:'TEST',
+    req:async url=>{
+      if(url.includes('football-data.org'))return {matches:[{id:123,utcDate:espnFixture.date,status:'FINISHED',
+        homeTeam:{name:'Arsenal FC'},awayTeam:{name:'Chelsea FC'},score:{fullTime:{home:goals,away:1}}}]};
+      if(url.includes('api-sports.io'))return {response:[],errors:denied};
+      if(url.includes('fotmob.com'))return {leagues:[{id:47,matches:fotmob}]};
+      if(url.includes('espn.com'))return {events:espn};
+      throw Error('Unexpected endpoint');
+    },
+  });
+test('a season restriction uses ESPN for a missing FotMob fixture only with exact independent proof',async()=>{
+  const result=await publicRecovery();
+  assert.deepEqual(result.errors,[]);
+  assert.match(result.warnings[0],/plan: Free plans/);
+  assert.deepEqual(result.verification[0].providers,['espn.com','football-data.org']);
+  assert.equal(result.matches[0].provider_id,espnFixture.id);
+  const fotmob=await publicRecovery({fotmob:[rawFixture]});
+  assert.deepEqual(fotmob.errors,[]);
+  assert.deepEqual(fotmob.verification[0].providers,['football-data.org','fotmob.com']);
+  assert.equal(fotmob.source_status.some(x=>x.domain==='espn.com'),false);
+});
+test('a season restriction never clears missing, disputed or mixed provider failures',async()=>{
+  const missing=await publicRecovery({espn:[]});
+  assert.match(missing.errors.join(' '),/single-source/);
+  assert.match(missing.errors.join(' '),/plan: Free plans/);
+  const conflict=await publicRecovery({goals:1});
+  assert.equal(conflict.matches.length,0);
+  assert.match(conflict.errors.join(' '),/score conflict/);
+  const mixed=await publicRecovery({denied:{plan:'Free plans do not have access to this season',token:'Invalid'}});
+  assert.match(mixed.errors.join(' '),/token: Invalid/);
+});

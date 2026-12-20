@@ -112,3 +112,9 @@ The first live GitHub-hosted ESPN smoke check also returned HTTP 403. When a `FO
 **If Drive still returns 403:** inspect the reason in the run receipt. `insufficientPermissions` / `ACCESS_TOKEN_SCOPE_INSUFFICIENT` means the saved refresh token lacks Drive access: regenerate it with `https://www.googleapis.com/auth/drive` in OAuth Playground while using your own OAuth client, then replace `GOOGLE_DRIVE_OAUTH_JSON` in Actions secrets. `accessNotConfigured` means enable Google Drive API on the Cloud project owning the OAuth client. `insufficientFilePermissions` means grant the signed-in account edit rights on the target folder. Do not expose the token itself in logs or PRs.
 
 The authenticated fixture discovery and independent result verification remain blocked when `FOOTBALL_DATA_KEY` is missing. A functioning authenticated fixture feed can now yield a useful **partial** JSON result even when GitHub's public HTTP requests to both FotMob and ESPN are blocked. Both data and delivery must pass in a live Actions run before disabling the old ChatGPT schedule.
+
+### Explicit season denial
+
+The 20 December 2026 retry (run 50631463212) confirmed the free API-Football plan excludes the current season. An explicit season-only refusal is retained in source status and may become a warning only after successful public reads for each affected date and exact independent football-data.org confirmation for every finished match. A missing match on a readable FotMob date also triggers ESPN. Every unmatched result, conflict, failed public date and other provider error stays blocking. A completely empty window still requires the existing authenticated proof. No new source or inferred statistic is allowed.
+
+The collection receipt lists fixture source status, counts and HTTP codes when available. The existing snapshot validation, Drive checks and live product verification remain mandatory.
