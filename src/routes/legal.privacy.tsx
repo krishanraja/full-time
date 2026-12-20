@@ -36,8 +36,8 @@ export const Route = createFileRoute("/legal/privacy")({
       </p>
       <p className="mt-3 text-muted-foreground">
         This device remembers the last unfinished daily show and your place for up to a week. When
-        you play a daily show while signed in, we record the edition and time against your account
-        to measure how often listeners return.
+        you play a daily show while signed in, we may record the edition and time against your
+        account to measure how often listeners return.
       </p>
       <p className="mt-3 text-muted-foreground">
         We do not sell your data. Product analytics from PostHog tell us which shows people start,
