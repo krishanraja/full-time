@@ -2,7 +2,7 @@
 repo: krishanraja/full-time
 product: Full Time
 as_of: 2026-12-20
-head: 141a268
+head: 4838f4f
 lifecycle: beta
 production_url: https://fulltime.fm
 state_doc: docs/19-release-state.md
@@ -57,6 +57,7 @@ Objection it answers: "AI-generated editorial cannot be held to a standard." Her
 
 ## What changed recently
 
+- 2026-12-20 Season-restricted scores are checked against the official league calendar and live match details, a public fixture proof is required after an explicit season plan denial, and Today can resume an unfinished edition locally (PRs #148, #149, #150). Run 50631463212 had shown API-Football season access was the failure. Model spend: $0.
 - 2026-12-19 The evidence intake keeps API-Football's refusal reason in its receipt, and the prod audit is green again on vite 8.2.6 and patched semver.
 - 2026-12-15 Markdown copies of the answer hub and AI crawler visit counts, so answer engines can read and cite the hub and the fleet can see which of them do (PR #142).
 - 2026-12-05 **The Gaffer text loop was built, then run on the deployed site** (`47a4e06` PR #129, `34bac97` PR #130, `ef2b162` PR #131; `docs/27-voice-tools.md`). The first cloud session had no model key, so the 40-question run was estimated ($0.2242) and not run, actual spend $0.00. The next ran it through the deployed route: 28 of 40 passed, 6 failed the numeric licence and 7 the entity licence, none claimed to be human, spend $0.052326.
