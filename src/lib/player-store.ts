@@ -5,6 +5,8 @@
 import { useEffect, useSyncExternalStore } from "react";
 import type { Episode } from "../data/mockEpisodes";
 import { haptic } from "./haptics";
+import { recordDailyListen } from "./daily-listen";
+import { saveProgress } from "./resume";
 import { track } from "./analytics";
 
 type State = {
@@ -50,8 +52,16 @@ function emit() {
 }
 
 function wireAudio(audio: HTMLAudioElement) {
+  let lastSaved = "";
   audio.addEventListener("timeupdate", () => {
     if (audioEl !== audio || !state.episode || !audio.duration) return;
+    if (state.isPlaying && !audio.seeking && audio.currentTime > 0) {
+      const bucket = state.episode.id + ":" + Math.floor(audio.currentTime / 5);
+      if (bucket !== lastSaved) {
+        lastSaved = bucket;
+        saveProgress(state.episode, audio.currentTime);
+      }
+    }
     state = { ...state, progress: audio.currentTime / audio.duration };
     emit();
   });
@@ -69,6 +79,7 @@ function wireAudio(audio: HTMLAudioElement) {
   // over a show that was playing, and could not pause it.
   audio.addEventListener("playing", () => {
     if (audioEl !== audio || !state.episode) return;
+    void recordDailyListen(state.episode);
     state = { ...state, isPlaying: true, status: "playing", error: null };
     emit();
   });
@@ -80,6 +91,7 @@ function wireAudio(audio: HTMLAudioElement) {
   audio.addEventListener("pause", () => {
     if (audioEl !== audio || !state.episode) return;
     if (state.status !== "ended" && state.status !== "error") {
+      if (state.started && audio.currentTime > 0) saveProgress(state.episode, audio.currentTime);
       state = { ...state, isPlaying: false, status: "paused" };
     }
     emit();
@@ -147,6 +159,7 @@ function playWithTimeout(audio: HTMLAudioElement) {
 function handleComplete() {
   if (!state.episode) return;
   const ep = state.episode;
+  saveProgress(ep, 0);
   state = { ...state, progress: 1, isPlaying: false, status: "ended", error: null };
   haptic("success");
   track("listen_completed", { id: ep.id });
@@ -242,11 +255,13 @@ export const playerStore = {
       started: options.autoplay,
     };
     setMediaSession(ep);
+    // Autoplay already emitted playing before this candidate was committed.
+    if (options.autoplay) void recordDailyListen(ep);
     track("pundit_switch_committed", { id: ep.id, autoplay: options.autoplay });
     emit();
   },
   // q: the drop to play through. When given, playback auto-advances through it.
-  play(ep: Episode, q?: Episode[]) {
+  play(ep: Episode, q?: Episode[], startAt = 0) {
     if (q && q.length) {
       queue = q;
       const i = q.findIndex((e) => e.id === ep.id);
@@ -277,7 +292,7 @@ export const playerStore = {
     if (audio && ep.audioUrl) {
       if (!same || audio.src !== ep.audioUrl) {
         audio.src = ep.audioUrl;
-        audio.currentTime = 0;
+        audio.currentTime = startAt;
       }
       audio.playbackRate = state.playbackRate;
       audio.play().catch((err) => {

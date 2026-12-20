@@ -983,26 +983,36 @@ export type Database = {
       listens: {
         Row: {
           completed: boolean
-          episode_id: string
+          episode_id: string | null
+          variant_id: string | null
           id: string
           listened_at: string
           user_id: string | null
         }
         Insert: {
           completed?: boolean
-          episode_id: string
+          episode_id?: string | null
+          variant_id?: string | null
           id?: string
           listened_at?: string
           user_id?: string | null
         }
         Update: {
           completed?: boolean
-          episode_id?: string
+          episode_id?: string | null
+          variant_id?: string | null
           id?: string
           listened_at?: string
           user_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "listens_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "pundit_variants"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "listens_episode_id_fkey"
             columns: ["episode_id"]

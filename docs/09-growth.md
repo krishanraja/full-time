@@ -114,3 +114,44 @@ Podcast directories carry the Reporter. The close and description route listener
 7. Stop an experiment immediately if factual, safety, accessibility, privacy, or billing guardrails fail.
 
 Never test removal of AI disclosure, weaker evidence gates, hidden wrong receipts, unsupported urgency, dark-pattern consent, or payment before legal approval.
+
+## Weekly returning listeners
+
+The North Star reader in Control Center counts distinct signed-in users who
+listened on two or more UTC dates in the last seven days. A daily edition
+uses a published pundit variant ID. The older episode foreign key remains
+for archive clips. To enable signed-in receipts, apply
+`20261220120000_daily_listens.sql` and check the privacy disclosure. The player checks for the column using a zero-row request and skips inserts when the schema is old. Reload the page after migrating. This
+change cannot reconstruct prior listening. Guest activity remains outside
+the signed-in measure.
+
+The browser records a real media `playing` event or a successful autoplay
+switch, never a preload or a play request. The database accepts one daily
+receipt per edition and account per UTC day. Completions still use the
+separate `listen_completed` event. A database failure leaves playback intact.
+A single unfinished show can resume on the same browser for seven days.
+Its marker expires on read and clears when playback ends.
+
+Use this aggregate to cross-check the existing Control Center refresh.
+
+```sql
+with fans as (
+  select user_id, count(distinct (listened_at at time zone 'UTC')::date) as days
+  from public.listens
+  where listened_at >= now() - interval '7 days' and user_id is not null
+  group by user_id
+)
+select count(*) as listeners, count(*) filter (where days >= 2) as returning
+from fans;
+```
+
+On staging, verify two signed-in starts on the same edition and day produce
+one receipt. Recheck the next UTC day for a second row and one returning fan.
+Check a guest, an unpublished edition, a failed audio load and a cross-user
+insert all leave that count unchanged. In development open
+`/?fixture=today`, listen for six seconds, pause, reload and resume. The
+synthetic clip must never create a database receipt.
+
+To roll back, restore the prior client and keep the additive schema and
+existing receipts. A schema rollback requires preserving daily rows before
+reinstating the old non-null episode requirement.

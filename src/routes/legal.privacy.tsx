@@ -19,7 +19,7 @@ export const Route = createFileRoute("/legal/privacy")({
       </Link>
       <div className="eyebrow mt-4">Legal</div>
       <h1 className="mt-2 text-[28px] font-semibold leading-tight tracking-tight">Privacy</h1>
-      <p className="mt-1 text-xs text-muted-foreground">Last updated: 19 October 2026</p>
+      <p className="mt-1 text-xs text-muted-foreground">Last updated: 20 December 2026</p>
       <p className="mt-4 text-muted-foreground">
         Full Time is operated by Mindmaker LLC, a United States company, and Mindmaker Ltd, a United
         Kingdom company (together, "Mindmaker", "we", "us").
@@ -33,6 +33,11 @@ export const Route = createFileRoute("/legal/privacy")({
         in, we keep your email, the teams you follow, and your AI Pundit preference. If you opt in
         to push notifications, we store the device endpoint we need to send them. If you join the
         waitlist for the full app, we store when you joined so we can admit the list in order.
+      </p>
+      <p className="mt-3 text-muted-foreground">
+        This device remembers the last unfinished daily show and your place for up to a week. When
+        you play a daily show while signed in, we may record the edition and time against your
+        account to measure how often listeners return.
       </p>
       <p className="mt-3 text-muted-foreground">
         We do not sell your data. Product analytics from PostHog tell us which shows people start,
