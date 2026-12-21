@@ -23,7 +23,7 @@ Full Time is an AI-native football audio product. One set of checked match facts
 
 This is not a human podcast made cheaply. It should feel impossible without AI.
 
-Full Time is a B2C product for football fans, in a pilot beta since 2026-10-16 with public release targeted for December 2026 (Rulings, Krish, 2026-10-16). Until the December bar in [`22-vision-and-beta.md`](./22-vision-and-beta.md) is met, listener growth means invited testers, and the one feedback channel is krish@fulltime.fm.
+Full Time is a B2C product for football fans, in a pilot beta since 2026-10-16. Public release was targeted for December 2026 (Rulings, Krish, 2026-10-16) and will be missed. **No show has published since the one covering 2026-10-19 (read 2026-12-21). Check [`../NOW.md`](../NOW.md) before any outreach: an invite earns its keep when it lands on a morning with a new show.** Until the release bar in [`22-vision-and-beta.md`](./22-vision-and-beta.md) is met, listener growth means invited testers, and the one feedback channel is krish@fulltime.fm.
 
 The six AI Pundits are The Reporter, The Gaffer, The Numbers Guy, The Romantic, The Doomer, and The Wind-Up. Use those names exactly and keep the AI Pundit label on every public surface.
 
@@ -35,7 +35,7 @@ After seeing the message, a football fan should want to choose an AI Pundit and 
 
 ### Beta feedback
 
-After listening, an invited tester should answer the three beta questions at krish@fulltime.fm, or through **Send feedback** in Settings, because their answers decide whether Full Time releases in December. An interested fan who is not a tester may still join the launch note.
+After listening, an invited tester should answer the three beta questions at krish@fulltime.fm, or through **Send feedback** in Settings, because their answers decide when Full Time releases. An interested fan who is not a tester may still join the launch note.
 
 ### Partner discovery
 

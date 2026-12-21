@@ -1,5 +1,7 @@
 # Full Time documentation
 
+**Every page here serves one outcome: listeners who come back within the same week (target and deadline: [`NORTH_STAR.md`](./NORTH_STAR.md)). Where that stands today, and the next step, is in [`../NOW.md`](../NOW.md).**
+
 This handbook is the operating contract for Full Time. It serves founders, product and engineering agents, operators, reviewers, support, marketers, sellers, and partners who need current answers without guessing from the codebase.
 
 - **Status:** Current documentation index
@@ -32,6 +34,7 @@ For the current alpha sprint, read the [alpha readiness handoff](./26-alpha-read
 
 | Need                          | Read first                                               | Then                                                                                   |
 | ----------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Know what outcome to push     | [`NORTH_STAR.md`](./NORTH_STAR.md)                       | [`../NOW.md`](../NOW.md), "What is next"                                             |
 | Know where it is right now    | [`../NOW.md`](../NOW.md)                                 | [`19-release-state.md`](./19-release-state.md), [`product-state.json`](./product-state.json) |
 | Know where it is going        | [`22-vision-and-beta.md`](./22-vision-and-beta.md)       | [`12-roadmap.md`](./12-roadmap.md), [`00-product.md`](./00-product.md)                 |
 | Explain the product           | [`product-state.json`](./product-state.json)             | [`00-product.md`](./00-product.md), [`01-brand.md`](./01-brand.md)                     |
@@ -48,6 +51,8 @@ For the current alpha sprint, read the [alpha readiness handoff](./26-alpha-read
 | File                                                                   | Status                           | Owner and use                                                                          |
 | ---------------------------------------------------------------------- | -------------------------------- | -------------------------------------------------------------------------------------- |
 | [`../NOW.md`](../NOW.md)                                               | Current, steward-maintained      | Router: what Full Time is, where it is at the recorded head, what changed, and where the detail and history live |
+| [`NORTH_STAR.md`](./NORTH_STAR.md)                                     | Current, only Krish changes it   | The outcome, its number, target, deadline and weekly ladder |
+| [`HARNESS_CONTEXT.md`](./HARNESS_CONTEXT.md)                           | Generated, do not edit           | This repository's operating context, written by the ai-harness workflow |
 | [`product-state.json`](./product-state.json)                           | Current, machine-readable        | Product facts, shipped behavior, known gaps, offer state, claims, and evidence paths   |
 | [`00-product.md`](./00-product.md)                                     | Current                          | Product promise, user experience, doctrine, scope, and launch standard                 |
 | [`01-brand.md`](./01-brand.md)                                         | Current                          | Playful AI-native voice, visual system, generated avatars, terminology, and copy rules |
@@ -74,7 +79,7 @@ For the current alpha sprint, read the [alpha readiness handoff](./26-alpha-read
 | [`23-answer-hub.md`](./23-answer-hub.md)                               | Current                          | The `/answers` hub: quality bar, question sourcing, weekly brief, and how to add a post |
 | [`24-listening-standard.md`](./24-listening-standard.md)               | Current                          | Spoken writing, audition, recording and complete listening review bar                 |
 | [`25-personality-system.md`](./25-personality-system.md)               | Current                          | Versioned product persona ownership, voice continuity and growth boundary            |
-| [`26-alpha-readiness-handoff.md`](./26-alpha-readiness-handoff.md)     | Current continuation route       | Alpha decisions, latest failed evidence intake, editorial limits and next sequence   |
+| [`26-alpha-readiness-handoff.md`](./26-alpha-readiness-handoff.md)     | Current continuation route       | Alpha decisions, evidence intake history, editorial limits and next sequence         |
 | [`27-voice-tools.md`](./27-voice-tools.md)                             | Current, local tools only        | Soundbites and the club opener cut at pauses with the disclosure burned in, the morning push disclosure, and the audio critic stop |
 | [`premier-league-evidence-actions.md`](./premier-league-evidence-actions.md) | Current, internal only | Scheduled private evidence intake to Drive: cadence, secrets by name, failure modes, cutover |
 | [`history/LOG.md`](./history/LOG.md)                                   | Append-only log                  | Dated record of reconciliations, moves, and archived documents; never describes current behavior |
@@ -96,7 +101,7 @@ Number 17 remains intentionally unused.
 | Settled record     | A completed AI Pundit claim showing what was said, what happened, and what was missed                   |
 | Pre-launch         | The state before 2026-09-04: preview visible while automated publication, billing, and public launch stayed disabled |
 | Live beta          | The state since the 2026-09-04 founder override: public, free, publishing per edition, external launch gates waived and open |
-| Pilot beta         | The live beta run as a B2C pilot since 2026-10-16: invited Premier League fans, feedback to krish@fulltime.fm, and a written bar for a December release ([`22-vision-and-beta.md`](./22-vision-and-beta.md)) |
+| Pilot beta         | The live beta run as a B2C pilot since 2026-10-16: invited Premier League fans, feedback to krish@fulltime.fm, and a written bar for the release, which will miss its December 2026 target ([`22-vision-and-beta.md`](./22-vision-and-beta.md)) |
 | Launch-ready       | Every revision-bound editorial, audio, operational, rights, legal, accessibility, and human gate passes |
 
 ## Documentation rules

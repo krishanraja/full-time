@@ -2,12 +2,12 @@
 
 - **Status:** Current commercial posture
 - **Owner:** Founder and business development
-- **Purpose:** Define what an agent may qualify, offer, promise, decline, and escalate during the pilot beta, before the December release.
+- **Purpose:** Define what an agent may qualify, offer, promise, decline, and escalate during the pilot beta, before public release.
 - **Last reviewed:** 2026-10-16
 
 ## Commercial truth
 
-Full Time has no approved paid offer for a new customer. All six AI Pundits are free during the pilot beta, new checkout is disabled, and no daily service level is approved. Public release is targeted for December 2026 against a written bar ([`22-vision-and-beta.md`](./22-vision-and-beta.md)); it is a target, not a date to promise a partner.
+Full Time has no approved paid offer for a new customer. All six AI Pundits are free during the pilot beta, new checkout is disabled, and no daily service level is approved. Public release waits for a written bar and will miss its December 2026 target ([`22-vision-and-beta.md`](./22-vision-and-beta.md)); no new date is set, so promise a partner none.
 
 The current sellable decision is a next step, not a contract:
 

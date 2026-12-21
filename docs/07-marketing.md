@@ -134,7 +134,7 @@ Do not claim:
 - a completed quiet settled-only track-record route;
 - public forecast performance;
 - daily publication reliability;
-- a guaranteed release date (December 2026 is a target, not a promise);
+- a guaranteed release date (December 2026 was the target and will be missed; no new date is set);
 - a paid offer or future price;
 - use of club, league, broadcaster, player, or competition marks without rights.
 

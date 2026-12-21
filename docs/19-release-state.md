@@ -5,9 +5,25 @@
 - **Purpose:** Record what is live, what is disabled, what remains inconsistent, and what must happen next.
 - **Last verified:** 2026-09-27
 
-## Live readback
+## Public readback, 2026-12-21
 
-At 2026-09-04 20:50 UTC, before this revision deployed:
+Read from the public site only. The database, the Vercel project and its logs were not readable from this session.
+
+| What was checked | Reading |
+| --- | --- |
+| `/api/public/drops/today` | No drop for coverage date 2026-12-20. Four matches carry a show: coverage dates 2026-09-19, 2026-09-20, 2026-10-11 and 2026-10-19, one AI Pundit of six on each |
+| `/api/public/feed.rss` | Newest item published 2026-10-22 |
+| `/settings` | **Send feedback** and krish@fulltime.fm are both there |
+| `/legal/privacy` | Names the inbox and says a signed-in daily play may be recorded, so the 20 December revision is deployed |
+| `/llms.txt`, `/answers`, `/answers.md` | Answering, with current wording |
+
+**The product is live and has published nothing new since the show covering 19 October 2026.** The probable cause is the match ingest, not the writers. The free API-Football plan refuses the current season (evidence intake run 50631463212, 20 December). `src/routes/api/public/cron.ingest.ts` treats a provider refusal as an empty list, so a refused day can answer `ok: true, finished: 0`; `selectFeatureMatch` then has no finished match and the 04:45 UTC show stops before any paid step. That chain is read from code and has not been confirmed in the production logs. [`../NOW.md`](../NOW.md), "What is next", carries the step that confirms it.
+
+The private evidence intake was repaired on 20 December and verified by hand twice. It does not write match rows, so it does not restore the daily show.
+
+## Database readback, 2026-09-04
+
+At 2026-09-04 20:50 UTC, before that revision deployed:
 
 - `https://fulltime.fm` served the player-first Today shell with the "Nothing ready just yet" empty state.
 - Supabase `hzadscrqmyilbisexvyz` held 225 `matches` rows (90 for season 2026, 84 finished in the last 14 days, latest coverage date 2026-09-03), 2,904 `match_events`, 169 `match_stats`, 122 `h2h_cache`, 2,252 `players`. The 00:15 UTC ingest is healthy; the coverage-preflight failure recorded on 2026-08-11 no longer occurs.
@@ -38,7 +54,7 @@ Four rulings (Krish, 2026-09-27), recorded in the [roadmap decision log](./12-ro
 - `/following` shows the twenty clubs of the current Premier League season from `getPremierLeagueClubs` (`src/lib/api/feed.functions.ts`). The query was run read-only against production and returned exactly 20. Old follows stay stored and out of the count.
 - `GET /api/public/drops/today` returns `matches`, the Premier League matches with a published show, newest first by coverage date, at most eight; `recent` is gone. The 2026-08-31 La Liga edition stays published in the database and no longer reaches Today.
 - The header's "Pre-launch" chip was hard-coded, read no flag, and stayed on screen after the 2026-09-04 override. It was removed in code (`src/components/AppHeader.tsx`).
-- Checked locally on 2026-09-27: typecheck, 441 tests across 40 files, lint with zero errors and the six existing warnings, and the production build with the workflow manifest verified. Playwright measured zero document scroll and zero screen-region overflow on Today, Teams, Settings, and Teams with the mini player at 412x765, 390x664, 375x548, and 1280x800. The deployment carrying the change has not been read back. Model spend: $0.
+- Checked locally on 2026-09-27: typecheck, 441 tests across 40 files, lint with zero errors and the six existing warnings, and the production build with the workflow manifest verified. Playwright measured zero document scroll and zero screen-region overflow on Today, Teams, Settings, and Teams with the mini player at 412x765, 390x664, 375x548, and 1280x800. No later measurement of the deployed frame is recorded. Model spend: $0.
 
 ## Current state
 
@@ -57,11 +73,11 @@ Four rulings (Krish, 2026-09-27), recorded in the [roadmap decision log](./12-ro
 | `/feed` page                    | Redirects to Today                                                                |
 | Supabase project                | `hzadscrqmyilbisexvyz`                                                            |
 | Release migrations              | Applied through `20260905060000` per commit records `ce44014` and `d4bc163`; `20260905080000` reflected in the regenerated types (`c0e2ed8`) |
-| First published drop            | One edition (The Romantic) published 2026-09-05 per commits `407be64` and `5ed4712`; later drops are a database fact, not a repository one |
+| First published drop            | One edition (The Romantic) published 2026-09-05 per commits `407be64` and `5ed4712`; four later matches carry a show, the newest covering 2026-10-19 (public readback, 2026-12-21) |
 
 Durable docs do not pin a deployment ID or SHA because committing that value immediately creates a newer revision. Deployment metadata and live readback remain authoritative.
 
-The table above was reconciled against the repository record at `adddf64` on 2026-09-07 by the docs steward. The live readback section is still the 2026-09-04 reading; nothing in the repository can confirm the production environment after that.
+The table above was reconciled against the repository record at `adddf64` on 2026-09-07 by the docs steward. The database readback is still the 2026-09-04 reading. The public readback of 2026-12-21 above confirms what listeners see; the production environment variables have not been read since.
 
 ## What is complete in code
 
@@ -86,7 +102,6 @@ These are implementation facts, not external launch gates:
 - **Track record:** `/receipts` has no in-app entry since Today's entry was removed on 2026-09-27, and the route still renders the legacy searchable prediction ledger and calls the broader predictions endpoint.
 - **Legacy routes:** `/receipts`, `/archive`, `/episode/:id`, `/pro`, `/waitlist`, and the legal pages were not re-laid-out for the no-scroll frame and scroll inside the screen region.
 - **Personalization:** saved follows exist; a private club-built playlist does not.
-- **Machine-facing copy:** `/llms.txt` is stale in the currently observed deployment until this revision deploys.
 - **Local build limitation:** the 2026-08-11 Windows build emitted client, SSR, and Nitro bundles under Node 24.19.0, but Workflow registered zero steps and zero workflows. The manifest checker failed as designed. GitHub Actions run `31533126034` passed the same production gate on Ubuntu and Node 24 for merge `0933a63`; use Linux CI or a matching Vercel build as build authority.
 
 No marketing, support, sales, or agent output may claim those gaps are complete.
@@ -105,11 +120,11 @@ These gates were waived by the founder override on 2026-09-04 and remain open wo
 - seven consecutive on-time six-variant rehearsals;
 - revision-bound legal, privacy, accessibility, monitoring, rollback, feed, and operational sign-offs.
 
-No public material may claim any of these were completed. The API-Football Pro plan confirmed on 2026-08-11 is working: the ingest has populated fixtures, events, statistics, lineups, and head-to-head data daily through 2026-09-03.
+No public material may claim any of these were completed. The API-Football Pro plan confirmed on 2026-08-11 worked at the time: the ingest populated fixtures, events, statistics, lineups, and head-to-head data daily through 2026-09-03. It no longer holds: by 20 December 2026 the provider answered that free plans do not have access to this season. Restoring the plan, or replacing the source, is on Krish's list.
 
 ## Go-live sequence
 
-The commit record shows steps 1 to 5 completed by 2026-09-05: the override migration applied (`product-state.json`), production running with prelaunch off (`407be64`), and one edition published. Step 6 is not verifiable from the repository. Step 7 is the standing posture.
+The commit record shows steps 1 to 5 completed by 2026-09-05: the override migration applied (`product-state.json`), production running with prelaunch off (`407be64`), and one edition published. Step 6 was read back in part on 2026-12-21. Step 7 is the standing posture and has published nothing since the show covering 2026-10-19.
 
 1. Apply `20260904120000_founder_launch_override.sql` to `hzadscrqmyilbisexvyz` and read back `release_state` (`status = live`, `public_launch_enabled = true`, `verified_revision = founder-override-2026-09-04`).
 2. Deploy this revision to production.
@@ -121,15 +136,17 @@ The commit record shows steps 1 to 5 completed by 2026-09-05: the override migra
 
 ## Pilot beta and December target, 2026-10-16
 
-Three rulings (Krish, 2026-10-16), recorded in the [roadmap decision log](./12-roadmap.md): Full Time is a B2C product in a pilot beta for invited Premier League fans; public release is targeted for December 2026 against the written bar in [`22-vision-and-beta.md`](./22-vision-and-beta.md); testers send feedback to krish@fulltime.fm. Settings gained **Send feedback** and the privacy page names the inbox (`src/lib/feedback.ts`). None of this is read back on production yet. The December release claims none of the waived gates below.
+Three rulings (Krish, 2026-10-16), recorded in the [roadmap decision log](./12-roadmap.md): Full Time is a B2C product in a pilot beta for invited Premier League fans; public release is targeted for December 2026 against the written bar in [`22-vision-and-beta.md`](./22-vision-and-beta.md); testers send feedback to krish@fulltime.fm. Settings gained **Send feedback** and the privacy page names the inbox (`src/lib/feedback.ts`). **Send feedback** and the privacy page were read back on production on 2026-12-21. The December target will be missed: the bar needs ten match days in a row with a show, and none has published since October. The bar stays and the release waits ([`22-vision-and-beta.md`](./22-vision-and-beta.md)). The release claims none of the waived gates above.
 
 ## Next product sequence
 
-First, for the beta: deploy the 2026-10-16 change, read back **Send feedback** in Settings with no document scroll, confirm `?utm_source=beta` reaches PostHog, then invite the first testers. Then:
+**First, publish a show again.** Confirm why no match reaches the daily run, fix it, and read a new coverage date back from `/api/public/drops/today` ([`../NOW.md`](../NOW.md), "What is next"). Nothing below brings a listener back while the newest show is from October.
+
+Second, open the beta: confirm `?utm_source=beta` reaches PostHog, then invite the first testers. Then:
 
 1. Read back the 2026-09-27 change on the matching deployment: twenty clubs on Teams, one Premier League match on Today, and no document scroll at phone sizes.
 2. Replace `/receipts` with the quiet settled-only **How did they do?** experience and deep links, and give it an entry in the product.
-3. Verify `llms.txt`, sitemap, metadata, legal copy, and public routes against the matching deployment.
+3. Verify the sitemap, metadata, and legal copy against the matching deployment (`llms.txt`, Settings and the answer hub were read back on 2026-12-21).
 4. Backfill two seasons in bounded batches.
 5. Work the waived gates above in order of listener impact: voice review, humour review, legal and privacy sign-off, then evaluation and forecast evidence.
 

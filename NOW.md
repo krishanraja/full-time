@@ -1,7 +1,7 @@
 ---
 repo: krishanraja/full-time
 product: Full Time
-as_of: 2026-12-20
+as_of: 2026-12-21
 head: 4838f4f
 lifecycle: beta
 production_url: https://fulltime.fm
@@ -16,9 +16,7 @@ never_publish: [the product name Full Time and the domain fulltime.fm, the sport
 
 # Full Time: where it is right now
 
-The solo pundit alpha is mid-build and none of it is proven on listeners or in published audio. Merged 2026-10-27 (PR #102, `ce10e52`): the alpha format (120-180 seconds per recording), spoken-first standards in shared speech `1.1.0` and six profile `1.1.0` files, a numeric gate that accepts pack-licensed spoken decimals, and checks for post-match table figures narrated as pre-match context and for invented substitute-to-substitute goals. Details: `docs/26-alpha-readiness-handoff.md`.
-
-Editorial quality is unproven. The 27 October paid Gaffer diagnostic (16 calls, $0.4138398 local usage) passed all eleven deterministic gates and was quarantined by factual entailment, insight and restraint. No new model or audio call has tested the revised instructions, and both paid approvals are spent. Last local verification (27 October): 609 tests passed, two skipped; typecheck, documentation and persona checks passed. No deployment, publication or audio generation occurred.
+**Fans who come back, on their own, the same week: that is the whole job, and the count is 0.** The number and its ladder are in `docs/NORTH_STAR.md`. No new show has reached a listener since the one covering 19 October 2026, so nothing else can move it yet. The step that changes that is under "What is next".
 
 ## What it is
 
@@ -26,7 +24,7 @@ Full Time turns one set of checked football facts into six complete audio shows,
 
 ## Who it is for and why it matters for Mindmake
 
-Full Time is a B2C product for football fans, in a pilot beta, with public release targeted for December 2026 (Rulings, Krish, 2026-10-16). It sits inside Mindmake as a B2C monetisation experiment, priority 1 on the Control Center ladder (Ruling, Krish, 2026-10-06: "a b2c monetization experiment app"; "ready for pilot users"). The listener is a Premier League fan who already knows the score by breakfast and wants a sharper way to talk about the match. The beta's question is whether those fans come back on their own; whether they would pay comes after December. Why it exists, where it is going, the three tester questions and the December bar: `docs/22-vision-and-beta.md`.
+Full Time is a B2C product for football fans, in a pilot beta, with public release targeted for December 2026 (Rulings, Krish, 2026-10-16); that date will be missed, and the bar stands (`docs/22-vision-and-beta.md`). It sits inside Mindmake as a B2C monetisation experiment, priority 1 on the Control Center ladder (Ruling, Krish, 2026-10-06: "a b2c monetization experiment app"; "ready for pilot users"). The listener is a Premier League fan who already knows the score by breakfast and wants a sharper way to talk about the match. The beta's question is whether those fans come back on their own; whether they would pay comes after release. Why it exists, where it is going, the three tester questions and the December bar: `docs/22-vision-and-beta.md`.
 
 It is also proof, and that part survives anonymisation. The room_face buyer (`control-center/docs/ICP.md`: a senior leader at a PE or VC backed media, adtech, publishing or data business, quietly behind on what is coming) is being told that AI will remake editorial production. This repo is one person doing it end to end, in public, with the failures left in the commit log:
 
@@ -35,43 +33,42 @@ It is also proof, and that part survives anonymisation. The room_face buyer (`co
 - **Publish what passed, withhold what did not.** Six independent standards had been compounded into one all-or-nothing gate and "the last full run had one variant clean and five short, and produced nothing." The fix changed the publication boundary without loosening a single gate.
 - **The failures were the operator's, found by reading what the run stored.** Six pundits failing the same harness meant one shared input, not six bad writers: a claim laboratory that returned thirty-five claims holding about ten ideas, a form lookup with no lower bound, a licence that refused names the pack itself displayed. That is the honest version of "AI in production" a media leader will not hear from a vendor.
 
-Objection it answers: "AI-generated editorial cannot be held to a standard." Here is one held to twenty-five of them, daily, with the ledger open.
+Objection it answers: "AI-generated editorial cannot be held to a standard." Here is one held to twenty-five of them, every edition, with the ledger open.
 
 
-## Where it is right now (as of 2026-12-20)
+## Where it is right now (as of 2026-12-21)
 
-<!-- north-star-state {"week_of":"2026-11-02","week_target":24,"current":0,"current_as_of":"2026-11-02","current_source":"Supabase FullTime listens: listeners with listens on two or more days in the last 7, read-only","urgency":5,"urgency_reason":"under 40% of the week's target two weeks running (0% now)"} --> **North Star number: U5, stalled.** Listeners who come back within the same week: 0, against 24 this week, on the way to 10,000 by 31 May 2027. Everything else pauses unless it moves the number.
+<!-- north-star-state {"week_of":"2026-12-21","week_target":214,"current":0,"current_as_of":"2026-12-21","current_source":"Supabase FullTime listens, read by the Control Center North Star reader, read-only","urgency":5,"urgency_reason":"under 40% of the week's target two weeks running (0% now)"} --> **North Star number: U5, stalled.** Listeners who come back within the same week: 0, against 214 this week, on the way to 10,000 by 31 May 2027. The 14 December checkpoint (169) was missed. Everything else pauses unless it moves the number.
 
-- The official calendar supplies five finals and 60 measurements for 19 December. Independent score agreement and product readback remain mandatory. No model calls. (2026-12-20)
-- Run 50631463212 identified API-Football season access as the failure. The collector checks the approved public scoreboards against football-data.org and records the status for each attempted source. A missing or conflicting result still prevents delivery. (2026-12-20)
-- Today can resume the last unfinished edition locally. Signed-in edition starts use the existing listens table only when the variant migration is available. The production aggregate and schema are unverified. (2026-12-20)
-- Scheduled-job sweep. The evidence intake has failed every scheduled run since 22 October on API-Football refusing the requests; its receipt now records the provider's sanitized refusal reason (key, plan or quota) instead of a fixed string, so the next scheduled run names the cause. The production dependency audit had failed every pull request since 16 December (vite critical GHSA-p4f5-76q4-ffq7, semver moderate GHSA-rfgr-cjwv-66j6); vite is now 8.2.6 and semver is pinned to 6.3.2 and 7.8.6, and audit, typecheck, tests (703 passed), lint and build pass locally. Merged to main as PR #145. Model spend: $0. (2026-12-19)
-- The answer hub now serves a Markdown copy of each post at /answers/<slug>.md and of the index at /answers.md, with the same words in the same order as the page (a test renders the page and compares word by word), linked from each page and listed in llms.txt. The server counts named AI crawler visits by page after the response is built, fire-and-forget; it stays off until its ingest token is set on the host. (2026-12-15)
-- V15 "Call the Gaffer" text test: ran once on the deployed site (`POST /api/internal/gaffer-adversarial`, workflow `gaffer-adversarial.yml`, 40 invented questions in `src/lib/voice/gaffer-adversarial.questions.json`, capped at $0.25; Ruling, Krish, 2026-12-05). 28 of 40 replies passed every check, none claimed to be human, 6 failed the numeric licence and 7 the entity licence; actual spend $0.052326. Counts only, never a reply's words; detail in `docs/27-voice-tools.md`. (2026-12-05)
-- Page-reading (Firecrawl) and web-search (Parallel) keys were added 2026-11-20 to the edge function secrets of the Supabase project; checked by name only. Nothing uses them and no spend has happened; mirroring them elsewhere is a secret write that needs Krish's approval first. (2026-11-20) Dependencies: the full audit, dev included, was clean on 2026-11-13.
-- **Codex lane** (state read 2026-11-16, last checked 2026-12-18 only as far as the repository shows): a session queues asset, motion and animation work as a card in `codex/queue/`, and Krish's home computer builds it and pushes `codex/<id>` (`codex/README.md`). Control Center held this engine (`held: true`) when last read, so booking a card depends on his release.
-- **Alpha handoff:** `docs/26-alpha-readiness-handoff.md` records the solo spoken-review decision, the failed paid diagnostic, the two API feeds and the intake diagnosis: all ten scheduled runs since 22 October failed on unchanged code because API-Football answers HTTP 200 with an error object, and the football-data fallback has never supplied statistics (2026-11-13). Intake v2 was production-verified on 2026-10-20 (`docs/premier-league-evidence-actions.md`).
-- **Pilot beta, December target, one feedback inbox** since 2026-10-16 (Rulings, Krish; `docs/22-vision-and-beta.md`). No tester has been invited; nobody has confirmed the `utm_source=beta` tag reaches PostHog. **Live at fulltime.fm** as a beta by founder override (2026-09-04): three tabs, six AI Pundits free, Premier League only, one match, no scroll. How many of the six published on any day is a database fact not read here; the last live readback in `docs/19-release-state.md` is 2026-09-04.
-- **Cost controls are live in code:** per-step spend ceiling, repair-round limits, prompt caching, per-run spend on `editorial_runs.promise_checks.spend` (`docs/06-ops.md`). The writer and judges run on OpenAI models while the Anthropic cap bridge stands (`docs/06-ops.md`).
-- **Built but not live** (flags false): checkout, prediction registration, forecast training, public forecast scores, evaluation runs, release snapshot writes, legacy on-demand narration. Gaps: `docs/product-state.json`, `currentGaps`. Unproven: the league table, drift ledger and second expected-goals opinion are wired and empty until an ingest runs against them; the match data provider stopped sending expected goals on 1 September 2026 (`5329ec4`).
+- **No new show since 19 October.** The public API lists four matches with a show (coverage dates 19 September, 20 September, 11 October and 19 October 2026), one AI Pundit of six on each; the newest item in the feed was published on 22 October. Read from fulltime.fm. (2026-12-21)
+- **Probable cause, not yet confirmed in production:** the free API-Football plan refuses this season. The daily ingest asks API-Football for its fixtures and treats a refusal as an empty day (`onError: "empty"` in `src/routes/api/public/cron.ingest.ts`), so it can answer `ok: true, finished: 0` and leave the 04:45 UTC show with no match to choose. The last recovery ingest on record, on 20 October, found one match. (2026-12-21)
+- **The private evidence intake works again, by hand.** Runs 50655467605 and 50655587177 on 20 December verified five fixtures and 60 measurements, both Drive hashes and the live product readback. It feeds evidence only: it does not fill match rows or publish a show. (2026-12-21)
+- **A 0 that cannot yet become a 1.** Daily plays by signed-in listeners are recorded only once migration `20261220120000_daily_listens.sql` is applied, and guests, who need no account, are never counted. Whether it is applied is unverified. (2026-12-21)
+- **The December release will be missed.** The bar needs ten match days in a row with a show and thirty testers; no show has published since October, no tester is recorded as invited, and no weekly bar reading exists. The bar stays and the release waits (`docs/22-vision-and-beta.md`). (2026-12-21)
+- **Live as a free pilot beta** at fulltime.fm since 2026-09-04: three tabs, one Premier League match, six AI Pundits, no scroll, feedback to one inbox. The site, its answer hub and `llms.txt` all answered on 2026-12-21.
+- **Editorial quality is unproven.** The last paid Gaffer diagnostic (27 October) passed eleven fixed gates and was withheld on factual entailment, insight and restraint; the revised instructions have not been run on a model (`docs/26-alpha-readiness-handoff.md`).
+- **Built but not live** (flags false): checkout, prediction registration, forecast training, public forecast scores, evaluation runs, release snapshot writes. Per-run spend and its ceiling are live in code (`docs/06-ops.md`); gaps are in `docs/product-state.json`, `currentGaps`.
 
 ## What changed recently
 
+- 2026-12-21 Documentation sweep: the README, handbook and handoffs now say that no show has published since the one for 19 October, that December will be missed, and what unblocks both. The likely link between the API-Football plan and the missing shows is written down for the first time. Model spend: $0.
 - 2026-12-20 Season-restricted scores are checked against the official league calendar and live match details, a public fixture proof is required after an explicit season plan denial, and Today can resume an unfinished edition locally (PRs #148, #149, #150). Run 50631463212 had shown API-Football season access was the failure. Model spend: $0.
 - 2026-12-19 The evidence intake keeps API-Football's refusal reason in its receipt, and the prod audit is green again on vite 8.2.6 and patched semver.
 - 2026-12-15 Markdown copies of the answer hub and AI crawler visit counts, so answer engines can read and cite the hub and the fleet can see which of them do (PR #142).
 - 2026-12-05 **The Gaffer text loop was built, then run on the deployed site** (`47a4e06` PR #129, `34bac97` PR #130, `ef2b162` PR #131; `docs/27-voice-tools.md`). The first cloud session had no model key, so the 40-question run was estimated ($0.2242) and not run, actual spend $0.00. The next ran it through the deployed route: 28 of 40 passed, 6 failed the numeric licence and 7 the entity licence, none claimed to be human, spend $0.052326.
 - 2026-12-04 **The morning push now says the voice is synthetic, and clips can be cut locally for $0** (`5f242f3`, PR #127; `docs/27-voice-tools.md`). The push body and the service worker fallback carry the disclosure; a local ffmpeg tool cuts stored narration at natural pauses and burns the disclosure into every clip. The per-take audio critic was not built because `audio_reviews` held 0 human-labelled takes (read-only, 2026-12-04). Model spend: $0; TTS spend: $0.
-- 2026-11-20 **Two new keys, a page-reading one and a web-search one, were added to the edge function secrets of the Supabase project this repo runs on** (`cefc404`, PR #118, docs only). Checked by name only; nothing uses them and no spend has happened. They are readable from that project's edge functions, not from GitHub Actions or Vercel without a secret write that needs Krish's approval. Candidate use: fresher match context for evidence packs, quoting cost before and after and never feeding an unlicensed number to a script. Model spend: $0.
-Earlier bullets (2026-11-13: the intake diagnosis and the two dependency audits are in `docs/history/LOG.md` under 2026-12-06; 2026-10-27 to 2026-10-23 are in `docs/history/LOG.md` under 2026-11-27 and 2026-11-26; 2026-10-16 to 2026-10-21 under 2026-11-16; 2026-09-27 to 2026-10-03, and 2026-10-18: Premier League only, Google Analytics, the premium visual system, the XSS patch, the play-button fix) are archived verbatim in `docs/history/LOG.md` under 2026-10-29 and 2026-11-01.
+Earlier bullets are archived verbatim in `docs/history/LOG.md`, newest first.
 
 ## What is next and what is waiting on Krish
 
-- Next (2026-12-20): Verify the scheduled evidence intake against the sealed production snapshot.
-- Waiting on Krish (asked 2026-11-13, no answer recorded as of 2026-12-18): read the API-Football dashboard and say whether the key, the plan or the request quota is at fault; and decide whether to pay for a second statistics source (a football-data tier with match statistics, or another provider), since football-data currently corroborates scores only.
-- Waiting on Krish (asked 2026-11-01, no answer recorded as of 2026-12-18): release the growth-fulltime engine in Control Center, so the Codex lane can book cards (its Codex share is placed by control-center#646). Every video or animated asset starts as a direction pack he approves first (codex/README.md, "Direction first").
-- Waiting on Krish (asked 2026-10-29, no answer recorded as of 2026-12-18): the questions archived in `docs/history/LOG.md` under 2026-10-29: the RSS `itunes:owner` address, whether a subset diagnostic run may publish (`docs/06-ops.md` says it cannot; the code says it can), the standings licence basis, and whether the OpenAI judge posture outlasts 2026-10-01.
-- North Star check (2026-12-20): holds.
+- Next (2026-12-21): a Full Time session with read access to the Vercel project reads the latest 00:15 UTC ingest log and says why no match reaches the daily show. Model spend: $0. Proof: the dated `[ingest]` line in `docs/26-alpha-readiness-handoff.md` and a pull request that fixes the cause it names. No Vercel access? Krish, or a session with their yes, can run the "Manual Daily Ingest Recovery" workflow (`daily-ingest.yml`) on a finished match date: its Actions log prints `finished` and `warnings`. It writes match rows to production.
+- Waiting on Krish, on their list since 2026-12-19: the API-Football plan, or another source of match statistics. The question is now narrow: it is the plan, not the key or the quota ("Free plans do not have access to this season"). Clears when a manual ingest of a finished match date returns `finished` of one or more.
+- Waiting on Krish, not yet filed: a yes to apply `20261220120000_daily_listens.sql` to production. Until then the North Star number cannot record a signed-in daily play. Clears when one signed-in test play appears in `listens`.
+- Waiting on Krish, not yet filed: a new target date for the release, and whether guests count towards the North Star number. Each clears with one dated ruling in `docs/12-roadmap.md`.
+- Waiting on the schedule: the first scheduled evidence intake since the repair, Tuesday 22 December, 08:00 London. Clears when its receipt says `complete`; if it fails, a Full Time session fixes the step the receipt names.
+- Waiting on Krish, asked 2026-11-01, no answer recorded as of 2026-12-21, not yet filed: release the growth-full-time engine in Control Center. There is nothing new to promote until a show publishes, so this follows the Next above. The Codex lane stays shut until then.
+- Waiting on Krish, asked 2026-10-29, no answer recorded as of 2026-12-21, not yet filed: the RSS owner address, whether a one-pundit diagnostic may publish, the licence basis for standings, and whether the OpenAI judges outlast 2026-10-01 (`docs/history/LOG.md`, 2026-10-29).
+- North Star check (2026-12-21): recalibration proposed. The number counts signed-in listeners only, while the product needs no account, and nothing could record a daily play before the 20 December migration. Only Krish changes it.
 
 ## Read next
 
@@ -91,9 +88,10 @@ Earlier bullets (2026-11-13: the intake diagnosis and the two dependency audits 
 
 ## Do not trust
 
-- `docs/06-ops.md`, "Levers", item 1, and the comment on `punditIds` in `src/workflows/daily-pundit.ts`: the claim that a subset run cannot publish is contradicted by `publish_daily_drop()` and `promise-checks.server.ts`. Flagged above.
+- The comments on `punditIds` in `src/workflows/daily-pundit.ts` and in `src/routes/api/internal/daily-rehearsal.ts`: they say a subset run cannot publish. `publish_daily_drop()` and `promise-checks.server.ts` let it.
+- An ingest answer of `ok: true` with `finished: 0`: it means either no match or a refused request. Read its `warnings`.
 - The environment blocks in `README.md` ("Safe defaults") and `docs/18-world-class-pundit-system.md` ("Safety switches") are the `.env.example` local defaults, not the production posture. The production baseline is `docs/06-ops.md`, "Default posture".
 - `docs/14-build-plan.md` and `docs/15-access-and-waitlist-plan.md`: Historical since 2026-08-11 by their own headers; indexed in `docs/history/LOG.md` on 2026-09-07.
 - `docs/16-ask-your-pundit.md`: a proposal, not a shipped feature.
 - `.lovable/plan.md`: a tool artifact from the prototype period, not documentation.
-- `docs/06-ops.md`, "What a run costs" table: it names the judge model as Sonnet 4-6. The commit record (`00952d4`) says the bench that actually published this product's show was Haiku 4.5, read from the code default rather than the environment. The $2.14 total stands as measured; that one model name does not.
+- `docs/06-ops.md`, "What a run costs" table: the $2.14 total is measured; the judge model it names is not (the caveat sits under the table).
