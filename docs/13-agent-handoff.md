@@ -28,7 +28,7 @@ Full Time is an AI-native football audio product in live beta by founder overrid
 - Public navigation: Today, Teams, Settings
 - AI Pundits: six, free, selectable, and named in `product-state.json`
 - Public mode: live beta by founder override, 2026-09-04; the waived gates are listed in [`19-release-state.md`](./19-release-state.md)
-- Automated publication: enabled, per edition, from the 04:45 UTC workflow (`publish_daily_drop()`, migration `20260905060000`)
+- Automated publication: enabled, per edition, from the 04:45 UTC workflow (`publish_daily_drop()`, migration `20260905060000`). Nothing has published since the show covering 2026-10-19 (read 2026-12-21); [`../NOW.md`](../NOW.md) names the step that restores it
 - New checkout, prediction registration, and public forecast scores: disabled
 - `/feed`: redirects to Today
 - Reporter RSS: retained

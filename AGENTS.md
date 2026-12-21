@@ -12,6 +12,8 @@ This repository's North Star is [`docs/NORTH_STAR.md`](docs/NORTH_STAR.md): an a
 - Only Krish changes it.
 <!-- north-star:end -->
 
+**The outcome:** 10,000 listeners who come back within the same week, by 31 May 2027 (`docs/NORTH_STAR.md`). Every session either moves that number or removes what stops it moving. Today that means getting a checked show in front of listeners again: `NOW.md`, "What is next", names the one step and its proof. Take that step before polishing anything else.
+
 Read `NOW.md` first.
 
 For alpha product work, read `docs/26-alpha-readiness-handoff.md` immediately

@@ -7,6 +7,15 @@ page. For implemented and live facts, use the source-of-truth order in
 `docs/00-product.md`; personality ownership is `docs/25-personality-system.md`;
 the feed contract and receipts are in `docs/premier-league-evidence-actions.md`.
 
+> **Status, 2026-12-21.** Collection is repaired: runs 50655467605 and
+> 50655587177 (20 December, started by hand) verified five fixtures and 60
+> measurements, both Drive hashes and the live product readback. The refusal is
+> settled: the free API-Football plan does not cover this season, so the plan
+> is at fault, not the key or the quota. The daily show is still stopped; the
+> newest covers 19 October. **Next: find out why no match reaches the daily
+> run** ("Relentless next sequence", step 1). No solo review has been run on
+> the revised instructions.
+
 **Portable private working archive:** the [Product Build Drive
 folder](https://drive.google.com/drive/folders/19PDsdoujjtiqFwok-Kp91CT8Ez4lmUrn)
 contains [the 27 October session ZIP](https://drive.google.com/file/d/1Shfp1syYVV3w6EMv9nnaPrs2UVbZl2B_/view),
@@ -155,7 +164,7 @@ API-Football key alone would hide this again, not fix it.
 generic message only, which is why the fault stayed undiagnosed from
 27 October to 13 November.
 
-**What settles the remaining unknowns:**
+**What settles the remaining unknowns** (items 1 and 2 were answered on 20 December: it is the plan; item 3 is still open)**:**
 
 1. The API-Football dashboard shows whether the key, the plan or the quota is
    at fault. This is free and only Krish can see it.
@@ -168,14 +177,18 @@ generic message only, which is why the fault stayed undiagnosed from
 
 ## Relentless next sequence
 
-1. **Restore trustworthy collection first.** The failure is diagnosed (see
-   "Intake diagnosis (13 November 2026)"): restore API-Football access, make
-   the receipt record the provider's sanitized refusal reason, and decide how a
-   second source can supply statistics, not only scores. Run the smallest safe smoke check over a known
-   completed Premier League window, then prove two-source agreement, complete
-   receipt, both Drive JSON hashes and the live adapter's actual consumption.
-   A green workflow or accessible folder alone is insufficient. Keep partial
-   runs withheld. The old backup schedule is still a separate cutover decision.
+1. **Get a match into the daily run again.** Collection itself was repaired
+   on 20 December, but it feeds evidence and writes no match rows. The daily
+   ingest (`src/routes/api/public/cron.ingest.ts`) still depends on
+   API-Football, treats a refusal as an empty day and can answer `ok: true`
+   with `finished: 0`. Read the latest production `[ingest]` log line and
+   record it here with its date. If it shows the season refusal, either Krish
+   restores the plan or a pull request fills match rows from a source that
+   covers the season; in both cases a refused request must stop looking like
+   an empty day. Proof: a manual ingest of a finished match date returns
+   `finished` of one or more, and a new coverage date appears at
+   `/api/public/drops/today`. Keep partial evidence runs withheld. The old
+   backup schedule is still a separate cutover decision.
 2. **Make one solo review truly good.** Use one eligible, completed Premier
    League match with a sealed, corroborated pack. Replay the current writer
    and hard gates locally before spending; inspect fact lineage, temporal and
@@ -191,13 +204,12 @@ generic message only, which is why the fault stayed undiagnosed from
 4. **Prove the pilot loop.** Only after one review meets the quality bar,
    verify it reaches the intended club-first listener flow and measure same-
    week returning listeners against `docs/NORTH_STAR.md`. The recorded 27
-   October value was 0 against 10 for the week (U4); refresh from live listens
-   before quoting a new value. The December release bar and tester questions
+   October value was 0 against 10 for the week (U4); the current reading is in
+   `NOW.md`. Quote that one, with its date. The December release bar and tester questions
    are in `docs/22-vision-and-beta.md`.
 
-**Immediate next action:** restore API-Football access once Krish has read
-its dashboard (key, plan or quota), make the receipt record the provider's
-sanitized refusal reason, restore a corroborated sealed Premier League window, and prove the product
-adapter consumes it. Then resume the solo pundit quality loop on that pack.
+**Immediate next action:** step 1 above, for $0 in model spend: read the
+production ingest log, name the cause here, and open the pull request that
+fixes it. Then resume the solo pundit quality loop on a sealed pack.
 This sequence is the alpha sprint, not a request for another personality or ad
 exploration round.

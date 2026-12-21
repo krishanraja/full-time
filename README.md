@@ -6,15 +6,19 @@ Full Time is an AI-native football audio product. It turns one set of checked ma
 
 The product is meant to feel brilliant because it is AI, not like a cheaper imitation of a human podcast. The facts stay shared and evidence-bound. The argument, humour, script, delivery, and generated edition visual change with the AI Pundit.
 
+## The outcome
+
+**10,000 listeners who come back within the same week, by 31 May 2027.** That is the number in [`docs/NORTH_STAR.md`](./docs/NORTH_STAR.md), and only Krish changes it. A listener comes back when a good show is there on the morning after a match, so a published show comes before everything else. Today's reading, the gap and the one next step are in [`NOW.md`](./NOW.md). Start there, and work on what moves the number.
+
 ## Where it is going
 
-Full Time is a B2C product for football fans, in a pilot beta with public release targeted for December 2026. Why it exists, where it is going, and the bar December has to clear are in [`docs/22-vision-and-beta.md`](./docs/22-vision-and-beta.md). Testers: tell us what you think at **krish@fulltime.fm**, or tap **Send feedback** in Settings.
+Full Time is a B2C product for football fans, in a pilot beta. Public release was targeted for December 2026; that date will be missed, because the written bar has not been met and does not relax. Why it exists, where it is going, and the bar the release has to clear are in [`docs/22-vision-and-beta.md`](./docs/22-vision-and-beta.md). Testers: tell us what you think at **krish@fulltime.fm**, or tap **Send feedback** in Settings.
 
 ## Current state
 
-| Surface     | Repository state on 2026-10-16; production last read back 2026-09-04 in `docs/19-release-state.md`                                      |
+| Surface     | Repository and public site read on 2026-12-21; details in [`docs/19-release-state.md`](./docs/19-release-state.md) |
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Lifecycle   | Live beta by founder override since 2026-09-04, run as a pilot beta for invited fans since 2026-10-16; release targeted for December 2026 |
+| Lifecycle   | Live beta by founder override since 2026-09-04, run as a pilot beta for invited fans since 2026-10-16; the December 2026 release target will be missed |
 | Production  | [fulltime.fm](https://fulltime.fm) serves the three-tab AI Pundit shell                                                                 |
 | Navigation  | Today, Teams, Settings, in a frame that never scrolls                                                                                   |
 | Today       | One Premier League match at a time: competition, date, crests, score, the six AI Pundits as a rail, the player, and Show me why proof  |
@@ -23,7 +27,7 @@ Full Time is a B2C product for football fans, in a pilot beta with public releas
 | Visuals     | A screenprint cover per AI Pundit and an engraved match seal in the two clubs' colours, generated as stable SVG                         |
 | Feedback    | Settings, **Send feedback**: an email to krish@fulltime.fm with the three beta questions written in                                     |
 | Feed        | `/feed` redirects to Today; the Reporter RSS endpoint remains available                                                                 |
-| Publication | The 04:45 UTC workflow publishes every edition that passes the automated evidence, harness and audio checks; one that falls short is withheld |
+| Publication | The 04:45 UTC workflow is built to publish every edition that passes the automated checks. **No show has published since the one covering 19 October 2026.** Cause and next step: [`NOW.md`](./NOW.md) |
 | Billing     | New checkout is disabled; existing subscribers retain billing management                                                                |
 
 One secondary surface still carries legacy behavior: `/receipts` has no in-app entry and still renders the older searchable prediction ledger. This and the other known gaps are recorded in [`docs/product-state.json`](./docs/product-state.json) and must not be marketed as complete.
@@ -127,7 +131,7 @@ Pulling environments, deploying previews, and promoting production are separate 
 
 ## Documentation
 
-Start with the [documentation index](./docs/README.md). For why Full Time exists and where it is going, read [`docs/22-vision-and-beta.md`](./docs/22-vision-and-beta.md). Current product questions follow this order:
+Start with the [documentation index](./docs/README.md). For why Full Time exists and where it is going, read [`docs/22-vision-and-beta.md`](./docs/22-vision-and-beta.md). For where it stands and what to do next, read [`NOW.md`](./NOW.md). Current product questions follow this order:
 
 1. [`docs/product-state.json`](./docs/product-state.json) for machine-readable shipped behavior, gaps, commercial state, and claim boundaries.
 2. [`docs/00-product.md`](./docs/00-product.md) for product doctrine.

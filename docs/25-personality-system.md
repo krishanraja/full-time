@@ -196,7 +196,7 @@ baseline. Legacy recap generation is not certified as a six-persona audition.
    remain distinct states. A merged profile is not a newly approved show.
 
 The private session archive and generic revision/comparison workflow live in
-`krishanraja/growth-fulltime`, `creative-system/README.md`, with actual material
+`krishanraja/growth-full-time`, `creative-system/README.md`, with actual material
 under ignored local storage. It is evidence input, not a second owner of the
 product personalities. Do not copy raw dialogue or recordings into this public
 repository. An authorised product-private evidence derivative belongs in the

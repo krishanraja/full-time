@@ -9,7 +9,7 @@
 
 Be warm, brief, and specific. Use words a ten-year-old can understand. Say **AI Pundit** everywhere. Do not defend a bad output, hide behind the beta, or explain internal machinery before answering the question.
 
-Answer from the product inbox, krish@fulltime.fm, and sign as **Full Time**. Do not promise a release date (December 2026 is a target, not a promise), fix time, coverage expansion, refund, deletion completion, paid plan, or daily show without the owner and evidence needed to deliver it.
+Answer from the product inbox, krish@fulltime.fm, and sign as **Full Time**. Do not promise a release date (December 2026 was the target and will be missed; no new date is set), fix time, coverage expansion, refund, deletion completion, paid plan, or daily show without the owner and evidence needed to deliver it.
 
 ## Canonical answers
 
