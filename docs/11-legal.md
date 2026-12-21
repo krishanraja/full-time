@@ -7,7 +7,7 @@
 
 > This document is an internal operating record, not legal advice.
 
-The product inbox is krish@fulltime.fm (Ruling, Krish, 2026-10-16). The privacy page names it for deletion requests and says that a feedback email keeps the sender's address and message so we can reply (`src/routes/legal.privacy.tsx`). Open marketing in December waits on the PostHog and Google Analytics consent items below ([`22-vision-and-beta.md`](./22-vision-and-beta.md)).
+The product inbox is krish@fulltime.fm (Ruling, Krish, 2026-10-16). The privacy page names it for deletion requests and says that a feedback email keeps the sender's address and message so we can reply (`src/routes/legal.privacy.tsx`). Open marketing waits on the PostHog and Google Analytics consent items below ([`22-vision-and-beta.md`](./22-vision-and-beta.md)).
 
 ## Launch rule
 

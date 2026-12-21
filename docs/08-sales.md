@@ -2,7 +2,7 @@
 
 - **Status:** Current commercial posture
 - **Owner:** Founder and business development
-- **Purpose:** Define what an agent may qualify, offer, promise, decline, and escalate during the pilot beta, before the December release.
+- **Purpose:** Define what an agent may qualify, offer, promise, decline, and escalate during the pilot beta, before public release.
 - **Last reviewed:** 2026-10-16
 
 ## Commercial truth

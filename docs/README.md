@@ -1,6 +1,6 @@
 # Full Time documentation
 
-**Every page here serves one outcome: 10,000 listeners who come back within the same week, by 31 May 2027 ([`NORTH_STAR.md`](./NORTH_STAR.md)). Where that stands today, and the next step, is in [`../NOW.md`](../NOW.md).**
+**Every page here serves one outcome: listeners who come back within the same week (target and deadline: [`NORTH_STAR.md`](./NORTH_STAR.md)). Where that stands today, and the next step, is in [`../NOW.md`](../NOW.md).**
 
 This handbook is the operating contract for Full Time. It serves founders, product and engineering agents, operators, reviewers, support, marketers, sellers, and partners who need current answers without guessing from the codebase.
 
@@ -51,7 +51,7 @@ For the current alpha sprint, read the [alpha readiness handoff](./26-alpha-read
 | File                                                                   | Status                           | Owner and use                                                                          |
 | ---------------------------------------------------------------------- | -------------------------------- | -------------------------------------------------------------------------------------- |
 | [`../NOW.md`](../NOW.md)                                               | Current, steward-maintained      | Router: what Full Time is, where it is at the recorded head, what changed, and where the detail and history live |
-| [`NORTH_STAR.md`](./NORTH_STAR.md)                                     | Current, only Krish changes it   | The outcome and its number: 10,000 listeners who come back within the same week, by 31 May 2027 |
+| [`NORTH_STAR.md`](./NORTH_STAR.md)                                     | Current, only Krish changes it   | The outcome, its number, target, deadline and weekly ladder |
 | [`HARNESS_CONTEXT.md`](./HARNESS_CONTEXT.md)                           | Generated, do not edit           | This repository's operating context, written by the ai-harness workflow |
 | [`product-state.json`](./product-state.json)                           | Current, machine-readable        | Product facts, shipped behavior, known gaps, offer state, claims, and evidence paths   |
 | [`00-product.md`](./00-product.md)                                     | Current                          | Product promise, user experience, doctrine, scope, and launch standard                 |

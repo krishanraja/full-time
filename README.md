@@ -8,7 +8,7 @@ The product is meant to feel brilliant because it is AI, not like a cheaper imit
 
 ## The outcome
 
-**10,000 listeners who come back within the same week, by 31 May 2027.** That is the number in [`docs/NORTH_STAR.md`](./docs/NORTH_STAR.md), and only Krish changes it. A listener comes back when a good show is there on the morning after a match, so a published show comes before everything else. Today's reading, the gap and the one next step are in [`NOW.md`](./NOW.md). Start there, and work on what moves the number.
+**Listeners who come back within the same week.** That is the number. Its target and deadline are in [`docs/NORTH_STAR.md`](./docs/NORTH_STAR.md), and only Krish changes them. A listener comes back when a good show is there on the morning after a match, so a published show comes before everything else. Today's reading, the gap and the one next step are in [`NOW.md`](./NOW.md). Start there, and work on what moves the number.
 
 ## Where it is going
 

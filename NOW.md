@@ -33,7 +33,7 @@ It is also proof, and that part survives anonymisation. The room_face buyer (`co
 - **Publish what passed, withhold what did not.** Six independent standards had been compounded into one all-or-nothing gate and "the last full run had one variant clean and five short, and produced nothing." The fix changed the publication boundary without loosening a single gate.
 - **The failures were the operator's, found by reading what the run stored.** Six pundits failing the same harness meant one shared input, not six bad writers: a claim laboratory that returned thirty-five claims holding about ten ideas, a form lookup with no lower bound, a licence that refused names the pack itself displayed. That is the honest version of "AI in production" a media leader will not hear from a vendor.
 
-Objection it answers: "AI-generated editorial cannot be held to a standard." Here is one held to twenty-five of them, daily, with the ledger open.
+Objection it answers: "AI-generated editorial cannot be held to a standard." Here is one held to twenty-five of them, every edition, with the ledger open.
 
 
 ## Where it is right now (as of 2026-12-21)
@@ -61,7 +61,7 @@ Earlier bullets are archived verbatim in `docs/history/LOG.md`, newest first.
 
 ## What is next and what is waiting on Krish
 
-- Next (2026-12-21): a Full Time session with read access to the Vercel project reads the latest 00:15 UTC ingest log and says why no match reaches the daily show. Model spend: $0. Proof: the dated `[ingest]` line in `docs/26-alpha-readiness-handoff.md` and a pull request that fixes the cause it names.
+- Next (2026-12-21): a Full Time session with read access to the Vercel project reads the latest 00:15 UTC ingest log and says why no match reaches the daily show. Model spend: $0. Proof: the dated `[ingest]` line in `docs/26-alpha-readiness-handoff.md` and a pull request that fixes the cause it names. No Vercel access? Krish, or a session with their yes, can run the "Manual Daily Ingest Recovery" workflow (`daily-ingest.yml`) on a finished match date: its Actions log prints `finished` and `warnings`. It writes match rows to production.
 - Waiting on Krish, on their list since 2026-12-19: the API-Football plan, or another source of match statistics. The question is now narrow: it is the plan, not the key or the quota ("Free plans do not have access to this season"). Clears when a manual ingest of a finished match date returns `finished` of one or more.
 - Waiting on Krish, not yet filed: a yes to apply `20261220120000_daily_listens.sql` to production. Until then the North Star number cannot record a signed-in daily play. Clears when one signed-in test play appears in `listens`.
 - Waiting on Krish, not yet filed: a new target date for the release, and whether guests count towards the North Star number. Each clears with one dated ruling in `docs/12-roadmap.md`.

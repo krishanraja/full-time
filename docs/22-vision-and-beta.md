@@ -2,10 +2,10 @@
 
 - **Status:** Current
 - **Owner:** Founder
-- **Purpose:** Say what Full Time is for, where it is going, and how the pilot beta decides whether it releases in December.
+- **Purpose:** Say what Full Time is for, where it is going, and how the pilot beta decides when it releases.
 - **Last reviewed:** 2026-10-16
 
-Three rulings set this page (Krish, 2026-10-16). Full Time is a B2C product for football fans, now in a pilot beta. Public release is targeted for December 2026, against the written bar below. Testers send feedback to **krish@fulltime.fm**. The [roadmap decision log](./12-roadmap.md) records all three.
+Three rulings set this page (Krish, 2026-10-16). Full Time is a B2C product for football fans, now in a pilot beta. Public release was targeted for December 2026, against the written bar below. Testers send feedback to **krish@fulltime.fm**. The [roadmap decision log](./12-roadmap.md) records all three.
 
 **Status on 2026-12-21: December will be missed, and the bar has not moved.** No show has published since the one covering 19 October, no tester is recorded as invited, and no weekly reading of the bar exists. The first unblock is a published show ([`../NOW.md`](../NOW.md), "What is next"); the second is a new target date, which only Krish sets.
 
@@ -64,7 +64,7 @@ The first shows whether the six really feel different. The second catches anythi
 
 Release means Full Time stops being an invite-led beta and is marketed openly to football fans. It does not turn on checkout.
 
-December 2026 was the target, and it will be missed: the bar needs ten match days in a row with a show, and at most nine publishing dates were left on 21 December. A new date needs a ruling from Krish. The bar decides, not the calendar: if Full Time misses the bar, the release waits and the bar stays where it is ([`00-product.md`](./00-product.md): thresholds do not relax to rescue a date).
+December 2026 was the target, and it will be missed: the bar needs ten match days in a row with a show, only ten mornings of December were left after 21 December, and the league does not play every day. A new date needs a ruling from Krish. The bar decides, not the calendar: if Full Time misses the bar, the release waits and the bar stays where it is ([`00-product.md`](./00-product.md): thresholds do not relax to rescue a date).
 
 Krish confirmed these numbers on 2026-10-16. Only a ruling from him, recorded in the decision log, changes them.
 

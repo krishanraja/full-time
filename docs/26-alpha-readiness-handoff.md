@@ -182,7 +182,9 @@ generic message only, which is why the fault stayed undiagnosed from
    ingest (`src/routes/api/public/cron.ingest.ts`) still depends on
    API-Football, treats a refusal as an empty day and can answer `ok: true`
    with `finished: 0`. Read the latest production `[ingest]` log line and
-   record it here with its date. If it shows the season refusal, either Krish
+   record it here with its date. Without Vercel access, the `daily-ingest.yml`
+   recovery workflow prints the same answer, `warnings` included, in its
+   Actions log; it writes match rows, so it needs Krish's yes. If it shows the season refusal, either Krish
    restores the plan or a pull request fills match rows from a source that
    covers the season; in both cases a refused request must stop looking like
    an empty day. Proof: a manual ingest of a finished match date returns
