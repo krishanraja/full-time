@@ -33,11 +33,11 @@ const variant = {
   audio_url: `https://hzadscrqmyilbisexvyz.supabase.co/storage/v1/object/public/episodes/pundits/${dropId}/zen/0123456789abcdef01234567.mp3`,
   audio_duration_sec: 136,
   audio_bytes: 9000,
-  published_at: "2026-08-01T06:00:00Z",
+  published_at: "2026-12-21T18:00:00Z",
 };
 const payload = (date: string) => ({
   matches: [{ dropId, coverageDate: date, pundits: ["zen"] }],
-  latest: { coverageDate: date, variant },
+  latest: { coverageDate: date, variant: { ...variant, published_at: date + "T18:00:00Z" } },
 });
 const check = (latest: string, finals: string[], now = "2026-12-22T09:47:00Z") => {
   const asked: string[] = [];
@@ -93,11 +93,14 @@ describe("the alarm for a missing show", () => {
     await expect(check("2026-11-31", [])).rejects.toThrow(/invalid/i);
   });
 
-  it("allows today's London date after midnight in summer", async () => {
-    const result = await check("2026-08-22", [], "2026-08-21T23:30:00Z");
+  it("uses the completed London day after midnight in summer", async () => {
+    const result = await check("2026-08-21", [], "2026-08-21T23:30:00Z");
     expect(result.ok).toBe(true);
   });
 
+  it("rejects an incomplete local day even when the timestamp has passed", async () => {
+    await expect(check("2026-12-22", [], "2026-12-22T23:15:00Z")).rejects.toThrow(/completed/);
+  });
   it("crosses a month end", () => {
     expect(datesAfter("2026-11-29", "2026-12-01")).toEqual(["2026-11-30", "2026-12-01"]);
     expect(assess({ latest: "2026-12-01", finals: [{ date: "2026-11-30" }] }).missed).toEqual([]);
@@ -121,6 +124,8 @@ describe("the alarm verifies the newest edition", () => {
     { ...healthy, latest: null },
     { ...healthy, latest: { ...healthy.latest, coverageDate: "2026-12-20" } },
     ...[
+      { published_at: "2026-08-01T06:00:00Z" },
+      { published_at: "2026-12-21" },
       { audio_url: "" },
       { published_at: "2026-12-25T05:00:00Z" },
       { audio_url: "__fixture_audio__" },
@@ -147,6 +152,11 @@ describe("the alarm verifies the newest edition", () => {
     const official = calendar(["2026-12-21"]);
     official.data[0].kickoff = "";
     await expect(run(payload("2026-12-20"), official)).rejects.toThrow(/official/i);
+  });
+  it("refuses to guess that an unrecognised period is a rest day", async () => {
+    const official = calendar(["2026-12-21"]);
+    official.data[0].period = "unknown";
+    await expect(run(payload("2026-12-20"), official)).rejects.toThrow(/calendar/);
   });
   it("fails a duplicate calendar row even if the ID changes type", async () => {
     const official = calendar(["2026-12-21"]);

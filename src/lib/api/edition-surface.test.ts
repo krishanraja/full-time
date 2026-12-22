@@ -51,6 +51,8 @@ describe("edition links and podcast feed require their released parent", () => {
   });
   it.each([
     { daily_drops: null },
+    { daily_drops: { ...sample.daily_drops, published_at: "2026-11-19T00:00:00Z" } },
+    { published_at: "2026-11-19T23:59:59Z" },
     { daily_drops: { ...sample.daily_drops, status: "off_day" } },
     { daily_drops: { ...sample.daily_drops, status: "building" } },
     { daily_drops: { ...sample.daily_drops, coverage_date: "2026-11-21" } },
@@ -75,6 +77,8 @@ describe("edition links and podcast feed require their released parent", () => {
         sample,
         { ...sample, published_at: "2030-04-21T04:22:00Z" },
         { ...sample, audio_bytes: 0 },
+        { ...sample, published_at: "2026-11-19T23:59:59Z" },
+        { ...sample, daily_drops: { ...sample.daily_drops, published_at: "2026-11-19T23:59:59Z" } },
         { ...sample, daily_drops: null },
       ]),
     );

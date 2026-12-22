@@ -51,6 +51,17 @@ export function latestShowDate(today) {
     .at(-1);
 }
 
+function timelyPublication(value, latest, now) {
+  if (
+    typeof value !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value) ||
+    !Number.isFinite(Date.parse(value))
+  )
+    return false;
+  checkedDate(value.slice(0, 10));
+  return toLondonDate(value) >= latest && Date.parse(value) <= now.getTime();
+}
+
 function newestEdition(today, latest, now) {
   const selected = today.variant
     ? { coverageDate: today.coverageDate, variant: today.variant }
@@ -71,8 +82,7 @@ function newestEdition(today, latest, now) {
     variant.audio_duration_sec <= 0 ||
     !Number.isSafeInteger(variant.audio_bytes) ||
     variant.audio_bytes <= 0 ||
-    !Number.isFinite(Date.parse(variant.published_at)) ||
-    Date.parse(variant.published_at) > now.getTime()
+    !timelyPublication(variant.published_at, latest, now)
   )
     throw new Error("The newest listed match has no matching published audio edition.");
   return variant;
@@ -139,17 +149,29 @@ export async function checkShow({ now = new Date(), origin, req = requestJson, p
   const payload = await req(new URL("/api/public/drops/today", origin).href);
   const latest = latestShowDate(payload);
   if (latest > today) throw new Error("The newest show coverage date is in the future.");
+  if (latest === today) throw new Error("The newest show must cover a completed London day.");
   if (latest < "2026-07-01" || today > "2027-06-30")
     throw new Error("The official calendar is only configured for the 2026/27 season.");
   const edition = newestEdition(payload, latest, now);
   const dates = datesAfter(latest, yesterday.toISOString().slice(0, 10));
   const ids = new Set();
+  const periods = new Set([
+    "PreMatch",
+    "FirstHalf",
+    "HalfTime",
+    "SecondHalf",
+    "FullTime",
+    "Postponed",
+    "Suspended",
+    "Abandoned",
+    "Cancelled",
+  ]);
   const calendar = async (url) => {
     const page = await req(url);
     // An undated final would be silently filtered out before validation.
     for (const row of page?.data ?? []) {
       const id = String(row?.matchId);
-      if (!/^\d+$/.test(id) || ids.has(id) || !row.period)
+      if (!/^\d+$/.test(id) || ids.has(id) || !periods.has(row.period))
         throw new Error("Invalid official calendar.");
       ids.add(id);
       if (row.period === "FullTime") finalResult(row);

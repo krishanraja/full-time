@@ -1,4 +1,4 @@
-import { currentCoverageDate } from "./london-date";
+import { currentCoverageDate, londonDate } from "./london-date";
 
 function calendarDay(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -11,12 +11,14 @@ export function completedMatchDay(value: string, now = new Date()) {
   return calendarDay(value) && value <= currentCoverageDate(now);
 }
 
-export function hasReleasedAt(value: string | null, now: Date) {
+export function hasReleasedAt(value: string | null, now: Date, coverageDay?: string) {
   return (
     typeof value === "string" &&
     calendarDay(value.slice(0, 10)) &&
     /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value) &&
-    Date.parse(value) <= now.getTime()
+    Date.parse(value) <= now.getTime() &&
+    (coverageDay === undefined ||
+      (completedMatchDay(coverageDay, now) && londonDate(new Date(value)) >= coverageDay))
   );
 }
 
@@ -32,11 +34,11 @@ function positive(value: number | null) {
 }
 
 /** Metadata only. The independent show alarm samples the actual media. */
-export function hasReleasedAudio(media: PublishedMedia, now = new Date()) {
+export function hasReleasedAudio(media: PublishedMedia, now = new Date(), coverageDay?: string) {
   if (
     !positive(media.audio_duration_sec) ||
     !positive(media.audio_bytes) ||
-    !hasReleasedAt(media.published_at, now) ||
+    !hasReleasedAt(media.published_at, now, coverageDay) ||
     typeof media.audio_url !== "string"
   )
     return false;

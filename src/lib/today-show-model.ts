@@ -103,7 +103,7 @@ export function parseToday(value: unknown, now = new Date()): PublicToday {
     !idPattern.test(variant.drop_id) ||
     !PUNDIT_IDS.includes(variant.pundit_id) ||
     !nonempty(variant.title) ||
-    !hasReleasedAudio(variant, now)
+    !hasReleasedAudio(variant, now, show.coverageDate)
   )
     throw invalid();
   const match = payload.matches.find((item) => item.dropId === variant.drop_id);

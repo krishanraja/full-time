@@ -54,6 +54,7 @@ describe("Today delivery", () => {
     { pundit_id: "unknown" },
     { drop_id: "not-an-id" },
     { published_at: "2026-12-31T00:00:00Z" },
+    { published_at: "2026-01-01T00:00:00Z" },
   ])("rejects malformed or unavailable audio %j", (fields) => {
     const response = sample();
     Object.assign(response.latest!.variant, fields);

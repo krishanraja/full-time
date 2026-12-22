@@ -172,6 +172,7 @@ type MatchIdentityRow = {
 };
 
 type DropSummaryRow = {
+  published_at?: string | null;
   id: string;
   coverage_date: string;
   canonical_pundit: string | null;
@@ -447,7 +448,15 @@ async function releasedVoices(drops: DropSummaryRow[], now: Date) {
   const rows = await publicRest<(VariantPresenceRow & PublishedMedia)[]>(
     `pundit_variants?drop_id=in.(${ids})&status=eq.published&select=${mediaColumns}`,
   );
-  return rows.filter((row) => hasReleasedAudio(row, now));
+  const releases = new Map(drops.map((drop) => [drop.id, drop]));
+  return rows.filter((row) => {
+    const drop = releases.get(row.drop_id);
+    return (
+      drop &&
+      hasReleasedAt(drop.published_at ?? null, now, drop.coverage_date) &&
+      hasReleasedAudio(row, now, drop.coverage_date)
+    );
+  });
 }
 
 // Read both publication states in a single database snapshot. A published
@@ -464,10 +473,10 @@ async function publishedEdition(dropId: string, pundit: PunditId, now: Date) {
     drop?.id !== dropId ||
     drop.status !== "published" ||
     !completedMatchDay(drop.coverage_date, now) ||
-    !hasReleasedAt(drop.published_at, now) ||
+    !hasReleasedAt(drop.published_at, now, drop.coverage_date) ||
     variant.drop_id !== dropId ||
     variant.pundit_id !== pundit ||
-    !hasReleasedAudio(variant, now)
+    !hasReleasedAudio(variant, now, drop.coverage_date)
   )
     return null;
   return { drop, variant };
@@ -476,12 +485,12 @@ async function publishedEdition(dropId: string, pundit: PunditId, now: Date) {
 async function premierLeagueMatches(now: Date, include?: string): Promise<PublicMatch[]> {
   const eligible = releasedDropFilter(currentCoverageDate(now), now);
   const drops = await publicRest<DropSummaryRow[]>(
-    `daily_drops?${eligible}&select=id,coverage_date,canonical_pundit&order=coverage_date.desc&limit=${MATCH_LIMIT + 4}`,
+    `daily_drops?${eligible}&select=id,coverage_date,canonical_pundit,published_at&order=coverage_date.desc&limit=${MATCH_LIMIT + 4}`,
   );
   if (include && isValidDropId(include) && !drops.some((drop) => drop.id === include)) {
     drops.push(
       ...(await publicRest<DropSummaryRow[]>(
-        `daily_drops?id=eq.${encodeURIComponent(include)}&${eligible}&select=id,coverage_date,canonical_pundit&limit=1`,
+        `daily_drops?id=eq.${encodeURIComponent(include)}&${eligible}&select=id,coverage_date,canonical_pundit,published_at&limit=1`,
       )),
     );
   }
@@ -520,7 +529,7 @@ const PREMIER_LEAGUE_ONLY_SINCE = "2026-09-01";
  *  the date, the scoreboard waits for the pack, and the show still plays. */
 async function unverifiedMatches(now: Date): Promise<PublicMatch[]> {
   const drops = await publicRest<DropSummaryRow[]>(
-    `daily_drops?${releasedDropFilter(currentCoverageDate(now), now)}&coverage_date=gte.${PREMIER_LEAGUE_ONLY_SINCE}&select=id,coverage_date,canonical_pundit&order=coverage_date.desc&limit=${MATCH_LIMIT}`,
+    `daily_drops?${releasedDropFilter(currentCoverageDate(now), now)}&coverage_date=gte.${PREMIER_LEAGUE_ONLY_SINCE}&select=id,coverage_date,canonical_pundit,published_at&order=coverage_date.desc&limit=${MATCH_LIMIT}`,
   );
   if (!drops.length) return [];
   const variants = await releasedVoices(drops, now);
@@ -565,7 +574,7 @@ export async function getPublicToday(pundit: PunditId, dropId?: string): Promise
   const drop =
     daily &&
     (daily.status === "off_day" ||
-      (daily.status === "published" && hasReleasedAt(daily.published_at, now)))
+      (daily.status === "published" && hasReleasedAt(daily.published_at, now, daily.coverage_date)))
       ? daily
       : null;
   const featured = (dropId && matches.find((match) => match.dropId === dropId)) || matches[0];
@@ -642,8 +651,8 @@ export async function getReporterFeed(limit = 100) {
       row.pundit_id === "zen" &&
       row.daily_drops &&
       completedMatchDay(row.daily_drops.coverage_date, now) &&
-      hasReleasedAt(row.daily_drops.published_at, now) &&
-      hasReleasedAudio(row, now),
+      hasReleasedAt(row.daily_drops.published_at, now, row.daily_drops.coverage_date) &&
+      hasReleasedAudio(row, now, row.daily_drops.coverage_date),
   );
 }
 
