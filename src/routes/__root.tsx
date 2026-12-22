@@ -239,10 +239,21 @@ function RootComponent() {
 
   useEffect(() => {
     if (!hasClientSupabaseConfig()) return;
-    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
-      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
-      router.invalidate();
-      if (event !== "SIGNED_OUT") queryClient.invalidateQueries();
+    let previous: string | null | undefined;
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      const owner = session && !session.user.is_anonymous ? session.user.id : null;
+      const changed = previous !== owner;
+      previous = owner;
+      // Supabase replays SIGNED_IN on foregrounding. Refreshing the entire
+      // cache can replace an optimistic follow or voice while its save is in flight.
+      if (event === "INITIAL_SESSION" || (!changed && event !== "USER_UPDATED")) return;
+      void router.invalidate();
+      if (!owner) return;
+      const refresh = changed
+        ? ["entitlement", "waitlist", "pundit-preference", "follows"]
+        : ["entitlement"];
+      for (const key of refresh)
+        void queryClient.invalidateQueries({ queryKey: [key, owner], exact: true });
     });
     return () => sub.subscription.unsubscribe();
   }, [router, queryClient]);

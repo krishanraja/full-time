@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { TodayShowPlayer } from "@/components/TodayShowPlayer";
 import { PERSONALITIES, type PersonalityId } from "@/components/PersonalitySelector";
 import { useAuth } from "@/hooks/use-auth";
@@ -40,11 +40,25 @@ async function fetchShow(drop: string, pundit: PersonalityId) {
  *  to, or pressed play on. Module state, so it outlives the page: leaving for
  *  Teams and coming back used to reopen on the server's pick while another
  *  match kept playing, with no pause control on screen. Restored only while
- *  the player still holds that exact show. */
-let committed: TodayShow | null = null;
+ *  the player is starting or playing that exact show. Bookmarks handle
+ *  paused shows without overriding a newer match or a Settings pick. */
+type Selection = { show: TodayShow; matches: PublicMatch[] };
+let committed: Selection | null = null;
 
-function pinnedShow(): TodayShow | null {
-  return committed && playerStore.get().episode?.id === committed.variant.id ? committed : null;
+function pinnedShow() {
+  const state = playerStore.get();
+  return committed && canPause(state) && state.episode?.id === committed.show.variant.id
+    ? committed
+    : null;
+}
+
+// A pause on this screen keeps the transport under the listener's finger.
+// Subscribe only to that identity, not every timeupdate on the audio.
+function playingOrPaused() {
+  const state = playerStore.get();
+  return canPause(state) || (state.status === "paused" && state.started)
+    ? state.episode?.id
+    : undefined;
 }
 
 export const Route = createFileRoute("/")({
@@ -84,10 +98,13 @@ function Home() {
   const preferred = explicitChoice ?? search.pundit ?? preference.choice;
   // What is on screen once the listener has moved: another pundit or another
   // match. Null means "whatever the Today response opened on".
-  const [view, setViewState] = useState<TodayShow | null>(pinnedShow);
+  const [selection, setSelection] = useState(pinnedShow);
+  const view = selection?.show;
+  const heldId = useSyncExternalStore(playerStore.subscribe, playingOrPaused, () => undefined);
+  const matchesRef = useRef<PublicMatch[]>([]);
   const setView = useCallback((show: TodayShow) => {
-    committed = show;
-    setViewState(show);
+    committed = { show, matches: matchesRef.current };
+    setSelection(committed);
   }, []);
   const [pending, setPending] = useState<{ dropId: string; pundit: PersonalityId } | null>(null);
   const [failed, setFailed] = useState<{
@@ -104,16 +121,9 @@ function Home() {
     },
     [],
   );
-  // The latest match list, read inside open() without re-creating it.
-  const matchesRef = useRef<PublicMatch[]>([]);
-
-  // Keyed on the pundit the page opened with, not on later switches: a switch
-  // is a transaction below, and refetching Today under it would yank the
-  // listener back to wherever the server opens.
-  const [openingPundit, setOpeningPundit] = useState<PersonalityId | null>(search.pundit ?? null);
-  useEffect(() => {
-    if (preference.ready && openingPundit === null) setOpeningPundit(preferred);
-  }, [openingPundit, preference.ready, preferred]);
+  // A late profile read or a successful retry can correct a device fallback.
+  // An explicit match or voice stays in view throughout that refresh.
+  const openingPundit = search.pundit || preference.ready || explicitChoice ? preferred : null;
 
   const today = useQuery<PublicToday>({
     queryKey: ["today", search.drop ?? "latest", openingPundit],
@@ -121,6 +131,14 @@ function Home() {
     retry: false,
     staleTime: 60_000,
     refetchOnWindowFocus: true,
+    // Only a visible tab without a current match needs another look.
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      if (!due || !data || search.drop || useFixture || query.state.status === "error")
+        return false;
+      const newest = data.matches[0]?.coverageDate;
+      return !newest || newest < due ? 5 * 60_000 : false;
+    },
     refetchOnReconnect: true,
     networkMode: "always",
     enabled: !useFixture && openingPundit !== null,
@@ -190,7 +208,29 @@ function Home() {
   );
 
   const data = useFixture ? todayFixture(preferred, search.drop) : today.data;
-  matchesRef.current = data?.matches ?? [];
+  // A different preference may need a fresh Today query. Preserve the
+  // last confirmed match list if it fails while this show is still here.
+  const matches = data?.matches ?? selection?.matches ?? [];
+  matchesRef.current = matches;
+  const latest = data?.matches[0]?.coverageDate;
+  useEffect(() => {
+    if (
+      !selection ||
+      pending ||
+      search.drop ||
+      useFixture ||
+      !latest ||
+      latest <= (selection.matches[0]?.coverageDate ?? selection.show.coverageDate) ||
+      selection.show.variant.id === heldId
+    )
+      return;
+    // Only a genuinely newer match displaces this selection. An intentional
+    // step into the archive must survive a background refresh of the list.
+    setSelection(null);
+    if (committed === selection) committed = null;
+    setFailed(null);
+    setSwitchError(null);
+  }, [selection, pending, heldId, latest, search.drop, useFixture]);
 
   // Only when there is nothing to show. A failed background refetch keeps
   // the last good data; replacing it with this screen took away the play
@@ -237,7 +277,6 @@ function Home() {
   }
 
   const show = view ?? (data ? showFrom(data) : null);
-  const matches = data?.matches ?? [];
   const refreshFailed = !useFixture && today.isError;
 
   return (
@@ -247,7 +286,14 @@ function Home() {
       due={due}
       coverageDate={data?.coverageDate ?? show!.coverageDate}
       checking={today.isFetching}
-      onCheck={() => void today.refetch()}
+      canRefresh={!search.drop && !useFixture}
+      onCheck={async () => {
+        const next = await today.refetch();
+        if (next.isError) return "Couldn’t refresh matches.";
+        return (next.data?.matches[0]?.coverageDate ?? "") > (latest ?? "")
+          ? "A newer match is available."
+          : "No newer show yet.";
+      }}
       state={data?.state ?? "published"}
       pending={pending}
       switchError={

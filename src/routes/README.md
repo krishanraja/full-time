@@ -37,6 +37,12 @@ The route remains `/following` to preserve stored links and compatibility. The u
 
 The app is a completely no-scroll experience (Ruling, Krish, 2026-09-27). The document never scrolls: `__root.tsx` holds the header, the screen region (`#screen`), the mini player, and the tab bar in normal flow inside the `app-frame` utility (100dvh, with a 100vh fallback, in `src/styles.css`). `#screen` scrolls only as a last resort, for legal text or zoom. Off Today, the mini player names the match once a listener requests playback. It can pause a pending start or retry a failed stream. Silently preloading a different edition never opens it. The expanded dialog keeps focus until closed, supports a one-second keyboard seek, and returns focus to its opener. Legacy direct-URL routes (`/receipts`, `/archive`, `/episode/:id`, `/pro`, `/waitlist`, and the legal pages) were not re-laid-out and scroll inside the screen region.
 
+### Coming back to Today
+
+A starting or playing edition keeps its controls on return from another tab. On a fresh visit, finished, paused, failed and silent selections yield to the requested match and saved AI Pundit. A paused recording keeps its place if the listener opens it again. The live screen keeps an in-progress listen during a date change. Once it finishes, a newer match can appear without starting audio. A deliberate step back through the archive survives a refresh of the same list.
+
+Today refreshes on the London date change. While visible with no current edition it checks every five minutes. A failed background check keeps the last usable show and offers Retry. On the newest archived match, the date doubles as a manual refresh control. Explicit match links stay on their requested match. A successful profile retry restores the account pick. Returning to a tab under the same account keeps pending club and voice choices intact.
+
 ## Other product routes
 
 | URL              | File                | Current state                                                                                    |

@@ -1,5 +1,5 @@
 import { useHydrated } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, Pause, Play, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pause, Play, RefreshCw, X } from "lucide-react";
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type {
   PublicFixture,
@@ -204,9 +204,12 @@ function StepButton({
   return (
     <HapticButton
       hapticPattern="swipe"
-      onClick={() => onStep(target)}
-      disabled={disabled}
-      className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-2 hover:text-foreground disabled:opacity-40"
+      data-match-step={direction}
+      onClick={() => {
+        if (!disabled) onStep(target);
+      }}
+      aria-disabled={disabled}
+      className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-2 hover:text-foreground aria-disabled:opacity-40"
       aria-label={`${direction === "earlier" ? "Earlier" : "Later"} match: ${label}, ${coverageDateLabel(target.coverageDate)}`}
     >
       <Icon className="h-[22px] w-[22px]" strokeWidth={1.6} />
@@ -349,7 +352,7 @@ function MatchDate({
 }) {
   const archive = due !== null && date < due;
   return (
-    <p
+    <span
       aria-live="polite"
       className="min-w-0 truncate whitespace-nowrap text-center text-[14px] text-ink-2"
     >
@@ -361,7 +364,7 @@ function MatchDate({
         {coverageDateShortLabel(date)}
         {(archive || due === null) && ` ${date.slice(0, 4)}`}
       </time>
-    </p>
+    </span>
   );
 }
 
@@ -372,6 +375,7 @@ export function TodayShowPlayer({
   due,
   coverageDate,
   checking,
+  canRefresh,
   onCheck,
   pending,
   switchError,
@@ -386,7 +390,8 @@ export function TodayShowPlayer({
   due: string | null;
   coverageDate: string;
   checking: boolean;
-  onCheck: () => void;
+  canRefresh: boolean;
+  onCheck: () => Promise<string>;
   pending: { dropId: string; pundit: PunditId } | null;
   switchError: string | null;
   /** Open another pundit's show about the match on screen. */
@@ -399,10 +404,38 @@ export function TodayShowPlayer({
 }) {
   const player = usePlayer();
   const ready = useHydrated();
+  const navigation = useRef<HTMLDivElement>(null);
+  const focusStep = useRef<"earlier" | "later" | null>(null);
+  const step = (target: PublicMatch) => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && navigation.current?.contains(active)) {
+      focusStep.current = active.dataset.matchStep === "earlier" ? "earlier" : "later";
+    }
+    onStep(target);
+  };
+  useEffect(() => {
+    if (pending || !focusStep.current) return;
+    const direction = focusStep.current;
+    focusStep.current = null;
+    // If the arrow disappeared at the end of the list, keep keyboard
+    // navigation in place unless the listener has already moved focus.
+    if (document.activeElement === document.body) {
+      const bar = navigation.current;
+      const next =
+        bar?.querySelector<HTMLButtonElement>(`[data-match-step="${direction}"]`) ??
+        bar?.querySelector<HTMLButtonElement>("[data-match-step]");
+      next?.focus({ preventScroll: true });
+    }
+  }, [pending, show?.variant.id]);
   const [notice, setNotice] = useState<string | null>(null);
   const episode = useMemo(() => (show ? editionEpisode(show, show.fixture) : null), [show]);
   const saved = useMemo(() => (ready ? resumeSeconds(episode) : 0), [episode, ready]);
   useEffect(() => setNotice(null), [show?.variant.id]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   if (!show || !episode) {
     const empty = emptyStateCopy(state);
@@ -450,6 +483,9 @@ export function TodayShowPlayer({
         ? matches.find((item) => item.coverageDate > show.coverageDate)
         : undefined;
 
+  const date = (
+    <MatchDate date={show.coverageDate} due={due} competition={fixture?.competition ?? "Match"} />
+  );
   const active = player.episode?.id === episode.id;
   const pause = active && canPause(player);
   const resume = active ? 0 : saved;
@@ -503,14 +539,35 @@ export function TodayShowPlayer({
         />
       </Backdrop>
 
-      <div className="mt-[clamp(0px,0.6dvh,6px)] flex h-11 shrink-0 items-center justify-between">
-        <StepButton target={earlier} direction="earlier" disabled={busy} onStep={onStep} />
-        <MatchDate
-          date={show.coverageDate}
-          due={due}
-          competition={fixture?.competition ?? "Match"}
-        />
-        <StepButton target={later} direction="later" disabled={busy} onStep={onStep} />
+      <div
+        ref={navigation}
+        className="mt-[clamp(0px,0.6dvh,6px)] flex h-11 shrink-0 items-center justify-between"
+      >
+        <StepButton target={earlier} direction="earlier" disabled={busy} onStep={step} />
+        {canRefresh && !later && due && show.coverageDate < due ? (
+          <button
+            type="button"
+            aria-disabled={checking || busy}
+            aria-busy={checking}
+            title="Check for a newer match"
+            className="flex min-h-11 min-w-0 items-center gap-1.5 rounded-sm text-ink-2 hover:text-foreground"
+            onClick={async () => {
+              if (!checking && !busy) setNotice(await onCheck());
+            }}
+          >
+            {date}
+            <RefreshCw
+              className={cn("size-3.5 shrink-0", checking && "motion-safe:animate-spin")}
+              aria-hidden
+            />
+            <span className="sr-only">
+              {checking ? "Checking for a newer match" : "Check for a newer match"}
+            </span>
+          </button>
+        ) : (
+          date
+        )}
+        <StepButton target={later} direction="later" disabled={busy} onStep={step} />
       </div>
 
       {/* The match takes whatever height is left, so the seal grows on a tall
@@ -623,6 +680,7 @@ export function TodayShowPlayer({
           hapticPattern="success"
           onClick={() => {
             if (active) {
+              if (!pause) onPlay(show);
               playerStore.toggle();
               return;
             }
