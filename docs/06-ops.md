@@ -38,6 +38,10 @@ On 21 September, during a provider usage cap, Krish allowed the OpenAI bench to 
 | 04:45           | `/api/internal/daily-rehearsal`      | Run the six-variant durable workflow                         |
 | 06:30 and 16:30 | `/api/internal/predictions-register` | Register upcoming predictions before kickoff                 |
 
+The [Vercel project format](https://vercel.com/docs/project-configuration/vercel-ts) reads the named `config` export. The Nitro build output alone need not list the project's schedules. The standalone `@vercel/config@0.5.6` compiler printed a nested `config` object locally. Avoid generating a competing `vercel.json` from that output.
+
+The local build checks all three paths and UTC expressions, the emitted server's execution budget, both queue triggers and the built handlers' response to a credential-free GET. A 401 is expected in that test. It cannot prove that the host registered or ran a job. With approved read access, the operator must compare the production revision and Cron Jobs panel with the table, verify the plan supports the frequency and duration, then match each invocation to the same date and request in the logs. Check the GitHub alarm separately. A disabled prediction or editorial job can respond 409 even on time. Never enable it just to turn a check green.
+
 ### Match intake and recovery
 
 The release operator owns the 00:15 UTC ingest and the 09:47 UTC show alarm. The editorial owner handles withholding and the release owner authorises any retry affecting production. Use the London coverage date, usually yesterday, and the Vercel request ID or generated request ID. The local change in `20261222090000_atomic_match_ingest.sql` adds HTTP status and request ID to `ingest_runs`. It has not been verified in production. Every authorised, valid attempt logs `ingest_completed` and tries to write a receipt. If there is only `ingest_started`, check for a timeout. If the ledger failed, use the completion log and stored rows before deciding whether to recover.
