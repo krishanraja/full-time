@@ -344,6 +344,10 @@ function setMediaSession(ep: Episode) {
   }
 }
 
+function mediaDuration(audio: HTMLAudioElement, episode: Episode) {
+  return Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : episode.durationSec;
+}
+
 export const playerStore = {
   async switchEpisode(ep: Episode, options: { autoplay: boolean; signal?: AbortSignal }) {
     if (typeof window === "undefined" || !ep.audioUrl) {
@@ -498,14 +502,9 @@ export const playerStore = {
   },
   skip(seconds: number) {
     const audio = audioEl;
-    if (
-      !audio ||
-      !Number.isFinite(seconds) ||
-      !Number.isFinite(audio.duration) ||
-      audio.duration <= 0
-    )
-      return;
-    this.seek((audio.currentTime + seconds) / audio.duration);
+    if (!audio || !state.episode || !Number.isFinite(seconds)) return;
+    const duration = mediaDuration(audio, state.episode);
+    if (duration > 0) this.seek((audio.currentTime + seconds) / duration);
   },
   setPlaybackRate(rate: number) {
     const allowed = [0.75, 1, 1.25, 1.5, 2];
@@ -518,10 +517,7 @@ export const playerStore = {
     const audio = audioEl;
     if (!audio || !state.episode || !Number.isFinite(p)) return;
     const clamped = Math.max(0, Math.min(1, p));
-    const duration =
-      Number.isFinite(audio.duration) && audio.duration > 0
-        ? audio.duration
-        : state.episode.durationSec;
+    const duration = mediaDuration(audio, state.episode);
     if (!(duration > 0)) return;
     audio.currentTime = clamped * duration;
     state = {

@@ -343,6 +343,22 @@ describe("playback intent, media and navigation", () => {
     expect(media.currentTime).toBe(0);
   });
 
+  it("uses the known show length to skip while audio metadata is loading", async () => {
+    const { playerStore } = await import("./player-store");
+    playerStore.play(episode("preload"), [], 20);
+    const media = FakeAudio.all.at(-1)!;
+    media.duration = NaN;
+    playerStore.skip(15);
+    expect(media.currentTime).toBe(35);
+    playerStore.skip(-15);
+    expect(media.currentTime).toBe(20);
+    playerStore.skip(Infinity);
+    expect(media.currentTime).toBe(20);
+    media.duration = 180;
+    playerStore.skip(15);
+    expect(playerStore.get().progress).toBeCloseTo(35 / 180);
+  });
+
   it("retains a paused seek, ignores invalid seeks and clears a completed bookmark", async () => {
     const { playerStore } = await import("./player-store");
     const { resumeSeconds } = await import("./resume");

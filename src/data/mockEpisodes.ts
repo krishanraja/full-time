@@ -28,6 +28,7 @@ export type Episode = {
    *  surface can say which match it is. Absent when the pack carried no
    *  fixture. */
   matchLabel?: string;
+  coverageDate?: string;
   /** The AI Pundit and drop that made this edition, so the mini player can
    *  print the same cover as Today. */
   punditId?: PunditId;

@@ -354,6 +354,60 @@
   background: var(--ink);
 }
 
+/* A short landscape viewport has room beside the rail, but too little
+   height to stack a full scoreboard, six covers and a player. Keep the
+   same reading and tab order. A zoomed view can grow past the viewport. */
+@media (min-width: 540px) and (max-height: 480px) {
+  #screen > div:has(.today-screen) {
+    max-width: 48rem;
+  }
+  .today-screen {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(284px, 1.12fr);
+    grid-template-rows: auto 1fr auto auto;
+    grid-template-areas:
+      "date date"
+      "board rail"
+      "player options"
+      "message message";
+    column-gap: clamp(16px, 4vw, 32px);
+    padding-bottom: 8px;
+  }
+  .today-navigation {
+    grid-area: date;
+    margin-top: 0;
+  }
+  .today-board {
+    grid-area: board;
+    min-width: 0;
+  }
+  .today-graphic > div {
+    --seal: min(21vw, 88cqh, 168px);
+  }
+  .today-board > p {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+  .today-rail {
+    grid-area: rail;
+    align-self: center;
+  }
+  .today-transport {
+    grid-area: player;
+    margin-top: 0;
+  }
+  .today-options {
+    grid-area: options;
+    align-self: center;
+  }
+  .today-screen > [role="alert"] {
+    grid-area: message;
+  }
+  .today-spacer {
+    display: none;
+  }
+}
+
 /* Leave room for both the match and the transport on a phone held sideways.
    At high zoom the dialog can still scroll vertically. */
 @media (min-width: 540px) and (max-height: 480px) {

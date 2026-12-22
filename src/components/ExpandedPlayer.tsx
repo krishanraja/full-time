@@ -1,19 +1,19 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { motion } from "framer-motion";
-import { ChevronDown, Pause, Play, SkipBack, SkipForward } from "lucide-react";
-import { useMemo } from "react";
+import { ChevronDown, Pause, Play, RotateCcw, RotateCw } from "lucide-react";
+import { useMemo, useState } from "react";
+import type { Episode } from "@/data/mockEpisodes";
+import { coverageDateShortLabel } from "@/lib/london-date";
 import { canPause, playerStore, usePlayer } from "../lib/player-store";
 import { HapticButton } from "./HapticButton";
 
-function bars(seed: string, n = 56) {
-  const out: number[] = [];
-  let h = 0;
-  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-  for (let i = 0; i < n; i++) {
-    h = (h * 1664525 + 1013904223) >>> 0;
-    out.push(0.18 + ((h % 1000) / 1000) * 0.82);
-  }
-  return out;
+// A time scale, with longer marks at each skip interval. We have the
+// recording duration but no amplitude data for a real waveform.
+function timeline(duration: number) {
+  if (!Number.isFinite(duration) || duration <= 0) return [];
+  const step =
+    [1, 3, 5, 15, 30, 60].find((unit) => duration <= unit * 60) ?? Math.ceil(duration / 60);
+  return Array.from({ length: Math.ceil(duration / step) }, (_, i) => i * step);
 }
 
 function fmt(sec: number) {
@@ -22,12 +22,29 @@ function fmt(sec: number) {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
-export function ExpandedPlayer() {
-  const { episode, isPlaying, progress, status, error, playbackRate } = usePlayer();
-  const wave = useMemo(() => bars(episode?.id ?? "x"), [episode?.id]);
-  if (!episode) return null;
+type Preview = { episode: Episode; resume: number; start: (at: number) => void };
 
-  const elapsed = progress * episode.durationSec;
+// Opening from Today should neither replace a different episode nor start
+// audio. Until Play, a seek here is a proposed starting position.
+export function ExpandedPlayer({ preview }: { preview?: Preview } = {}) {
+  const player = usePlayer();
+  const [position, setPosition] = useState(preview?.resume ?? 0);
+  const waiting = preview && preview.episode.id !== player.episode?.id ? preview : null;
+  const episode = waiting?.episode ?? player.episode;
+  const ticks = useMemo(() => timeline(episode?.durationSec ?? 0), [episode?.durationSec]);
+  if (!episode) return null;
+  const { error, playbackRate } = player;
+  const status =
+    waiting || (player.status === "paused" && !player.started) ? "idle" : player.status;
+  const isPlaying = !waiting && player.isPlaying;
+  const elapsed = waiting ? position : player.progress * episode.durationSec;
+  const progress = episode.durationSec > 0 ? elapsed / episode.durationSec : 0;
+  const end = waiting ? Math.max(0, episode.durationSec - 1) : episode.durationSec;
+  const seek = (seconds: number) => {
+    if (waiting) setPosition(Math.max(0, Math.min(seconds, end)));
+    else playerStore.seek(seconds / episode.durationSec);
+  };
+  const skip = (by: number) => (waiting ? seek(position + by) : playerStore.skip(by));
 
   return (
     <Dialog.Portal forceMount>
@@ -67,13 +84,27 @@ export function ExpandedPlayer() {
                       ? "FINISHED"
                       : status === "error"
                         ? "RETRY"
-                        : "PAUSED"}
+                        : status === "idle"
+                          ? "READY"
+                          : "PAUSED"}
               </div>
               <div className="h-11 w-11" />
             </div>
 
             <div className="player-fixture mb-3 mt-[clamp(8px,calc(9dvh-30px),48px)] shrink-0">
-              <div className="text-[14px] font-semibold text-ink-2">{episode.competition}</div>
+              <div className="text-[14px] font-semibold text-ink-2">
+                {episode.competition}
+                {episode.coverageDate && (
+                  <>
+                    {" "}
+                    ·{" "}
+                    <time dateTime={episode.coverageDate}>
+                      {coverageDateShortLabel(episode.coverageDate)}{" "}
+                      {episode.coverageDate.slice(0, 4)}
+                    </time>
+                  </>
+                )}
+              </div>
               {/* The match first, the same as Today. An AI Pundit edition used to
             show only "{pundit} edition" and a model-written headline. */}
               {(episode.format !== "daily" || episode.matchLabel) && (
@@ -112,37 +143,37 @@ export function ExpandedPlayer() {
               <div className="relative rounded-sm focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-foreground">
                 <div
                   aria-hidden
-                  className="flex h-[clamp(48px,10dvh,80px)] items-end justify-between gap-[3px]"
+                  className="relative h-[clamp(48px,10dvh,80px)]"
                 >
-                  {wave.map((v, i) => {
-                    const passed = i / wave.length < progress;
-                    return (
-                      <div
-                        key={i}
-                        style={{
-                          height: `${v * 100}%`,
-                        }}
-                        className={
-                          "w-[3px] rounded-full transition-colors " +
-                          (passed ? "bg-[var(--lime)]" : "bg-white/12")
-                        }
-                      />
-                    );
-                  })}
+                  {ticks.map((second) => (
+                    <div
+                      key={second}
+                      className={
+                        "absolute bottom-0 w-0.5 rounded-full " +
+                        (second < elapsed ? "bg-lime" : "bg-ink-3")
+                      }
+                      style={{
+                        height: second % 15 === 0 ? "68%" : second % 5 === 0 ? "46%" : "30%",
+                        left: `${(second / episode.durationSec) * 100}%`,
+                      }}
+                    />
+                  ))}
+                  <span
+                    className="absolute inset-y-0 w-1 -translate-x-1/2 rounded-full bg-ink"
+                    style={{ left: `${progress * 100}%` }}
+                  />
                 </div>
 
                 <input
-                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-default"
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-default forced-colors:opacity-100"
                   aria-label="Show progress"
                   type="range"
                   min="0"
-                  max={episode.durationSec || 1}
+                  max={end || 1}
                   step={1}
                   value={Math.round(elapsed)}
                   aria-valuetext={`${fmt(elapsed)} of ${fmt(episode.durationSec)}`}
-                  onChange={(event) =>
-                    playerStore.seek(Number(event.target.value) / episode.durationSec)
-                  }
+                  onChange={(event) => seek(Number(event.target.value))}
                   disabled={!episode.durationSec || status === "error"}
                 />
               </div>
@@ -157,14 +188,24 @@ export function ExpandedPlayer() {
                 <HapticButton
                   hapticPattern="swipe"
                   disabled={status === "error"}
-                  onClick={() => playerStore.skip(-15)}
+                  onClick={() => skip(-15)}
                   className="grid h-12 w-12 place-items-center rounded-full border border-[var(--pitch-line)]"
                   aria-label="Back 15 seconds"
                 >
-                  <SkipBack className="h-5 w-5" fill="currentColor" />
+                  <RotateCcw
+                    aria-hidden
+                    className="col-start-1 row-start-1 h-8 w-8"
+                    strokeWidth={1.4}
+                  />
+                  <span
+                    aria-hidden
+                    className="col-start-1 row-start-1 pt-px text-[11px] font-semibold"
+                  >
+                    15
+                  </span>
                 </HapticButton>
                 <HapticButton
-                  onClick={() => playerStore.toggle()}
+                  onClick={() => (waiting ? waiting.start(position) : playerStore.toggle())}
                   aria-label={
                     canPause({ status }) ? "Pause" : status === "error" ? "Retry" : "Play"
                   }
@@ -179,11 +220,21 @@ export function ExpandedPlayer() {
                 <HapticButton
                   hapticPattern="swipe"
                   disabled={status === "error"}
-                  onClick={() => playerStore.skip(15)}
+                  onClick={() => skip(15)}
                   className="grid h-12 w-12 place-items-center rounded-full border border-[var(--pitch-line)]"
                   aria-label="Forward 15 seconds"
                 >
-                  <SkipForward className="h-5 w-5" fill="currentColor" />
+                  <RotateCw
+                    aria-hidden
+                    className="col-start-1 row-start-1 h-8 w-8"
+                    strokeWidth={1.4}
+                  />
+                  <span
+                    aria-hidden
+                    className="col-start-1 row-start-1 pt-px text-[11px] font-semibold"
+                  >
+                    15
+                  </span>
                 </HapticButton>
               </div>
 

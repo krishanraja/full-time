@@ -1,5 +1,7 @@
+import * as Dialog from "@radix-ui/react-dialog";
+import { AnimatePresence } from "framer-motion";
 import { useHydrated } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, Pause, Play, RefreshCw, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Gauge, Pause, Play, RefreshCw, X } from "lucide-react";
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type {
   PublicFixture,
@@ -17,6 +19,7 @@ import { editionEpisode, matchLabel, type TodayShow } from "@/lib/today-show-mod
 import { cn } from "@/lib/utils";
 import { Backdrop } from "./Backdrop";
 import { CrestDisc } from "./CrestDisc";
+import { ExpandedPlayer } from "./ExpandedPlayer";
 import { HapticButton } from "./HapticButton";
 import { MatchAtmosphere } from "./MatchAtmosphere";
 import { MatchSeal } from "./MatchSeal";
@@ -132,6 +135,28 @@ function Side({ name, crest, lost }: { name: string; crest?: string | null; lost
  *  changes with the match. */
 const Board = memo(function Board({ fixture, seed }: { fixture: PublicFixture; seed: string }) {
   const seal = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(false);
+  // The plain score reserves its own space, even when zoom or a wrapped
+  // error uses the room normally available to the seal. Toggling visibility
+  // leaves both sizes unchanged, so measuring cannot cause a layout loop.
+  useEffect(() => {
+    const frame = panel.current;
+    const board = frame?.firstElementChild;
+    if (!frame || !board || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      setCompact(
+        frame.clientHeight < 102 ||
+          frame.clientWidth < 266 ||
+          board.clientHeight > frame.clientHeight ||
+          [...board.children].some((side) => side.scrollWidth > side.clientWidth + 1),
+      );
+    });
+    observer.observe(frame);
+    observer.observe(board);
+    for (const side of board.children) observer.observe(side);
+    return () => observer.disconnect();
+  }, [fixture.homeTeam, fixture.awayTeam]);
   const { homeScore: home, awayScore: away } = fixture;
   const known = home != null && away != null;
   return (
@@ -141,47 +166,56 @@ const Board = memo(function Board({ fixture, seed }: { fixture: PublicFixture; s
           ? `${fixture.homeTeam} ${home}, ${fixture.awayTeam} ${away}`
           : `${fixture.homeTeam} against ${fixture.awayTeam}`}
       </h1>
-      <MatchAtmosphere
-        seed={seed}
-        homeTeam={fixture.homeTeam}
-        awayTeam={fixture.awayTeam}
-        homeScore={home}
-        awayScore={away}
-        sealRef={seal}
-      />
+      {!compact && (
+        <MatchAtmosphere
+          seed={seed}
+          homeTeam={fixture.homeTeam}
+          awayTeam={fixture.awayTeam}
+          homeScore={home}
+          awayScore={away}
+          sealRef={seal}
+        />
+      )}
       {/* The seal takes the height the board section was left (cqh), capped
           by the width, so it is as large as the screen allows and never
           pushes the player off a short one. */}
-      {/* minmax(0,1fr): a plain 1fr column grows to fit a name that will
-          not wrap, which pushed the seal off-centre and, at 320px, made the
-          screen scroll sideways. Below about 100px of height (a phone on its
-          side) there is no room for the seal, so the score goes on one line. */}
       <div
-        className="relative grid w-full grid-cols-[minmax(0,1fr)_var(--seal)_minmax(0,1fr)] items-start px-0 [--club:clamp(17px,calc(var(--seal)*0.102),21px)] [--crest-gap:clamp(7px,1.3dvh,11px)] [--crest:max(44px,calc(var(--seal)*0.3))] [--seal:min(47vw,88cqh,248px)] [@container(max-height:100px)]:hidden"
+        ref={panel}
         aria-hidden
+        className={cn(
+          "today-graphic absolute inset-0 flex items-center [container-type:size]",
+          compact && "invisible overflow-clip",
+        )}
       >
-        <Side name={fixture.homeTeam} crest={fixture.homeCrest} lost={known && home! < away!} />
-        <div ref={seal} className="relative">
-          <MatchSeal
-            seed={seed}
-            homeTeam={fixture.homeTeam}
-            awayTeam={fixture.awayTeam}
-            homeScore={home}
-            awayScore={away}
-            className="w-[var(--seal)]"
-          />
+        <div
+          className="relative grid w-full grid-cols-[minmax(0,1fr)_var(--seal)_minmax(0,1fr)] items-start px-0 [--club:clamp(17px,calc(var(--seal)*0.102),21px)] [--crest-gap:clamp(7px,1.3dvh,11px)] [--crest:max(44px,calc(var(--seal)*0.3))] [--seal:min(47vw,88cqh,248px)]"
+        >
+          <Side name={fixture.homeTeam} crest={fixture.homeCrest} lost={known && home! < away!} />
+          <div ref={seal} className="relative">
+            <MatchSeal
+              seed={seed}
+              homeTeam={fixture.homeTeam}
+              awayTeam={fixture.awayTeam}
+              homeScore={home}
+              awayScore={away}
+              className="w-[var(--seal)]"
+            />
+          </div>
+          <Side name={fixture.awayTeam} crest={fixture.awayCrest} lost={known && away! < home!} />
         </div>
-        <Side name={fixture.awayTeam} crest={fixture.awayCrest} lost={known && away! < home!} />
       </div>
       <p
-        className="serif hidden w-full items-center justify-center gap-[0.4em] whitespace-nowrap text-[clamp(18px,4.4vw,26px)] leading-none [@container(max-height:100px)]:flex"
+        className={cn(
+          "serif flex w-full flex-wrap items-center justify-center gap-x-[0.4em] py-1 text-center text-[clamp(18px,4.4vw,26px)] leading-tight [overflow-wrap:anywhere]",
+          !compact && "invisible",
+        )}
         aria-hidden
       >
-        <span className="min-w-0 truncate">{clubDisplayName(fixture.homeTeam)}</span>
+        <span className="min-w-0 max-w-full">{clubDisplayName(fixture.homeTeam)}</span>
         <span className="text-[1.3em] [font-variant-numeric:lining-nums]">
           {known ? `${home}–${away}` : "v"}
         </span>
-        <span className="min-w-0 truncate">{clubDisplayName(fixture.awayTeam)}</span>
+        <span className="min-w-0 max-w-full">{clubDisplayName(fixture.awayTeam)}</span>
       </p>
     </>
   );
@@ -249,7 +283,7 @@ function ProofSheet({ cards, punditName }: { cards: PublicProofCard[]; punditNam
         <button
           type="button"
           disabled={!ready}
-          className="serif inline-flex min-h-11 items-center px-3.5 text-[clamp(17px,2.5dvh,19px)] italic text-ink-2 hover:text-foreground"
+          className="serif col-start-2 row-start-1 inline-flex min-h-11 items-center justify-center px-1 text-[clamp(17px,2.5dvh,19px)] italic text-ink-2 hover:text-foreground"
         >
           <span className="border-b border-[rgb(241_233_218/28%)] pb-px">Show me why</span>
         </button>
@@ -354,12 +388,13 @@ function MatchDate({
   return (
     <span
       aria-live="polite"
-      className="min-w-0 truncate whitespace-nowrap text-center text-[14px] text-ink-2"
+      className="min-w-0 text-balance text-center text-[14px] leading-snug text-ink-2"
     >
       <b className="font-semibold text-foreground">
         {due === null ? "Match" : archive ? "Archive" : competition}
       </b>
       <span className="px-[0.4em]">·</span>
+      <wbr />
       <time dateTime={date}>
         {coverageDateShortLabel(date)}
         {(archive || due === null) && ` ${date.slice(0, 4)}`}
@@ -369,7 +404,7 @@ function MatchDate({
 }
 
 export function TodayShowPlayer({
-  show,
+  show: currentShow,
   matches,
   state,
   due,
@@ -403,6 +438,24 @@ export function TodayShowPlayer({
   onRetry: () => void;
 }) {
   const player = usePlayer();
+  const [preview, setPreview] = useState<TodayShow | null>(null);
+  // A newer edition can arrive while the listener is choosing a position.
+  // Keep the dial on their match until they close or press Play. Give way if
+  // the edition disappears or a native control resumes something else.
+  const expanded =
+    !!preview &&
+    !!currentShow &&
+    (preview.variant.id === currentShow.variant.id ||
+      matches.some(
+        (match) =>
+          match.dropId === preview.variant.drop_id &&
+          match.pundits.includes(preview.variant.pundit_id),
+      )) &&
+    (!canPause(player) || preview.variant.id === player.episode?.id);
+  useEffect(() => {
+    if (!expanded) setPreview(null);
+  }, [expanded]);
+  const show = expanded ? preview : currentShow;
   const ready = useHydrated();
   const navigation = useRef<HTMLDivElement>(null);
   const focusStep = useRef<"earlier" | "later" | null>(null);
@@ -528,7 +581,7 @@ export function TodayShowPlayer({
   const hue = PUNDIT_HUES[madeBy];
 
   return (
-    <main className="flex min-h-0 flex-1 flex-col" aria-labelledby="today-match">
+    <main className="today-screen flex min-h-0 flex-1 flex-col" aria-labelledby="today-match">
       {/* The selected AI Pundit's paper washes the lower ground, faintly. */}
       <Backdrop>
         <div
@@ -541,7 +594,7 @@ export function TodayShowPlayer({
 
       <div
         ref={navigation}
-        className="mt-[clamp(0px,0.6dvh,6px)] flex h-11 shrink-0 items-center justify-between"
+        className="today-navigation mt-[clamp(0px,0.6dvh,6px)] flex min-h-11 shrink-0 items-center justify-between"
       >
         <StepButton target={earlier} direction="earlier" disabled={busy} onStep={step} />
         {canRefresh && !later && due && show.coverageDate < due ? (
@@ -570,15 +623,12 @@ export function TodayShowPlayer({
         <StepButton target={later} direction="later" disabled={busy} onStep={step} />
       </div>
 
-      {/* The match takes whatever height is left, so the seal grows on a tall
-          phone and nothing needs a scroll on a short one. A size container:
-          its own content never pushes the column taller. */}
-      <section className="flex min-h-0 flex-[1_1_0] items-center justify-center [container-type:size]">
+      <section className="today-board relative flex flex-auto items-center justify-center">
         {fixture ? (
           <Board fixture={fixture} seed={match.dropId} />
         ) : (
           <div className="text-center">
-            <h1 id="today-match" className="serif text-[clamp(20px,8cqh,34px)]">
+            <h1 id="today-match" className="serif text-[clamp(20px,3dvh,34px)]">
               {coverageDateLabel(match.coverageDate)}
             </h1>
             <p className="mt-1 text-sm text-ink-2">Match details unavailable</p>
@@ -586,7 +636,7 @@ export function TodayShowPlayer({
         )}
       </section>
 
-      <section aria-labelledby="pundit-rail-label" className="shrink-0">
+      <section aria-labelledby="pundit-rail-label" className="today-rail shrink-0">
         <h2
           id="pundit-rail-label"
           className="serif mb-[clamp(8px,1.4dvh,12px)] text-[clamp(17px,2.6dvh,20px)] italic"
@@ -674,7 +724,7 @@ export function TodayShowPlayer({
 
       <section
         aria-label="Player"
-        className="mt-[clamp(10px,3dvh,26px)] flex shrink-0 items-center gap-4 [@media(max-height:600px)]:mt-2"
+        className="today-transport mt-[clamp(10px,3dvh,26px)] flex shrink-0 items-center gap-4 [@media(max-height:600px)]:mt-2"
       >
         <HapticButton
           hapticPattern="success"
@@ -712,7 +762,7 @@ export function TodayShowPlayer({
           )}
         </HapticButton>
         <div className="min-w-0 flex-1">
-          <div className="flex items-baseline justify-between gap-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2">
             <span role="status" className="text-[12.5px] font-semibold tracking-[0.07em]">
               {playerState}
             </span>
@@ -741,7 +791,7 @@ export function TodayShowPlayer({
           {player.error}
         </p>
       )}
-      <div className="mt-[clamp(2px,1.2dvh,10px)] flex h-11 shrink-0 justify-center [@media(max-height:600px)]:mt-0">
+      <div className="today-options mt-[clamp(2px,1.2dvh,10px)] grid min-h-11 shrink-0 grid-cols-[1fr_auto_1fr] items-center [@media(max-height:600px)]:mt-0">
         {show.proofCards.length > 0 && (
           <ProofSheet
             key={show.variant.id}
@@ -749,8 +799,35 @@ export function TodayShowPlayer({
             punditName={personality(madeBy).name}
           />
         )}
+        <Dialog.Root open={expanded} onOpenChange={(open) => setPreview(open ? show : null)}>
+          <Dialog.Trigger
+            type="button"
+            disabled={busy}
+            className="col-start-3 row-start-1 inline-flex min-h-11 min-w-11 items-center justify-center gap-1 justify-self-end whitespace-nowrap rounded-sm text-[13px] font-semibold tabular-nums text-ink-2 hover:text-foreground disabled:opacity-50"
+            title="Playback speed and skip controls"
+            aria-label={`${player.playbackRate}× playback speed and skip controls`}
+          >
+            <Gauge className="size-4" aria-hidden />
+            {player.playbackRate}×
+          </Dialog.Trigger>
+          <AnimatePresence>
+            {expanded && (
+              <ExpandedPlayer
+                key={episode.id}
+                preview={{
+                  episode,
+                  resume,
+                  start: (at) => {
+                    onPlay(show);
+                    playerStore.play(episode, [episode], at);
+                  },
+                }}
+              />
+            )}
+          </AnimatePresence>
+        </Dialog.Root>
       </div>
-      <div className="shrink-0 basis-[clamp(4px,2dvh,18px)] [@media(max-height:600px)]:basis-1" />
+      <div className="today-spacer shrink-0 basis-[clamp(4px,2dvh,18px)] [@media(max-height:600px)]:basis-1" />
     </main>
   );
 }

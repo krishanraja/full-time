@@ -184,6 +184,7 @@ export function editionEpisode(
     matchLabel: matchLabel(fixture) ?? undefined,
     punditId: edition.variant.pundit_id,
     coverSeed: edition.variant.drop_id,
+    coverageDate: edition.coverageDate,
     durationSec: edition.variant.audio_duration_sec ?? 0,
     audioUrl:
       import.meta.env.DEV && edition.variant.audio_url === "__fixture_audio__"
