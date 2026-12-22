@@ -1,3 +1,4 @@
+import { evidenceHash } from "./evidence";
 import { z } from "zod";
 import { DIMENSION_STANDARDS, SCORE_ANCHORS, SCORING_INSTRUCTION } from "./dimensions";
 import { dedupeClaims, licenseClaims } from "./claim-lab";
@@ -272,8 +273,13 @@ function compactEvidence(pack: EvidencePack) {
   };
 }
 
-async function deterministicClaimId(matchId: string, index: number, thesis: string) {
-  const hex = (await sha256Hex(`${matchId}:${index}:${thesis}`)).slice(0, 32);
+export async function deterministicClaimId(
+  matchId: string,
+  packHash: string,
+  index: number,
+  claim: unknown,
+) {
+  const hex = (await sha256Hex(JSON.stringify([matchId, packHash, index, claim]))).slice(0, 32);
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
@@ -329,10 +335,11 @@ export async function generateClaimLaboratory(pack: EvidencePack): Promise<Analy
       },
     }),
   });
+  const packHash = await evidenceHash(pack);
   const proposed: AnalysisClaim[] = await Promise.all(
     output.claims.map(async (claim, index) => ({
       ...claim,
-      id: await deterministicClaimId(pack.matchId, index, claim.thesis),
+      id: await deterministicClaimId(pack.matchId, packHash, index, claim),
       matchId: pack.matchId,
     })),
   );
@@ -517,7 +524,8 @@ async function writeDraft(input: {
         durationSeconds: spokenDurationRange(input.punditId),
         wordsPerBeat: `Use ${wordRange.min}-${wordRange.max} useful spoken words across the one connected review. Beats are storage, not sections; no repeated argument or padding.`,
         requiredHumourBeats: DIMENSION_STANDARDS.humour,
-        portableLine: "A useful plain sentence when earned; never manufacture a slogan or next-week tag line.",
+        portableLine:
+          "A useful plain sentence when earned; never manufacture a slogan or next-week tag line.",
       },
     }),
   });

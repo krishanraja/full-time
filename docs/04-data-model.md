@@ -87,6 +87,10 @@ On the 2026-12-22 local branch, `getPremierLeagueClubs` first reads the current 
 
 A database built from the historic migrations has only version 1 for all six AI Pundits. The pinned Reporter, Romantic, Doomer and Wind-Up profiles require version 2. The local migration `20261222103000_draft_spec_references.sql` adds missing draft foreign keys with pointers into the pinned personality registry. It leaves existing and active rows alone. Keep those reference rows private. The registry and each recorded baseline govern the script. No release or voice approval follows from a matching number. Verify a clean database with `tests/spec-versions.local.ts` and compare any differing existing rows before rollout.
 
+The proposed `20261222104500_editorial_revision.sql` binds a draft to one sealed pack and a single editorial revision. Its service-only writer checks the coverage date and licensed claim IDs, replaces scripts and their attempt histories in one transaction, clears old production fields and resets the parent verdict. Claim IDs for new runs incorporate the evidence hash and complete claim. Each new performance reserves the current script once. A delayed save must match both revision and production token. A prior recording cannot license new speech. A review of a voice remains separate from approval of the actual edition.
+
+A publication request must include a script verdict for each of the six AI Pundits. Each listener hears one solo edition. Failed editions can be withheld individually. A small diagnostic stays private. All existing publications retain their historical identifiers. Never run a legacy writer against a partially upgraded release.
+
 ### Operational release gates
 
 | Table                | Responsibility                                                |

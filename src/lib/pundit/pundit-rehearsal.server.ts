@@ -1,9 +1,8 @@
 import { buildEvidencePack } from "./evidence";
 import { generateAllPundits, generateClaimLaboratory } from "./pundit-generator.server";
-import { persistEditorialRehearsal } from "./editorial-repository.server";
+import { persistEditorialRehearsal, recordDraftOutcome } from "./editorial-repository.server";
 import { producePunditVariant } from "./variant-production.server";
 import { runDropPromiseChecks } from "./promise-checks.server";
-import { serviceRest } from "./service-rest.server";
 import { loadStructuredMatch } from "./structured-match.server";
 
 async function mapLimit<T, R>(items: T[], limit: number, run: (item: T) => Promise<R>) {
@@ -36,6 +35,7 @@ export async function runPrivatePunditRehearsal(
     pack,
     claims,
     variants,
+    publicationRequested: options.requireConfirmation === true,
   });
   if (!options.includeAudio || persisted.status !== "narration_review") {
     return {
@@ -59,13 +59,18 @@ export async function runPrivatePunditRehearsal(
     producePunditVariant({
       dropId: persisted.dropId,
       coverageDate,
+      revision: persisted.revision,
       variantId: variantIdByPundit.get(generated.candidate.punditId)!,
       generated,
       entities,
     }),
   );
   const promise = production.every((item) => item.passed)
-    ? await runDropPromiseChecks({ dropId: persisted.dropId, coverageDate })
+    ? await runDropPromiseChecks({
+        dropId: persisted.dropId,
+        revision: persisted.revision,
+        coverageDate,
+      })
     : {
         passed: false,
         checks: production.flatMap((item) =>
@@ -80,16 +85,7 @@ export async function runPrivatePunditRehearsal(
               ],
         ),
       };
-  await serviceRest<null>(`daily_drops?id=eq.${encodeURIComponent(persisted.dropId)}`, {
-    method: "PATCH",
-    prefer: "return=minimal",
-    body: {
-      status: promise.passed ? "approved" : "quarantined",
-      approved_at: promise.passed ? new Date().toISOString() : null,
-      promise_checks: promise,
-      promise_checked_at: new Date().toISOString(),
-    },
-  });
+  await recordDraftOutcome(persisted.dropId, persisted.revision, promise);
   return {
     ...persisted,
     matchId,

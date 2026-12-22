@@ -100,6 +100,7 @@ export async function generatePunditStep(input: {
 generatePunditStep.maxRetries = 0;
 
 export async function persistEditorialStep(input: {
+  publicationRequested: boolean;
   coverageDate: string;
   prepared: Awaited<ReturnType<typeof prepareEditorialStep>>;
   variants: GeneratedPunditVariant[];
@@ -143,6 +144,7 @@ export async function persistEditorialStep(input: {
     pack: input.prepared.pack,
     claims: input.prepared.claims,
     variants: input.variants,
+    publicationRequested: input.publicationRequested,
   });
 }
 
@@ -161,6 +163,7 @@ export async function producePunditStep(input: {
   dropId: string;
   coverageDate: string;
   variantId: string;
+  revision: string;
   generated: GeneratedPunditVariant;
   entities: string[];
 }): Promise<ProducedVariant> {
@@ -186,35 +189,31 @@ export async function producePunditStep(input: {
 }
 producePunditStep.maxRetries = 0;
 
-export async function quarantineEditorialDropStep(dropId: string, reason: string) {
+export async function quarantineEditorialDropStep(
+  dropId: string,
+  revision: string,
+  reason: string,
+) {
   "use step";
-  const { serviceRest } = await import("@/lib/pundit/service-rest.server");
+  const { recordDraftOutcome } = await import("@/lib/pundit/editorial-repository.server");
   const promise = {
     passed: false,
     checks: [{ name: "editorial", passed: false, detail: reason }],
   };
-  await serviceRest<null>(`daily_drops?id=eq.${encodeURIComponent(dropId)}`, {
-    method: "PATCH",
-    prefer: "return=minimal",
-    body: {
-      status: "quarantined",
-      approved_at: null,
-      promise_checks: promise,
-      promise_checked_at: new Date().toISOString(),
-    },
-  });
+  await recordDraftOutcome(dropId, revision, promise);
   return promise;
 }
 
 export async function finalizeProducedDropStep(input: {
+  revision: string;
   dropId: string;
   coverageDate: string;
   production: Array<{ punditId: PunditId; passed: boolean; failures?: readonly string[] }>;
 }) {
   "use step";
-  const [{ runDropPromiseChecks }, { serviceRest }] = await Promise.all([
+  const [{ runDropPromiseChecks }, { recordDraftOutcome }] = await Promise.all([
     import("@/lib/pundit/promise-checks.server"),
-    import("@/lib/pundit/service-rest.server"),
+    import("@/lib/pundit/editorial-repository.server"),
   ]);
   // A production failure withholds that pundit, not the show. The promise
   // checks read the database rather than this list, so a variant whose audio
@@ -231,19 +230,14 @@ export async function finalizeProducedDropStep(input: {
         ],
   );
   const promise = input.production.some((item) => item.passed)
-    ? await runDropPromiseChecks({ dropId: input.dropId, coverageDate: input.coverageDate })
+    ? await runDropPromiseChecks({
+        dropId: input.dropId,
+        revision: input.revision,
+        coverageDate: input.coverageDate,
+      })
     : { passed: false, checks: [] };
   promise.checks = [...promise.checks, ...failures];
-  await serviceRest<null>(`daily_drops?id=eq.${encodeURIComponent(input.dropId)}`, {
-    method: "PATCH",
-    prefer: "return=minimal",
-    body: {
-      status: promise.passed ? "approved" : "quarantined",
-      approved_at: promise.passed ? new Date().toISOString() : null,
-      promise_checks: promise,
-      promise_checked_at: new Date().toISOString(),
-    },
-  });
+  await recordDraftOutcome(input.dropId, input.revision, promise);
   return promise;
 }
 

@@ -95,8 +95,17 @@ async function assetCheck(
   }
 }
 
-function latestHarnesses(rows: HarnessRow[]) {
-  const latest = new Map<string, HarnessRow>();
+/** Revisioned drafts require one complete verdict. Do not fill holes in a
+ * new attempt from older scripts. Keep historical reports readable. */
+export function currentAttempt<T extends HarnessRow>(rows: readonly T[]) {
+  const attempts = new Map<string, number>();
+  for (const row of rows)
+    attempts.set(row.variant_id, Math.max(attempts.get(row.variant_id) ?? 0, row.attempt));
+  return rows.filter((row) => row.attempt === attempts.get(row.variant_id));
+}
+
+function latestHarnesses<T extends HarnessRow>(rows: T[]) {
+  const latest = new Map<string, T>();
   for (const row of rows) {
     const key = `${row.variant_id}:${row.harness_name}`;
     const current = latest.get(key);
@@ -207,13 +216,14 @@ export function decidePublication(input: {
 }
 
 export async function runDropPromiseChecks(input: {
+  revision: string;
   dropId: string;
   coverageDate: string;
   fetcher?: typeof fetch;
 }) {
   const [variants, invalidReceipts] = await Promise.all([
     serviceRest<VariantRow[]>(
-      `pundit_variants?drop_id=eq.${encodeURIComponent(input.dropId)}&select=id,drop_id,pundit_id,spec_version,thesis,title,description,display_script,performance_plan,audio_url,audio_bytes,audio_duration_sec,share_image_url,transcript,published_at,status,script_identity_verified,audio_quality,pronunciation_rate,voice_candidate_id&order=pundit_id`,
+      `pundit_variants?drop_id=eq.${encodeURIComponent(input.dropId)}&editorial_revision=eq.${encodeURIComponent(input.revision)}&select=id,drop_id,pundit_id,spec_version,thesis,title,description,display_script,performance_plan,audio_url,audio_bytes,audio_duration_sec,share_image_url,transcript,published_at,status,script_identity_verified,audio_quality,pronunciation_rate,voice_candidate_id&order=pundit_id`,
     ),
     serviceRest<Array<{ id: string }>>(
       "prediction_ledger?status=in.(correct,partly_correct,wrong)&receipt=is.null&select=id&limit=1",
@@ -225,7 +235,7 @@ export async function runDropPromiseChecks(input: {
         `harness_runs?variant_id=in.(${variantIds})&select=variant_id,harness_name,attempt,passed,created_at`,
       )
     : [];
-  const decision = decidePublication({ variants, harnesses });
+  const decision = decidePublication({ variants, harnesses: currentAttempt(harnesses) });
   const publishable = decision.publishable;
   const checks: PromiseCheck[] = [
     ...decision.checks,

@@ -14,6 +14,7 @@ async function handle({ request }: { request: Request }) {
     dropId: string;
     coverageDate: string;
     variantId: string;
+    revision?: string;
     generated: unknown;
     entities: string[];
     maxNarrationTakes?: number;
@@ -55,6 +56,7 @@ async function handle({ request }: { request: Request }) {
       dropId: input.dropId,
       coverageDate: input.coverageDate,
       variantId: input.variantId,
+      revision: input.revision,
       generated: input.generated as Parameters<typeof producePunditVariant>[0]["generated"],
       entities: Array.isArray(input.entities) ? input.entities : [],
       maxNarrationTakes: input.maxNarrationTakes,

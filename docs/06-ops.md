@@ -183,6 +183,9 @@ Before diagnosing quality, run the judge calibration above. A bar that rejects t
 
 ## Audio runbook
 
+The local draft writer clears previous recordings and checks with a replacement script. Before a technical recovery, compare the drop, editorial revision, pack, variant, complete final attempt and recorded personality baseline. A changed match or script requires fresh review. If `production_token` exists with no verified result, check the provider receipt and private storage before deciding on any further spend. A late or ambiguous response never authorises a second take. Escalate to the editorial owner. Do not clear the reservation or promote a quarantined script by hand. Freeze the schedule during a mixed-version rollback, preserve the records and resume only after checking the same revision end to end.
+
+
 - Read the selected `voice_candidates` row for the exact AI Pundit. In the local revision a configured voice ID grants nothing. Check the commercial basis, dated rights and founder review, full sample, five performance decisions and distinct provider identity. A missing, shared, ambiguous or September override record cannot stand in for review of a new performance. No automated approval is created. Retain historical rows and escalate to the rights and editorial owners before any new recording. A voice audition does not approve a take.
 - Use human-verified pronunciation dictionary entries when they exist. Proper-name accuracy is measured against the verified transcript and must reach 99 percent.
 - Keep each sentence-safe TTS request at or below 4,500 characters.

@@ -97,7 +97,12 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
         }),
       ),
     );
-    const persisted = await persistEditorialStep({ coverageDate, prepared, variants });
+    const persisted = await persistEditorialStep({
+      coverageDate,
+      prepared,
+      variants,
+      publicationRequested: input.mode === "publication",
+    });
     dropId = persisted.dropId;
     if (persisted.status !== "narration_review") {
       const shared = persisted.sharedFailures.length
@@ -105,6 +110,7 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
         : "";
       const promise = await quarantineEditorialDropStep(
         persisted.dropId,
+        persisted.revision,
         `No pundit script passed its independent editorial harnesses.${shared}`,
       );
       await completeRunStep({
@@ -133,6 +139,7 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
           producePunditStep({
             dropId: persisted.dropId,
             coverageDate,
+            revision: persisted.revision,
             variantId: variantIds.get(generated.candidate.punditId)!,
             generated,
             entities: prepared.entities,
@@ -169,6 +176,7 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
     };
 
     const promise = await finalizeProducedDropStep({
+      revision: persisted.revision,
       dropId: persisted.dropId,
       coverageDate,
       production,

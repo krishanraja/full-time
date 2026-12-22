@@ -1,4 +1,15 @@
+import { sha256Hex } from "./hash";
 import type { EvidenceItem, EvidencePack } from "./types";
+
+export function evidenceHash(pack: EvidencePack) {
+  return sha256Hex(
+    JSON.stringify({
+      facts: pack.facts,
+      derivations: pack.derivations,
+      unavailable: pack.unavailableEvidence,
+    }),
+  );
+}
 
 export type StructuredMatchInput = {
   /** Validated independent counted measurements, with private raw-ledger lineage. */

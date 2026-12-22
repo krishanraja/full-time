@@ -1,17 +1,7 @@
 import type { AnalysisClaim, EvidencePack, HarnessResult, PunditId } from "./types";
 import type { GeneratedPunditVariant } from "./pundit-generator.server";
-import { sha256Hex } from "./hash";
-import { serviceRest } from "./service-rest.server";
-
-function evidenceHash(pack: EvidencePack) {
-  return sha256Hex(
-    JSON.stringify({
-      facts: pack.facts,
-      derivations: pack.derivations,
-      unavailable: pack.unavailableEvidence,
-    }),
-  );
-}
+import { evidenceHash } from "./evidence";
+import { serviceRest, serviceRpc } from "./service-rest.server";
 
 type IdRow = { id: string };
 
@@ -51,10 +41,14 @@ async function assertSingleMatchRehearsalSlot(dropId: string, matchId: string) {
 
 async function persistEvidence(dropId: string, pack: EvidencePack) {
   const hash = await evidenceHash(pack);
-  const existing = await serviceRest<IdRow[]>(
-    `evidence_packs?content_hash=eq.${hash}&select=id&limit=1`,
+  const existing = await serviceRest<Array<IdRow & { drop_id: string; match_id: string }>>(
+    `evidence_packs?content_hash=eq.${hash}&sealed_at=not.is.null&select=id,drop_id,match_id&limit=1`,
   );
-  if (existing[0]) return existing[0].id;
+  if (existing[0]) {
+    if (existing[0].drop_id !== dropId || existing[0].match_id !== pack.matchId)
+      throw new Error("Sealed evidence belongs to another match or drop.");
+    return existing[0].id;
+  }
   const priorVersions = await serviceRest<Array<{ version: number }>>(
     `evidence_packs?match_id=eq.${encodeURIComponent(pack.matchId)}&select=version&order=version.desc&limit=1`,
   );
@@ -104,89 +98,50 @@ async function persistClaims(evidencePackId: string, claims: AnalysisClaim[]) {
   });
 }
 
-async function persistHarnesses(variantId: string, results: HarnessResult[], attempt: number) {
-  await serviceRest<null>(
-    "harness_runs?on_conflict=variant_id,harness_name,harness_version,attempt",
-    {
-      method: "POST",
-      prefer: "resolution=merge-duplicates,return=minimal",
-      body: results.map((item) => ({
-        variant_id: variantId,
-        harness_name: item.harness,
-        harness_version: "pundit-v1",
-        model: item.hardGate
-          ? "deterministic-code"
-          : (process.env.PUNDIT_JUDGE_MODEL ?? process.env.JUDGE_MODEL ?? "claude-sonnet-4-6"),
-        hard_gate: item.hardGate,
-        attempt,
-        score: item.score,
-        evidence_span: item.evidenceSpan,
-        failure: item.failure,
-        requested_repair: item.requestedRepair,
-        result: item,
-        passed: item.passed,
-      })),
-    },
-  );
-}
-
-async function persistVariant(dropId: string, generated: GeneratedPunditVariant) {
+function serializeVariant(generated: GeneratedPunditVariant) {
   const candidate = generated.candidate;
-  const rows = await serviceRest<IdRow[]>("pundit_variants?on_conflict=drop_id,pundit_id", {
-    method: "POST",
-    prefer: "resolution=merge-duplicates,return=representation",
-    body: {
-      drop_id: dropId,
-      pundit_id: candidate.punditId,
-      spec_version: candidate.specVersion,
-      thesis: candidate.thesis,
-      beat_outline: candidate.outline,
-      title: candidate.thesis.headline,
-      description: candidate.thesis.judgment,
-      display_script: candidate.displayScript,
-      spoken_script: candidate.spokenScript,
-      performance_plan: candidate.performancePlan,
-      harness_version: "pundit-v1",
-      status: generated.status,
-      approved_at: generated.status === "approved" ? new Date().toISOString() : null,
-    },
+  const harnesses = generated.attemptResults.flatMap(({ attempt, results }) => {
+    const rows: HarnessResult[] = [...results];
+    if (
+      candidate.personalityBaseline &&
+      !rows.some((row) => row.harness === "personality_baseline")
+    )
+      rows.push({
+        harness: "personality_baseline",
+        hardGate: true,
+        passed: true,
+        evidenceSpan: JSON.stringify(candidate.personalityBaseline),
+      });
+    return rows.map((item) => ({
+      harness_name: item.harness,
+      model: item.hardGate
+        ? "deterministic-code"
+        : (process.env.PUNDIT_JUDGE_MODEL ?? process.env.JUDGE_MODEL ?? "claude-sonnet-4-6"),
+      hard_gate: item.hardGate,
+      attempt,
+      score: item.score,
+      evidence_span: item.evidenceSpan,
+      failure: item.failure,
+      requested_repair: item.requestedRepair,
+      result: item,
+      passed: item.passed,
+    }));
   });
-  if (!rows[0]) throw new Error(`Variant ${candidate.punditId} was not persisted.`);
-  // A re-run of the same date reuses the drop and its variants, and harness rows
-  // are keyed by attempt number. So a pundit that failed at attempt two last
-  // time and passes at attempt one this time would leave the old failing rows
-  // in place, and they win the "latest attempt" ordering that both the publish
-  // gate and the promise checks read. The verdicts on a variant are the
-  // verdicts of the run that wrote its script, so the previous run's are
-  // cleared with it.
-  await serviceRest<null>(`harness_runs?variant_id=eq.${rows[0].id}`, {
-    method: "DELETE",
-    prefer: "return=minimal",
-  });
-  for (const run of generated.attemptResults) {
-    const baseline = candidate.personalityBaseline;
-    const results = baseline
-      ? [
-          ...run.results,
-          {
-            harness: "personality_baseline",
-            hardGate: true,
-            passed: true,
-            evidenceSpan: JSON.stringify(baseline),
-          },
-        ]
-      : run.results;
-    await persistHarnesses(rows[0].id, results, run.attempt);
-  }
-  return rows[0].id;
+  return {
+    pundit_id: candidate.punditId,
+    spec_version: candidate.specVersion,
+    thesis: candidate.thesis,
+    beat_outline: candidate.outline,
+    title: candidate.thesis.headline,
+    description: candidate.thesis.judgment,
+    display_script: candidate.displayScript,
+    spoken_script: candidate.spokenScript,
+    performance_plan: candidate.performancePlan,
+    status: generated.status,
+    harnesses,
+  };
 }
 
-/** The harnesses that failed for every single variant.
- *
- *  Six pundits share one evidence pack and one claim set, so a fault in either
- *  reaches all of them at once and shows up as the same harness failing six
- *  times. That pattern is worth naming, because the repair loop cannot fix an
- *  input it is not allowed to question. */
 /** The pundits whose scripts passed every one of their own harnesses.
  *
  *  A listener plays one pundit, so a drop needs one ready, not six. The
@@ -215,17 +170,12 @@ export async function persistEditorialRehearsal(input: {
   pack: EvidencePack;
   claims: AnalysisClaim[];
   variants: GeneratedPunditVariant[];
+  publicationRequested?: boolean;
 }) {
   const dropId = await createDrop(input.coverageDate);
   await assertSingleMatchRehearsalSlot(dropId, input.pack.matchId);
   const evidencePackId = await persistEvidence(dropId, input.pack);
   await persistClaims(evidencePackId, input.claims);
-  const variantIds = await Promise.all(
-    input.variants.map(async (variant) => ({
-      punditId: variant.candidate.punditId,
-      variantId: await persistVariant(dropId, variant),
-    })),
-  );
   const approvedPundits = approvedPunditsOf(input.variants);
   const approved = approvedPundits.length > 0;
   // A harness that fails for every pundit at once is not six writers each
@@ -241,20 +191,56 @@ export async function persistEditorialRehearsal(input: {
     (total, variant) => total + (variant.costUsd ?? 0),
     0,
   );
-  await serviceRest<null>(`daily_drops?id=eq.${dropId}`, {
-    method: "PATCH",
-    prefer: "return=minimal",
-    body: {
-      status: approved ? "narration_review" : "quarantined",
-      generation_cost_usd: Number(generationCostUsd.toFixed(4)),
-    },
+  const { revision, variantIds } = await serviceRpc<{
+    revision: string;
+    variantIds: Array<{ punditId: PunditId; variantId: string }>;
+  }>("store_editorial_draft", {
+    p_drop_id: dropId,
+    p_pack_id: evidencePackId,
+    p_cost: Number(generationCostUsd.toFixed(4)),
+    p_scripts: input.variants.map(serializeVariant),
+    p_publication: input.publicationRequested === true,
   });
+  if (
+    !revision ||
+    variantIds.length !== input.variants.length ||
+    !input.variants.every((v) =>
+      variantIds.some((id) => id.punditId === v.candidate.punditId && id.variantId),
+    )
+  )
+    throw new Error("Draft was not fully confirmed.");
   return {
     dropId,
+    revision,
     evidencePackId,
     variantIds,
     approvedPundits,
     sharedFailures,
     status: approved ? "narration_review" : "quarantined",
   } as const;
+}
+
+/** The last workflow step can finish after a replacement run. Only the
+ * current, unpublished revision may receive its decision. */
+export async function recordDraftOutcome(
+  dropId: string,
+  revision: string,
+  report: { passed: boolean; checks: unknown[] },
+) {
+  const checkedAt = new Date().toISOString();
+  const rows = await serviceRest<IdRow[]>(
+    `daily_drops?id=eq.${encodeURIComponent(dropId)}&editorial_revision=eq.${encodeURIComponent(revision)}&status=in.(narration_review,quarantined)&published_at=is.null&select=id`,
+    {
+      method: "PATCH",
+      prefer: "return=representation",
+      body: {
+        status: report.passed ? "approved" : "quarantined",
+        approved_at: report.passed ? checkedAt : null,
+        promise_checks: { ...report, revision },
+        promise_checked_at: checkedAt,
+      },
+    },
+  );
+  if (rows.length !== 1 || rows[0].id !== dropId)
+    throw new Error("The draft changed before the decision could be saved.");
 }
