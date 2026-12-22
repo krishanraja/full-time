@@ -1,43 +1,31 @@
 // Archive + name-a-game (docs/15-access-and-waitlist-plan.md Phase 2).
-// The archive is every finished match we hold data for: matches with an
-// episode play instantly; matches with event data can be narrated on demand
-// through the fail-closed engine, rate-limited per user per UTC day.
+// Browse up to 200 recent finished Premier League matches. Publishing a daily
+// show does not enable the old on-demand recording pipeline.
 
 import { createServerFn } from "@tanstack/react-start";
-import { createClient } from "@supabase/supabase-js";
+import { publicClient } from "./public-client.server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import type { Database } from "@/integrations/supabase/types";
-import type { FeedEpisode } from "@/lib/api/feed.functions";
 import {
-  dailyGenerationLimit,
-  isProProfile,
-  FREE_DAILY_GENERATION_LIMIT,
-  PRO_DAILY_GENERATION_LIMIT,
-} from "@/lib/entitlement";
+  archivedAudio,
+  archivedEpisode,
+  archivedFixture,
+  eligibleArchiveMatch,
+  type ArchiveFixture,
+  type ArchivedRecording,
+  type FeedEpisode,
+} from "@/lib/legacy-recap";
+import { PREMIER_LEAGUE_ID } from "@/lib/premier-league";
+import { dailyGenerationLimit, isProProfile, FREE_DAILY_GENERATION_LIMIT } from "@/lib/entitlement";
 
 // Kept as an alias so existing imports (and the signed-out archive copy, which
 // can only ever be quoting the free allowance) keep working.
 export const DAILY_GENERATION_LIMIT = FREE_DAILY_GENERATION_LIMIT;
-
-function publicClient() {
-  return createClient<Database>(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
-    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
-  });
-}
-
-export type ArchiveMatch = {
+export type ArchiveMatch = ReturnType<typeof archivedFixture> & {
   matchId: string;
   kickoffAt: string;
-  competition: string;
-  leagueId: string | null;
-  homeTeam: string;
-  awayTeam: string;
-  homeScore: number;
-  awayScore: number;
-  // exactly one of these shapes the row's affordance:
-  episode: FeedEpisode | null; // exists -> play
-  generatable: boolean; // no episode but events exist -> "Narrate this one"
+  episode: Omit<FeedEpisode, "script"> | null;
+  generatable: boolean;
 };
 
 export type ArchiveData = {
@@ -62,81 +50,61 @@ export function legacyGenerationEnabled(): boolean {
   return process.env.ENABLE_LEGACY_DAILY_DROP === "true";
 }
 
-type ArchiveRow = {
+type ArchiveRow = ArchiveFixture & {
   id: string;
-  kickoff_at: string;
-  home_score: number | null;
-  away_score: number | null;
-  league_id: string | null;
-  leagues: { name: string } | null;
-  home: { name: string } | null;
-  away: { name: string } | null;
-  episodes: {
-    id: string;
-    title: string;
-    hook: string;
-    script: string;
-    duration_sec: number;
-    badge: string | null;
-    audio_url: string | null;
-    og_image_url: string | null;
-    published_at: string;
-  }[];
+  episodes: ArchivedRecording[];
   match_events: { count: number }[];
 };
 
-function shapeArchive(row: ArchiveRow): ArchiveMatch {
-  const ep = row.episodes?.[0] ?? null;
-  const eventCount = row.match_events?.[0]?.count ?? 0;
+function shapeArchive(row: ArchiveRow, now: Date) {
+  const info = archivedFixture(row);
+  const published = row.episodes
+    .flatMap((ep) => {
+      const item = archivedEpisode(ep, row, now);
+      return item ? [item] : [];
+    })
+    .sort(
+      (a, b) =>
+        Number(!!b.audioUrl) - Number(!!a.audioUrl) ||
+        Date.parse(b.publishedAt) - Date.parse(a.publishedAt),
+    );
   return {
+    ...info,
     matchId: row.id,
     kickoffAt: row.kickoff_at,
-    competition: row.leagues?.name ?? "Unknown competition",
-    leagueId: row.league_id,
-    homeTeam: row.home?.name ?? "Unknown home team",
-    awayTeam: row.away?.name ?? "Unknown away team",
-    homeScore: row.home_score ?? 0,
-    awayScore: row.away_score ?? 0,
-    episode: ep
-      ? {
-          id: ep.id,
-          matchId: row.id,
-          title: ep.title,
-          hook: ep.hook,
-          script: ep.script,
-          homeTeam: row.home?.name ?? "Unknown home team",
-          awayTeam: row.away?.name ?? "Unknown away team",
-          homeScore: row.home_score ?? 0,
-          awayScore: row.away_score ?? 0,
-          competition: row.leagues?.name ?? "Unknown competition",
-          durationSec: ep.duration_sec,
-          badge: (ep.badge as FeedEpisode["badge"]) ?? undefined,
-          audioUrl: ep.audio_url,
-          ogImageUrl: ep.og_image_url,
-          publishedAt: ep.published_at,
-          homeTeamId: null,
-          awayTeamId: null,
-          leagueId: row.league_id,
-        }
-      : null,
-    generatable: !ep && eventCount > 0,
+    episode: published[0] ?? null,
+    generatable: !row.episodes.length && info.scoreKnown && (row.match_events?.[0]?.count ?? 0) > 0,
   };
 }
 
 const ARCHIVE_SELECT =
-  "id, kickoff_at, home_score, away_score, league_id, leagues:league_id(name), home:home_team_id(name), away:away_team_id(name), episodes(id, title, hook, script, duration_sec, badge, audio_url, og_image_url, published_at), match_events(count)";
+  "id, status, kickoff_at, home_score, away_score, league_id, home_team_id, away_team_id, leagues:league_id(name), home:home_team_id(name), away:away_team_id(name), context:match_context(feeds_agree), episodes(id, match_id, status, title, hook, script, duration_sec, badge, audio_url, og_image_url, published_at), match_events(count)";
+const archiveLimit = 200;
 
-// Honest teaser numbers for the signed-out state. Public on purpose:
-// it reveals only counts.
+// Apply the same eligibility and size limit as the signed-in list. This
+// request never needs the text of a script or the caller's profile.
 export const getArchiveOverview = createServerFn({ method: "GET" }).handler(async () => {
-  const sb = publicClient();
-  const [matchesRes, episodesRes] = await Promise.all([
-    sb.from("matches").select("id", { count: "exact", head: true }).eq("status", "finished"),
-    sb.from("episodes").select("id", { count: "exact", head: true }),
-  ]);
+  const now = new Date();
+  const { data, error } = await publicClient()
+    .from("matches")
+    .select(
+      "id,status,league_id,kickoff_at,context:match_context(feeds_agree),episodes(status,published_at,duration_sec,audio_url)",
+    )
+    .eq("league_id", PREMIER_LEAGUE_ID)
+    .eq("status", "finished")
+    .lte("kickoff_at", now.toISOString())
+    .eq("episodes.status", "published")
+    .lte("episodes.published_at", now.toISOString())
+    .order("kickoff_at", { ascending: false })
+    .order("id")
+    .limit(archiveLimit)
+    .abortSignal(AbortSignal.timeout(6000));
+  if (error) throw new Error("Archive unavailable.");
+  const visible = data.filter((match) => eligibleArchiveMatch(match, now));
   return {
-    finishedMatches: matchesRes.count ?? 0,
-    narrated: episodesRes.count ?? 0,
+    finishedMatches: visible.length,
+    narrated: visible.filter((match) => match.episodes.some((ep) => archivedAudio(ep, match, now)))
+      .length,
   };
 });
 
@@ -167,20 +135,44 @@ async function remainingFor(userId: string, limit?: number): Promise<number> {
 export const getArchive = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<ArchiveData> => {
-    const sb = publicClient();
-    const { data, error } = await sb
-      .from("matches")
-      .select(ARCHIVE_SELECT)
+    if (context.claims.is_anonymous !== false) throw new Error("Sign in to browse the archive.");
+    const now = new Date();
+    const generationEnabled = legacyGenerationEnabled();
+    const query = publicClient().from("matches").select(ARCHIVE_SELECT);
+    // An existing hold must prevent legacy regeneration. For read-only
+    // browsing, skip non-public content at the database boundary as well.
+    if (!generationEnabled) {
+      query.eq("episodes.status", "published").lte("episodes.published_at", now.toISOString());
+    }
+    const { data, error } = await query
+      .eq("league_id", PREMIER_LEAGUE_ID)
       .eq("status", "finished")
+      .lte("kickoff_at", now.toISOString())
       .order("kickoff_at", { ascending: false })
-      .limit(200);
-    if (error) throw new Error(error.message);
-    const dailyLimit = await limitFor(context.userId);
+      .order("id")
+      .limit(archiveLimit)
+      .abortSignal(AbortSignal.timeout(6000));
+    if (error) throw new Error("Archive unavailable.");
+    const dailyLimit = generationEnabled ? await limitFor(context.userId) : 0;
     return {
-      matches: (data as unknown as ArchiveRow[]).map(shapeArchive),
-      remainingToday: await remainingFor(context.userId, dailyLimit),
+      matches: data
+        .filter((match) => eligibleArchiveMatch(match, now))
+        .map((row) => {
+          const match = shapeArchive(row, now);
+          const { episode, ...fixture } = match;
+          // Transcripts travel with the single requested episode only.
+          if (!episode)
+            return {
+              ...fixture,
+              episode: null,
+              generatable: generationEnabled && match.generatable,
+            };
+          const { script: _script, ...summary } = episode;
+          return { ...fixture, episode: summary };
+        }),
+      remainingToday: generationEnabled ? await remainingFor(context.userId, dailyLimit) : 0,
       dailyLimit,
-      generationEnabled: legacyGenerationEnabled(),
+      generationEnabled,
     };
   });
 
@@ -202,6 +194,7 @@ export const requestEpisode = createServerFn({ method: "POST" })
       );
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (context.claims.is_anonymous !== false) throw new Error("Sign in to use the archive.");
     const { runEpisodePipeline } = await import("@/lib/api/episode-pipeline.functions");
 
     const sb = publicClient();
@@ -210,9 +203,14 @@ export const requestEpisode = createServerFn({ method: "POST" })
         .from("matches")
         .select(ARCHIVE_SELECT)
         .eq("id", data.matchId)
+        .eq("league_id", PREMIER_LEAGUE_ID)
+        .eq("status", "finished")
+        .abortSignal(AbortSignal.timeout(6000))
         .single();
-      if (error) throw new Error(error.message);
-      return shapeArchive(row as unknown as ArchiveRow);
+      const now = new Date();
+      if (error || !row || !eligibleArchiveMatch(row, now))
+        throw new Error("This match is unavailable.");
+      return shapeArchive(row, now);
     };
 
     const existing = await fetchShaped();
@@ -226,11 +224,7 @@ export const requestEpisode = createServerFn({ method: "POST" })
     const limit = await limitFor(context.userId);
     const remaining = await remainingFor(context.userId, limit);
     if (remaining <= 0) {
-      throw new Error(
-        limit >= PRO_DAILY_GENERATION_LIMIT
-          ? `That is ${limit} narrations today. The counter resets at midnight UTC.`
-          : `That is ${limit} narrations today. The counter resets at midnight UTC, or Full Time Pro raises it to ${PRO_DAILY_GENERATION_LIMIT}.`,
-      );
+      throw new Error(`That is ${limit} narrations today. The counter resets at midnight UTC.`);
     }
 
     const { data: req, error: reqErr } = await supabaseAdmin

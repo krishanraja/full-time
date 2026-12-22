@@ -4,15 +4,16 @@
 // generic site card. Never invents an episode: a bad/missing id 404s via
 // the shared root notFoundComponent instead of rendering placeholder data.
 
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { Check, ChevronLeft, Share2 } from "lucide-react";
-import { useState } from "react";
+import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
+import { ChevronLeft } from "lucide-react";
+import { z } from "zod";
+import { ShareLink } from "@/components/ShareLink";
+import { coverageDateShortLabel } from "@/lib/london-date";
 import { AudioCard } from "@/components/AudioCard";
-import { HapticButton } from "@/components/HapticButton";
+
 import { getEpisode, type FeedEpisode } from "@/lib/api/feed.functions";
 import { SITE_URL, SOCIAL_IMAGE } from "@/lib/site-url";
 import { pageSeo, ldJson } from "@/lib/seo";
-import type { Episode } from "@/data/mockEpisodes";
 
 // Schema.org PodcastEpisode for the share page, so search engines and AI
 // assistants read this as a real audio episode rather than an untyped page.
@@ -20,7 +21,7 @@ import type { Episode } from "@/data/mockEpisodes";
 // underlying column is null or zero rather than filled with a plausible
 // guess, because a wrong duration or date here is a factual claim.
 function episodeJsonLd(ep: FeedEpisode, url: string, image: string) {
-  const title = `${ep.homeTeam} ${ep.homeScore}-${ep.awayScore} ${ep.awayTeam}`;
+  const title = `Archive · ${ep.matchLabel}`;
   // ISO 8601 duration. duration_sec is set by the pipeline on every row.
   const duration = ep.durationSec > 0 ? `PT${ep.durationSec}S` : undefined;
 
@@ -28,7 +29,7 @@ function episodeJsonLd(ep: FeedEpisode, url: string, image: string) {
     ? {
         "@type": "AudioObject",
         contentUrl: ep.audioUrl,
-        encodingFormat: "audio/mpeg",
+        ...(ep.audioUrl.toLowerCase().endsWith(".mp3") ? { encodingFormat: "audio/mpeg" } : {}),
         // The narration script IS the transcript, verbatim: it is what the
         // TTS read out, so this is a real transcript, not a summary.
         transcript: ep.script,
@@ -78,24 +79,23 @@ function breadcrumbJsonLd(url: string, title: string) {
 
 export const Route = createFileRoute("/episode/$id")({
   loader: async ({ params }) => {
-    try {
-      return await getEpisode({ data: { id: params.id } });
-    } catch {
-      // Bad id, wrong shape, or no such row: 404, don't fabricate a page.
-      throw notFound();
-    }
+    if (!z.uuid().safeParse(params.id).success) throw notFound();
+    const episode = await getEpisode({ data: { id: params.id } });
+    if (!episode) throw notFound();
+    return episode;
   },
+  errorComponent: ArchiveError,
   head: ({ loaderData }) => {
     const ep = loaderData as FeedEpisode | undefined;
     if (!ep) {
       return {
         meta: [
-          { title: "Episode not found • Full Time" },
+          { title: "Archive recap unavailable · Full Time" },
           { name: "robots", content: "noindex, follow" },
         ],
       };
     }
-    const title = `${ep.homeTeam} ${ep.homeScore}-${ep.awayScore} ${ep.awayTeam} • Full Time`;
+    const title = `Archive · ${ep.matchLabel} · Full Time`;
     const description = ep.hook;
     const path = `/episode/${ep.id}`;
     const url = `${SITE_URL}${path}`;
@@ -122,7 +122,7 @@ export const Route = createFileRoute("/episode/$id")({
         // the head `meta` array is typed as HTML <meta> attributes, which the
         // ld+json escape hatch deliberately is not; the same shape is already
         // used for the root layout's script tag.
-        ldJson(episodeJsonLd(ep, url, image)),
+        ...(ep.audioUrl ? [ldJson(episodeJsonLd(ep, url, image))] : []),
         ldJson(breadcrumbJsonLd(url, title)),
       ],
     };
@@ -130,91 +130,47 @@ export const Route = createFileRoute("/episode/$id")({
   component: EpisodePage,
 });
 
-function toEpisode(ep: FeedEpisode): Episode {
-  return {
-    id: ep.id,
-    title: ep.title,
-    hook: ep.hook,
-    homeTeam: ep.homeTeam,
-    awayTeam: ep.awayTeam,
-    homeScore: ep.homeScore,
-    awayScore: ep.awayScore,
-    competition: ep.competition,
-    durationSec: ep.durationSec,
-    badge: ep.badge,
-    audioUrl: ep.audioUrl,
-    homeTeamId: ep.homeTeamId,
-    awayTeamId: ep.awayTeamId,
-    leagueId: ep.leagueId,
-  };
-}
-
-function ShareButton({ episode }: { episode: FeedEpisode }) {
-  const [copied, setCopied] = useState(false);
-  const url = `${SITE_URL}/episode/${episode.id}`;
-
-  const handleShare = async () => {
-    const shareData = {
-      title: `${episode.homeTeam} ${episode.homeScore}-${episode.awayScore} ${episode.awayTeam}`,
-      text: episode.hook,
-      url,
-    };
-    if (typeof navigator !== "undefined" && navigator.share) {
-      try {
-        await navigator.share(shareData);
-        return;
-      } catch {
-        // User cancelled the native sheet, or the API rejected; fall
-        // through to clipboard so the tap never dead-ends.
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // Clipboard unavailable (e.g. non-HTTPS/local): nothing more we
-      // can do without a manual selection fallback UI. Fail quietly.
-    }
-  };
-
+function ArchiveError() {
+  const router = useRouter();
   return (
-    <HapticButton
-      hapticPattern="soft"
-      onClick={handleShare}
-      className="flex w-full items-center justify-center gap-2 rounded-full border border-[var(--pitch-line)] px-5 py-3 text-sm font-semibold tracking-tight hover:border-foreground/30"
-    >
-      {copied ? (
-        <>
-          <Check className="h-4 w-4 text-[var(--lime)]" />
-          Link copied
-        </>
-      ) : (
-        <>
-          <Share2 className="h-4 w-4" />
-          Share this recap
-        </>
-      )}
-    </HapticButton>
+    <div role="alert" className="py-8">
+      <h1 className="serif text-[36px] leading-tight">We couldn’t load this recap</h1>
+      <button
+        type="button"
+        className="mt-4 min-h-11 font-semibold underline underline-offset-4"
+        onClick={() => void router.invalidate()}
+      >
+        Try again
+      </button>
+      <Link to="/" className="flex min-h-11 items-center text-ink-2 underline underline-offset-4">
+        Back to Today
+      </Link>
+    </div>
   );
 }
 
 function EpisodePage() {
   const episode = Route.useLoaderData();
-  const uiEpisode = toEpisode(episode);
 
   return (
     <div className="pb-6 pt-4">
       <Link
         to="/"
-        className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+        className="inline-flex min-h-11 items-center gap-1 text-sm text-ink-2 hover:text-foreground"
       >
         <ChevronLeft className="h-3.5 w-3.5" />
-        Back to today&rsquo;s drop
+        Back to Today
       </Link>
 
       <div className="mt-4">
-        <AudioCard episode={uiEpisode} hero />
+        <p className="eyebrow mb-4">
+          Archive ·{" "}
+          <time dateTime={episode.coverageDate}>
+            {coverageDateShortLabel(episode.coverageDate)} {episode.coverageDate.slice(0, 4)}
+          </time>
+        </p>
+        <h1 className="sr-only">Archive · {episode.matchLabel}</h1>
+        <AudioCard episode={episode} hero />
       </div>
 
       {/* The narration script, verbatim. It is already inside the
@@ -226,10 +182,10 @@ function EpisodePage() {
           the content ships in the HTML either way. */}
       {episode.script ? (
         <details className="mt-6 border-t border-[var(--pitch-line)] pt-4">
-          <summary className="cursor-pointer list-none text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground">
+          <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-ink-2">
             Read the transcript
           </summary>
-          <div className="mt-3 space-y-3 text-sm leading-relaxed text-muted-foreground">
+          <div className="mt-3 space-y-3 text-sm [overflow-wrap:anywhere] leading-relaxed text-muted-foreground">
             {episode.script
               .split(/\n{2,}/)
               .map((para) => para.trim())
@@ -242,7 +198,13 @@ function EpisodePage() {
       ) : null}
 
       <div className="mt-5">
-        <ShareButton episode={episode} />
+        <ShareLink
+          key={episode.id}
+          path={`/episode/${episode.id}`}
+          label="Share this recap"
+          title={`Archive · ${episode.matchLabel}`}
+          context={episode.matchLabel}
+        />
       </div>
     </div>
   );

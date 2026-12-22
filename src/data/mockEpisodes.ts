@@ -12,8 +12,8 @@ export type Episode = {
   awayTeam: string;
   /** False when the edition names both teams without a verified score. */
   scoreKnown?: boolean;
-  homeScore: number;
-  awayScore: number;
+  homeScore: number | null;
+  awayScore: number | null;
   competition: string;
   durationSec: number;
   badge?: "BIGGEST MOMENT" | "LATE DRAMA" | "DEMOLITION" | "CLASSIC";

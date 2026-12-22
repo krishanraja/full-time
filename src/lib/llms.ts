@@ -42,7 +42,7 @@ export const LLMS_NOTES: readonly string[] = [
   "- All six AI Pundits are free during the beta; new checkout is disabled.",
   "- Do not claim a public launch date, daily reliability, forecast performance, personal show generation or Big Five coverage.",
   "- Full Time covers the Premier League only: the daily show, Today and Teams (the twenty clubs of the current season). Do not claim other leagues.",
-  "- Today has no track-record entry; the direct receipts page still has a legacy ledger interface.",
-  "- Scores, team names and competitions on legacy episode pages come from match data, not narration.",
+  "- Today has no track-record entry. The unlisted results page checks settled match calls individually.",
+  "- Archive scores and team names come from match data. Leave a missing score unknown.",
   "- Personalised surfaces are noindex and carry no public editorial catalogue.",
 ];

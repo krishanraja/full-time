@@ -32,7 +32,8 @@ export function MiniPlayer({ onToday = false }: { onToday?: boolean }) {
   const daily = episode.format === "daily";
   const headline = daily
     ? (episode.matchLabel ?? episode.title)
-    : `${episode.homeTeam} ${episode.homeScore}-${episode.awayScore} ${episode.awayTeam}`;
+    : (episode.matchLabel ??
+      `${episode.homeTeam} ${episode.homeScore}-${episode.awayScore} ${episode.awayTeam}`);
   const byline = daily ? episode.punditName : episode.competition;
   const state = isPlaying
     ? "PLAYING"

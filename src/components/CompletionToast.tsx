@@ -9,7 +9,7 @@ export function CompletionToast({ children }: { children?: ReactNode }) {
     const match =
       ep.format === "daily"
         ? (ep.matchLabel ?? ep.punditName ?? ep.title)
-        : `${ep.homeTeam} ${ep.homeScore}-${ep.awayScore} ${ep.awayTeam}`;
+        : (ep.matchLabel ?? `${ep.homeTeam} ${ep.homeScore}-${ep.awayScore} ${ep.awayTeam}`);
     setMsg(`Done • ${match}`);
     setTimeout(() => setMsg(null), 2200);
   });

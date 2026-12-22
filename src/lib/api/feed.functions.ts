@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
-import { createClient } from "@supabase/supabase-js";
+import { publicClient } from "./public-client.server";
 import { z } from "zod";
-import type { Database } from "@/integrations/supabase/types";
+import { archivedEpisode } from "@/lib/legacy-recap";
 import {
   currentCoverageDate,
   londonDate,
@@ -18,95 +18,27 @@ import {
   tableClubIds,
   currentSeasonClubs,
 } from "@/lib/premier-league";
-
-function publicClient() {
-  return createClient<Database>(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
-    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
-  });
-}
-
-export type FeedEpisode = {
-  id: string;
-  matchId: string;
-  title: string;
-  hook: string;
-  script: string;
-  homeTeam: string;
-  awayTeam: string;
-  homeScore: number;
-  awayScore: number;
-  competition: string;
-  durationSec: number;
-  badge?: "BIGGEST MOMENT" | "LATE DRAMA" | "DEMOLITION" | "CLASSIC";
-  audioUrl: string | null;
-  ogImageUrl: string | null;
-  publishedAt: string;
-  homeTeamId: string | null;
-  awayTeamId: string | null;
-  leagueId: string | null;
-};
-
+export type { FeedEpisode } from "@/lib/legacy-recap";
 export type TonightMatch = { id: string; label: string; kickoff: string };
 
-type EpisodeRow = {
-  id: string;
-  match_id: string;
-  title: string;
-  hook: string;
-  script: string;
-  duration_sec: number;
-  badge: string | null;
-  audio_url: string | null;
-  og_image_url: string | null;
-  published_at: string;
-  matches: {
-    home_score: number | null;
-    away_score: number | null;
-    kickoff_at: string;
-    league_id: string | null;
-    home_team_id: string | null;
-    away_team_id: string | null;
-    leagues: { name: string } | null;
-    home: { name: string } | null;
-    away: { name: string } | null;
-  } | null;
-};
-
-function shape(row: EpisodeRow): FeedEpisode {
-  return {
-    id: row.id,
-    matchId: row.match_id,
-    title: row.title,
-    hook: row.hook,
-    script: row.script,
-    homeTeam: row.matches?.home?.name ?? "Unknown home team",
-    awayTeam: row.matches?.away?.name ?? "Unknown away team",
-    homeScore: row.matches?.home_score ?? 0,
-    awayScore: row.matches?.away_score ?? 0,
-    competition: row.matches?.leagues?.name ?? "Unknown competition",
-    durationSec: row.duration_sec,
-    badge: (row.badge as FeedEpisode["badge"]) ?? undefined,
-    audioUrl: row.audio_url,
-    ogImageUrl: row.og_image_url,
-    publishedAt: row.published_at,
-    homeTeamId: row.matches?.home_team_id ?? null,
-    awayTeamId: row.matches?.away_team_id ?? null,
-    leagueId: row.matches?.league_id ?? null,
-  };
-}
+const episodeFields =
+  "id, match_id, status, title, hook, script, duration_sec, badge, audio_url, og_image_url, published_at, matches!inner(status, home_score, away_score, kickoff_at, league_id, home_team_id, away_team_id, leagues:league_id(name), home:home_team_id(name), away:away_team_id(name), context:match_context(feeds_agree))" as const;
 
 export const getTodayFeed = createServerFn({ method: "GET" }).handler(async () => {
   const sb = publicClient();
-  const coverageDate = currentCoverageDate();
+  const now = new Date();
+  const coverageDate = currentCoverageDate(now);
   const coverage = londonDayBounds(coverageDate);
   const upcoming = londonDayBounds(londonDate());
 
   const [episodesRes, tonightRes, codaRes, coverageRes] = await Promise.all([
     sb
       .from("episodes")
-      .select(
-        "id, match_id, title, hook, script, duration_sec, badge, audio_url, og_image_url, published_at, matches!inner(home_score, away_score, kickoff_at, league_id, home_team_id, away_team_id, leagues:league_id(name), home:home_team_id(name), away:away_team_id(name))",
-      )
+      .select(episodeFields)
+      .eq("status", "published")
+      .eq("matches.league_id", PREMIER_LEAGUE_ID)
+      .eq("matches.status", "finished")
+      .lte("published_at", now.toISOString())
       .gte("matches.kickoff_at", coverage.start.toISOString())
       .lt("matches.kickoff_at", coverage.end.toISOString())
       .order("published_at", { ascending: false })
@@ -115,6 +47,7 @@ export const getTodayFeed = createServerFn({ method: "GET" }).handler(async () =
       .from("matches")
       .select("id, kickoff_at, home:home_team_id(name), away:away_team_id(name)")
       .eq("status", "scheduled")
+      .eq("league_id", PREMIER_LEAGUE_ID)
       .gte("kickoff_at", upcoming.start.toISOString())
       .lt("kickoff_at", upcoming.end.toISOString())
       .order("kickoff_at")
@@ -129,6 +62,7 @@ export const getTodayFeed = createServerFn({ method: "GET" }).handler(async () =
       .from("matches")
       .select("id", { count: "exact", head: true })
       .eq("status", "finished")
+      .eq("league_id", PREMIER_LEAGUE_ID)
       .gte("kickoff_at", coverage.start.toISOString())
       .lt("kickoff_at", coverage.end.toISOString()),
   ]);
@@ -137,7 +71,11 @@ export const getTodayFeed = createServerFn({ method: "GET" }).handler(async () =
   if (tonightRes.error) throw new Error(tonightRes.error.message);
   const coda: string | null = (codaRes.data as { text: string }[] | null)?.[0]?.text ?? null;
 
-  const episodes = (episodesRes.data as unknown as EpisodeRow[]).map(shape);
+  if (coverageRes.error) throw new Error("Match coverage unavailable.");
+  const episodes = (episodesRes.data ?? []).flatMap((row) => {
+    const ep = archivedEpisode(row, row.matches, now);
+    return ep?.audioUrl ? [ep] : [];
+  });
   // Legacy episode rows predate the world-class harness. They remain available
   // as archive/demo material, but cannot appear as a current drop in pre-launch.
   const currentEpisodes = process.env.PRELAUNCH_MODE === "false" ? episodes : [];
@@ -156,15 +94,19 @@ export const getEpisode = createServerFn({ method: "GET" })
   .validator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data }) => {
     const sb = publicClient();
+    const now = new Date();
     const { data: row, error } = await sb
       .from("episodes")
-      .select(
-        "id, match_id, title, hook, script, duration_sec, badge, audio_url, og_image_url, published_at, matches!inner(home_score, away_score, league_id, home_team_id, away_team_id, leagues:league_id(name), home:home_team_id(name), away:away_team_id(name))",
-      )
+      .select(episodeFields)
       .eq("id", data.id)
-      .single();
-    if (error) throw new Error(error.message);
-    return shape(row as unknown as EpisodeRow);
+      .eq("status", "published")
+      .eq("matches.league_id", PREMIER_LEAGUE_ID)
+      .eq("matches.status", "finished")
+      .lte("published_at", now.toISOString())
+      .abortSignal(AbortSignal.timeout(6000))
+      .maybeSingle();
+    if (error) throw new Error("The archive is unavailable.");
+    return row ? archivedEpisode(row, row.matches, now) : null;
   });
 
 /** Current-season standings name all twenty clubs on matchday one. If

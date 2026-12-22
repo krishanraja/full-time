@@ -38,12 +38,16 @@ export function hasReleasedAudio(media: PublishedMedia, now = new Date(), covera
   if (
     !positive(media.audio_duration_sec) ||
     !positive(media.audio_bytes) ||
-    !hasReleasedAt(media.published_at, now, coverageDay) ||
-    typeof media.audio_url !== "string"
+    !hasReleasedAt(media.published_at, now, coverageDay)
   )
     return false;
+  return safePublishedUrl(media.audio_url);
+}
+
+export function safePublishedUrl(value: unknown): value is string {
+  if (typeof value !== "string" || value.trim() !== value) return false;
   try {
-    const url = new URL(media.audio_url);
+    const url = new URL(value);
     if (url.username || url.password) return false;
     if (url.protocol === "https:") return true;
     // The test bridge on loopback has no TLS. Never send a public listener

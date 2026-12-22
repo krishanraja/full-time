@@ -321,7 +321,7 @@ function setMediaSession(ep: Episode) {
       title: daily ? (ep.matchLabel ?? ep.title) : ep.title,
       artist: daily
         ? (ep.punditName ?? "Full Time")
-        : `${ep.homeTeam} ${ep.homeScore}–${ep.awayScore} ${ep.awayTeam}`,
+        : (ep.matchLabel ?? `${ep.homeTeam} ${ep.homeScore}–${ep.awayScore} ${ep.awayTeam}`),
       album: daily ? "Full Time" : `Full Time • ${ep.competition}`,
     });
   } catch {
@@ -345,7 +345,9 @@ function setMediaSession(ep: Episode) {
 }
 
 function mediaDuration(audio: HTMLAudioElement, episode: Episode) {
-  return Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : episode.durationSec;
+  return Number.isFinite(audio.duration) && audio.duration > 0
+    ? audio.duration
+    : episode.durationSec;
 }
 
 export const playerStore = {

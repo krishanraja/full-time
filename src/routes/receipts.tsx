@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Copy, Share2 } from "lucide-react";
+import { ShareLink } from "@/components/ShareLink";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PERSONALITIES, type PersonalityId } from "@/components/PersonalitySelector";
 import { PunditCover } from "@/components/PunditCover";
@@ -34,62 +34,6 @@ export const Route = createFileRoute("/receipts")({
 function matchDay(stamp: string) {
   const date = londonDate(new Date(stamp));
   return `${coverageDateShortLabel(date)} ${date.slice(0, 4)}`;
-}
-
-function ShareResult({ item }: { item: PublicReceipt }) {
-  const [canShare, setCanShare] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [manual, setManual] = useState("");
-  useEffect(() => setCanShare(typeof navigator.share === "function"), []);
-  async function share() {
-    // Never copy the current query, a search term or another match.
-    const url = new URL("/receipts", location.origin);
-    url.searchParams.set("pundit", item.pundit_id);
-    url.searchParams.set("receipt", item.id);
-    const link = url.toString();
-    setCopied(false);
-    setManual("");
-    try {
-      if (canShare) {
-        await navigator.share({ title: `${item.home} v ${item.away} · Full Time`, url: link });
-      } else {
-        await navigator.clipboard.writeText(link);
-        setCopied(true);
-      }
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") return;
-      setManual(link);
-    }
-  }
-  const Icon = canShare ? Share2 : Copy;
-  return (
-    <div className="mt-3">
-      <button
-        type="button"
-        className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-ink-2 hover:text-foreground"
-        onClick={() => void share()}
-      >
-        <Icon aria-hidden className="size-4" />
-        {canShare ? "Share result" : "Copy link"}
-        <span className="sr-only">
-          {" "}
-          for {item.home} v {item.away}, {matchDay(item.kickoff_at)}
-        </span>
-      </button>
-      <span role="status" className="ml-3 text-sm text-ink-2">
-        {copied ? "Link copied" : manual ? "Select and copy the link below." : ""}
-      </span>
-      {manual && (
-        <input
-          readOnly
-          className="min-h-11 w-full border-b border-[var(--pitch-line)] text-sm"
-          aria-label="Result link"
-          onFocus={(event) => event.target.select()}
-          value={manual}
-        />
-      )}
-    </div>
-  );
 }
 
 function Result({ item }: { item: PublicReceipt }) {
@@ -139,7 +83,12 @@ function Result({ item }: { item: PublicReceipt }) {
           . Both times are in London.
         </p>
       </details>
-      <ShareResult item={item} />
+      <ShareLink
+        path={`/receipts?pundit=${item.pundit_id}&receipt=${item.id}`}
+        label="Share result"
+        title={`${item.home} v ${item.away} · Full Time`}
+        context={`${item.home} v ${item.away}, ${matchDay(item.kickoff_at)}`}
+      />
     </article>
   );
 }

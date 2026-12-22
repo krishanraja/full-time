@@ -49,8 +49,8 @@ Today refreshes on the London date change. While visible with no current edition
 | ---------------- | ------------------- | ------------------------------------------------------------------------------------------------ |
 | `/feed`          | `feed.tsx`          | Redirects to Today; no standalone Feed page                                                      |
 | `/receipts`      | `receipts.tsx`      | Unlisted settled results. A shared `?pundit=<id>&receipt=<uuid>` selects one call without changing the saved AI Pundit. |
-| `/episode/:id`   | `episode.$id.tsx`   | Legacy shareable episode and transcript page                                                     |
-| `/archive`       | `archive.tsx`       | Signed-in labelled archive/demo browser; on-demand narration off unless `ENABLE_LEGACY_DAILY_DROP=true`, and the server reports availability |
+| `/episode/:id`   | `episode.$id.tsx` | Labelled, released Premier League archive recap. An unavailable score stays unknown. Published text can remain without audio. |
+| `/archive` | `archive.tsx` | Search up to 200 recent finished Premier League matches after signing in. The old `ENABLE_LEGACY_DAILY_DROP` switch remains off. |
 | `/auth`          | `auth.tsx`          | Optional email sign-in with a fixed set of return paths                                                               |
 | `/waitlist`      | `waitlist.tsx`      | One launch email after sign-in and explicit confirmation. Opening a saved link never joins.                                                                         |
 | `/pro`           | `pro.tsx`           | Manage linked billing separately from paid access. New checkout stays off.                             |
@@ -64,8 +64,8 @@ Today refreshes on the London date change. While visible with no current edition
 | URL                    | File                       | Current state                                                           |
 | ---------------------- | -------------------------- | ----------------------------------------------------------------------- |
 | `/api/public/feed.rss` | `api/public/feed[.]rss.ts` | Canonical Reporter RSS feed                                             |
-| `/llms.txt`            | `llms[.]txt.ts`            | Machine-facing AI-native product orientation and recent legacy episodes |
-| `/sitemap.xml`         | `sitemap[.]xml.ts`         | Public indexable routes, the answer hub, and published legacy episode pages |
+| `/llms.txt` | `llms[.]txt.ts` | Product orientation, answer hub and recent playable archive entries from the shared release filter |
+| `/sitemap.xml` | `sitemap[.]xml.ts` | Indexable routes, the answer hub and released playable archive pages |
 | `/llms-full.txt`       | `llms-full[.]txt.ts`       | `llms.txt` orientation plus every answer-hub post in full; static       |
 | `/answers/feed.xml`    | `answers.feed[.]xml.ts`    | Atom feed of the answer hub, newest first; static                       |
 | `/answers.md`          | `answers[.]md.ts`          | Markdown copy of `/answers`: the same words in the same order, `text/markdown`, canonical to the page; not in the sitemap |
