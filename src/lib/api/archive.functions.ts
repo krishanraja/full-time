@@ -3,6 +3,7 @@
 // show does not enable the old on-demand recording pipeline.
 
 import { createServerFn } from "@tanstack/react-start";
+import { setResponseHeader } from "@tanstack/react-start/server";
 import { publicClient } from "./public-client.server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -84,6 +85,7 @@ const archiveLimit = 200;
 // Apply the same eligibility and size limit as the signed-in list. This
 // request never needs the text of a script or the caller's profile.
 export const getArchiveOverview = createServerFn({ method: "GET" }).handler(async () => {
+  setResponseHeader("Cache-Control", "private, no-store");
   const now = new Date();
   const { data, error } = await publicClient()
     .from("matches")
@@ -135,6 +137,7 @@ async function remainingFor(userId: string, limit?: number): Promise<number> {
 export const getArchive = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<ArchiveData> => {
+    setResponseHeader("Cache-Control", "private, no-store");
     if (context.claims.is_anonymous !== false) throw new Error("Sign in to browse the archive.");
     const now = new Date();
     const generationEnabled = legacyGenerationEnabled();

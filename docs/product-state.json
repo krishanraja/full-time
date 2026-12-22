@@ -113,7 +113,7 @@
     "distribution": [
       "The standalone /feed page redirects to Today.",
       "A canonical Reporter RSS endpoint remains available at /api/public/feed.rss.",
-      "Legacy archive and episode pages remain available and must stay labelled as archive or demo material. On the 2026-12-22 local branch, the list, share pages and indexes check the release date and finished Premier League match. Only a published recording with usable audio metadata appears in the indexes. Access to raw rows remains a separate open review."
+      "Legacy archive and episode pages remain available and must stay labelled as archive or demo material. On the 2026-12-22 local branch, the list, share pages and indexes check the release date and finished Premier League match. Only a published recording with usable audio metadata appears in the indexes. Visible recaps and playing archive recordings recheck availability every minute. A confirmed hold removes stale controls, words and page metadata. Access to raw rows remains a separate open review."
     ],
     "operations": [
       "Local change on 2026-12-22. Intake validates the expected league, season, London date, result and events before a service-only transaction per match. Each valid attempt has a request ID. Corrections to a result or its supporting match details can withdraw the affected day and archive clips even when the score stays the same. A missing match context or explicit score disagreement blocks daily selection. Migration and live recovery remain unverified.",

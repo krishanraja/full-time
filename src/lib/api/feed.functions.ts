@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { setResponseHeader } from "@tanstack/react-start/server";
 import { publicClient } from "./public-client.server";
 import { z } from "zod";
 import { archivedEpisode } from "@/lib/legacy-recap";
@@ -93,6 +94,7 @@ export const getTodayFeed = createServerFn({ method: "GET" }).handler(async () =
 export const getEpisode = createServerFn({ method: "GET" })
   .validator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data }) => {
+    setResponseHeader("Cache-Control", "private, no-store");
     const sb = publicClient();
     const now = new Date();
     const { data: row, error } = await sb
@@ -106,7 +108,7 @@ export const getEpisode = createServerFn({ method: "GET" })
       .abortSignal(AbortSignal.timeout(6000))
       .maybeSingle();
     if (error) throw new Error("The archive is unavailable.");
-    return row ? archivedEpisode(row, row.matches, now) : null;
+    return { id: data.id, episode: row ? archivedEpisode(row, row.matches, now) : null };
   });
 
 /** Current-season standings name all twenty clubs on matchday one. If

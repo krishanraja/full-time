@@ -1,5 +1,8 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMatch } from "@tanstack/react-router";
+import type { Episode } from "@/data/mockEpisodes";
+import { archiveRelease, forgetArchiveRelease } from "@/lib/archive-release";
 import { fetchShow, forgetWithdrawn } from "@/lib/fetch-show";
 import { isPreviewAudio } from "@/lib/playback-evidence";
 import type { PunditId } from "@/lib/pundit/types";
@@ -43,6 +46,36 @@ function MiniReleaseCheck({
   return null;
 }
 
+function ArchiveReleaseCheck({
+  episode,
+  playing,
+  onWithdrawn,
+}: {
+  episode: Episode;
+  playing: boolean;
+  onWithdrawn: () => void;
+}) {
+  const client = useQueryClient();
+  const direct = useMatch({
+    from: "/episode/$id",
+    shouldThrow: false,
+    select: (match) => match.params.id.toLowerCase() === episode.id,
+  });
+  const check = useQuery({
+    ...archiveRelease(episode.id),
+    refetchInterval: playing ? 60_000 : false,
+  });
+  const withdrawn = check.isSuccess && check.data?.audioUrl !== episode.audioUrl;
+  useEffect(() => {
+    if (!withdrawn || !playerStore.withdrawArchive(episode)) return;
+    forgetArchiveRelease(client, episode.id);
+    // The direct page has its own explanation and focus target if the
+    // whole recap disappears. Announce an audio-only change here.
+    if (!direct || check.data !== null) onWithdrawn();
+  }, [check.data, client, direct, episode, onWithdrawn, withdrawn]);
+  return null;
+}
+
 function MiniProgress() {
   const { progress } = usePlayer();
   return (
@@ -71,7 +104,7 @@ export function MiniPlayer({ onToday = false }: { onToday?: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const row = useRef<HTMLDivElement>(null);
   const dismiss = useRef<HTMLButtonElement>(null);
-  const [withdrawal, setWithdrawal] = useState<"focus" | "announce" | null>(null);
+  const [withdrawal, setWithdrawal] = useState<{ focus: boolean; archive: boolean } | null>(null);
   const visible =
     episode != null &&
     (!onToday || episode.format !== "daily") &&
@@ -90,16 +123,18 @@ export function MiniPlayer({ onToday = false }: { onToday?: boolean }) {
     if (!visible) setExpanded(false);
   }, [visible]);
   useEffect(() => {
-    if (visible || onToday) setWithdrawal(null);
-    else if (withdrawal === "focus" && document.activeElement === document.body)
+    if (visible || (onToday && !withdrawal?.archive)) setWithdrawal(null);
+    else if (withdrawal?.focus && document.activeElement === document.body)
       dismiss.current?.focus({ preventScroll: true });
   }, [visible, onToday, withdrawal]);
 
-  if (!visible && !onToday && withdrawal)
+  if (!visible && withdrawal && (!onToday || withdrawal.archive))
     return (
       <div className="relative z-[1] mx-auto mb-1 flex w-[calc(100%-32px)] max-w-[416px] shrink-0 items-center justify-between gap-3 border-t border-[var(--pitch-line)] text-sm">
         <p id="unavailable-show" role="status">
-          That show is no longer available.
+          {withdrawal.archive
+            ? "That recording is no longer available."
+            : "That show is no longer available."}
         </p>
         <button
           ref={dismiss}
@@ -118,6 +153,12 @@ export function MiniPlayer({ onToday = false }: { onToday?: boolean }) {
   if (!episode || !visible) return null;
 
   const daily = episode.format === "daily";
+  function onWithdrawn() {
+    // When the focused transport disappears, leave the keyboard at the
+    // explanation. A listener editing Settings keeps that focus.
+    const inside = expanded || row.current?.contains(document.activeElement);
+    setWithdrawal({ focus: !!inside, archive: !daily });
+  }
   const headline = daily
     ? (episode.matchLabel ?? episode.title)
     : (episode.matchLabel ??
@@ -142,12 +183,15 @@ export function MiniPlayer({ onToday = false }: { onToday?: boolean }) {
           drop={episode.coverSeed}
           pundit={episode.punditId}
           playing={isPlaying}
-          onWithdrawn={() => {
-            // When the focused transport disappears, leave the keyboard at
-            // the explanation. A listener editing Settings keeps that focus.
-            const inside = expanded || row.current?.contains(document.activeElement);
-            setWithdrawal(inside ? "focus" : "announce");
-          }}
+          onWithdrawn={onWithdrawn}
+        />
+      )}
+      {episode.format === "match" && !isPreviewAudio(episode.audioUrl) && (
+        <ArchiveReleaseCheck
+          key={episode.id}
+          episode={episode}
+          playing={isPlaying}
+          onWithdrawn={onWithdrawn}
         />
       )}
       <div

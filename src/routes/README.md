@@ -61,7 +61,7 @@ A returning email link may carry a bearer session in its URL fragment. The brows
 | ---------------- | ------------------- | ------------------------------------------------------------------------------------------------ |
 | `/feed`          | `feed.tsx`          | Redirects to Today; no standalone Feed page                                                      |
 | `/receipts`      | `receipts.tsx`      | Unlisted settled results. A shared `?pundit=<id>&receipt=<uuid>` selects one call without changing the saved AI Pundit. |
-| `/episode/:id`   | `episode.$id.tsx` | Labelled, released Premier League archive recap. An unavailable score stays unknown. Published text can remain without audio. |
+| `/episode/:id`   | `episode.$id.tsx` | Labelled, released Premier League archive recap. An unavailable score stays unknown. Recheck a visible recap and playing recording every minute. A confirmed hold clears audio and metadata. Published text can remain without audio. |
 | `/archive` | `archive.tsx` | Search up to 200 recent finished Premier League matches after signing in. The old `ENABLE_LEGACY_DAILY_DROP` switch remains off. |
 | `/auth`          | `auth.tsx`          | Optional email sign-in with a fixed set of return paths                                                               |
 | `/waitlist`      | `waitlist.tsx`      | One launch email after sign-in and explicit confirmation. Opening a saved link never joins.                                                                         |

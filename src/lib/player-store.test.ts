@@ -136,6 +136,30 @@ describe("transactional AI Pundit switching", () => {
     playerStore.pause();
   });
 
+  it("clears a held archive upload without stopping a newer upload with the same ID", async () => {
+    const { playerStore } = await import("./player-store");
+    const old: Episode = { ...episode("recap"), format: "match" };
+    const next = { ...old, audioUrl: "https://audio.example/replacement.mp3" };
+    playerStore.play(old);
+    await Promise.resolve();
+    playerStore.play(next);
+    await Promise.resolve();
+    const buffered = FakeAudio.all.at(-1)!;
+    buffered.emit("playing");
+    expect(playerStore.withdrawArchive(old)).toBe(false);
+    expect(playerStore.get().isPlaying).toBe(true);
+    expect(playerStore.withdrawArchive(next)).toBe(true);
+    expect(buffered.paused).toBe(true);
+    buffered.emit("playing");
+    playerStore.resume();
+    expect(playerStore.get()).toMatchObject({ status: "idle", episode: null, isPlaying: false });
+    const daily = episode("recap");
+    playerStore.play(daily);
+    await Promise.resolve();
+    expect(playerStore.withdrawArchive(daily)).toBe(false);
+    playerStore.pause();
+  });
+
   it("keeps the old playable show when the candidate fails, then commits only after success", async () => {
     const { playerStore } = await import("./player-store");
     const oldShow = episode("old");

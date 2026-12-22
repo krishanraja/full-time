@@ -5,13 +5,16 @@
 // the shared root notFoundComponent instead of rendering placeholder data.
 
 import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { ChevronLeft } from "lucide-react";
 import { z } from "zod";
 import { ShareLink } from "@/components/ShareLink";
 import { coverageDateShortLabel } from "@/lib/london-date";
 import { AudioCard } from "@/components/AudioCard";
 
-import { getEpisode, type FeedEpisode } from "@/lib/api/feed.functions";
+import { archiveRelease } from "@/lib/archive-release";
+import type { FeedEpisode } from "@/lib/legacy-recap";
 import { SITE_URL, SOCIAL_IMAGE } from "@/lib/site-url";
 import { pageSeo, ldJson } from "@/lib/seo";
 
@@ -78,10 +81,16 @@ function breadcrumbJsonLd(url: string, title: string) {
 }
 
 export const Route = createFileRoute("/episode/$id")({
-  loader: async ({ params }) => {
+  gcTime: 0,
+  loader: async ({ params, context, cause }) => {
     if (!z.uuid().safeParse(params.id).success) throw notFound();
-    const episode = await getEpisode({ data: { id: params.id } });
-    if (!episode) throw notFound();
+    // Re-entering a shared link always needs a fresh check. An in-place
+    // refresh of the page metadata can reuse the check that caused it.
+    const episode = await context.queryClient.fetchQuery({
+      ...archiveRelease(params.id),
+      staleTime: cause === "stay" ? 5_000 : 0,
+    });
+    if (!episode && cause !== "stay") throw notFound();
     return episode;
   },
   errorComponent: ArchiveError,
@@ -150,7 +159,44 @@ function ArchiveError() {
 }
 
 function EpisodePage() {
-  const episode = Route.useLoaderData();
+  const { id } = Route.useParams();
+  const loaded = Route.useLoaderData();
+  const router = useRouter();
+  const { data: episode } = useQuery({
+    ...archiveRelease(id),
+    initialData: loaded,
+    refetchInterval: loaded ? 60_000 : false,
+  });
+  const back = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    // Retire the transcript and match in the page head as well as the UI.
+    if (episode !== loaded) {
+      void router.invalidate({
+        filter: (match) => match.routeId === Route.id && match.params.id === id,
+      });
+    }
+    if (!episode && document.activeElement === document.body) back.current?.focus();
+  }, [episode, id, loaded, router]);
+
+  if (!episode) {
+    return (
+      <div className="py-8">
+        <div role="status">
+          <h1 id="recap-withdrawn" className="serif text-[36px] leading-tight">
+            This recap is no longer available.
+          </h1>
+        </div>
+        <Link
+          ref={back}
+          aria-describedby="recap-withdrawn"
+          to="/"
+          className="mt-4 inline-flex min-h-11 items-center underline underline-offset-4"
+        >
+          Back to Today
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="pb-6 pt-4">

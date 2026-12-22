@@ -396,6 +396,12 @@ function mediaDuration(audio: HTMLAudioElement, episode: Episode) {
 
 export const playerStore = {
   expirePaused,
+  withdrawArchive(episode: Episode) {
+    // A newer play can share an ID with a replaced archive upload.
+    if (episode.format !== "match" || state.episode !== episode) return false;
+    clearTransport();
+    return true;
+  },
   withdrawDaily(id: string) {
     // A late withdrawal for an older request must never stop a different
     // recording. Ordinary loading failures keep the controls and position.
