@@ -139,7 +139,11 @@ beforeEach(() => {
   }));
   rest.rpc
     .mockReset()
-    .mockImplementation(async (_name, args) => ({ events: args.p_events.length, withheld: [] }));
+    .mockImplementation(async (_name, args) => ({
+      events: args.p_events.length,
+      withheld: [],
+      held: 0,
+    }));
   provider = {
     "/leagues": {
       response: [
@@ -519,8 +523,28 @@ describe("optional evidence and receipts", () => {
     expect(ledger()[0].request_id).toBe(body.requestId);
     expect(body.requestId).toBeTruthy();
   });
+  it("reports a content hold when match details change without a new final score", async () => {
+    rest.rpc.mockResolvedValueOnce({ events: 1, withheld: [], held: 2 });
+    const { status, body } = await ingest();
+    expect(status).toBe(409);
+    expect(body).toMatchObject({ ok: false, finished: 1, enriched: 1, heldContent: 2 });
+    expect(body.warnings).toContainEqual(expect.stringMatching(/content incident.*match details/i));
+    expect(ledger()[0]).toMatchObject({ http_status: 409, warnings: body.warnings });
+    expect(completions()[0]).toMatchObject({ level: "error", heldContent: 2 });
+  });
+  it.each([undefined, -1, 2.5, "1"])(
+    "rejects an unconfirmed detail hold count %s",
+    async (held) => {
+      rest.rpc.mockResolvedValueOnce({ events: 1, withheld: [], held });
+      const { status, body } = await ingest();
+      expect(status).toBe(500);
+      expect(body).toMatchObject({ ok: false, enriched: 0 });
+      expect(ledger()[0].http_status).toBe(500);
+    },
+  );
+
   it("preserves the match and reports a withheld measurement to the operator", async () => {
-    rest.rpc.mockResolvedValueOnce({ events: 1, withheld: ["home_shots", "possession"] });
+    rest.rpc.mockResolvedValueOnce({ events: 1, withheld: ["home_shots", "possession"], held: 0 });
     const { status, body } = await ingest();
     expect(status).toBe(200);
     expect(body).toMatchObject({ enriched: 1, finished: 1 });
@@ -680,7 +704,7 @@ describe("the run ends before the 800 second platform limit", () => {
   it("preserves confirmed progress and starts no optional work after the deadline", async () => {
     rest.rpc.mockImplementationOnce(async () => {
       vi.setSystemTime(Date.now() + 736_000);
-      return { events: 1, withheld: [] };
+      return { events: 1, withheld: [], held: 0 };
     });
     const { status, body } = await ingest();
     expect(status).toBe(504);

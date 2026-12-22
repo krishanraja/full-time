@@ -24,9 +24,9 @@ afterEach(() => {
 });
 
 const reviewer = process.env.FT_TEST_REVIEWER;
-it.runIf(reviewer)(
-  "publishes only the exact reviewed take and rejects changes after listening",
-  async () => {
+it.runIf(reviewer).each(["score", "minute", "scorer"] as const)(
+  "releases only the exact reviewed take and withdraws a corrected %s",
+  async (change) => {
     const used = new Set(
       (await serviceRest<{ coverage_date: string }[]>("daily_drops?select=coverage_date")).map(
         (row) => row.coverage_date,
@@ -406,43 +406,47 @@ it.runIf(reviewer)(
       const proof = async () =>
         (await getPublicVariant(dropId, "zen"))?.proofCards.map((item) => item.claim);
       expect(await proof()).toEqual([base.claims[0].thesis]);
-      const selected = column("analysis_claims", base.claims[0].id);
-      const edited = await patch(selected, { thesis: "South City won by seven goals." }).then(
-        () => true,
-        () => false,
-      );
-      expect.soft(edited).toBe(false);
-      expect.soft(await proof()).toEqual([base.claims[0].thesis]);
-      if (edited) await patch(selected, { thesis: base.claims[0].thesis });
-      // A later repair can create another sealed version. A quarantined
-      // claim must disappear without attaching the repair to the audio.
-      await serviceRest("evidence_packs", {
-        method: "POST",
-        body: {
-          drop_id: dropId,
-          match_id: base.pack.matchId,
-          version: 999,
-          content_hash: await sha256Hex("Unpublished alternate " + dropId),
-          facts: base.pack.facts.map((row) =>
-            row.id === "match.home_score" ? { ...row, value: 7 } : row,
-          ),
-          provenance: [],
-          sealed_at: new Date().toISOString(),
-        },
-      });
-      expect.soft((await getPublicVariant(dropId, "zen"))?.fixture?.homeScore).toBe(1);
-      await patch(selected, { status: "quarantined", rejection_reason: "Synthetic review hold" });
-      expect.soft(await proof()).toEqual([]);
-      expect.soft((await getPublicVariant(dropId, "zen"))?.fixture?.homeScore).toBe(1);
-      expect.soft((await getPublicToday("zen", dropId)).fixture?.homeScore).toBe(1);
-      await expect.soft(patch(selected, { status: "licensed" })).rejects.toThrow(/released claim/);
-      await expect
-        .soft(serviceRest(selected, { method: "DELETE" }))
-        .rejects.toThrow(/released claim/);
+      if (change === "score") {
+        const selected = column("analysis_claims", base.claims[0].id);
+        const edited = await patch(selected, { thesis: "South City won by seven goals." }).then(
+          () => true,
+          () => false,
+        );
+        expect.soft(edited).toBe(false);
+        expect.soft(await proof()).toEqual([base.claims[0].thesis]);
+        if (edited) await patch(selected, { thesis: base.claims[0].thesis });
+        // A later repair can create another sealed version. A quarantined
+        // claim must disappear without attaching the repair to the audio.
+        await serviceRest("evidence_packs", {
+          method: "POST",
+          body: {
+            drop_id: dropId,
+            match_id: base.pack.matchId,
+            version: 999,
+            content_hash: await sha256Hex("Unpublished alternate " + dropId),
+            facts: base.pack.facts.map((row) =>
+              row.id === "match.home_score" ? { ...row, value: 7 } : row,
+            ),
+            provenance: [],
+            sealed_at: new Date().toISOString(),
+          },
+        });
+        expect.soft((await getPublicVariant(dropId, "zen"))?.fixture?.homeScore).toBe(1);
+        await patch(selected, { status: "quarantined", rejection_reason: "Synthetic review hold" });
+        expect.soft(await proof()).toEqual([]);
+        expect.soft((await getPublicVariant(dropId, "zen"))?.fixture?.homeScore).toBe(1);
+        expect.soft((await getPublicToday("zen", dropId)).fixture?.homeScore).toBe(1);
+        await expect
+          .soft(patch(selected, { status: "licensed" }))
+          .rejects.toThrow(/released claim/);
+        await expect
+          .soft(serviceRest(selected, { method: "DELETE" }))
+          .rejects.toThrow(/released claim/);
+      }
       const [fixture] = await serviceRest<Record<string, unknown>[]>(
         "matches?id=eq." +
           base.pack.matchId +
-          "&select=id,league_id,season,kickoff_at,home_team_id,away_team_id,home_score,away_score",
+          "&select=id,league_id,season,kickoff_at,home_team_id,away_team_id,home_score,away_score,importance_score",
       );
       const [clip] = await serviceRest<{ id: string }[]>("episodes", {
         method: "POST",
@@ -455,13 +459,60 @@ it.runIf(reviewer)(
           status: "published",
         },
       });
-      const correction = {
-        p_results: [{ ...fixture, home_score: 2 }],
-        p_started_at: new Date(Date.now() + 40).toISOString(),
-      };
-      const observe = () => serviceRpc("observe_finished_scores", correction);
-      const receipt = { count: 1, alerts: [fixture.id], held: 2, superseded: [] };
-      expect(await Promise.all([observe(), observe()])).toEqual([receipt, receipt]);
+      if (change === "score") {
+        const correction = {
+          p_results: [{ ...fixture, home_score: 2 }],
+          p_started_at: new Date(Date.now() + 40).toISOString(),
+        };
+        const observe = () => serviceRpc("observe_finished_scores", correction);
+        const receipt = { count: 1, alerts: [fixture.id], held: 2, superseded: [] };
+        expect(await Promise.all([observe(), observe()])).toEqual([receipt, receipt]);
+      } else {
+        const events = () =>
+          serviceRest<{ id: string; minute: number; player_name: string }[]>(
+            "match_events?match_id=eq." + fixture.id + "&select=id,minute,player_name",
+          );
+        const initial = await events();
+        const sameScore = async (update: Record<string, unknown>, at: string) => {
+          await serviceRpc("observe_finished_scores", { p_results: [fixture], p_started_at: at });
+          return serviceRpc("store_finished_match", {
+            p_match: fixture,
+            p_players: [],
+            p_stats: null,
+            p_events: [
+              {
+                match_id: fixture.id,
+                team_id: fixture.home_team_id,
+                minute: 12,
+                type: "goal",
+                player_name: "Fixture Forward",
+                detail: "Normal Goal",
+                source: "api-football",
+                ...update,
+              },
+            ],
+            p_context: {
+              match_id: fixture.id,
+              home_gk_subbed: false,
+              away_gk_subbed: false,
+              feeds_agree: true,
+              crosscheck_src: "football-data.org",
+              updated_at: at,
+            },
+          });
+        };
+        // An optional null omitted from a faithful replay must not change
+        // the event ID used by the sealed evidence or withdraw the edition.
+        await sameScore({}, new Date().toISOString());
+        expect.soft(await events()).toEqual(initial);
+        expect(await visibility()).toEqual([true, true, true, 200, 200]);
+        const correction =
+          change === "minute" ? { minute: 17 } : { player_name: "Corrected Forward" };
+        const at = new Date(Date.now() + 20).toISOString();
+        const replies = await Promise.all([sameScore(correction, at), sameScore(correction, at)]);
+        expect.soft(replies).toEqual(Array(2).fill({ events: 1, withheld: [], held: 2 }));
+        expect.soft(await events()).toMatchObject([correction]);
+      }
       expect(await visibility()).toEqual([false, false, false, 404, 404]);
       const incident = await listeningInbox(date);
       expect.soft(incident).toMatchObject({
@@ -484,15 +535,24 @@ it.runIf(reviewer)(
       expect(await serviceRest(child + "&select=status,audio_url")).toEqual([
         { status: "published", audio_url: audio.url },
       ]);
-      expect(
-        await serviceRest(
-          "match_score_observations?match_id=eq." +
-            fixture.id +
-            "&conflict=eq.true&select=held_drops,held_episodes,previous_home,home_score",
-        ),
-      ).toEqual([
-        { held_drops: [dropId], held_episodes: [clip.id], previous_home: 1, home_score: 2 },
-      ]);
+      if (change === "score")
+        expect(
+          await serviceRest(
+            "match_score_observations?match_id=eq." +
+              fixture.id +
+              "&conflict=eq.true&select=held_drops,held_episodes,previous_home,home_score",
+          ),
+        ).toEqual([
+          { held_drops: [dropId], held_episodes: [clip.id], previous_home: 1, home_score: 2 },
+        ]);
+      else
+        expect(
+          await serviceRest(
+            "match_detail_changes?match_id=eq." +
+              fixture.id +
+              "&select=held_drops,held_episodes,changed",
+          ),
+        ).toEqual([{ held_drops: [dropId], held_episodes: [clip.id], changed: ["events"] }]);
     }
   },
 );

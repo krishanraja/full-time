@@ -20,6 +20,26 @@ alter table public.match_stat_holds enable row level security;
 revoke all on public.match_stat_holds from public, anon, authenticated, service_role;
 grant select, insert on public.match_stat_holds to service_role;
 
+-- A corrected scorer, clock or measurement may invalidate a release
+-- even when the independently verified score has not changed. The
+-- reviewed pack remains sealed. Retain the previous keeper only across
+-- an unavailable lineup, solely for comparison with a later correction.
+create table public.match_detail_changes (
+  match_id text not null,
+  observed_at timestamptz not null,
+  changed text[] not null,
+  held_drops uuid[] not null,
+  held_episodes uuid[] not null,
+  prior_home_keeper jsonb,
+  prior_away_keeper jsonb,
+  check (cardinality(held_drops)+cardinality(held_episodes)>0
+    or prior_home_keeper is not null or prior_away_keeper is not null),
+  primary key (match_id,observed_at)
+);
+alter table public.match_detail_changes enable row level security;
+revoke all on public.match_detail_changes from public, anon, authenticated, service_role;
+grant select, insert on public.match_detail_changes to service_role;
+
 -- One transaction per finished fixture. Never use several HTTP calls to
 -- replace the same match's events. The parent upsert serialises concurrent
 -- writers for this ID and rolls back along with every dependent write.
@@ -37,6 +57,14 @@ declare
   away_goals integer;
   event_count integer;
   withheld text[] := '{}';
+  changed text[] := '{}';
+  held_days uuid[] := '{}';
+  held_clips uuid[] := '{}';
+  prior_home jsonb;
+  prior_away jsonb;
+  held integer;
+  old_events jsonb;
+  old_kickoff timestamptz;
 begin
   if m.id is null or m.league_id is distinct from 'af_39' or m.season is null
     or m.home_team_id is not distinct from m.away_team_id
@@ -47,6 +75,10 @@ begin
     raise exception 'Invalid match snapshot';
   end if;
 
+  -- Compare only the columns we actually store. A missing optional key
+  -- and an explicit null must keep the same evidence reference.
+  select coalesce(jsonb_agg(to_jsonb(e) - 'id' - 'created_at'),'[]'::jsonb)
+    into p_events from jsonb_populate_recordset(null::public.match_events, p_events) e;
   if exists (
     select from jsonb_populate_recordset(null::public.match_events, p_events) e
     where e.match_id is distinct from m.id or e.source is distinct from 'api-football'
@@ -86,6 +118,12 @@ begin
         where match_id=m.id and observed_at=c.updated_at and secondary_dispute))
   then raise exception 'Missing current result observation or fixture identity changed for %',m.id; end if;
 
+  -- Match the publication and score-dispute lock order. A review
+  -- committing first must be included in the same transaction's hold.
+  perform from public.daily_drops d where exists (
+    select from public.evidence_packs p where p.drop_id=d.id and p.match_id=m.id
+  ) order by d.id for update;
+  select kickoff_at into old_kickoff from public.matches where id=m.id for update;
   insert into public.matches as current_match
     (id, league_id, season, home_team_id, away_team_id, home_score, away_score,
      kickoff_at, status, importance_score)
@@ -135,6 +173,36 @@ begin
   if previous.feeds_agree is false and c.feeds_agree is null then
     raise exception 'Unresolved score disagreement for %', m.id;
   end if;
+
+  -- Compare sets, not arrival order, row timestamps or count alone.
+  select coalesce(jsonb_agg(to_jsonb(e) - 'id' - 'created_at'),'[]'::jsonb)
+    into old_events from public.match_events e where match_id=m.id;
+  if not (old_events @> p_events and p_events @> old_events) then
+    changed:=array_append(changed,'events');
+  end if;
+  if old_kickoff is not null and old_kickoff<>m.kickoff_at then
+    changed:=array_append(changed,'kickoff');
+  end if;
+  if previous.matchday<>c.matchday then
+    changed:=array_append(changed,'matchday');
+  end if;
+  -- A gap is not a correction. Keep the current public name null,
+  -- and never feed these comparison values into future evidence.
+  if previous.home_gk_name is not null then
+    prior_home:=jsonb_build_array(previous.home_gk_name,previous.home_gk_subbed);
+  elsif c.home_gk_name is not null then
+    select prior_home_keeper into prior_home from public.match_detail_changes
+      where match_id=m.id and prior_home_keeper is not null order by observed_at desc limit 1;
+  end if;
+  if previous.away_gk_name is not null then
+    prior_away:=jsonb_build_array(previous.away_gk_name,previous.away_gk_subbed);
+  elsif c.away_gk_name is not null then
+    select prior_away_keeper into prior_away from public.match_detail_changes
+      where match_id=m.id and prior_away_keeper is not null order by observed_at desc limit 1;
+  end if;
+  if (c.home_gk_name is not null and prior_home<>jsonb_build_array(c.home_gk_name,c.home_gk_subbed))
+    or (c.away_gk_name is not null and prior_away<>jsonb_build_array(c.away_gk_name,c.away_gk_subbed))
+  then changed:=array_append(changed,'keeper'); end if;
 
   insert into public.players(id, name, team_id)
     select p.id, p.name, p.team_id from jsonb_populate_recordset(null::public.players, p_players) p
@@ -236,6 +304,11 @@ begin
           values (m.id,c.updated_at,withheld,earlier,incoming)
           on conflict (match_id,observed_at) do nothing;
       end if;
+      -- Adding a previously absent optional measurement does not
+      -- contradict earlier coverage. A changed or retracted value can.
+      if not (merged @> (earlier - 'source' - 'updated_at')) then
+        changed:=array_append(changed,'statistics');
+      end if;
       s:=jsonb_populate_record(null::public.match_stats,merged);
     end;
     insert into public.match_stats
@@ -286,7 +359,29 @@ begin
     home_gk_subbed = excluded.home_gk_subbed, away_gk_subbed = excluded.away_gk_subbed,
     feeds_agree = excluded.feeds_agree, crosscheck_src = excluded.crosscheck_src,
     source = excluded.source, updated_at = excluded.updated_at;
-  return jsonb_build_object('events',event_count,'withheld',withheld);
+  if cardinality(changed)>0 then
+    with withdrawn as (
+      update public.daily_drops d set status='quarantined'
+      where d.status='published' and exists (
+        select from public.evidence_packs p where p.drop_id=d.id and p.match_id=m.id
+      ) returning d.id
+    ) select array(select id from withdrawn order by id) into held_days;
+    with withdrawn as (
+      update public.episodes set status='held' where match_id=m.id and status='published'
+      returning id
+    ) select array(select id from withdrawn order by id) into held_clips;
+  end if;
+  if c.home_gk_name is not null then prior_home:=null; end if;
+  if c.away_gk_name is not null then prior_away:=null; end if;
+  if cardinality(held_days)+cardinality(held_clips)>0
+    or prior_home is not null or prior_away is not null then
+    insert into public.match_detail_changes values
+      (m.id,c.updated_at,changed,held_days,held_clips,prior_home,prior_away);
+  end if;
+  -- A retried call after a lost reply reports the same incident.
+  select cardinality(held_drops)+cardinality(held_episodes) into held
+    from public.match_detail_changes where match_id=m.id and observed_at=c.updated_at;
+  return jsonb_build_object('events',event_count,'withheld',withheld,'held',coalesce(held,0));
 end;
 $$;
 revoke all on function public.store_finished_match(jsonb,jsonb,jsonb,jsonb,jsonb)

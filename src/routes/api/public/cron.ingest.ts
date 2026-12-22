@@ -178,7 +178,7 @@ async function handleIngest({ request }: { request: Request }) {
     outcome = { status: expired ? 504 : 500, body: { ok: false, error: reason } };
   }
 
-  // A successfully corrected score does not restore an older recording.
+  // A corrected score or timeline cannot restore an older recording.
   // Preserve any more specific upstream failure alongside the incident.
   if (run.heldContent) {
     if (outcome.body.ok) outcome.status = 409;
@@ -646,10 +646,17 @@ async function runIngest(run: IngestRun, deadline: number): Promise<IngestOutcom
       const receipt = z
         .object({
           events: z.literal(timeline.events.length),
+          held: z.number().int().nonnegative(),
           withheld: z.array(z.enum(["home_shots", "away_shots", "possession"])),
         })
         .safeParse(storedMatch);
       if (!receipt.success) throw new Error("Unconfirmed stored event count.");
+      if (receipt.data.held) {
+        run.heldContent += receipt.data.held;
+        warnings.push(
+          `Content incident. Corrected match details for ${id}. Held ${receipt.data.held} published item(s) for editorial review.`,
+        );
+      }
       if (receipt.data.withheld.length)
         warnings.push(
           `Withheld conflicting or outdated statistics for ${id}: ${receipt.data.withheld.join(", ")}.`,

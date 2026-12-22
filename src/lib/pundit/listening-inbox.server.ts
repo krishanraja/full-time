@@ -99,7 +99,7 @@ function nextStep(status: string) {
     case "check_delivery":
       return "Release operator verifies the parent, published recordings and delivery before reporting success.";
     case "content_hold":
-      return "The release is withheld. Follow the content incident procedure and inspect score observations before any further action.";
+      return "The release is withheld. Follow the content incident procedure and inspect score observations and match detail changes before any further action.";
     case "check_evidence":
       return "Pause listening. Engineering checks source access, disputes and changes against the sealed pack with editorial and rights owners.";
     default:

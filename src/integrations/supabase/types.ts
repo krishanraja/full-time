@@ -1167,6 +1167,36 @@ export type Database = {
           },
         ]
       }
+      match_detail_changes: {
+        Row: {
+          changed: string[]
+          held_drops: string[]
+          held_episodes: string[]
+          match_id: string
+          observed_at: string
+          prior_away_keeper: Json | null
+          prior_home_keeper: Json | null
+        }
+        Insert: {
+          changed: string[]
+          held_drops: string[]
+          held_episodes: string[]
+          match_id: string
+          observed_at: string
+          prior_away_keeper?: Json | null
+          prior_home_keeper?: Json | null
+        }
+        Update: {
+          changed?: string[]
+          held_drops?: string[]
+          held_episodes?: string[]
+          match_id?: string
+          observed_at?: string
+          prior_away_keeper?: Json | null
+          prior_home_keeper?: Json | null
+        }
+        Relationships: []
+      }
       match_events: {
         Row: {
           added_time: number | null

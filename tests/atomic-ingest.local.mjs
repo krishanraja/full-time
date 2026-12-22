@@ -285,7 +285,7 @@ test("atomic recovery, concurrent replay, row identity and rollback", async () =
     away_possession: 47,
   };
   const initial = await updateStats(valid);
-  assert.deepEqual(initial.pending, { events: 3, withheld: [] });
+  assert.deepEqual(initial.pending, { events: 3, withheld: [], held: 0 });
   assert.deepEqual(initial.active, { ...valid, home_shots: 14, home_xg: 1.2 });
   const partial = await updateStats({ away_shots: 10 });
   assert.deepEqual(partial.active, initial.active);
@@ -322,6 +322,69 @@ test("atomic recovery, concurrent replay, row identity and rollback", async () =
       call("match_stat_holds?select=match_id", null, { anon: true }),
       /401|403|404/,
     );
+  // Do not withdraw an episode for mere event order, new optional
+  // information, or an unavailable lineup. Do withdraw it for a correction.
+  const replayWith = async (fields, stats = null) => {
+    const next = {
+      ...complete,
+      p_context: { ...complete.p_context, updated_at: tick(), ...fields },
+      p_events: [...complete.p_events].reverse(),
+      p_stats: stats ? { match_id: match, ...stats } : null,
+    };
+    await observe(next);
+    return receipt(next);
+  };
+  const clip = async (locale) => {
+    const [row] = await call(
+      "episodes",
+      {
+        match_id: match,
+        status: "published",
+        locale,
+        title: "Match reaction",
+        hook: "Home team",
+        script: "Previously checked facts.",
+      },
+      { prefer: "return=representation" },
+    );
+    return row.id;
+  };
+  const status = async (id) => (await call(`episodes?id=eq.${id}&select=status`))[0].status;
+  const order = (await events()).map((row) => row.id).sort();
+  const oldClip = await clip("en");
+  const keeper = { home_gk_name: "Starter" };
+  assert.equal((await replayWith(keeper, { home_corners: 6 })).held, 0);
+  assert.equal((await replayWith({})).held, 0);
+  assert.equal((await replayWith({})).held, 0);
+  assert.equal(
+    (await call(`match_context?match_id=eq.${match}&select=home_gk_name`))[0].home_gk_name,
+    null,
+  );
+  assert.equal(await status(oldClip), "published");
+  assert.deepEqual((await events()).map((row) => row.id).sort(), order);
+  const replacement = { home_gk_name: "New name" };
+  assert.equal((await replayWith(replacement)).held, 1);
+  assert.equal(await status(oldClip), "held");
+  const laterClip = await clip("en-GB");
+  assert.equal((await replayWith(replacement, { home_corners: 8 })).held, 1);
+  assert.equal(await status(laterClip), "held");
+  assert.equal((await replayWith(replacement, { home_corners: 8 })).held, 0);
+  const details = await call(
+    `match_detail_changes?match_id=eq.${match}&select=changed,held_episodes&order=observed_at`,
+  );
+  assert.deepEqual(details, [
+    { changed: [], held_episodes: [] },
+    { changed: ["keeper"], held_episodes: [oldClip] },
+    { changed: ["statistics"], held_episodes: [laterClip] },
+  ]);
+  if (process.env.FT_TEST_ANON_KEY)
+    await assert.rejects(
+      call("match_detail_changes?select=match_id", null, { anon: true }),
+      /401|403|404/,
+    );
+  console.log(
+    "Reordered timeline stable. A corrected keeper after an omitted lineup and revised corners each held the affected clip.",
+  );
   console.log(
     "Unchanged partial retained, changed partial separated, contradictory report withheld, private old values preserved, valid restored.",
   );
