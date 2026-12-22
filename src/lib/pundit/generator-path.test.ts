@@ -243,7 +243,8 @@ describe("writing a subset of the pundits", () => {
     expect(workflow).toContain(
       "PUNDIT_IDS.filter((punditId) => input.punditIds!.includes(punditId))",
     );
-    expect(route).toContain('url.searchParams.get("pundits")');
+    expect(route).toContain("editorialRequest(url.searchParams)");
+    expect(route).toContain("punditIds");
   });
 
   it("keeps the six-variant promise as the thing that stops a subset publishing", async () => {

@@ -6,6 +6,7 @@ import { expect, it, vi } from "vitest";
 import { Route } from "@/routes/api/public/cron.ingest";
 import { selectFeatureMatch } from "@/lib/pundit/daily-orchestrator.server";
 import { loadStructuredMatch } from "@/lib/pundit/structured-match.server";
+import { evaluatePreflight } from "@/lib/pundit/preflight.server";
 import { buildEvidencePack } from "@/lib/pundit/evidence";
 import { serviceRest } from "@/lib/pundit/service-rest.server";
 import { config } from "../vercel";
@@ -204,6 +205,9 @@ it("runs the scheduled intake, a refused date, a recovery, repeated and concurre
     expect((await dispatch("GET", 200)).crosscheck.disagreed).toBe(1);
     await expect(selectFeatureMatch(cycle.date)).rejects.toThrow(/cross-check/);
     await expect(loadStructuredMatch("af_810012", { forShow: true })).rejects.toThrow(/ineligible/);
+    const refused = await evaluatePreflight({ coverageDate: cycle.date, matchId: "af_810012" });
+    expect(refused.ready).toBe(false);
+    expect(refused.selectionFailure).toContain("ineligible");
     cycle.mode = "complete";
     expect(await dispatch("POST", 200)).toMatchObject({
       ok: true,
@@ -213,6 +217,11 @@ it("runs the scheduled intake, a refused date, a recovery, repeated and concurre
     });
     const mid = await selectFeatureMatch(cycle.date);
     expect(mid).toBe("af_810012");
+    const recovered = await evaluatePreflight({ coverageDate: cycle.date });
+    expect(recovered.selectionFailure).toBeNull();
+    expect(recovered.match).toMatchObject({ id: mid, events: 1, hasStats: true });
+    // Local fixtures do not clear voice, provider or release gates.
+    expect(recovered.ready).toBe(false);
     const evidence = async () => {
       const { input, coverageDate } = await loadStructuredMatch(mid, { forShow: true });
       expect(coverageDate).toBe(cycle.date);

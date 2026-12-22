@@ -9,9 +9,22 @@ vi.mock("./daily-orchestrator.server", () => ({
 }));
 vi.mock("./service-rest.server", () => ({
   serviceRest: async (path: string) => {
-    if (path.startsWith("matches")) return [{ id: "row", status: "finished" }];
-    if (path.startsWith("match_events")) return [{ count: 12 }];
-    if (path.startsWith("match_stats")) return [{ match_id: "row" }];
+    if (path.startsWith("matches"))
+      return [
+        {
+          id: "row",
+          status: "finished",
+          league_id: "af_39",
+          kickoff_at: "2026-12-20T14:00:00Z",
+          home_team_id: "a",
+          away_team_id: "b",
+          home_score: 0,
+          away_score: 0,
+          events: Array.from({ length: 12 }, () => ({ type: "sub", team_id: "a" })),
+          context: { feeds_agree: !path.includes("eq.disputed") },
+          stats: { match_id: "row" },
+        },
+      ];
     return [];
   },
 }));
@@ -49,4 +62,10 @@ describe("the match a preflight checks", () => {
     expect(select.calls).toEqual([]);
     expect(report.match?.id).toBe("af_5");
   });
+});
+
+it("does not clear a disputed match through an explicit override", async () => {
+  const report = await evaluate("disputed");
+  expect(report.ready).toBe(false);
+  expect(report.blockers).toContainEqual(expect.stringMatching(/score agreement/));
 });

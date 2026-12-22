@@ -1,5 +1,5 @@
 import { addCalendarDays, londonLocalTime, londonDate } from "@/lib/london-date";
-import { PREMIER_LEAGUE_ID } from "@/lib/premier-league";
+import { showBlocker } from "./show-eligibility";
 import type { PriorMatch, PriorMeeting, StructuredMatchInput } from "./evidence";
 import { loadIntakeEvidence } from "./evidence-intake.server";
 
@@ -107,17 +107,8 @@ export async function loadStructuredMatch(
     throw new Error("Missing final score or fixture identity.");
   }
   if (options.forShow) {
-    if (match.league_id !== PREMIER_LEAGUE_ID || !context || context.feeds_agree === false)
-      throw new Error("Match is ineligible for a Premier League show.");
-    const goals = events.filter((event) =>
-      ["goal", "own_goal", "penalty_goal"].includes(event.type),
-    );
-    if (
-      goals.length !== match.home_score + match.away_score ||
-      goals.filter((event) => event.team_id === match.home_team_id).length !== match.home_score ||
-      goals.filter((event) => event.team_id === match.away_team_id).length !== match.away_score
-    )
-      throw new Error("Stored events do not support the final score.");
+    const blocker = showBlocker(match);
+    if (blocker) throw new Error(blocker);
   }
   const row = match;
   const playedOn = londonDate(new Date(row.kickoff_at));

@@ -1,3 +1,4 @@
+import { showBlocker, type ShowMatch } from "./show-eligibility";
 import { selectFeatureMatch } from "./daily-orchestrator.server";
 import { getPunditSpec } from "./specs";
 import { serviceRest } from "./service-rest.server";
@@ -13,8 +14,7 @@ type ReleaseRow = {
 type GateRunRow = { revision: string; snapshot_hash: string; passed: boolean };
 type VoiceRow = { pundit_id: string };
 type DropRow = { id: string; status: string };
-type MatchRow = { id: string; status: string };
-type CountRow = { count: number };
+type MatchRow = ShowMatch & { stats: { match_id: string } | null };
 
 const isSet = (name: string) => Boolean(process.env[name]?.trim());
 
@@ -77,17 +77,16 @@ export async function evaluatePreflight(input: {
   let match: PreflightReadings["match"] = null;
   if (matchId) {
     const id = encodeURIComponent(matchId);
-    const [rows, events, stats] = await Promise.all([
-      serviceRest<MatchRow[]>(`matches?id=eq.${id}&select=id,status&limit=1`),
-      serviceRest<CountRow[]>(`match_events?match_id=eq.${id}&select=count`),
-      serviceRest<{ match_id: string }[]>(`match_stats?match_id=eq.${id}&select=match_id&limit=1`),
-    ]);
+    const [row] = await serviceRest<MatchRow[]>(
+      `matches?id=eq.${id}&select=id,status,league_id,kickoff_at,home_team_id,away_team_id,home_score,away_score,context:match_context(feeds_agree),events:match_events(type,team_id),stats:match_stats(match_id)&limit=1`,
+    );
+    if (row) selectionFailure = showBlocker(row, input.coverageDate);
     match = {
       id: matchId,
-      found: rows.length > 0,
-      finished: rows[0]?.status === "finished",
-      events: Number(events[0]?.count ?? 0),
-      hasStats: stats.length > 0,
+      found: Boolean(row),
+      finished: row?.status === "finished",
+      events: row?.events.length ?? 0,
+      hasStats: Boolean(row?.stats),
     };
   }
 

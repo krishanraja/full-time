@@ -32,7 +32,13 @@ export type PreflightReadings = {
   existingDrop: { id: string; status: string } | null;
   /** Whether the match this run would cover has the material a pack is built
    *  from: the requested match, or the one the daily selection picks. */
-  match: { id: string; found: boolean; finished: boolean; events: number; hasStats: boolean } | null;
+  match: {
+    id: string;
+    found: boolean;
+    finished: boolean;
+    events: number;
+    hasStats: boolean;
+  } | null;
   /** Why the daily selection found no match, in its own words. The daily run
    *  makes the same selection first and stops there. */
   selectionFailure: string | null;
@@ -108,6 +114,8 @@ export function assessPreflight(
   if (match) {
     if (!match.found) blockers.push(`Match ${match.id} is not in the database.`);
     else {
+      if (readings.selectionFailure && match.finished && match.events)
+        blockers.push(readings.selectionFailure);
       if (!match.finished) blockers.push(`Match ${match.id} has not finished.`);
       if (!match.events) blockers.push(`Match ${match.id} has no events to build a pack from.`);
       if (!match.hasStats) warnings.push(`Match ${match.id} has no statistics row.`);

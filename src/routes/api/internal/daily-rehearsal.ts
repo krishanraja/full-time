@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { isCronAuthorized } from "@/lib/cron-auth";
-import { currentCoverageDate } from "@/lib/london-date";
+import { editorialRequest } from "@/lib/api/editorial-request";
 
 async function handle({ request }: { request: Request }) {
   if (!isCronAuthorized(request)) return new Response("Unauthorized", { status: 401 });
@@ -28,7 +28,13 @@ async function handle({ request }: { request: Request }) {
       completedAt: (await run.completedAt)?.toISOString() ?? null,
     });
   }
-  const coverageDate = url.searchParams.get("date") ?? currentCoverageDate();
+  const parsed = editorialRequest(url.searchParams);
+  if (!parsed)
+    return Response.json(
+      { error: "Invalid date, match, pundit subset or repair limit." },
+      { status: 400 },
+    );
+  const { coverageDate, matchId, punditIds, maxAttempts } = parsed;
   const mode = prelaunch ? "full_rehearsal" : "publication";
   const requestId = request.headers.get("x-vercel-id");
   console.log(
@@ -48,20 +54,7 @@ async function handle({ request }: { request: Request }) {
     // A fresh token per dispatch, so re-running a date starts a new durable run
     // rather than replaying the previous one's completed steps.
     const runToken = url.searchParams.get("token") ?? new Date().toISOString();
-    // An explicit match overrides the day's importance ranking.
-    const matchId = url.searchParams.get("matchId") ?? undefined;
-    // A comma-separated subset writes only those pundits. A diagnostic run of
-    // one costs about a sixth of a full show and proves a fix just as well. It
-    // can publish: a drop needs only one variant that passed every gate, so in
-    // publication mode a subset run can publish and close that day's drop.
-    const punditIds = (url.searchParams.get("pundits") ?? "")
-      .split(",")
-      .map((value) => value.trim())
-      .filter(Boolean) as Parameters<typeof dailyPunditWorkflow>[0]["punditIds"];
-    // Fewer repair rounds for a diagnostic. It can only lower the environment's
-    // ceiling, so this cannot quietly cheapen the daily show.
-    const requested = Number.parseInt(url.searchParams.get("attempts") ?? "", 10);
-    const maxAttempts = Number.isFinite(requested) ? requested : undefined;
+    // Explicit matches still have to pass the same evidence check.
     const run = await start(dailyPunditWorkflow, [
       {
         coverageDate,

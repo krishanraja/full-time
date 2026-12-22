@@ -15,21 +15,45 @@ on:
 jobs:
   ingest:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: manual-daily-ingest
+      cancel-in-progress: false
     steps:
       - name: Trigger daily ingest
         run: |
           set -euo pipefail
-          QS=""
-          if [ -n "${DATE_IN:-}" ]; then QS="?date=${DATE_IN}"; fi
-          if [ -n "${SEASON_IN:-}" ]; then
-            if [ -z "$QS" ]; then QS="?season=${SEASON_IN}"; else QS="${QS}&season=${SEASON_IN}"; fi
+          args=()
+          if [[ -n "${DATE_IN:-}" ]]; then
+            [[ "$DATE_IN" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || exit 2
+            args+=(--url-query "date=$DATE_IN")
           fi
-          # The body says why a run failed, so print it before failing.
-          curl --fail-with-body --silent --show-error --max-time 800 \
-            -X POST "${FULL_TIME_URL}/api/public/cron/ingest${QS}" \
+          if [[ -n "${SEASON_IN:-}" ]]; then
+            [[ "$SEASON_IN" =~ ^20[0-9]{2}$ ]] || exit 2
+            args+=(--url-query "season=$SEASON_IN")
+          fi
+          status=$(curl --silent --show-error --connect-timeout 10 --max-time 800 \
+            --output response.json --write-out '%{http_code}' \
+            -X POST "${FULL_TIME_URL%/}/api/public/cron/ingest" "${args[@]}" \
             -H "Content-Type: application/json" \
-            -H "Authorization: Bearer ${CRON_SECRET}" \
-            -d '{}' | tee response.json
+            -H "Authorization: Bearer ${CRON_SECRET}" -d '{}')
+          # A refused or partial replay is never retried by this workflow.
+          # Keep raw upstream bodies and secrets out of Actions annotations.
+          echo "HTTP $status"
+          jq -c '{requestId, date, season, ok, finished, enriched, result, crosscheck, calls, warnings, aborted, error}' response.json
+          if [[ "$status" != 200 ]] || ! jq -e --arg date "$DATE_IN" --arg season "$SEASON_IN" '
+            .ok == true and (.requestId | type == "string" and length > 0) and
+            ($date == "" or .date == $date) and ($season == "" or (.season|tostring) == $season) and
+            (.finished | type == "number" and . >= 0 and floor == .) and
+            .finished == .enriched and (.warnings | type == "array") and
+            ((.finished == 0 and (.result == "no_fixtures" or .result == "no_finals")) or
+             (.finished > 0 and .crosscheck.disagreed == 0))' response.json >/dev/null; then
+            echo "::error title=Ingest recovery::Inspect the request ID and stored match before any further action."
+            exit 1
+          fi
+          if jq -e '.finished == 0 or (.warnings | length) > 0' response.json >/dev/null; then
+            echo "::warning title=Ingest needs review::Compare official results and the stored receipt. This is not publication."
+          fi
         env:
           FULL_TIME_URL: ${{ secrets.FULL_TIME_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}

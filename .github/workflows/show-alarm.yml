@@ -1,7 +1,7 @@
 # Goes red when Premier League matches are being played and no show follows.
 #
 # Two months passed without a show while every check on main was green. This
-# reads two public pages, the matches fulltime.fm has a show for and the
+# checks Today, a bounded range of the matching public MP3, and the
 # official results, and fails when two match days have passed without one. It
 # uses no secret, calls no model, and publishes and sends nothing.
 

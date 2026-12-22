@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   assess,
   checkShow,
+  checkPublicAudio,
   datesAfter,
   latestShowDate,
   report,
@@ -24,6 +25,20 @@ const calendar = (finals: string[]) => ({
     awayTeam: { id: "9", name: CLUBS[1], score: 0 },
   })),
 });
+const dropId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const variant = {
+  id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  drop_id: dropId,
+  pundit_id: "zen",
+  audio_url: `https://hzadscrqmyilbisexvyz.supabase.co/storage/v1/object/public/episodes/pundits/${dropId}/zen/0123456789abcdef01234567.mp3`,
+  audio_duration_sec: 136,
+  audio_bytes: 9000,
+  published_at: "2026-08-01T06:00:00Z",
+};
+const payload = (date: string) => ({
+  matches: [{ dropId, coverageDate: date, pundits: ["zen"] }],
+  latest: { coverageDate: date, variant },
+});
 const check = (latest: string, finals: string[], now = "2026-12-22T09:47:00Z") => {
   const asked: string[] = [];
   return checkShow({
@@ -31,9 +46,7 @@ const check = (latest: string, finals: string[], now = "2026-12-22T09:47:00Z") =
     origin: "https://fulltime.fm",
     req: async (url) => {
       asked.push(url);
-      return url.startsWith("https://fulltime.fm/")
-        ? { matches: [{ coverageDate: latest }] }
-        : calendar(finals);
+      return url.startsWith("https://fulltime.fm/") ? payload(latest) : calendar(finals);
     },
   }).then((result) => ({ ...result, asked }));
 };
@@ -88,5 +101,102 @@ describe("the alarm for a missing show", () => {
   it("crosses a month end", () => {
     expect(datesAfter("2026-11-29", "2026-12-01")).toEqual(["2026-11-30", "2026-12-01"]);
     expect(assess({ latest: "2026-12-01", finals: [{ date: "2026-11-30" }] }).missed).toEqual([]);
+  });
+});
+
+describe("the alarm verifies the newest edition", () => {
+  const run = (body: unknown, official: unknown = calendar([])) =>
+    checkShow({
+      now: new Date("2026-12-22T09:47:00Z"),
+      origin: "https://fulltime.fm",
+      req: async (url) => (url.startsWith("https://fulltime.fm/") ? body : official),
+    });
+  const healthy = payload("2026-12-21");
+  it("accepts the published variant as well as the fallback edition", async () => {
+    expect(
+      await run({ ...healthy, variant, latest: null, coverageDate: "2026-12-21" }),
+    ).toMatchObject({ ok: true, missed: [] });
+  });
+  it.each([
+    { ...healthy, latest: null },
+    { ...healthy, latest: { ...healthy.latest, coverageDate: "2026-12-20" } },
+    ...[
+      { audio_url: "" },
+      { published_at: "2026-12-25T05:00:00Z" },
+      { audio_url: "__fixture_audio__" },
+      { audio_duration_sec: 0 },
+      { drop_id: "other" },
+      { pundit_id: "stats" },
+    ].map((patch) => ({
+      ...healthy,
+      latest: { ...healthy.latest, variant: { ...variant, ...patch } },
+    })),
+  ])("rejects a list with no usable matching edition %#", async (body) => {
+    await expect(run(body)).rejects.toThrow(/edition/i);
+  });
+  it("does not silently drop malformed dates", async () => {
+    await expect(
+      run({ ...healthy, matches: [...healthy.matches, { coverageDate: "unknown" }] }),
+    ).rejects.toThrow(/date/i);
+  });
+  it("refuses unsupported seasons and bounds date expansion", async () => {
+    await expect(run(payload("2025-05-01"))).rejects.toThrow(/season/);
+    expect(() => datesAfter("0001-01-01", "2026-12-22")).toThrow(/range/);
+  });
+  it("rejects a final without an interpretable London date", async () => {
+    const official = calendar(["2026-12-21"]);
+    official.data[0].kickoff = "";
+    await expect(run(payload("2026-12-20"), official)).rejects.toThrow(/official/i);
+  });
+  it("fails a duplicate calendar row even if the ID changes type", async () => {
+    const official = calendar(["2026-12-21"]);
+    Object.assign(official.data[1], { matchId: 1 });
+    await expect(run(payload("2026-12-20"), official)).rejects.toThrow(/calendar/);
+  });
+});
+
+describe("bounded audio readback", () => {
+  const bytes = () =>
+    new Response(new Uint8Array([73, 68, 51, 4, 0, 0]), {
+      status: 206,
+      headers: { "Content-Type": "audio/mpeg", "Content-Range": "bytes 0-5/9000" },
+    });
+  it("requires a matching MPEG asset on the project host and never follows redirects", async () => {
+    let reads = 0;
+    await checkPublicAudio(variant, async (input, init) => {
+      reads++;
+      expect(String(input)).toBe(variant.audio_url);
+      expect(init?.redirect).toBe("error");
+      expect(new Headers(init?.headers).get("Range")).toBe("bytes=0-31");
+      return bytes();
+    });
+    await expect(
+      checkPublicAudio(
+        {
+          ...variant,
+          audio_url: variant.audio_url.replace("hzadscrqmyilbisexvyz.supabase.co", "other.invalid"),
+        },
+        async () => {
+          reads++;
+          return bytes();
+        },
+      ),
+    ).rejects.toThrow(/asset/);
+    expect(reads).toBe(1);
+  });
+  it.each([
+    () => new Response(null, { status: 404 }),
+    () => new Response("<html>ok</html>", { headers: { "Content-Type": "text/html" } }),
+    () =>
+      new Response("nothing", {
+        headers: { "Content-Type": "audio/mpeg", "Content-Length": "9000" },
+      }),
+    () =>
+      new Response(new Uint8Array([73, 68, 51]), {
+        status: 206,
+        headers: { "Content-Type": "audio/mpeg", "Content-Range": "bytes 0-2/100" },
+      }),
+  ])("does not accept a missing, replaced or truncated asset %#", async (response) => {
+    await expect(checkPublicAudio(variant, async () => response())).rejects.toThrow(/audio/i);
   });
 });

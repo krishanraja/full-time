@@ -1,16 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { isCronAuthorized } from "@/lib/cron-auth";
-import { currentCoverageDate } from "@/lib/london-date";
+import { editorialRequest } from "@/lib/api/editorial-request";
 
 async function handle({ request }: { request: Request }) {
   if (!isCronAuthorized(request)) return new Response("Unauthorized", { status: 401 });
-  const url = new URL(request.url);
+  const parsed = editorialRequest(new URL(request.url).searchParams);
+  if (!parsed) return Response.json({ error: "Invalid editorial parameters." }, { status: 400 });
   try {
     const { evaluatePreflight } = await import("@/lib/pundit/preflight.server");
-    const report = await evaluatePreflight({
-      coverageDate: url.searchParams.get("date") ?? currentCoverageDate(),
-      matchId: url.searchParams.get("matchId") ?? undefined,
-    });
+    const report = await evaluatePreflight(parsed);
     return Response.json(report, { status: report.ready ? 200 : 409 });
   } catch (error) {
     return Response.json(
