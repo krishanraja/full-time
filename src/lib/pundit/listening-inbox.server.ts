@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { currentCoverageDate } from "@/lib/london-date";
+import { checkSealedMatch } from "./variant-rehydrate.server";
 import { mediaAddress } from "./asset-storage.server";
 import { verifyStagedEditions } from "./reviewed-publication.server";
 import { serviceRest, serviceRpc } from "./service-rest.server";
@@ -20,6 +21,7 @@ type Drop = {
   id: string;
   status: string;
   coverage_date: string;
+  published_at: string | null;
   review_pack_id: string;
   editorial_revision: string;
   publication_requested: boolean;
@@ -39,7 +41,7 @@ const resolution = z.tuple([z.enum(["listen", "retire"]), date, z.uuid(), z.uuid
 async function load(day: string) {
   const [drops, runs] = await Promise.all([
     serviceRest<Drop[]>(
-      `daily_drops?coverage_date=eq.${day}&select=id,status,coverage_date,review_pack_id,editorial_revision,publication_requested,pundit_variants(id,status,editorial_revision,pundit_id,audio_duration_sec,audio_storage_path)`,
+      `daily_drops?coverage_date=eq.${day}&select=id,status,coverage_date,published_at,review_pack_id,editorial_revision,publication_requested,pundit_variants(id,status,editorial_revision,pundit_id,audio_duration_sec,audio_storage_path)`,
     ),
     serviceRest<Run[]>(
       `editorial_runs?mode=eq.publication&coverage_date=eq.${day}&select=id,status,started_at,draft_revision,promise_checks&order=created_at.desc`,
@@ -59,8 +61,19 @@ async function load(day: string) {
 }
 
 function reviewState({ drop, owner, last }: Awaited<ReturnType<typeof load>>) {
-  if (drop?.status === "published") return "published";
-  if (!owner) return drop?.publication_requested ? "check_owner" : (last?.status ?? "no_run");
+  // The run records a past decision. A corrected result can withdraw the
+  // parent without rewriting that decision or the immutable recordings.
+  if (drop?.status === "published") {
+    return drop.published_at && drop.pundit_variants.some((v) => v.status === "published")
+      ? "published"
+      : "check_delivery";
+  }
+  if (drop?.published_at || drop?.pundit_variants.some((v) => v.status === "published"))
+    return "content_hold";
+  if (!owner)
+    return drop?.publication_requested || last?.status === "passed"
+      ? "check_owner"
+      : (last?.status ?? "no_run");
   if (
     drop.status === "approved" &&
     owner.status === "narration_review" &&
@@ -74,13 +87,39 @@ function reviewState({ drop, owner, last }: Awaited<ReturnType<typeof load>>) {
       Date.parse(owner.started_at) < Date.now() - 3 * 60 * 60 * 1000;
     if (expired || owner.status === "failed") return "reconcile";
   }
-  return owner.status;
+  return owner.status === "passed" ? "check_delivery" : owner.status;
+}
+
+function nextStep(status: string) {
+  switch (status) {
+    case "awaiting_review":
+      return "Editorial and rights owners check the evidence. Krish listens in full in the private bucket.";
+    case "published":
+      return "Release operator checks Today, media and RSS.";
+    case "check_delivery":
+      return "Release operator verifies the parent, published recordings and delivery before reporting success.";
+    case "content_hold":
+      return "The release is withheld. Follow the content incident procedure and inspect score observations before any further action.";
+    case "check_evidence":
+      return "Pause listening. Engineering checks source access, disputes and changes against the sealed pack with editorial and rights owners.";
+    default:
+      return "Engineering checks the run, provider receipts and holds before any further action.";
+  }
 }
 
 export async function listeningInbox(day = currentCoverageDate()) {
   const state = await load(date.parse(day));
-  const status = reviewState(state);
+  let status = reviewState(state);
   const { owner, drop, staged, last } = state;
+  if (owner && status === "awaiting_review") {
+    try {
+      await checkSealedMatch(drop.id, drop.review_pack_id, day, true);
+    } catch {
+      // Neither an unavailable source nor a changed one should send the
+      // reviewer off to listen to a recording we cannot currently release.
+      status = "check_evidence";
+    }
+  }
   const revisionsMatch = !!owner && status === "awaiting_review";
   const editions = revisionsMatch
     ? staged
@@ -118,11 +157,7 @@ export async function listeningInbox(day = currentCoverageDate()) {
     runId: owner?.id ?? last?.id ?? null,
     dropId: owner ? drop.id : null,
     revision: owner?.draft_revision ?? null,
-    next: revisionsMatch
-      ? "Editorial and rights owners check the evidence. Krish listens in full in the private bucket."
-      : status === "published"
-        ? "Release operator checks Today, media and RSS."
-        : "Engineering checks the run, provider receipts and holds before any further action.",
+    next: nextStep(status),
     editions,
   };
 }

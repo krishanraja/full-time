@@ -273,6 +273,13 @@ it.runIf(reviewer)(
       ],
     ] as const) {
       await patch(path, changed);
+      if (/^(source_match_estimates|match_context|match_events)\?/.test(path)) {
+        const paused = await listeningInbox(date);
+        expect
+          .soft(paused)
+          .toMatchObject({ status: "check_evidence", editions: [], dropId, revision });
+        expect.soft(paused.next).not.toMatch(/listens in full/);
+      }
       if (path.startsWith("source_match_estimates?")) {
         const altered = await digest();
         expect(altered).not.toBe(reviewed);
@@ -357,6 +364,13 @@ it.runIf(reviewer)(
       { status: string; promise_checks: { publication: unknown } }[]
     >(column("editorial_runs", run!.id) + "&select=status,promise_checks");
     expect(completed.status).toBe("passed");
+    expect.soft(await listeningInbox(date)).toMatchObject({
+      status: "published",
+      runId: run!.id,
+      dropId,
+      revision,
+      editions: [],
+    });
     expect(completed.promise_checks.publication).toEqual(decision);
     expect(JSON.stringify(decision)).not.toContain(reviewId);
     // A changed final can follow a real release. Quarantine the parent
@@ -412,6 +426,17 @@ it.runIf(reviewer)(
       const receipt = { count: 1, alerts: [fixture.id], held: 2, superseded: [] };
       expect(await Promise.all([observe(), observe()])).toEqual([receipt, receipt]);
       expect(await visibility()).toEqual([false, false, false, 404, 404]);
+      const incident = await listeningInbox(date);
+      expect.soft(incident).toMatchObject({
+        status: "content_hold",
+        runId: run!.id,
+        dropId,
+        revision,
+        editions: [],
+      });
+      expect.soft(incident.next).toMatch(/incident|withheld/i);
+      expect.soft(JSON.stringify(incident)).not.toContain(audio.path);
+      expect.soft(JSON.stringify(incident)).not.toContain(reviewId);
       await expect(publish()).rejects.toThrow();
       expect(await serviceRest(column("episodes", clip.id) + "&select=status")).toEqual([
         { status: "held" },
