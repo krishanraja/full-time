@@ -122,7 +122,7 @@ The older `recap-generator.server.ts` and `episode-pipeline.functions.ts` remain
 - Cron and internal routes use the shared timing-safe `isCronAuthorized` helper. No public-key fallback is permitted.
 - New pages include title, description, canonical URL, social metadata, and honest loading, empty, error, and unavailable states.
 - `/feed` is a compatibility redirect to Today. Do not rebuild a standalone Feed tab.
-- The public shell contains Today, Teams, and Settings only. `/receipts` stays unlisted while its legacy page is replaced.
+- The public shell contains Today, Teams, and Settings only. The local `/receipts` view stays unlisted and uses the settled-results endpoint. Do not equate a filtered page with database access control.
 
 ## Supabase rules
 

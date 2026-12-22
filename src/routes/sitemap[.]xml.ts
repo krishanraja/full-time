@@ -22,7 +22,7 @@ const EPISODE_LIMIT = 5000;
 
 // The date the static pages were last edited. Every <loc> carries a lastmod;
 // a page with no newer signal falls back to this. Change it in the commit
-// that edits /waitlist, /pro, /receipts or the legal pages.
+// that edits /waitlist, /pro or the legal pages.
 const STATIC_PAGES_LASTMOD = "2026-10-19";
 
 type EpisodeRow = { id: string; published_at: string };
@@ -95,7 +95,7 @@ export const Route = createFileRoute("/sitemap.xml")({
 
         // The home and archive surfaces both re-render whenever a new episode
         // publishes, so the newest episode's date is their honest lastmod.
-        // Static pages (/waitlist, /pro, /receipts, legal) take STATIC_PAGES_LASTMOD.
+        // Static pages (/waitlist, /pro, legal) take STATIC_PAGES_LASTMOD.
         const newestEpisodeDate = rows[0] ? lastmodDate(rows[0].published_at) : null;
 
         const xml = [
@@ -107,8 +107,7 @@ export const Route = createFileRoute("/sitemap.xml")({
           // /pro is a truthful pre-launch and existing-subscriber page. New
           // checkout remains disabled.
           urlXml("/pro", null),
-          // Public and indexable, though Today no longer links to it.
-          urlXml("/receipts", null),
+          // The unlisted AI Pundit results page is noindex.
           // Static copy. Listed because legal pages are a trust signal
           // engines look for, not because they are traffic. /settings, /following and /auth are
           // deliberately absent: they are noindex or personalised.

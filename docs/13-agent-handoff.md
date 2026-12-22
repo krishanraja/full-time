@@ -36,7 +36,7 @@ Full Time is an AI-native football audio product in live beta by founder overrid
 - Scope: Premier League only across the daily pick, ingest, prediction sync, Teams, and Today (Ruling, Krish, 2026-09-27; `src/lib/premier-league.ts`)
 - Teams: the twenty clubs of the current Premier League season (`getPremierLeagueClubs`), no league rows; older follows stay stored and out of the count
 - Today: one Premier League match at a time, with crests, score, and the six AI Pundits as a rail; the app never scrolls (Ruling, Krish, 2026-09-27)
-- Track-record gap: Today no longer carries an entry, and direct `/receipts` still uses the legacy ledger UI with no in-app entry
+- The 22 December local branch shows only checked results in `/receipts`. That page is unlisted. The raw table and the compatibility predictions API expose more data. Resolve both before enabling registration.
 - Production schema target: Supabase project `hzadscrqmyilbisexvyz`
 - Live and external blockers: [`19-release-state.md`](./19-release-state.md)
 

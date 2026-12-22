@@ -48,7 +48,7 @@ Today refreshes on the London date change. While visible with no current edition
 | URL              | File                | Current state                                                                                    |
 | ---------------- | ------------------- | ------------------------------------------------------------------------------------------------ |
 | `/feed`          | `feed.tsx`          | Redirects to Today; no standalone Feed page                                                      |
-| `/receipts`      | `receipts.tsx`      | Unlisted legacy searchable prediction ledger with no in-app entry; settled-only replacement pending |
+| `/receipts`      | `receipts.tsx`      | Unlisted settled results. A shared `?pundit=<id>&receipt=<uuid>` selects one call without changing the saved AI Pundit. |
 | `/episode/:id`   | `episode.$id.tsx`   | Legacy shareable episode and transcript page                                                     |
 | `/archive`       | `archive.tsx`       | Signed-in labelled archive/demo browser; on-demand narration off unless `ENABLE_LEGACY_DAILY_DROP=true`, and the server reports availability |
 | `/auth`          | `auth.tsx`          | Optional email sign-in with a fixed set of return paths                                                               |
@@ -81,7 +81,7 @@ Today refreshes on the London date change. While visible with no current edition
 | `GET HEAD /api/public/media/:id/:pundit/:file` | `api/public/media.$id.$pundit.$file.ts` | Released audio and artwork for the exact revision, with single byte ranges and no storage credentials |
 | `GET /api/public/drops/:id/variants/:pundit`            | `api/public/drops.$id.variants.$pundit.ts` | Shareable published variant with the same proof projection  |
 | `GET /api/public/pundits/:id/predictions`               | `api/public/pundits.$id.predictions.ts`    | Compatibility prediction list; scores hidden unless enabled |
-| `GET /api/public/pundits/:id/receipts`                  | `api/public/pundits.$id.receipts.ts`       | Settled, judgeable records only                             |
+| `GET /api/public/pundits/:id/receipts`                  | `api/public/pundits.$id.receipts.ts`       | No-store list of checked results. Accepts one receipt ID or one numeric offset. |
 | `GET /api/profile/pundit` | `api/profile/pundit.ts` | Private, uncached preference. Verified account, then signed device cookie. No profile mutation. |
 | `PUT /api/profile/pundit`                               | `api/profile/pundit.ts`                    | Explicit choice in a signed device cookie, plus a checked write for a signed-in account        |
 | `POST /api/stripe/webhook`                              | `api/stripe/webhook.ts`                    | Existing billing state synchronization                      |
@@ -112,7 +112,7 @@ Internal and cron handlers use the shared timing-safe bearer validator and a fea
 
 ## Known route gaps
 
-- `/receipts` still calls the broader predictions endpoint and renders search, filters, open-state logic, and technical score cards. Today no longer links to it (removed 2026-09-27), so it has no in-app entry.
+- The local `/receipts` view uses `/api/public/pundits/:id/receipts`. Each page checks up to 25 original records. `X-Results-More` and `X-Results-Withheld` distinguish additional pages and held records from a genuine empty history. A missing ID cannot select another result. Today has no entry. The legacy predictions endpoint and raw REST table still need a separate access decision before activation.
 - Legacy direct-URL routes (`/receipts`, `/archive`, `/episode/:id`, `/pro`, `/waitlist`, and the legal pages) were not re-laid-out for the no-scroll frame and scroll inside the screen region.
 - The local account and legal copy reflects the free beta. Privacy and terms still need counsel review.
 

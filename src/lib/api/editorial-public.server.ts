@@ -8,6 +8,9 @@ import { currentCoverageDate } from "@/lib/london-date";
 import { editionPunditFor } from "@/lib/edition-pundit";
 import { crestUrl, isPremierLeague } from "@/lib/premier-league";
 import { serviceRest } from "@/lib/pundit/service-rest.server";
+import { resultFields } from "@/lib/pundit/match-result";
+import { checkedReceipt } from "@/lib/pundit/settled-receipt.server";
+import { RECEIPT_PAGE_SIZE } from "@/lib/public-receipt";
 import { PUNDIT_IDS, type EvidenceItem, type PunditId } from "@/lib/pundit/types";
 
 function publicConfig() {
@@ -678,10 +681,24 @@ export type PublicPrediction = {
   settled_at: string | null;
 };
 
-export async function getPublicPredictions(pundit: PunditId, receiptsOnly = false) {
-  const settlementFilter = receiptsOnly ? "&status=neq.open&status=neq.unjudgeable" : "";
+export async function getPublicReceipts(pundit: PunditId, id: string | null, offset: number) {
+  const filter = id ? `&id=eq.${id}&limit=1` : `&offset=${offset}&limit=${RECEIPT_PAGE_SIZE + 1}`;
+  const rows = await publicRest<unknown[]>(
+    `prediction_ledger?pundit_id=eq.${pundit}&status=in.(correct,partly_correct,wrong)${filter}&select=id,pundit_id,kickoff_at,locked_at,settled_at,shared_probabilities,pundit_probabilities,evidence_refs,adjustment_evidence_refs,evaluation_rule,settlement,receipt,status,match:matches!inner(${resultFields})&order=kickoff_at.desc,id.desc`,
+  );
+  if (!Array.isArray(rows) || (id && rows.length > 1)) throw new Error("Invalid results.");
+  const page = rows.slice(0, RECEIPT_PAGE_SIZE);
+  const now = Date.now();
+  const items = page.flatMap((row) => {
+    const item = checkedReceipt(row, pundit, now);
+    return item && (!id || item.id === id) ? [item] : [];
+  });
+  return { items, more: !id && rows.length > page.length, withheld: items.length < page.length };
+}
+
+export async function getPublicPredictions(pundit: PunditId) {
   const predictions = await publicRest<PublicPrediction[]>(
-    `prediction_ledger?pundit_id=eq.${pundit}${settlementFilter}&select=id,pundit_id,match_id,kickoff_at,locked_at,shared_probabilities,pundit_probabilities,thesis,measurable_advantage,indicator,expected_turning_point,falsifier,evaluation_rule,settlement,status,brier_score,log_loss,receipt,settled_at&order=kickoff_at.desc&limit=100`,
+    `prediction_ledger?pundit_id=eq.${pundit}&select=id,pundit_id,match_id,kickoff_at,locked_at,shared_probabilities,pundit_probabilities,thesis,measurable_advantage,indicator,expected_turning_point,falsifier,evaluation_rule,settlement,status,brier_score,log_loss,receipt,settled_at&order=kickoff_at.desc&limit=100`,
   );
   if (process.env.PUBLIC_FORECAST_SCORES_ENABLED === "true") return predictions;
   return predictions.map((prediction) => ({

@@ -83,7 +83,7 @@
     ],
     "shell": [
       "The app is one screen with no document scroll (Ruling, Krish, 2026-09-27). src/styles.css sets html and body to overflow hidden, and the app-frame utility is a 100dvh (100vh fallback) flex column that holds the header, the screen region, the mini player and the tab bar in normal flow (src/routes/__root.tsx).",
-      "The screen region (#screen) scrolls only as a last resort, for legal text or zoom. Legacy direct-URL routes (/receipts, /archive, /episode/:id, /pro, /waitlist, legal pages) were not re-laid-out and scroll inside it.",
+      "The screen region (#screen) scrolls only as a last resort, for legal text or zoom. The unlisted match results and other direct URLs (/archive, /episode/:id, /pro, /waitlist and legal pages) scroll inside it.",
       "The header carries no status chip. A hard-coded Pre-launch chip that read no flag, and was false from the 2026-09-04 founder override, was removed on 2026-09-27.",
       "On the 2026-12-22 local branch the mini player names the match and appears after a play request, including while a start is pending or needs retry. A silent switch alone does not display it. Lock-screen metadata, the completion toast and the expanded player name the match instead of the old \"Full Time 0-0 The Reporter\" label.",
       "Playwright measured zero document scroll and zero screen-region overflow on Today, Teams, Settings, and Teams with the mini player, at 412x765, 390x664, 375x548 and 1280x800."
@@ -129,8 +129,8 @@
   "currentGaps": [
     {
       "surface": "Track record",
-      "truth": "Today no longer carries a How did they do? entry. It was removed on 2026-09-27 and had never rendered in production, because the prediction ledger is empty and registration is disabled. /receipts now has no in-app entry, and the direct route still renders the older searchable prediction ledger and can request open predictions.",
-      "promiseBoundary": "Do not market a completed quiet settled-only track-record experience until /receipts is replaced and has an entry in the product."
+      "truth": "Today has had no entry since 2026-09-27. On the 2026-12-22 local branch the unlisted /receipts view checks the locked result call and registered test against the confirmed match. It distinguishes withheld, unavailable and empty results. Only settled calls have links. No live ledger or permission change is implied.",
+      "promiseBoundary": "Do not enable or market forecasts. Registration stays off. Review the broader predictions API and direct reads of prediction_ledger, then verify availability and discovery in an authorised release."
     },
     {
       "surface": "Legacy routes",

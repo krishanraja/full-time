@@ -154,6 +154,13 @@ export function evaluateSettlementRule(
   return null;
 }
 
+export function gradeCall(evaluation: boolean | null, directionalCall: boolean) {
+  if (evaluation === null) return "unjudgeable";
+  if (evaluation && directionalCall) return "correct";
+  if (evaluation || directionalCall) return "partly_correct";
+  return "wrong";
+}
+
 export function settlePrediction(input: {
   prediction: RegisteredPrediction;
   outcome: keyof OutcomeProbabilities;
@@ -163,14 +170,7 @@ export function settlePrediction(input: {
 }) {
   const evaluation = evaluateSettlementRule(input.prediction.settlementRule, input.observedMetrics);
   const directionalCall = mostLikelyOutcome(input.prediction.pundit) === input.outcome;
-  const result =
-    evaluation === null
-      ? "unjudgeable"
-      : evaluation && directionalCall
-        ? "correct"
-        : evaluation || directionalCall
-          ? "partly_correct"
-          : "wrong";
+  const result = gradeCall(evaluation, directionalCall);
   return {
     status: result,
     brierScore: brierScore(input.prediction.pundit, input.outcome),

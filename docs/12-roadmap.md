@@ -3,7 +3,7 @@
 - **Status:** Current
 - **Owner:** Founder and product
 - **Purpose:** Show what remains, what is deliberately deferred, and which product decisions govern the work.
-- **Last reviewed:** 2026-10-26
+- **Last reviewed:** 2026-12-22
 
 ## Current objective
 
@@ -54,13 +54,13 @@ Today and the three-tab shell are live at fulltime.fm, and the 04:45 UTC workflo
 | Truthful public state          | Complete and deployed | Ongoing regression review                                  | Live beta                    |
 | Player-first Today             | Complete and deployed | Physical-device and live-data regression review            | Live beta                    |
 | Premier League Teams beta      | Complete (2026-09-27) | Read back the twenty clubs on the matching deployment      | Premier League only          |
-| Quiet settled track record     | Partial               | Replace legacy `/receipts` search and open-call behavior   | Unlisted, no in-app entry    |
+| Quiet settled track record     | Local verification    | Resolve raw database and legacy API exposure                | Unlisted, no in-app entry    |
 | Settings language              | Settings screen done  | Metadata, legal copy, sitemap, machine-facing docs         | Needs copy pass beyond Settings |
 | Evidence and claim licensing   | Complete              | Evaluation corpus must prove it                            | Gate waived 2026-09-04; open |
 | Six persona systems            | Complete              | Blind identity and founder taste thresholds                | Gate waived 2026-09-04; open |
 | Humour and editorial harnesses | Complete              | 360-script and human review                                | Gate waived 2026-09-04; open |
 | Narration and mastering        | Complete              | Licensed casting, quota, pronunciation, full-length panels | Gate waived 2026-09-04; open |
-| Forecasts and receipts         | Complete              | Two-season backfill and held-out baseline win              | Scores private               |
+| Forecasts and receipts         | Gated                 | Prove held-out baseline win and review visibility           | Keep registration off        |
 | Durable daily operation        | Complete              | Seven consecutive on-time rehearsals                       | Publishing per edition since 2026-09-05 |
 | Legal, privacy, accessibility  | Controls present      | Revision-bound professional sign-off                       | Gate waived 2026-09-04; open |
 | Billing                        | Retained but disabled | Separate product and legal decision                        | Not in launch scope          |
@@ -73,7 +73,7 @@ The sequence below was written before the 2026-09-04 override. Steps 2 to 6 rema
 
 - Done 2026-09-27: Teams lists the twenty clubs of the current Premier League season, with no league row and no coming-later leagues (the three-team prompt went on 2026-09-06). Old non-Premier-League follows stay stored outside the count.
 - Done in code 2026-10-16: Settings carries **Send feedback**, an email to krish@fulltime.fm with the three beta questions written in. Next for the beta: confirm `?utm_source=beta` reaches PostHog with one test visit, then invite the first testers ([`22-vision-and-beta.md`](./22-vision-and-beta.md)).
-- Replace `/receipts` with settled-only `How did they do?` cards and optional defined detail, and give it an entry in the product again.
+- The 22 December local `/receipts` page shows checked results with individual links. Revisit discovery only once there are eligible records and an approved public data contract.
 - Reconcile metadata, legal copy, sitemap, and machine-facing docs to AI Pundit language. Settings was done on 2026-09-27.
 
 ### 2. Rights and data
