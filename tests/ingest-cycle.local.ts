@@ -46,7 +46,16 @@ const handlers = (
     };
   }
 ).server.handlers;
-type Mode = "refused" | "empty" | "disagree" | "complete" | "incomplete" | "stale" | "cup";
+type Mode =
+  | "expired"
+  | "throttled"
+  | "refused"
+  | "empty"
+  | "disagree"
+  | "complete"
+  | "incomplete"
+  | "stale"
+  | "cup";
 type Cycle = { date: string; fixture: number; mode: Mode; sequence: number };
 function provider(url: URL, { date, fixture: id, mode }: Cycle) {
   const fixture = {
@@ -83,6 +92,10 @@ function provider(url: URL, { date, fixture: id, mode }: Cycle) {
           ]);
     case "/fixtures":
       expect(url.searchParams.get("date")).toBe(date);
+      if (mode === "expired") {
+        vi.setSystemTime(Date.now() + 736_000);
+        return answer([]);
+      }
       return answer(mode === "empty" ? [] : [fixture]);
     case "/fixtures/events":
       return answer(
@@ -99,6 +112,8 @@ function provider(url: URL, { date, fixture: id, mode }: Cycle) {
             ],
       );
     case "/fixtures/statistics":
+      if (mode === "throttled")
+        return new Response(null, { status: 429, headers: { "Retry-After": "120" } });
       return answer([home, away].map((team) => ({ team, statistics: stats })));
     case "/fixtures/lineups":
       return answer(
@@ -195,6 +210,13 @@ it("runs the scheduled intake, a refused date, a recovery, repeated and concurre
     });
     expect(unauthorised.status).toBe(401);
     expect(await dispatch("GET", 503)).toMatchObject({ ok: false, enriched: 0, calls: 1 });
+    cycle.mode = "expired";
+    expect(await dispatch("POST", 504)).toMatchObject({
+      ok: false,
+      calls: 2,
+      enriched: 0,
+      error: expect.stringMatching(/deadline/i),
+    });
     cycle.mode = "empty";
     expect(await dispatch("POST", 200)).toMatchObject({
       ok: true,
@@ -251,6 +273,11 @@ it("runs the scheduled intake, a refused date, a recovery, repeated and concurre
       return input.events[0].id;
     };
     const goal = await evidence();
+    cycle.mode = "throttled";
+    const held = await dispatch("POST", 200);
+    expect(held).toMatchObject({ enriched: 1, calls: 4 });
+    expect(held.warnings).toContainEqual(expect.stringMatching(/429/));
+    expect(held.warnings).toContainEqual(expect.stringMatching(/cooldown.*lineups/));
     cycle.mode = "incomplete";
     expect(await dispatch("POST", 502)).toMatchObject({ ok: false, enriched: 0 });
     expect(await evidence()).toBe(goal);

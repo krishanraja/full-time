@@ -45,6 +45,7 @@ The release operator owns the 00:15 UTC ingest and the 09:47 UTC show alarm. The
 | Signal | Operator check and action |
 | --- | --- |
 | 400 or 401 | Correct the credentials, date or season. The season starts in July for intake validation. Use one real date and season. Never bypass the coverage check. No provider request should occur. |
+| 504 | Check the database by fixture and request before replay. The 735-second work budget is shared across match data, independent confirmation, writes and optional requests. The ledger gets another 15 seconds within the 800-second host limit. A timed-out request may already have committed. |
 | 503 | Check season entitlement and event coverage for league 39. Inspect the exact warning for a refusal, malformed reply or network failure. A refusal alone does not establish the plan or the cause of an older gap. |
 | 502 | Check for a partial feed, wrong season, club or date, mismatched score, duplicate fixture or rejected timeline. Inspect `rejected`. The previous match snapshot remains in place for rejected matches. |
 | 500 | Inspect database errors and `lostWrites`. Check the migration and team records. Other fixtures in the same run may have committed. |
@@ -70,7 +71,7 @@ where m.league_id='af_39' and (m.kickoff_at at time zone 'Europe/London')::date=
 group by m.id,c.feeds_agree,c.updated_at;
 ```
 
-The provider client shares a maximum of two rate-limit retries across the run. It waits 25 seconds by default, honours a shorter HTTP Retry-After and stops if the requested wait is longer. A transport or plan refusal does not trigger automatic repeats. Resolve the cause and confirm rights first. With approval, run [Manual Daily Ingest Recovery](../.github/workflows/daily-ingest.yml) **once** for one affected date. Stop and escalate renewed failure to the release owner. No paid generation, narration or publication is part of that retry.
+The provider client shares a maximum of two rate-limit retries across the run. It waits 25 seconds by default, honours a shorter HTTP Retry-After and stops if the requested wait is longer. Later requests through that client respect the remaining cooldown, including optional lookups. A malformed delay closes that provider for the rest of this run. Separate runs do not share this state. A transport or plan refusal does not trigger automatic repeats. Resolve the cause and confirm rights first. With approval, run [Manual Daily Ingest Recovery](../.github/workflows/daily-ingest.yml) **once** for one affected date. Stop and escalate renewed failure to the release owner. No paid generation, narration or publication is part of that retry.
 
 The local writer serialises by fixture. Compare stored goals to the result, review any unmatched or disputed confirmations, and compare the request ID and counts against the receipt. Verify selection, the 04:45 UTC run, licences, factual and editorial decisions, voice approval and owner listening separately. Check the date, artwork, evidence, beginning and end of the actual audio on Today. Verify the next scheduled cycle independently. No recovery claim rests on a green HTTP status.
 

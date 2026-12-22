@@ -1,3 +1,5 @@
+import { requestTimeout } from "@/lib/api/request-budget";
+import { serviceRest } from "./service-rest.server";
 import {
   settlePrediction,
   type OutcomeProbabilities,
@@ -22,35 +24,6 @@ type LedgerRow = {
   evaluation_rule: StructuredRule;
 };
 
-function config() {
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) throw new Error("Prediction settlement configuration is missing.");
-  return { url, key };
-}
-
-async function rest<T>(path: string, init?: { method?: "GET" | "PATCH"; body?: unknown }) {
-  const { url, key } = config();
-  const response = await fetch(`${url}/rest/v1/${path}`, {
-    method: init?.method ?? "GET",
-    headers: {
-      apikey: key,
-      Authorization: `Bearer ${key}`,
-      "Content-Type": "application/json",
-      Prefer: "return=minimal",
-    },
-    body: init?.body === undefined ? undefined : JSON.stringify(init.body),
-    signal: AbortSignal.timeout(30_000),
-  });
-  if (!response.ok) {
-    throw new Error(
-      `Prediction settlement ${response.status}: ${(await response.text()).slice(0, 180)}`,
-    );
-  }
-  const text = await response.text();
-  return (text ? JSON.parse(text) : null) as T;
-}
-
 function toPrediction(row: LedgerRow): RegisteredPrediction {
   return {
     punditId: row.pundit_id,
@@ -69,7 +42,12 @@ function toPrediction(row: LedgerRow): RegisteredPrediction {
   };
 }
 
-export async function settleOpenPredictionsForMatches(matchIds: readonly string[]) {
+export async function settleOpenPredictionsForMatches(
+  matchIds: readonly string[],
+  deadline?: number,
+) {
+  const rest = <T>(path: string, init?: Parameters<typeof serviceRest>[1]) =>
+    serviceRest<T>(path, { ...init, timeoutMs: requestTimeout(deadline) });
   const uniqueIds = [...new Set(matchIds)];
   let settled = 0;
   let unjudgeable = 0;

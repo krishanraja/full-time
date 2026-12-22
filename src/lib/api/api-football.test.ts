@@ -210,3 +210,61 @@ describe("provider outage handling", () => {
     expect(sleep.waited).toEqual([300]);
   });
 });
+
+describe("limits apply to the run", () => {
+  it.each(["90", "garbage", "-4", ""])(
+    "respects a refused window across optional calls (%s)",
+    async (header) => {
+      const sleep = recordingSleep();
+      const { impl, paths } = stubFetch([
+        new Response(null, { status: 429, headers: { "Retry-After": header } }),
+        json({ response: [1] }),
+      ]);
+      const warnings: string[] = [];
+      const client = apiFootballClient({
+        onError: "empty",
+        fetchImpl: impl,
+        sleepImpl: sleep.impl,
+        onWarning: (message) => warnings.push(message),
+      });
+      expect(await client.get("/statistics")).toEqual([]);
+      expect(await client.get("/lineups")).toEqual([]);
+      expect(paths).toHaveLength(1);
+      expect(sleep.waited).toEqual([300]);
+      expect(warnings).toEqual([expect.stringContaining("429"), expect.stringMatching(/cooldown/)]);
+    },
+  );
+
+  it("does not turn an exhausted JSON rate limit into an immediate call to a new endpoint", async () => {
+    const { impl, paths } = stubFetch([
+      json({ errors: { rateLimit: "pause" } }),
+      json({ response: [1] }),
+    ]);
+    const client = apiFootballClient({
+      onError: "throw",
+      rateLimitRetries: 0,
+      fetchImpl: impl,
+      sleepImpl: recordingSleep().impl,
+    });
+    await expect(client.get("/statistics")).rejects.toThrow(/rateLimit/);
+    await expect(client.get("/lineups")).rejects.toThrow(/cooldown/);
+    expect(paths).toHaveLength(1);
+  });
+
+  it("stops before sleeping past the deadline, even on the soft policy", async () => {
+    const sleep = recordingSleep();
+    const { impl, paths } = stubFetch([
+      new Response(null, { status: 429 }),
+      json({ response: [1] }),
+    ]);
+    const client = apiFootballClient({
+      onError: "empty",
+      fetchImpl: impl,
+      sleepImpl: sleep.impl,
+      deadline: Date.now() + 5_000,
+    });
+    await expect(client.get("/events")).rejects.toThrow(/deadline/i);
+    expect(paths).toHaveLength(1);
+    expect(sleep.waited).toEqual([300]);
+  });
+});

@@ -64,7 +64,11 @@ export async function serviceRestAll<T>(path: string, pageSize = 1_000): Promise
   }
 }
 
-export async function serviceRpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
+export async function serviceRpc<T>(
+  name: string,
+  body: Record<string, unknown>,
+  timeoutMs = 30_000,
+): Promise<T> {
   const { url, key } = serviceConfig();
   const response = await fetch(`${url}/rest/v1/rpc/${encodeURIComponent(name)}`, {
     method: "POST",
@@ -74,7 +78,7 @@ export async function serviceRpc<T>(name: string, body: Record<string, unknown>)
       "Content-Type": "application/json",
     },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(30_000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!response.ok) {
     throw new Error(`Supabase RPC ${response.status}: ${(await response.text()).slice(0, 300)}`);

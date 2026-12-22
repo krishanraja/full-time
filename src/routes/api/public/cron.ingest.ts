@@ -5,6 +5,7 @@
 
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
+import { requestTimeout, RunDeadline } from "@/lib/api/request-budget";
 import { apiFootballClient } from "@/lib/api/api-football.server";
 import {
   checkedEvents,
@@ -161,12 +162,18 @@ async function handleIngest({ request }: { request: Request }) {
     warnings: [],
   };
 
+  // Both the host and the manual operator stop at 800s. Leave the ledger
+  // its own 15s, plus headroom for module startup, logging and the response.
+  const deadline = started + 735_000;
   let outcome: IngestOutcome;
   try {
-    outcome = await runIngest(run);
+    outcome = await runIngest(run, deadline);
+    requestTimeout(deadline);
   } catch (error: unknown) {
-    run.warnings.push(`Ingest stopped: ${messageOf(error)}`);
-    outcome = { status: 500, body: { ok: false, error: messageOf(error) } };
+    const expired = error instanceof RunDeadline || Date.now() >= deadline;
+    const reason = messageOf(expired ? new RunDeadline() : error);
+    run.warnings.push(`Ingest stopped: ${reason}`);
+    outcome = { status: expired ? 504 : 500, body: { ok: false, error: reason } };
   }
 
   // Observability, not product: a ledger that cannot be written is reported
@@ -174,6 +181,7 @@ async function handleIngest({ request }: { request: Request }) {
   try {
     const { serviceRest } = await import("@/lib/pundit/service-rest.server");
     await serviceRest<null>("ingest_runs", {
+      timeoutMs: 15_000,
       method: "POST",
       body: [
         {
@@ -228,13 +236,16 @@ async function handleIngest({ request }: { request: Request }) {
   );
 }
 
-async function runIngest(run: IngestRun): Promise<IngestOutcome> {
+async function runIngest(run: IngestRun, deadline: number): Promise<IngestOutcome> {
   if (!process.env.API_FOOTBALL_KEY) throw new Error("API_FOOTBALL_KEY missing");
   const FD_KEY = process.env.FOOTBALL_DATA_KEY ?? "";
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-  const { serviceRpc } = await import("@/lib/pundit/service-rest.server");
+  const { serviceRpc, serviceRest: request } = await import("@/lib/pundit/service-rest.server");
+  const serviceRest = <T>(path: string, init?: Parameters<typeof request>[1]) =>
+    request<T>(path, { ...init, timeoutMs: requestTimeout(deadline) });
+  const signal = () => AbortSignal.timeout(requestTimeout(deadline));
   const { date: DATE, season: SEASON, warnings } = run;
   // "empty" because one bad endpoint must cost one statistic, not a day of
   // fixtures. It is only safe because the warning is recorded: an endpoint
@@ -243,7 +254,7 @@ async function runIngest(run: IngestRun): Promise<IngestOutcome> {
   // apart.
   const provider = apiFootballClient({
     onError: "empty",
-    timeoutMs: 30_000,
+    deadline,
     onWarning: (message) => {
       console.error("[ingest] " + message);
       warnings.push(message);
@@ -323,7 +334,6 @@ async function runIngest(run: IngestRun): Promise<IngestOutcome> {
   const tableByTeam = new Map<string, { rank: number | null; points: number | null }>();
   const clubsByLeague = new Map<string, number>();
   try {
-    const { serviceRest } = await import("@/lib/pundit/service-rest.server");
     for (const lg of live) {
       const snapshots = await serviceRest<Array<{ rows: unknown }>>(
         `standings_snapshots?league_id=eq.${lg.id}&season=eq.${SEASON}` +
@@ -369,10 +379,13 @@ async function runIngest(run: IngestRun): Promise<IngestOutcome> {
   // Nothing below can be stored without these rows, so a refused write here
   // ends the run.
   assertWritten(
-    await supabaseAdmin.from("leagues").upsert(
-      live.map((l) => ({ id: l.id, name: l.name, country: l.country })),
-      { onConflict: "id" },
-    ),
+    await supabaseAdmin
+      .from("leagues")
+      .upsert(
+        live.map((l) => ({ id: l.id, name: l.name, country: l.country })),
+        { onConflict: "id" },
+      )
+      .abortSignal(signal()),
     "leagues",
   );
 
@@ -391,7 +404,10 @@ async function runIngest(run: IngestRun): Promise<IngestOutcome> {
     }
   }
   assertWritten(
-    await supabaseAdmin.from("teams").upsert([...teams.values()], { onConflict: "id" }),
+    await supabaseAdmin
+      .from("teams")
+      .upsert([...teams.values()], { onConflict: "id" })
+      .abortSignal(signal()),
     "teams",
   );
   // ---- rich fetch for the top N by importance
@@ -510,7 +526,7 @@ async function runIngest(run: IngestRun): Promise<IngestOutcome> {
           `https://api.football-data.org/v4/competitions/${lg.fd}/matches?dateFrom=${DATE}&dateTo=${DATE}`,
           {
             headers: { "X-Auth-Token": FD_KEY },
-            signal: AbortSignal.timeout(30_000),
+            signal: signal(),
           },
         );
         if (r.ok) {
@@ -551,23 +567,27 @@ async function runIngest(run: IngestRun): Promise<IngestOutcome> {
   for (const { fixture: f, context, timeline, stats } of snapshots) {
     const id = context.match_id;
     try {
-      const count = await serviceRpc<number>("store_finished_match", {
-        p_match: {
-          id,
-          league_id: PREMIER_LEAGUE.id,
-          season: SEASON,
-          home_team_id: `af_${f.teams.home.id}`,
-          away_team_id: `af_${f.teams.away.id}`,
-          home_score: f.goals.home,
-          away_score: f.goals.away,
-          kickoff_at: f.fixture.date,
-          importance_score: importanceOf(f, PREMIER_LEAGUE.id),
+      const count = await serviceRpc<number>(
+        "store_finished_match",
+        {
+          p_match: {
+            id,
+            league_id: PREMIER_LEAGUE.id,
+            season: SEASON,
+            home_team_id: `af_${f.teams.home.id}`,
+            away_team_id: `af_${f.teams.away.id}`,
+            home_score: f.goals.home,
+            away_score: f.goals.away,
+            kickoff_at: f.fixture.date,
+            importance_score: importanceOf(f, PREMIER_LEAGUE.id),
+          },
+          p_players: timeline.players,
+          p_events: timeline.events,
+          p_stats: stats,
+          p_context: context,
         },
-        p_players: timeline.players,
-        p_events: timeline.events,
-        p_stats: stats,
-        p_context: context,
-      });
+        requestTimeout(deadline),
+      );
       if (count !== timeline.events.length) throw new Error("Unconfirmed stored event count.");
       stored.add(id);
       run.enriched++;
@@ -585,10 +605,12 @@ async function runIngest(run: IngestRun): Promise<IngestOutcome> {
   // history-bearing angle available on matchday 1.
   //
   // A cache of an optional angle: a refused read or write is a warning.
+  requestTimeout(deadline);
   const { data: cachedRows, error: cacheError } = await supabaseAdmin
     .from("h2h_cache")
     .select("league_id, team_a_id, team_b_id")
-    .eq("season", SEASON);
+    .eq("season", SEASON)
+    .abortSignal(signal());
   if (cacheError) warnings.push(`Past meetings cache unreadable: ${cacheError.message}`);
   const cached = new Set(
     (cachedRows ?? []).map((r) => `${r.league_id}|${r.team_a_id}|${r.team_b_id}`),
@@ -611,7 +633,8 @@ async function runIngest(run: IngestRun): Promise<IngestOutcome> {
       .upsert(
         { league_id: lg.id, season: SEASON, team_a_id: x, team_b_id: y, meetings },
         { onConflict: "league_id,season,team_a_id,team_b_id" },
-      );
+      )
+      .abortSignal(signal());
     if (meetingsError) warnings.push(`Past meetings not cached: ${meetingsError.message}`);
     cached.add(`${lg.id}|${x}|${y}`);
   }
@@ -624,6 +647,7 @@ async function runIngest(run: IngestRun): Promise<IngestOutcome> {
       accepted
         .filter(({ f }) => snapshots.find((s) => s.fixture === f)?.context.feeds_agree === true)
         .map(({ f }) => `af_${f.fixture.id}`),
+      deadline,
     );
   } catch (error: unknown) {
     warnings.push(
@@ -644,10 +668,7 @@ async function runIngest(run: IngestRun): Promise<IngestOutcome> {
   // become a show.
   let estimates = 0;
   try {
-    const [{ fotmobAdapter }, { serviceRest }] = await Promise.all([
-      import("@/lib/sources/fotmob.server"),
-      import("@/lib/pundit/service-rest.server"),
-    ]);
+    const { fotmobAdapter } = await import("@/lib/sources/fotmob.server");
     // Ask the destination whether it exists before asking anyone else for
     // anything. Without this, a run with the migration unapplied spends a
     // request per enriched fixture and then throws every answer away when the
@@ -657,7 +678,14 @@ async function runIngest(run: IngestRun): Promise<IngestOutcome> {
     // One request, and it doubles as the guard for the table being dropped.
     await serviceRest<unknown>("source_match_estimates?select=match_id&limit=1");
 
-    const sources = [fotmobAdapter()];
+    const sources = [
+      fotmobAdapter((input, init) =>
+        fetch(input, {
+          ...init,
+          signal: init?.signal ? AbortSignal.any([init.signal, signal()]) : signal(),
+        }),
+      ),
+    ];
     const rows: Array<Record<string, unknown>> = [];
     for (const { f } of accepted) {
       for (const source of sources) {
@@ -707,7 +735,6 @@ async function runIngest(run: IngestRun): Promise<IngestOutcome> {
   // snapshot as a closed gate rather than an open one.
   let standings = 0;
   try {
-    const { serviceRest } = await import("@/lib/pundit/service-rest.server");
     for (const lg of live) {
       const payload = await af(`/standings?league=${lg.afId}&season=${SEASON}`);
       const table = checkedStandings(payload, SEASON);
@@ -724,7 +751,10 @@ async function runIngest(run: IngestRun): Promise<IngestOutcome> {
         crest_url: team.logo ?? null,
       }));
       assertWritten(
-        await supabaseAdmin.from("teams").upsert(tableTeams, { onConflict: "id" }),
+        await supabaseAdmin
+          .from("teams")
+          .upsert(tableTeams, { onConflict: "id" })
+          .abortSignal(signal()),
         "teams from the table",
       );
       const rows = table.map((entry) => ({
@@ -758,7 +788,6 @@ async function runIngest(run: IngestRun): Promise<IngestOutcome> {
   // why it is safe for this code to ship before or after its migration.
   let drift: PresenceAlarm[] = [];
   try {
-    const { serviceRest } = await import("@/lib/pundit/service-rest.server");
     const today = STAT_FIELDS.map(([column, label]) => ({
       coverage_date: DATE,
       stat_key: column,

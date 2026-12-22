@@ -24,7 +24,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
     const link: Record<string, unknown> = {
       then: (resolve: (value: DbResult) => unknown) => resolve(settle()),
     };
-    for (const name of ["select", "eq", "in", "not"]) {
+    for (const name of ["select", "eq", "in", "not", "abortSignal"]) {
       link[name] = (...args: unknown[]) => {
         call.args.push([name, ...args]);
         return link;
@@ -221,6 +221,7 @@ describe("what the ingest says about a day", () => {
           p_players: [{ id: "af_11", name: "Scorer", team_id: "af_1" }],
           p_context: expect.objectContaining({ match_id: "af_7" }),
         }),
+        30_000,
       );
     }
     expect(rest.rpc).toHaveBeenCalledTimes(3);
@@ -571,5 +572,48 @@ describe("which result was independently confirmed", () => {
     await ingest();
     const ctx = rest.rpc.mock.calls[0][1].p_context;
     expect(ctx.home_gk_name && ctx.home_gk_subbed === false).toBeFalsy();
+  });
+});
+
+describe("the run ends before the 800 second platform limit", () => {
+  it("leaves a terminal receipt on an overrun, never a false rest day", async () => {
+    const paths: string[] = [];
+    vi.stubGlobal("fetch", async (input: string) => {
+      const path = new URL(input).pathname;
+      paths.push(path);
+      if (path === "/fixtures") {
+        vi.setSystemTime(Date.now() + 736_000);
+        return Response.json({ response: [] });
+      }
+      return Response.json(provider[path] ?? { response: [] });
+    });
+    const { status, body } = await ingest();
+    expect(status).toBe(504);
+    expect(body).toMatchObject({
+      ok: false,
+      calls: 2,
+      enriched: 0,
+      error: expect.stringMatching(/deadline/i),
+    });
+    expect(paths).toEqual(["/leagues", "/fixtures"]);
+    expect(ledger()).toEqual([
+      expect.objectContaining({ http_status: 504, calls: 2, enriched: 0 }),
+    ]);
+    expect(rest.calls.at(-1)?.init).toMatchObject({ timeoutMs: 15_000 });
+    expect(db.calls).toHaveLength(0);
+    expect(completions()).toHaveLength(1);
+  });
+
+  it("preserves confirmed progress and starts no optional work after the deadline", async () => {
+    rest.rpc.mockImplementationOnce(async () => {
+      vi.setSystemTime(Date.now() + 736_000);
+      return 1;
+    });
+    const { status, body } = await ingest();
+    expect(status).toBe(504);
+    expect(body).toMatchObject({ ok: false, calls: 5, enriched: 1, finished: 1 });
+    expect(rest.rpc).toHaveBeenCalledOnce();
+    expect(db.calls.filter((c) => c.table === "h2h_cache")).toHaveLength(0);
+    expect(ledger()).toEqual([expect.objectContaining({ http_status: 504, enriched: 1 })]);
   });
 });
