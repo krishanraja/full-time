@@ -1,9 +1,5 @@
-// Stripe webhook. Public endpoint; authenticity comes from the Stripe
-// signature (STRIPE_WEBHOOK_SECRET), verified against the RAW body. Writes
-// entitlement with the service-role client (the only role past the billing
-// guard). Idempotent: every handler recomputes profile state from Stripe.
-import { createFileRoute } from "@tanstack/react-router";
 import type Stripe from "stripe";
+import { createFileRoute } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/api/stripe/webhook")({
   server: {
@@ -16,58 +12,60 @@ export const Route = createFileRoute("/api/stripe/webhook")({
         const body = await request.text();
         const { getStripe } = await import("@/lib/stripe.server");
         const stripe = getStripe();
-
         let event: Stripe.Event;
         try {
           event = await stripe.webhooks.constructEventAsync(body, sig, secret);
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          return new Response(`Bad signature: ${msg}`, { status: 400 });
+        } catch {
+          return new Response("Bad signature", { status: 400 });
         }
-
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { applySubscriptionToProfile, invoiceSubscriptionId } = await import("@/lib/billing-sync.server");
-
+        const { applySubscriptionToProfile, invoiceSubscriptionId, paidSession } =
+          await import("@/lib/billing-sync.server");
         try {
+          let subId: string | null = null;
+          let owner: { userId: string; customerId: string } | undefined;
           switch (event.type) {
+            case "checkout.session.async_payment_succeeded":
             case "checkout.session.completed": {
-              const session = event.data.object as Stripe.Checkout.Session;
-              const subId = typeof session.subscription === "string" ? session.subscription : session.subscription?.id;
-              if (subId) {
-                const sub = await stripe.subscriptions.retrieve(subId);
-                if (!sub.metadata?.user_id && session.client_reference_id) {
-                  sub.metadata = { ...sub.metadata, user_id: session.client_reference_id };
-                }
-                await applySubscriptionToProfile(supabaseAdmin as never, stripe, sub);
-              }
+              const session = event.data.object;
+              if (!paidSession(session)) break;
+              const customerId =
+                typeof session.customer === "string" ? session.customer : session.customer?.id;
+              subId =
+                typeof session.subscription === "string"
+                  ? session.subscription
+                  : (session.subscription?.id ?? null);
+              if (!subId || !session.client_reference_id || !customerId)
+                throw new Error("Missing checkout details.");
+              owner = { userId: session.client_reference_id, customerId };
               break;
             }
             case "customer.subscription.created":
             case "customer.subscription.updated":
-            case "customer.subscription.deleted": {
-              await applySubscriptionToProfile(
-                supabaseAdmin as never,
-                stripe,
-                event.data.object as Stripe.Subscription,
-              );
+            case "customer.subscription.deleted":
+            case "customer.subscription.paused":
+            case "customer.subscription.resumed":
+              subId = event.data.object.id;
               break;
-            }
             case "invoice.paid":
-            case "invoice.payment_failed": {
-              const subId = invoiceSubscriptionId(event.data.object);
-              if (subId) {
-                const sub = await stripe.subscriptions.retrieve(subId);
-                await applySubscriptionToProfile(supabaseAdmin as never, stripe, sub);
-              }
-              break;
-            }
-            default:
+            case "invoice.payment_failed":
+              subId = invoiceSubscriptionId(event.data.object);
               break;
           }
-        } catch (err) {
-          // Transient (e.g. DB) failures: 500 so Stripe retries with backoff.
-          console.error("[stripe webhook] handler error", event.type, err);
-          return new Response("handler error", { status: 500 });
+
+          // Delivery can be late or duplicated. Read the current subscription
+          // for every event, including an older subscription.created snapshot.
+          if (subId) {
+            const current = await stripe.subscriptions.retrieve(subId);
+            if (current.id !== subId) throw new Error("Subscription mismatch.");
+            await applySubscriptionToProfile(supabaseAdmin, stripe, current, owner);
+          }
+        } catch {
+          // Transient failures and rejected writes must be visible for retry.
+          console.error(
+            JSON.stringify({ message: "stripe_sync_failed", type: event.type, eventId: event.id }),
+          );
+          return new Response("Billing update failed", { status: 500 });
         }
 
         return Response.json({ received: true });

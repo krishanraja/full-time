@@ -14,3 +14,21 @@ export function checkoutSessionBelongsToUser(
 ): boolean {
   return clientReferenceId === userId;
 }
+
+/** Both sides of the app must explicitly agree. Nothing defaults to on. */
+export function checkoutEnabled(env: Record<string, string | undefined>) {
+  return (
+    env.PRELAUNCH_MODE === "false" &&
+    env.VITE_PRELAUNCH_MODE === "false" &&
+    env.BILLING_ENABLED === "true" &&
+    env.VITE_BILLING_ENABLED === "true"
+  );
+}
+
+export function checkedPortalUrl(value: string) {
+  const url = new URL(value);
+  if (url.origin !== "https://billing.stripe.com" || url.username || url.password) {
+    throw new Error("The billing portal is unavailable.");
+  }
+  return url.href;
+}

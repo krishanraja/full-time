@@ -250,3 +250,14 @@ git diff --check
 ```
 
 Record the revision, deployment ID, database project, operator, timestamp, and result for every production rehearsal or release action.
+
+## Existing subscriber management · 2026-12-22 local revision
+
+Keep checkout closed. Its server function requires both billing flags true and both pre-launch flags false. A missing or partial configuration keeps it off. Access to an existing Stripe billing portal remains separate. Only HTTPS on `billing.stripe.com` is accepted here. A custom portal domain needs separate verification before use.
+
+Engineering owns the signed webhook at `/api/stripe/webhook`. The local branch pins Stripe Node 23.4.0 in the lockfile (API 2026-12-16.endive). Verify in an authorised, isolated sandbox before any deployment. Store keys as sensitive secrets, with a minimally scoped restricted key where supported. Keep webhook signing material separate. Verify signature checking on the raw payload, subscription lifecycle changes, invoice payment and failure, delayed or duplicate events, cancellation, reactivation, expiry and a portal return. Check the actual profile after each step. A test signature and simulated retrieval only establish local behaviour.
+
+- A signature failure returns 400. Check the endpoint secret and raw body handling. Leave the account unchanged.
+- On 500, find `stripe_sync_failed` by event id. Compare the current subscription, item price and date with the single customer link, owner and profile version. An ambiguous mapping, failed read or competing update must be resolved before retry. Use a permitted provider replay and independently read the resulting profile. Never paste event bodies, personal details or secrets into logs.
+- A duplicate should leave the profile timestamp unchanged. Monitor provider delivery retries and investigate any recurring 500. No remote monitors were installed by this change.
+- To roll back, restore the previous verified application and lockfile together, leave checkout off and retain the profile history. Reconcile any affected subscriber with the provider before relying on the cached tier. A future paid offer needs the sign-offs in [11](11-legal.md), including tax treatment and applicable registrations before any Stripe Tax activation.

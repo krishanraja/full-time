@@ -1,72 +1,87 @@
 import { createServerFn } from "@tanstack/react-start";
+import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { checkoutSessionBelongsToUser, trustedAppOrigin } from "@/lib/billing-security";
-import { isProProfile, type Entitlement, type Plan } from "@/lib/entitlement";
+import {
+  checkedPortalUrl,
+  checkoutEnabled,
+  checkoutSessionBelongsToUser,
+  trustedAppOrigin,
+} from "@/lib/billing-security";
+import { isProProfile, type Entitlement } from "@/lib/entitlement";
 
-// Redirect destinations must come from trusted server configuration. Forwarded
-// host headers are caller-controlled at some proxy boundaries and are never a
-// safe source for billing URLs.
 function getOrigin(): string {
   return trustedAppOrigin(process.env.APP_URL);
 }
 
-function checkoutEnabled(): boolean {
-  return process.env.PRELAUNCH_MODE === "false" && process.env.BILLING_ENABLED === "true";
-}
-
-// What the client uses to gate UI. Reads the caller's own profile under RLS.
+// Distinguish a failed lookup from an account without a subscription.
 export const getEntitlement = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<Entitlement> => {
-    const { data } = await context.supabase
+    setResponseHeader("Cache-Control", "private, no-store");
+    if (context.claims.is_anonymous === true) throw new Error("An account is required.");
+    const { data, error } = await context.supabase
       .from("profiles")
       .select("plan, subscription_status, current_period_end")
       .eq("id", context.userId)
       .maybeSingle();
+    if (error || !data) throw new Error("Could not look up your subscription.");
     return {
-      plan: (data?.plan as Plan) ?? "free",
+      plan: data.plan === "pro" ? "pro" : "free",
       isPro: isProProfile(data),
-      status: data?.subscription_status ?? null,
-      currentPeriodEnd: data?.current_period_end ?? null,
+      status: data.subscription_status,
+      currentPeriodEnd: data.current_period_end,
     };
   });
 
-// Create a Stripe Checkout Session for Full Time Pro. Returns the hosted URL.
+// Parked during beta. No checkout screen or purchase action is offered.
 export const createCheckout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<{ url: string }> => {
-    if (!checkoutEnabled()) {
-      throw new Error("New subscriptions are paused while Full Time is in pre-launch.");
-    }
+    if (!checkoutEnabled(process.env) || context.claims.is_anonymous === true)
+      throw new Error("New subscriptions are paused.");
     const { getStripe, proPriceId } = await import("@/lib/stripe.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { randomInt } = await import("node:crypto");
     const stripe = getStripe();
+    const origin = getOrigin();
+    const price = proPriceId();
     const userId = context.userId;
-    const email = (context.claims?.email as string | undefined) ?? undefined;
+    const email = context.claims.email as string | undefined;
 
-    const { data: prof } = await supabaseAdmin
+    const { data: prof, error } = await supabaseAdmin
       .from("profiles")
-      .select("stripe_customer_id")
+      .select("stripe_customer_id, plan, subscription_status, current_period_end")
       .eq("id", userId)
       .maybeSingle();
+    if (error || !prof || isProProfile(prof)) throw new Error("Cannot start a new subscription.");
 
-    let customerId =
-      (prof as { stripe_customer_id?: string } | null)?.stripe_customer_id ?? undefined;
+    let customerId = prof.stripe_customer_id;
     if (!customerId) {
-      const customer = await stripe.customers.create({ email, metadata: { user_id: userId } });
+      const customer = await stripe.customers.create(
+        { email, metadata: { user_id: userId } },
+        { idempotencyKey: `fulltime-customer-${userId}` },
+      );
       customerId = customer.id;
-      await supabaseAdmin
+      const saved = await supabaseAdmin
         .from("profiles")
         .update({ stripe_customer_id: customerId })
-        .eq("id", userId);
+        .eq("id", userId)
+        .is("stripe_customer_id", null)
+        .select("stripe_customer_id")
+        .maybeSingle();
+      if (saved.error || saved.data?.stripe_customer_id !== customerId)
+        throw new Error("Could not confirm the billing account.");
     }
 
-    const origin = getOrigin();
+    const suffix = Array.from({ length: 8 }, () => String.fromCharCode(97 + randomInt(26))).join(
+      "",
+    );
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
+      integration_identifier: `fulltime_pro_${suffix}`,
       customer: customerId,
-      line_items: [{ price: proPriceId(), quantity: 1 }],
+      line_items: [{ price, quantity: 1 }],
       allow_promotion_codes: true,
       client_reference_id: userId,
       subscription_data: { metadata: { user_id: userId } },
@@ -77,50 +92,50 @@ export const createCheckout = createServerFn({ method: "POST" })
     return { url: session.url };
   });
 
-// Stripe billing portal (manage payment method / cancel). Returns the hosted URL.
+// Existing customers retain management while new sign-ups are paused.
+// Management does not grant any entitlement.
 export const createPortal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<{ url: string }> => {
-    const { getStripe } = await import("@/lib/stripe.server");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const stripe = getStripe();
-    const { data: prof } = await supabaseAdmin
+    if (context.claims.is_anonymous === true) throw new Error("An account is required.");
+    const { data: prof, error } = await context.supabase
       .from("profiles")
       .select("stripe_customer_id")
       .eq("id", context.userId)
       .maybeSingle();
-    const customerId = (prof as { stripe_customer_id?: string } | null)?.stripe_customer_id;
-    if (!customerId) throw new Error("No billing account yet. Upgrade first.");
-    const session = await stripe.billingPortal.sessions.create({
-      customer: customerId,
+    if (error || !prof?.stripe_customer_id) throw new Error("No billing account is linked.");
+    const { getStripe } = await import("@/lib/stripe.server");
+    const session = await getStripe().billingPortal.sessions.create({
+      customer: prof.stripe_customer_id,
       return_url: `${getOrigin()}/pro`,
     });
-    return { url: session.url };
+    return { url: checkedPortalUrl(session.url) };
   });
 
-// Belt-and-suspenders: reconcile entitlement straight from Stripe on the
-// success page, so Pro reflects instantly even if the webhook is a beat behind.
+// Optional post-checkout readback uses the same ownership and price checks
+// as the webhook. An open or unpaid session can never grant access.
 export const syncCheckout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator(z.object({ sessionId: z.string().min(1) }))
+  .validator(z.object({ sessionId: z.string().regex(/^cs_[A-Za-z0-9_]{1,250}$/) }))
   .handler(async ({ data, context }): Promise<{ ok: boolean; isPro: boolean }> => {
+    if (context.claims.is_anonymous === true) throw new Error("An account is required.");
     const { getStripe } = await import("@/lib/stripe.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { applySubscriptionToProfile } = await import("@/lib/billing-sync.server");
+    const { applySubscriptionToProfile, paidSession } = await import("@/lib/billing-sync.server");
     const stripe = getStripe();
-
-    const session = await stripe.checkout.sessions.retrieve(data.sessionId, {
-      expand: ["subscription"],
-    });
-    if (!checkoutSessionBelongsToUser(session.client_reference_id, context.userId)) {
+    const session = await stripe.checkout.sessions.retrieve(data.sessionId);
+    if (!checkoutSessionBelongsToUser(session.client_reference_id, context.userId))
       throw new Error("This checkout session does not belong to you.");
-    }
-    const sub = session.subscription;
-    let isPro = false;
-    if (sub && typeof sub !== "string") {
-      if (!sub.metadata?.user_id) sub.metadata = { ...sub.metadata, user_id: context.userId };
-      await applySubscriptionToProfile(supabaseAdmin as never, stripe, sub);
-      isPro = sub.status === "active" || sub.status === "trialing";
-    }
-    return { ok: true, isPro };
+    const subId =
+      typeof session.subscription === "string" ? session.subscription : session.subscription?.id;
+    const customerId =
+      typeof session.customer === "string" ? session.customer : session.customer?.id;
+    if (!subId || !customerId || !paidSession(session)) return { ok: false, isPro: false };
+    const sub = await stripe.subscriptions.retrieve(subId);
+    if (sub.id !== subId) throw new Error("Subscription mismatch.");
+    const result = await applySubscriptionToProfile(supabaseAdmin, stripe, sub, {
+      userId: context.userId,
+      customerId,
+    });
+    return { ok: result.kind !== "unrelated", isPro: result.isPro };
   });
