@@ -86,6 +86,8 @@ A returning email link may carry a bearer session in its URL fragment. The brows
 
 ## Public AI Pundit API
 
+Today, direct variants and Reporter RSS recheck the origin before reusing an HTTP response. The origin returns an ETag and only sends 304 after confirming the current release and matching the response body. Failures and withdrawn variants cannot return 304. One server can share an unfinished public read for the same endpoint, London coverage date, requested match and voice. It keeps no result between completed reads. The app still uses its own one-minute refresh for a visible listen.
+
 | Method and URL                                          | File                                       | Response job                                                |
 | ------------------------------------------------------- | ------------------------------------------ | ----------------------------------------------------------- |
 | `GET /api/public/pundits`                               | `api/public/pundits.ts`                    | Six versioned AI Pundit specs with public fields            |

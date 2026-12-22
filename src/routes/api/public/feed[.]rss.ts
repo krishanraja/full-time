@@ -1,14 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { getReporterFeed, type ReporterFeedItem } from "@/lib/api/editorial-public.server";
+import type { ReporterFeedItem } from "@/lib/api/editorial-public.server";
+import { editionResponse, readReporterFeed } from "@/lib/api/edition-response.server";
 import { renderReporterFeed } from "@/lib/pundit/reporter-rss";
 
 export const Route = createFileRoute("/api/public/feed.rss")({
   server: {
     handlers: {
-      GET: async () => {
+      GET: async ({ request }) => {
         let rows: ReporterFeedItem[];
         try {
-          rows = await getReporterFeed();
+          rows = await readReporterFeed();
         } catch (error: unknown) {
           // An outage is not an empty catalogue. Give podcast clients a
           // chance to keep the last good feed and retry.
@@ -25,12 +26,7 @@ export const Route = createFileRoute("/api/public/feed.rss")({
           });
         }
         const xml = renderReporterFeed(rows);
-        return new Response(xml, {
-          headers: {
-            "Content-Type": "application/rss+xml; charset=utf-8",
-            "Cache-Control": "public, max-age=60, s-maxage=300",
-          },
-        });
+        return editionResponse(request, xml, "application/rss+xml; charset=utf-8");
       },
     },
   },

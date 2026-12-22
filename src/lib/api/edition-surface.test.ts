@@ -249,7 +249,7 @@ describe("edition links and podcast feed require their released parent", () => {
 it("distinguishes a valid empty podcast feed from a failed read", async () => {
   const { Route } = await import("@/routes/api/public/feed[.]rss");
   const route = Route.options as unknown as {
-    server: { handlers: { GET: () => Promise<Response> } };
+    server: { handlers: { GET: (args: { request: Request }) => Promise<Response> } };
   };
   vi.stubEnv("SUPABASE_URL", "http://127.0.0.1:3413");
   vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "local-test");
@@ -262,10 +262,11 @@ it("distinguishes a valid empty podcast feed from a failed read", async () => {
   );
   const warn = vi.spyOn(console, "error").mockImplementation(() => {});
   try {
-    const empty = await route.server.handlers.GET();
+    const args = { request: new Request("http://127.0.0.1:3414/api/public/feed.rss") };
+    const empty = await route.server.handlers.GET(args);
     expect(empty.status).toBe(200);
     expect(await empty.text()).toContain("<channel>");
-    const failed = await route.server.handlers.GET();
+    const failed = await route.server.handlers.GET(args);
     expect(failed.status).toBe(503);
     expect(failed.headers.get("Cache-Control")).toContain("no-store");
     expect(failed.headers.get("Retry-After")).toBe("60");
