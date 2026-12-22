@@ -155,8 +155,8 @@ function Home() {
   const view = selection?.show;
   const status = useSyncExternalStore(playerStore.subscribe, playbackStatus, () => "idle");
   const matchesRef = useRef<PublicMatch[]>([]);
-  const setView = useCallback((show: TodayShow) => {
-    committed = { show, matches: matchesRef.current, checked: Date.now() };
+  const setView = useCallback((show: TodayShow, checked: number) => {
+    committed = { show, matches: matchesRef.current, checked };
     setCheckFailed(null);
     setReplacement(undefined);
     setSelection(committed);
@@ -263,6 +263,9 @@ function Home() {
               ...found,
               fixture: matchesRef.current.find((match) => match.dropId === dropId)?.fixture ?? null,
             };
+        const checked = useFixture
+          ? Date.now()
+          : (queryClient.getQueryState(["show", dropId, pundit])?.dataUpdatedAt ?? 0);
         // Already loaded: keep its place rather than restart it from 0:00.
         if (playerStore.get().episode?.id !== next.variant.id) {
           await playerStore.switchEpisode(editionEpisode(next, next.fixture), {
@@ -272,7 +275,7 @@ function Home() {
           });
         }
         if (controller.signal.aborted) return;
-        setView(next);
+        setView(next, checked);
         if (remember) {
           setExplicitChoice(pundit);
           if (!useFixture) persistPreference(pundit);
@@ -334,15 +337,12 @@ function Home() {
     setSwitchError(null);
   }, [selection, pending, status, latest, search.drop, useFixture]);
 
-  // When Today cannot establish availability, check the recording itself.
-  // An outage may affect only the match list. Neither an old cached row nor
-  // a list failure can settle whether a specific take is still published.
+  // Returning from another tab can show the latest match with a different
+  // paused take still on the lock screen. Check it without selecting it.
+  // Transport changes on the same take must not cancel a pending check.
+  const last = playerStore.get().episode;
+  const tracked = selection ?? (last && last.id === committed?.show.variant.id ? committed : null);
   useEffect(() => {
-    // Returning from another tab can show the latest match with a different
-    // paused take still on the lock screen. Check it without selecting it.
-    const last = playerStore.get().episode;
-    const tracked =
-      selection ?? (last && last.id === committed?.show.variant.id ? committed : null);
     const checked = today.isError ? today.errorUpdatedAt : today.dataUpdatedAt;
     if (!tracked || pending || useFixture || !checked || checked === tracked.checked) return;
     // A device may set its clock back while playing. In that case a fresh
@@ -396,7 +396,7 @@ function Home() {
     return () => controller.abort();
   }, [
     selection,
-    status,
+    tracked,
     pending,
     useFixture,
     today.isSuccess,
@@ -496,7 +496,13 @@ function Home() {
                 : preference.issue)
         }
         onOpen={(dropId, pundit) => void open(dropId, pundit, true)}
-        onPlay={(played) => setView(played)}
+        onPlay={(played) => {
+          // Play, resume and replay are not new publication decisions.
+          if (committed?.show.variant.id === played.variant.id) {
+            setSelection(committed);
+            setReplacement(undefined);
+          } else setView(played, today.dataUpdatedAt || initial?.at || 0);
+        }}
         onStep={(match: PublicMatch) => {
           const pundit = editionPunditFor(match, preferred);
           if (pundit) void open(match.dropId, pundit, false);

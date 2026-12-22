@@ -151,7 +151,7 @@ async function playToday(context) {
 
 // Read the same synthetic audio the preview plays. Serve it on loopback
 // so the ordinary release reader and the replay transport both run.
-async function replayAfterMidnight(context) {
+async function releasePage(context) {
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -185,15 +185,9 @@ async function replayAfterMidnight(context) {
   }
   first.variant.published_at = "2026-09-15T06:00:00.000Z";
   await page.route(media, (r) => r.fulfill({ contentType: "audio/wav", body }));
-  let current = first;
-  let withdrawn = false;
-  await page.route(origin + "/api/public/drops/today?*", (r) => r.fulfill({ json: current }));
+  const feed = { current: first };
+  await page.route(origin + "/api/public/drops/today?*", (r) => r.fulfill({ json: feed.current }));
   const exact = origin + "/api/public/drops/" + first.drop.id + "/variants/zen";
-  await page.route(exact, (r) =>
-    withdrawn
-      ? r.fulfill({ status: 404, json: { code: "variant_unavailable" } })
-      : r.fulfill({ json: first }),
-  );
   await observeAudio(page);
   // The second page exercises ordinary Today without the preview flag.
   // Keep both providers off and supply an empty, read-only guest preference.
@@ -207,15 +201,64 @@ async function replayAfterMidnight(context) {
   );
   await page.clock.install({ time: new Date("2026-09-20T22:58:00.000Z") });
   await page.goto(origin + "/?pundit=zen", { waitUntil: "domcontentloaded" });
+  return { page, first, next, errors, exact, feed };
+}
+
+const audible = () => window.sounds.some((a) => !a.paused && !a.muted && a.currentTime > 0.1);
+
+async function resumeDuringCheck(context) {
+  const { page, next, errors, exact, feed } = await releasePage(context);
   await button(page, /^Play The Reporter on Arsenal/).press("Enter");
-  const audible = () => window.sounds.some((a) => !a.paused && !a.muted && a.currentTime > 0.1);
+  await page.waitForFunction(audible);
+  await button(page, /^Pause The Reporter/).press("Space");
+  const resume = button(page, /^Resume The Reporter/);
+  await resume.waitFor();
+
+  const pending = Promise.withResolvers();
+  let checks = 0;
+  await page.route(exact, async (route) => {
+    checks++;
+    await pending.promise;
+    await route.fulfill({ status: 404, json: { code: "variant_unavailable" } });
+  });
+  feed.current = { ...next, matches: next.matches.slice(0, 1) };
+  try {
+    const check = page.waitForRequest(exact, { timeout: 5000 });
+    await page.clock.fastForward(3 * 60_000);
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await check;
+    await resume.press("Enter");
+    await page.waitForFunction(audible);
+  } finally {
+    pending.resolve();
+  }
+  await button(page, /^Play The Reporter on Man City/).waitFor({ timeout: 5000 });
+  assert.equal(checks, 1);
+  assert(
+    await page.evaluate(
+      () => window.sounds.every((a) => a.paused) && !navigator.mediaSession.metadata,
+    ),
+  );
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+
+async function replayAfterMidnight(context) {
+  const { page, first, next, errors, exact, feed } = await releasePage(context);
+  let withdrawn = false;
+  await page.route(exact, (r) =>
+    withdrawn
+      ? r.fulfill({ status: 404, json: { code: "variant_unavailable" } })
+      : r.fulfill({ json: first }),
+  );
+  await button(page, /^Play The Reporter on Arsenal/).press("Enter");
   await page.waitForFunction(audible);
   await page.evaluate(() => {
     const a = window.sounds[0];
     a.currentTime = a.duration - 0.1;
   });
   await button(page, /^Replay The Reporter/).waitFor();
-  current = next;
+  feed.current = next;
   await page.clock.fastForward(15 * 60_000);
   const latest = button(page, /^Play The Reporter on Man City/);
   await latest.waitFor();
@@ -229,7 +272,7 @@ async function replayAfterMidnight(context) {
   await button(page, /^Resume The Reporter on Arsenal/).press("Enter");
   await page.waitForFunction(audible);
   withdrawn = true;
-  current.matches = current.matches.slice(0, 1);
+  next.matches = next.matches.slice(0, 1);
   // A corrected device clock must not keep the old release green.
   await page.clock.setSystemTime(new Date("2026-09-20T23:02:00.000Z"));
   await page.clock.fastForward(62000);
@@ -354,6 +397,9 @@ test(
       );
       await t.test("replaying yesterday restores Pause and still respects withdrawal", () =>
         replayAfterMidnight(context),
+      );
+      await t.test("resuming audio preserves a pending availability check", () =>
+        resumeDuringCheck(context),
       );
       const response = await fetch(today, { redirect: "error" });
       assert.equal(response.status, 200);
