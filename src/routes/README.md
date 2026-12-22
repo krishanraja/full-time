@@ -75,7 +75,8 @@ The app is a completely no-scroll experience (Ruling, Krish, 2026-09-27). The do
 | `GET /api/public/drops/:id/variants/:pundit`            | `api/public/drops.$id.variants.$pundit.ts` | Shareable published variant with the same proof projection  |
 | `GET /api/public/pundits/:id/predictions`               | `api/public/pundits.$id.predictions.ts`    | Compatibility prediction list; scores hidden unless enabled |
 | `GET /api/public/pundits/:id/receipts`                  | `api/public/pundits.$id.receipts.ts`       | Settled, judgeable records only                             |
-| `PUT /api/profile/pundit`                               | `api/profile/pundit.ts`                    | Anonymous cookie or authenticated profile preference        |
+| `GET /api/profile/pundit` | `api/profile/pundit.ts` | Private, uncached preference. Verified account, then signed device cookie. No profile mutation. |
+| `PUT /api/profile/pundit`                               | `api/profile/pundit.ts`                    | Explicit choice in a signed device cookie, plus a checked write for a signed-in account        |
 | `POST /api/stripe/webhook`                              | `api/stripe/webhook.ts`                    | Existing billing state synchronization                      |
 
 Unknown AI Pundit IDs and malformed drop IDs return `400`. On the Today endpoint, a malformed or unshowable `drop` is ignored and Today opens on the newest Premier League match. Missing published variants return `404`. Current-drop service failures return `503` rather than fabricated content.

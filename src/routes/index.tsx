@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { TodayShowPlayer } from "@/components/TodayShowPlayer";
 import { PERSONALITIES, type PersonalityId } from "@/components/PersonalitySelector";
 import { useAuth } from "@/hooks/use-auth";
-import { VOICE_STYLE_STORAGE_KEY } from "@/lib/entitlement";
+import { usePunditPreference } from "@/hooks/use-pundit-preference";
+import { validPundit } from "@/lib/pundit-preference";
 import { editionPunditFor } from "@/lib/edition-pundit";
 import { canPause, playerStore } from "@/lib/player-store";
 import { editionEpisode, showFrom, type TodayShow } from "@/lib/today-show-model";
@@ -13,11 +14,6 @@ import type { PublicMatch, PublicToday } from "@/lib/api/editorial-public.server
 import { fixtureVariant, todayFixture } from "@/fixtures/today";
 
 type HomeSearch = { pundit?: PersonalityId; drop?: string; fixture?: "today" };
-
-const validPundit = (value: unknown): PersonalityId | undefined =>
-  PERSONALITIES.some((personality) => personality.id === value)
-    ? (value as PersonalityId)
-    : undefined;
 
 async function fetchToday(pundit: PersonalityId, drop: string | undefined) {
   const query = new URLSearchParams({ pundit });
@@ -72,17 +68,11 @@ export const Route = createFileRoute("/")({
 function Home() {
   const search = Route.useSearch();
   const queryClient = useQueryClient();
-  const { session } = useAuth();
+  const auth = useAuth();
   const useFixture = search.fixture === "today";
-  // The listener's saved pundit. Today opens each match on it when that
-  // pundit made a show, and on whoever did when they did not.
-  const [preferred, setPreferred] = useState<PersonalityId>(search.pundit ?? "zen");
-  const [preferenceHydrated, setPreferenceHydrated] = useState(Boolean(search.pundit));
-  // Whether `preferred` came from this device (local storage or the device
-  // cookie) rather than the "zen" default. Only a real choice is copied to a
-  // signed-in profile: copying the default overwrote a pick made on another
-  // device the first time a listener opened Today somewhere new.
-  const [preferenceFromDevice, setPreferenceFromDevice] = useState(false);
+  const preference = usePunditPreference(auth);
+  const [explicitChoice, setExplicitChoice] = useState<PersonalityId>();
+  const preferred = explicitChoice ?? search.pundit ?? preference.choice;
   // What is on screen once the listener has moved: another pundit or another
   // match. Null means "whatever the Today response opened on".
   const [view, setViewState] = useState<TodayShow | null>(pinnedShow);
@@ -97,7 +87,6 @@ function Home() {
     remember: boolean;
   } | null>(null);
   const [switchError, setSwitchError] = useState<string | null>(null);
-  const preferenceRevision = useRef(0);
   const switching = useRef<AbortController | null>(null);
   useEffect(
     () => () => {
@@ -109,43 +98,13 @@ function Home() {
   // The latest match list, read inside open() without re-creating it.
   const matchesRef = useRef<PublicMatch[]>([]);
 
-  useEffect(() => {
-    if (search.pundit) return;
-    const stored = validPundit(localStorage.getItem(VOICE_STYLE_STORAGE_KEY));
-    if (stored) {
-      setPreferred(stored);
-      setPreferenceFromDevice(true);
-      setPreferenceHydrated(true);
-      return;
-    }
-    let active = true;
-    const revision = preferenceRevision.current;
-    void fetch("/api/profile/pundit")
-      .then((response) => (response.ok ? response.json() : null))
-      .then((payload: { pundit?: string } | null) => {
-        if (!active || revision !== preferenceRevision.current) return;
-        const saved = validPundit(payload?.pundit);
-        if (saved) {
-          setPreferred(saved);
-          setPreferenceFromDevice(true);
-        }
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        if (active && revision === preferenceRevision.current) setPreferenceHydrated(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [search.pundit]);
-
   // Keyed on the pundit the page opened with, not on later switches: a switch
   // is a transaction below, and refetching Today under it would yank the
   // listener back to wherever the server opens.
-  const [openingPundit, setOpeningPundit] = useState<PersonalityId | null>(null);
+  const [openingPundit, setOpeningPundit] = useState<PersonalityId | null>(search.pundit ?? null);
   useEffect(() => {
-    if (preferenceHydrated && openingPundit === null) setOpeningPundit(preferred);
-  }, [openingPundit, preferenceHydrated, preferred]);
+    if (preference.ready && openingPundit === null) setOpeningPundit(preferred);
+  }, [openingPundit, preference.ready, preferred]);
 
   const today = useQuery<PublicToday>({
     queryKey: ["today", search.drop ?? "latest", openingPundit],
@@ -157,38 +116,7 @@ function Home() {
     enabled: !useFixture && openingPundit !== null,
   });
 
-  const persistPreference = useCallback(
-    (pundit: PersonalityId) => {
-      preferenceRevision.current += 1;
-      setPreferenceHydrated(true);
-      setPreferenceFromDevice(true);
-      setPreferred(pundit);
-      localStorage.setItem(VOICE_STYLE_STORAGE_KEY, pundit);
-      void fetch("/api/profile/pundit", {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
-        },
-        body: JSON.stringify({ pundit }),
-      });
-    },
-    [session?.access_token],
-  );
-
-  useEffect(() => {
-    if (!preferenceHydrated || !preferenceFromDevice || !session?.access_token || search.pundit) {
-      return;
-    }
-    void fetch("/api/profile/pundit", {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${session.access_token}`,
-      },
-      body: JSON.stringify({ pundit: preferred }),
-    });
-  }, [preferenceFromDevice, preferenceHydrated, search.pundit, preferred, session?.access_token]);
+  const persistPreference = preference.choose;
 
   /** Load the requested show before committing to it: the show on screen
    *  stays playable until the new one's audio is ready, and play or pause
@@ -231,7 +159,10 @@ function Home() {
         }
         if (controller.signal.aborted) return;
         setView(next);
-        if (remember) persistPreference(pundit);
+        if (remember) {
+          setExplicitChoice(pundit);
+          if (!useFixture) persistPreference(pundit);
+        }
       } catch {
         if (controller.signal.aborted) return;
         setFailed({ dropId, pundit, remember });
@@ -301,7 +232,7 @@ function Home() {
       matches={matches}
       state={data.state}
       pending={pending}
-      switchError={switchError}
+      switchError={switchError ?? (useFixture ? null : preference.issue)}
       onOpen={(dropId, pundit) => void open(dropId, pundit, true)}
       onPlay={(played) => setView(played)}
       onStep={(match: PublicMatch) => {
@@ -310,6 +241,7 @@ function Home() {
       }}
       onRetry={() => {
         if (failed) void open(failed.dropId, failed.pundit, failed.remember);
+        else preference.retry();
       }}
     />
   );

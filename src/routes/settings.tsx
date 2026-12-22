@@ -18,8 +18,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useEntitlement } from "@/hooks/use-entitlement";
 import { supabase } from "@/integrations/supabase/client";
 import { createPortal } from "@/lib/api/billing.functions";
-import { getMyProfile } from "@/lib/api/profile.functions";
-import { VOICE_STYLE_STORAGE_KEY, effectiveVoiceStyle } from "@/lib/entitlement";
+import { usePunditPreference } from "@/hooks/use-pundit-preference";
 import { FEEDBACK_MAILTO } from "@/lib/feedback";
 import { PRELAUNCH_MODE } from "@/lib/launch-config";
 import { pageSeo } from "@/lib/seo";
@@ -45,9 +44,11 @@ const row =
 const rowLabel = "text-[11.5px] font-semibold tracking-[0.06em] text-[#b3a690]";
 
 function PunditRow({
+  ready,
   active,
   onChoose,
 }: {
+  ready: boolean;
   active: PersonalityId;
   onChoose: (id: PersonalityId) => void;
 }) {
@@ -59,15 +60,20 @@ function PunditRow({
         <HapticButton
           hapticPattern="soft"
           className={row}
-          aria-label={`Change AI Pundit. ${selected.name} is selected.`}
+          disabled={!ready}
+          aria-label={
+            ready ? `Change AI Pundit. ${selected.name} is selected.` : "Loading your AI Pundit"
+          }
         >
           <span className="flex min-w-0 items-center gap-3">
             <span className="relative h-12 w-10 shrink-0">
-              <PunditCover punditId={active} seed={SETTINGS_SEED} />
+              {ready && <PunditCover punditId={active} seed={SETTINGS_SEED} />}
             </span>
             <span className="min-w-0">
               <span className={cn(rowLabel, "block")}>Your AI Pundit</span>
-              <span className="serif mt-0.5 block text-[19px] leading-tight">{selected.name}</span>
+              <span className="serif mt-0.5 block text-[19px] leading-tight">
+                {ready ? selected.name : "Loading…"}
+              </span>
             </span>
           </span>
           <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -156,11 +162,11 @@ function PunditRow({
  * off; and six tall pundit cards, now one row that opens the picker.
  */
 function Settings() {
-  const { user, session } = useAuth();
+  const auth = useAuth();
+  const user = auth.user?.is_anonymous ? undefined : auth.user;
+  const preference = usePunditPreference(auth);
   const { isPro } = useEntitlement();
-  const fetchProfile = useServerFn(getMyProfile);
   const openPortal = useServerFn(createPortal);
-  const [personality, setPersonality] = useState<PersonalityId>("zen");
   const [notifications, setNotifications] = useState(false);
   const [notificationBusy, setNotificationBusy] = useState(false);
   const [billingBusy, setBillingBusy] = useState(false);
@@ -169,35 +175,6 @@ function Settings() {
     if (PRELAUNCH_MODE) return;
     void isPushSubscribed().then(setNotifications);
   }, []);
-
-  useEffect(() => {
-    if (!user) {
-      const stored = localStorage.getItem(VOICE_STYLE_STORAGE_KEY);
-      if (stored && PERSONALITIES.some((item) => item.id === stored)) {
-        setPersonality(stored as PersonalityId);
-      }
-      return;
-    }
-    void fetchProfile()
-      .then((profile) => {
-        const selected = effectiveVoiceStyle(profile?.voice_style_pref, isPro);
-        if (PERSONALITIES.some((item) => item.id === selected)) setPersonality(selected);
-      })
-      .catch(() => undefined);
-  }, [fetchProfile, isPro, user]);
-
-  const choosePersonality = (selected: PersonalityId) => {
-    setPersonality(selected);
-    localStorage.setItem(VOICE_STYLE_STORAGE_KEY, selected);
-    void fetch("/api/profile/pundit", {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
-      },
-      body: JSON.stringify({ pundit: selected }),
-    });
-  };
 
   const toggleNotifications = async () => {
     if (!user || PRELAUNCH_MODE) return;
@@ -233,7 +210,26 @@ function Settings() {
       </h1>
 
       <div className="mt-[clamp(10px,2.4dvh,20px)] divide-y divide-[var(--pitch-line)] overflow-hidden rounded-[3px] bg-card shadow-[inset_0_0_0_1px_rgba(241,233,218,0.06)]">
-        <PunditRow active={personality} onChoose={choosePersonality} />
+        <PunditRow
+          ready={preference.ready}
+          active={preference.choice}
+          onChoose={preference.choose}
+        />
+        {preference.issue && (
+          <div
+            role="status"
+            className="flex min-h-11 items-center justify-between gap-2 px-4 text-sm text-ink-2"
+          >
+            {preference.issue}
+            <button
+              type="button"
+              onClick={preference.retry}
+              className="min-h-11 min-w-11 font-semibold text-foreground underline"
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
         {user ? (
           <div className={row}>
