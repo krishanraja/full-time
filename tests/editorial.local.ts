@@ -139,7 +139,15 @@ it("elects one writer and refuses stale script, receipt and completion writes", 
     finishRun({ runId: first.id, claimToken, status: "failed" });
   await expect(close(first.claim_token)).rejects.toThrow(/changed/);
   await close(current!.claim_token);
-  await expect(close(current!.claim_token)).rejects.toThrow(/changed/);
+  await close(current!.claim_token);
+  await expect(
+    finishRun({
+      runId: current!.id,
+      claimToken: current!.claim_token,
+      status: "failed",
+      failure: "changed",
+    }),
+  ).rejects.toThrow(/changed/);
   const replay = await claimRun({
     coverageDate: base.coverageDate,
     mode: "full_rehearsal",

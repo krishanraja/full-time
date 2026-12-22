@@ -2447,6 +2447,19 @@ export type Database = {
         Args: { target_variant_id: string }
         Returns: string
       }
+      finish_editorial_attempt: {
+        Args: {
+          failure_detail: string
+          final_status: string
+          recorded_variants: number
+          report: Json
+          requested_match: string
+          target_claim: string
+          target_drop: string
+          target_run_id: string
+        }
+        Returns: string
+      }
       publish_daily_drop: { Args: { target_drop_id: string }; Returns: Json }
       publish_reviewed_drop: {
         Args: {

@@ -280,23 +280,6 @@ export async function completeRunStep(input: {
   failure?: string;
 }) {
   "use step";
-  const { finishRun, recordRehearsal } = await import("@/lib/pundit/daily-orchestrator.server");
-  await finishRun({
-    claimToken: input.claimToken,
-    runId: input.runId,
-    status: input.status,
-    matchId: input.matchId,
-    promiseChecks: input.promiseChecks,
-    failure: input.failure,
-  });
-  if (input.mode === "full_rehearsal") {
-    await recordRehearsal({
-      runId: input.runId,
-      coverageDate: input.coverageDate,
-      dropId: input.dropId,
-      successfulVariants: input.successfulVariants,
-      promiseChecks: input.promiseChecks ?? { passed: false, failure: input.failure },
-      passed: input.status === "passed",
-    });
-  }
+  const { finishRun } = await import("@/lib/pundit/daily-orchestrator.server");
+  await finishRun(input);
 }

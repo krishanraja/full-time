@@ -13,13 +13,17 @@ declare
   request_key text := coalesce(nullif(trim(target_request_id),''),gen_random_uuid()::text);
 begin
   perform pg_advisory_xact_lock(212769, target_coverage_date - date '2000-01-01');
+  -- Match the draft and listening hold lock order. A late hold must be
+  -- visible before another writer can replace an expired run.
+  perform from public.daily_drops where coverage_date=target_coverage_date for update;
+  perform from public.editorial_runs where coverage_date=target_coverage_date order by id for update;
   if exists (
     select from public.daily_drops where coverage_date=target_coverage_date
       and (status='published' or (publication_requested and status in ('approved','narration_review')))
   ) or exists (
     select from public.editorial_runs where coverage_date=target_coverage_date
       and (status='narration_review' or
-        (status='running' and started_at>=now()-interval '3 hours'))
+        (status='running' and coalesce(started_at,created_at)>=now()-interval '3 hours'))
   ) then return; end if;
   return query
     insert into public.editorial_runs as current_run (
@@ -45,7 +49,95 @@ begin
       and (current_run.status='queued' or current_run.request_id is distinct from request_key)
       and not (current_run.previous_attempts @> jsonb_build_array(jsonb_build_object('requestId',request_key)))
       and (current_run.status in ('queued','failed','quarantined') or
-        (current_run.status='running' and current_run.started_at<now()-interval '3 hours'))
+        (current_run.status='running' and coalesce(current_run.started_at,current_run.created_at)<now()-interval '3 hours'))
     returning current_run.*;
+  if found then
+    -- A stale owner in a different mode or harness has a different row.
+    -- Withdraw that token too, but only after granting a replacement.
+    update public.editorial_runs
+       set status='failed', claim_token=null, finished_at=statement_timestamp(),
+           failure='Expired claim replaced by another attempt.',
+           promise_checks=promise_checks || '{"passed":false,"interrupted":true}'::jsonb
+     where coverage_date=target_coverage_date and idempotency_key<>target_key
+       and status='running' and coalesce(started_at,created_at)<now()-interval '3 hours';
+  end if;
 end;
 $$;
+
+-- The private readiness row and the current run are one decision. A lost
+-- acknowledgement can be retried only with the same owner and payload.
+create or replace function public.finish_editorial_attempt(
+  target_run_id uuid, target_claim uuid, final_status text, requested_match text,
+  target_drop uuid, recorded_variants integer, report jsonb, failure_detail text
+) returns uuid language plpgsql security invoker set search_path = '' as $$
+declare
+  owned public.editorial_runs;
+  day date;
+  confirmed_match text;
+  receipt jsonb;
+  decision_time timestamptz := statement_timestamp();
+  deadline timestamptz;
+begin
+  select coverage_date into day from public.editorial_runs where id=target_run_id;
+  if day is null then raise exception 'The editorial run changed before completion'; end if;
+  perform pg_advisory_xact_lock(212769, day - date '2000-01-01');
+  if target_drop is not null then
+    perform from public.daily_drops where id=target_drop and coverage_date=day for key share;
+    if not found then raise exception 'The drop belongs to a different run'; end if;
+  end if;
+  select * into owned from public.editorial_runs
+   where id=target_run_id and claim_token=target_claim and coverage_date=day for update;
+  if not found then raise exception 'The editorial run changed before completion'; end if;
+  if final_status is null or final_status not in ('passed','quarantined','failed')
+     or recorded_variants is null or recorded_variants not between 0 and 6
+     or jsonb_typeof(report) is distinct from 'object'
+     or (final_status='passed' and
+       (owned.mode='publication' or report->'passed' is distinct from 'true'::jsonb
+        or (owned.mode='full_rehearsal' and (target_drop is null or recorded_variants=0))))
+     or (final_status<>'passed' and report->'passed' = 'true'::jsonb) then
+    raise exception 'Invalid editorial completion';
+  end if;
+  receipt := report || jsonb_build_object(
+    'requestedMatchId',requested_match,'dropId',target_drop,'successfulVariants',recorded_variants
+  );
+  if owned.status<> 'running' then
+    if owned.status=final_status and owned.promise_checks=receipt
+       and owned.failure is not distinct from failure_detail
+       and (owned.mode<>'full_rehearsal' or exists (
+         select from public.rehearsal_runs where editorial_run_id=owned.id
+          and coverage_date=day and promise_checks=receipt
+          and drop_id is not distinct from target_drop and successful_variants=recorded_variants
+          and completed_at=owned.finished_at
+       )) then return owned.id; end if;
+    raise exception 'The editorial run changed before completion';
+  end if;
+  select id into confirmed_match from public.matches
+    where id=requested_match and (kickoff_at at time zone 'Europe/London')::date=day;
+  -- A failure may be the first evidence that this requested fixture is absent.
+  if confirmed_match is null and final_status<>'failed' then
+    raise exception 'The match does not belong to this day';
+  end if;
+  update public.editorial_runs
+     set status=final_status, match_id=confirmed_match, promise_checks=receipt,
+         failure=failure_detail, finished_at=decision_time
+   where id=owned.id;
+  if owned.mode='full_rehearsal' then
+    deadline := ((day+1) + time '06:45') at time zone 'Europe/London';
+    insert into public.rehearsal_runs(
+      editorial_run_id,coverage_date,drop_id,successful_variants,
+      deadline_at,completed_at,promise_checks,passed
+    ) values (
+      owned.id,day,target_drop,recorded_variants,deadline,decision_time,receipt,
+      final_status='passed' and decision_time<=deadline
+    ) on conflict(coverage_date) do update set
+      editorial_run_id=excluded.editorial_run_id, drop_id=excluded.drop_id,
+      successful_variants=excluded.successful_variants, deadline_at=excluded.deadline_at,
+      completed_at=excluded.completed_at, promise_checks=excluded.promise_checks, passed=excluded.passed;
+  end if;
+  return owned.id;
+end;
+$$;
+revoke all on function public.finish_editorial_attempt(uuid,uuid,text,text,uuid,integer,jsonb,text)
+  from public,anon,authenticated;
+grant execute on function public.finish_editorial_attempt(uuid,uuid,text,text,uuid,integer,jsonb,text)
+  to service_role;

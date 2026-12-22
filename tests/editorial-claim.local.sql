@@ -52,6 +52,14 @@ begin
      or owned.previous_attempts->2->'spend'->'knownUsd' is distinct from '0.14'::jsonb then
     raise exception 'The latest partial estimate was lost';
   end if;
+  -- A new mode must not leave an old running token usable on the same date.
+  update public.editorial_runs set started_at=now()-interval '4 hours' where id=owned.id;
+  if not exists (select from public.claim_editorial_run(k||'-private',d,'full_rehearsal','pundit-v1','different')) then
+    raise exception 'Failed to reclaim an expired claim across modes';
+  end if;
+  if exists (select from public.editorial_runs where id=owned.id and status='running') then
+    raise exception 'An expired writer in a different mode still owns the day';
+  end if;
 end;
 $test$;
 rollback;

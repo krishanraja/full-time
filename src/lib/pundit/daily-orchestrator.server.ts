@@ -1,8 +1,8 @@
 import { modelSpend, type ModelLedger } from "@/workflows/model-spend";
-import { addCalendarDays, londonDayBounds, londonLocalTime } from "@/lib/london-date";
+import { londonDayBounds } from "@/lib/london-date";
 import { PREMIER_LEAGUE, PREMIER_LEAGUE_ID } from "@/lib/premier-league";
 import { showBlocker } from "./show-eligibility";
-import { serviceRest, serviceRpc } from "./service-rest.server";
+import { serviceRpc } from "./service-rest.server";
 
 export type RunMode = "full_rehearsal" | "publication";
 
@@ -96,52 +96,26 @@ export async function queueListeningReview(input: ListeningReviewInput) {
 export async function finishRun(input: {
   claimToken: string;
   runId: string;
-  status: "passed" | "quarantined" | "failed" | "narration_review";
+  status: "passed" | "quarantined" | "failed";
   matchId?: string;
+  dropId?: string;
+  successfulVariants?: number;
   promiseChecks?: unknown;
   failure?: string;
 }) {
-  const rows = await serviceRest<{ id: string }[]>(
-    `editorial_runs?id=eq.${encodeURIComponent(input.runId)}&claim_token=eq.${encodeURIComponent(input.claimToken)}&status=eq.running&select=id`,
-    {
-      method: "PATCH",
-      prefer: "return=representation",
-      body: {
-        status: input.status,
-        match_id: input.matchId,
-        promise_checks: input.promiseChecks ?? {},
-        failure: input.failure ?? null,
-        finished_at: new Date().toISOString(),
-      },
-    },
-  );
-  if (rows.length !== 1 || rows[0].id !== input.runId)
-    throw new Error("The editorial run changed before completion.");
-}
-
-export async function recordRehearsal(input: {
-  runId: string;
-  coverageDate: string;
-  dropId?: string;
-  successfulVariants: number;
-  promiseChecks: unknown;
-  passed: boolean;
-}) {
-  const deadline = londonLocalTime(addCalendarDays(input.coverageDate, 1), 6, 45);
-  await serviceRest<null>("rehearsal_runs?on_conflict=coverage_date", {
-    method: "POST",
-    prefer: "resolution=merge-duplicates,return=minimal",
-    body: {
-      editorial_run_id: input.runId,
-      coverage_date: input.coverageDate,
-      drop_id: input.dropId,
-      successful_variants: input.successfulVariants,
-      deadline_at: deadline.toISOString(),
-      completed_at: new Date().toISOString(),
-      promise_checks: input.promiseChecks,
-      passed: input.passed && Date.now() <= deadline.getTime(),
-    },
+  // The stored run determines the date, mode and deadline. Both receipts
+  // commit together. A retry confirms only this exact owner's decision.
+  const saved = await serviceRpc<string>("finish_editorial_attempt", {
+    target_run_id: input.runId,
+    target_claim: input.claimToken,
+    final_status: input.status,
+    requested_match: input.matchId ?? null,
+    target_drop: input.dropId ?? null,
+    recorded_variants: input.successfulVariants ?? 0,
+    report: input.promiseChecks ?? { passed: false },
+    failure_detail: input.failure ?? null,
   });
+  if (saved !== input.runId) throw new Error("Editorial completion could not be confirmed.");
 }
 
 export async function runDailyPunditPipeline(input: {
@@ -179,20 +153,12 @@ export async function runDailyPunditPipeline(input: {
         claimToken: run.claim_token,
         runId: run.id,
         status: "quarantined",
+        dropId: result.dropId,
+        successfulVariants,
         matchId,
         promiseChecks: report,
         failure: "No recording cleared the production checks.",
       });
-      if (input.mode === "full_rehearsal") {
-        await recordRehearsal({
-          runId: run.id,
-          coverageDate,
-          dropId: result.dropId,
-          successfulVariants,
-          promiseChecks: report,
-          passed: false,
-        });
-      }
       return { ...result, published: false };
     }
 
@@ -210,19 +176,11 @@ export async function runDailyPunditPipeline(input: {
       claimToken: run.claim_token,
       runId: run.id,
       status: "passed",
+      dropId: result.dropId,
+      successfulVariants,
       matchId,
       promiseChecks: report,
     });
-    if (input.mode === "full_rehearsal") {
-      await recordRehearsal({
-        runId: run.id,
-        coverageDate,
-        dropId: result.dropId,
-        successfulVariants,
-        promiseChecks: report,
-        passed: true,
-      });
-    }
     return { ...result, published: false };
   } catch (error) {
     const failure = error instanceof Error ? error.message : String(error);
@@ -235,15 +193,6 @@ export async function runDailyPunditPipeline(input: {
       promiseChecks: report,
       failure,
     });
-    if (input.mode === "full_rehearsal") {
-      await recordRehearsal({
-        runId: run.id,
-        coverageDate,
-        successfulVariants: 0,
-        promiseChecks: report,
-        passed: false,
-      });
-    }
     throw error;
   }
 }
