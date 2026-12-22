@@ -4,7 +4,7 @@ import {
   type AudioQualityMetrics,
 } from "./audio-quality";
 import { masterNarrationAudio } from "./audio-mastering.server";
-import { storeVariantAssets } from "./asset-storage.server";
+import { assertPrivateStaging, storeVariantAssets } from "./asset-storage.server";
 import { countVerifiedProperNames, loadPronunciationPlan } from "./pronunciation.server";
 import { renderPunditShareCard } from "./share-card.server";
 import { serviceRest } from "./service-rest.server";
@@ -158,6 +158,7 @@ export async function producePunditVariant(input: {
     }
     if (parent.status !== "narration_review" || prior.production_token || prior.audio_url)
       return refuse("Recording already started or pending review.");
+    await assertPrivateStaging();
     reserved = await update("is.null", { production_token: token });
     if (!reserved) return refuse("The script changed or another recording is in progress.");
 
@@ -248,6 +249,7 @@ export async function producePunditVariant(input: {
       script_identity_verified: true,
       audio_quality: {
         revision: input.revision,
+        shareBytes: shareImage.byteLength,
         passed: true,
         failures: [],
         lexiconMisses: pronunciation.lexiconMisses,

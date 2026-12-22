@@ -22,6 +22,7 @@ export type PreflightReadings = {
     snapshotBacked: boolean;
   };
   /** A configured identifier alone cannot establish permission or listening review. */
+  privateStorageVerified: boolean;
   punditsWithSelectedVoice: string[];
   punditsWithConfiguredVoice: string[];
   /** A drop already covering the requested date. One drop per date is a unique
@@ -67,6 +68,8 @@ export function assessPreflight(
     if (!readings.configured[name]) blockers.push(`${name} is not configured.`);
   }
 
+  if (!readings.privateStorageVerified)
+    blockers.push("Private review storage could not be verified.");
   const voiced = new Set(readings.punditsWithSelectedVoice);
   const voiceless = pundits.filter((pundit) => !voiced.has(pundit));
   if (voiceless.length) {

@@ -171,6 +171,23 @@ describe("bounded audio readback", () => {
       status: 206,
       headers: { "Content-Type": "audio/mpeg", "Content-Range": "bytes 0-5/9000" },
     });
+  it("samples only a reviewed digest for this drop and pundit on the app origin", async () => {
+    const url = `https://fulltime.fm/api/public/media/${variant.drop_id}/${variant.pundit_id}/${"a".repeat(64)}.mp3`;
+    let reads = 0;
+    const transport = async () => {
+      reads++;
+      return bytes();
+    };
+    await checkPublicAudio({ ...variant, audio_url: url }, transport);
+    for (const audio_url of [
+      url + "?download",
+      url.replace("/zen/", "/stats/"),
+      url.replace("fulltime.fm", "example.invalid"),
+      url.replace("aaaa", ""),
+    ])
+      await expect(checkPublicAudio({ ...variant, audio_url }, transport)).rejects.toThrow(/asset/);
+    expect(reads).toBe(1);
+  });
   it("requires a matching MPEG asset on the project host and never follows redirects", async () => {
     let reads = 0;
     await checkPublicAudio(variant, async (input, init) => {

@@ -1,3 +1,4 @@
+import { assertPrivateStaging, mediaAddress, verifyReviewObject } from "./asset-storage.server";
 import type { ReporterFeedItem } from "@/lib/api/editorial-public.server";
 import { renderReporterFeed } from "./reporter-rss";
 import { serviceRest } from "./service-rest.server";
@@ -22,7 +23,9 @@ export type VariantRow = {
   published_at: string | null;
   status: "approved" | "published" | "quarantined" | "failed";
   script_identity_verified: boolean;
-  audio_quality: { passed?: boolean } | null;
+  audio_quality: { passed?: boolean; shareBytes?: number; revision?: string } | null;
+  audio_storage_path?: string | null;
+  share_storage_path?: string | null;
   pronunciation_rate: number | null;
   voice_candidate_id: string | null;
 };
@@ -70,27 +73,30 @@ function check(name: string, passed: boolean, detail: string): PromiseCheck {
 }
 
 async function assetCheck(
-  url: string,
+  variant: VariantRow,
   expected: "audio" | "image",
   fetcher: typeof fetch,
 ): Promise<PromiseCheck> {
+  const audio = expected === "audio";
+  const path = audio ? variant.audio_storage_path : variant.share_storage_path;
+  const url = audio ? variant.audio_url : variant.share_image_url;
+  const size = audio ? variant.audio_bytes : variant.audio_quality?.shareBytes;
   try {
-    const response = await fetcher(url, {
-      method: "HEAD",
-      redirect: "follow",
-      signal: AbortSignal.timeout(10_000),
-    });
-    const type = response.headers.get("content-type") ?? "";
-    return check(
-      `${expected}_asset`,
-      response.ok && type.startsWith(`${expected}/`),
-      `${response.status} ${type || "missing content-type"}`,
-    );
-  } catch (error) {
+    if (!path || !url || !size) throw new Error("Missing staged media metadata.");
+    const address = mediaAddress(variant.drop_id, variant.pundit_id, path.split("/").at(-1) ?? "");
+    if (
+      path !== address.path ||
+      url !== address.url ||
+      address.type !== (audio ? "audio/mpeg" : "image/png")
+    )
+      throw new Error("Wrong edition asset.");
+    await verifyReviewObject(address, size, fetcher);
+    return check(`${expected}_asset`, true, `${variant.pundit_id} private bytes verified`);
+  } catch {
     return check(
       `${expected}_asset`,
       false,
-      error instanceof Error ? error.message : String(error),
+      `${variant.pundit_id} private media could not be verified`,
     );
   }
 }
@@ -223,7 +229,7 @@ export async function runDropPromiseChecks(input: {
 }) {
   const [variants, invalidReceipts] = await Promise.all([
     serviceRest<VariantRow[]>(
-      `pundit_variants?drop_id=eq.${encodeURIComponent(input.dropId)}&editorial_revision=eq.${encodeURIComponent(input.revision)}&select=id,drop_id,pundit_id,spec_version,thesis,title,description,display_script,performance_plan,audio_url,audio_bytes,audio_duration_sec,share_image_url,transcript,published_at,status,script_identity_verified,audio_quality,pronunciation_rate,voice_candidate_id&order=pundit_id`,
+      `pundit_variants?drop_id=eq.${encodeURIComponent(input.dropId)}&editorial_revision=eq.${encodeURIComponent(input.revision)}&select=id,drop_id,pundit_id,spec_version,thesis,title,description,display_script,performance_plan,audio_url,audio_bytes,audio_duration_sec,audio_storage_path,share_image_url,share_storage_path,transcript,published_at,status,script_identity_verified,audio_quality,pronunciation_rate,voice_candidate_id&order=pundit_id`,
     ),
     serviceRest<Array<{ id: string }>>(
       "prediction_ledger?status=in.(correct,partly_correct,wrong)&receipt=is.null&select=id&limit=1",
@@ -278,17 +284,16 @@ export async function runDropPromiseChecks(input: {
   }
 
   const fetcher = input.fetcher ?? fetch;
-  const assetChecks = await Promise.all(
-    publishable.flatMap((variant) => [
-      variant.audio_url
-        ? assetCheck(variant.audio_url, "audio", fetcher)
-        : Promise.resolve(check("audio_asset", false, `${variant.pundit_id} audio URL missing`)),
-      variant.share_image_url
-        ? assetCheck(variant.share_image_url, "image", fetcher)
-        : Promise.resolve(check("image_asset", false, `${variant.pundit_id} image URL missing`)),
-    ]),
-  );
-  checks.push(...assetChecks);
+  if (publishable.length) {
+    await assertPrivateStaging(fetcher);
+    for (const variant of publishable) {
+      const assets = await Promise.all([
+        assetCheck(variant, "audio", fetcher),
+        assetCheck(variant, "image", fetcher),
+      ]);
+      checks.push(...assets);
+    }
+  }
   return {
     passed: checks.every((item) => item.passed),
     checks,

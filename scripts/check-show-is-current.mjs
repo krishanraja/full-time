@@ -93,15 +93,16 @@ function newestEdition(today, latest, now) {
 export async function checkPublicAudio(variant, transport = fetch) {
   const url = new URL(variant.audio_url);
   const path = `/storage/v1/object/public/episodes/pundits/${variant.drop_id}/${variant.pundit_id}/`;
-  if (
-    url.origin !== "https://hzadscrqmyilbisexvyz.supabase.co" ||
-    url.username ||
-    url.password ||
-    url.search ||
-    url.hash ||
-    !url.pathname.startsWith(path) ||
-    !/^[a-f0-9]{24}\.mp3$/.test(url.pathname.slice(path.length))
-  )
+  const historic =
+    url.origin === "https://hzadscrqmyilbisexvyz.supabase.co" &&
+    url.pathname.startsWith(path) &&
+    /^[a-f0-9]{24}\.mp3$/.test(url.pathname.slice(path.length));
+  const released = `/api/public/media/${variant.drop_id}/${variant.pundit_id}/`;
+  const reviewed =
+    url.origin === "https://fulltime.fm" &&
+    url.pathname.startsWith(released) &&
+    /^[a-f0-9]{64}\.mp3$/.test(url.pathname.slice(released.length));
+  if ((!historic && !reviewed) || url.username || url.password || url.search || url.hash)
     throw new Error("Unrecognised public audio asset.");
   const response = await transport(url, {
     headers: { Range: "bytes=0-31" },

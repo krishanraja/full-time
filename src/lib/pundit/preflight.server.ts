@@ -1,3 +1,4 @@
+import { assertPrivateStaging } from "./asset-storage.server";
 import { readClearedVoices } from "./voice-clearance.server";
 import { showBlocker, type ShowMatch } from "./show-eligibility";
 import { selectFeatureMatch } from "./daily-orchestrator.server";
@@ -43,13 +44,17 @@ export async function evaluatePreflight(input: {
     if (present) punditsWithConfiguredVoice.push(punditId);
   }
 
-  const [release, voices, drops] = await Promise.all([
+  const [release, voices, drops, privateStorageVerified] = await Promise.all([
     serviceRest<ReleaseRow[]>(
       "release_state?singleton=eq.true&select=public_launch_enabled,gates_verified_at,verified_revision,gate_snapshot_hash",
     ),
     readClearedVoices(),
     serviceRest<DropRow[]>(
       `daily_drops?coverage_date=eq.${encodeURIComponent(input.coverageDate)}&select=id,status&limit=1`,
+    ),
+    assertPrivateStaging().then(
+      () => true,
+      () => false,
     ),
   ]);
   const releaseRow = release[0];
@@ -101,10 +106,20 @@ export async function evaluatePreflight(input: {
       snapshotBacked,
     },
     punditsWithSelectedVoice: [...new Set(voices.map((voice) => voice.pundit_id))],
+    privateStorageVerified,
     punditsWithConfiguredVoice,
     existingDrop: drops[0] ?? null,
     match,
     selectionFailure,
   };
   return assessPreflight(readings, PUNDIT_IDS);
+}
+
+/** Stop a recording run before the first writing call when no requested
+ * voice can be used or privacy cannot be checked. Every actual take has
+ * its own fresh checks. */
+export async function requireRecordingPath(requested: readonly string[] = PUNDIT_IDS) {
+  const [voices] = await Promise.all([readClearedVoices(), assertPrivateStaging()]);
+  if (!voices.some((voice) => requested.includes(voice.pundit_id)))
+    throw new Error("No requested voice has a complete rights and review record.");
 }

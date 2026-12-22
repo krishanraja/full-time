@@ -76,7 +76,12 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
   try {
     const requireConfirmation = input.mode === "publication";
     matchId = input.matchId ?? (await selectFeatureMatchStep(coverageDate, requireConfirmation));
-    const prepared = await prepareEditorialStep(matchId, coverageDate, requireConfirmation);
+    const prepared = await prepareEditorialStep(
+      matchId,
+      coverageDate,
+      requireConfirmation,
+      input.punditIds,
+    );
     const writing = input.punditIds?.length
       ? PUNDIT_IDS.filter((punditId) => input.punditIds!.includes(punditId))
       : PUNDIT_IDS;

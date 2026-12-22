@@ -27,6 +27,10 @@ export async function runPrivatePunditRehearsal(
     forShow: true,
     requireConfirmation: options.requireConfirmation,
   });
+  if (options.includeAudio) {
+    const { requireRecordingPath } = await import("./preflight.server");
+    await requireRecordingPath();
+  }
   const pack = buildEvidencePack(input);
   const claims = await generateClaimLaboratory(pack);
   const variants = await generateAllPundits({ pack, claims });

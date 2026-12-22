@@ -43,6 +43,7 @@ vi.mock("@/lib/pundit/share-card.server", () => ({
   renderPunditShareCard: async () => new Uint8Array([2]),
 }));
 vi.mock("@/lib/pundit/asset-storage.server", () => ({
+  assertPrivateStaging: async () => {},
   storeVariantAssets: async () => ({
     audioPath: "placeholder.mp3",
     audioUrl: "https://example.invalid/audio",

@@ -144,7 +144,9 @@ The app checks the public status and publication time of both the day and the re
 | `episodes` | Legacy and mastered audio   | Public read, privileged write |
 | `share`    | Share cards and share media | Public read, privileged write |
 
-Current assets use content-addressed paths. Do not overwrite a published file in place.
+The proposed delivery path uses a separately provisioned private bucket named in `FT_REVIEW_BUCKET`. The application has no bucket creation, policy or public upload fallback. The storage owner must confirm on a disposable canary that anonymous and ordinary signed-in accounts cannot list, read, overwrite or delete objects. A private bucket flag cannot prove row policies. All access changes require approval.
+
+New recordings and artwork use full SHA-256 digests. The writer reads the bytes back and checks identity even on a conflict. It stores a delivery address, never a signed URL. The app checks release, date, revision, digest and path before serving `/api/public/media/:id/:pundit/:file`. Whole-file reads verify the digest. Range requests check the type, boundaries and total size against the verified private object. Legacy public objects remain public. Never overwrite a published file in place.
 
 AI Pundit avatars do not use storage. The public component derives stable SVG geometry from the daily-drop and `PunditId` values.
 

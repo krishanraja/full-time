@@ -19,6 +19,7 @@ const ready = (): PreflightReadings => ({
     gatesVerifiedAt: "2026-09-04T21:39:26Z",
     snapshotBacked: true,
   },
+  privateStorageVerified: true,
   punditsWithSelectedVoice: [...PUNDIT_IDS],
   punditsWithConfiguredVoice: [...PUNDIT_IDS],
   existingDrop: null,
@@ -30,6 +31,11 @@ const assess = (changes: Partial<PreflightReadings>) =>
   assessPreflight({ ...ready(), ...changes }, PUNDIT_IDS);
 
 describe("deciding whether a run is worth paying for", () => {
+  it("stops before production when private storage is unavailable", () => {
+    expect(assess({ privateStorageVerified: false }).blockers).toEqual([
+      "Private review storage could not be verified.",
+    ]);
+  });
   it("passes an environment that would publish", () => {
     const report = assess({});
     expect(report.blockers).toEqual([]);

@@ -30,6 +30,7 @@ export async function prepareEditorialStep(
   matchId: string,
   requestedCoverageDate: string,
   requireConfirmation = true,
+  pundits?: PunditId[],
 ) {
   "use step";
   const [
@@ -51,6 +52,8 @@ export async function prepareEditorialStep(
       `Selected match belongs to ${structured.coverageDate}, not ${requestedCoverageDate}.`,
     );
   }
+  const { requireRecordingPath } = await import("@/lib/pundit/preflight.server");
+  await requireRecordingPath(pundits);
   const pack = buildEvidencePack(structured.input);
   const [claims, originalityCorpus, recentLines] = await Promise.all([
     generateClaimLaboratory(pack),

@@ -221,6 +221,7 @@ jobs:
       - name: Import only the recording Krish approved
         run: npx --yes tsx@4.20.6 scripts/publish-approved-recording.ts
         env:
+          FT_REVIEW_BUCKET: ${{ vars.FT_REVIEW_BUCKET }}
           APPROVED_RECORDING_MANIFEST: ${{ inputs.recordingManifest }}
           SUPABASE_URL: https://hzadscrqmyilbisexvyz.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
