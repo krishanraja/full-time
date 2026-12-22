@@ -1,5 +1,6 @@
 import type { Episode } from "@/data/mockEpisodes";
 import { supabase } from "@/integrations/supabase/client";
+import { isPreviewAudio } from "./playback-evidence";
 import { hasClientSupabaseConfig } from "./supabase-availability";
 
 // Reserve the receipt before awaiting the schema probe. A busy stream can
@@ -59,7 +60,7 @@ export async function recordDailyListen(ep: Episode) {
     ep.format !== "daily" ||
     !hasClientSupabaseConfig() ||
     !ep.audioUrl ||
-    /^(data:|blob:|__fixture_audio__)/i.test(ep.audioUrl.trim())
+    isPreviewAudio(ep.audioUrl)
   )
     return;
   const utcDay = () => new Date().toISOString().slice(0, 10);

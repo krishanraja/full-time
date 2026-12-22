@@ -1,6 +1,6 @@
 // Real-audio-only player store. A missing or rejected media source is an
 // explicit listener-visible error. Progress and completion only come from the
-// media element, so silence can never be counted as a listen.
+// media element. The browser cannot confirm a person heard it.
 
 import { useEffect, useSyncExternalStore } from "react";
 import type { Episode } from "../data/mockEpisodes";
@@ -8,6 +8,7 @@ import { haptic } from "./haptics";
 import { recordDailyListen } from "./daily-listen";
 import { RESUME_LIFETIME, resumePoint, saveProgress } from "./resume";
 import { track } from "./analytics";
+import { isPreviewAudio, observeFullPlayback } from "./playback-evidence";
 
 type State = {
   episode: Episode | null;
@@ -116,7 +117,7 @@ function detach() {
 // A second voice requires two distinct performances on the same match.
 // No player action, preparation or silent preload can establish either one.
 function recordStart(ep: Episode) {
-  if (!ep.audioUrl || /^(blob:|data:|__fixture_audio__)/i.test(ep.audioUrl.trim())) {
+  if (!ep.audioUrl || isPreviewAudio(ep.audioUrl)) {
     lastDaily = undefined;
     return;
   }
@@ -197,6 +198,7 @@ function markPaused() {
 }
 
 function wireAudio(audio: HTMLAudioElement, autoStart = false) {
+  const fullPlayback = observeFullPlayback(audio);
   let lastSaved = "";
   const switchedAt = autoStart ? audio.currentTime : null;
   let startedMuted = false;
@@ -247,7 +249,7 @@ function wireAudio(audio: HTMLAudioElement, autoStart = false) {
   audio.addEventListener("ended", () => {
     // A queued end from a previous play must not complete a replay.
     if (audioEl === audio && audio.ended && state.started && state.status !== "ended")
-      handleComplete();
+      handleComplete(fullPlayback());
   });
   audio.addEventListener("waiting", () => {
     if (audioEl !== audio || !canPause(state) || audio.paused) return;
@@ -318,7 +320,7 @@ function prepare(audio: HTMLAudioElement, autoplay: boolean, signal: AbortSignal
   });
 }
 
-function handleComplete() {
+function handleComplete(fullPlayback: boolean) {
   if (!state.episode) return;
   const ep = state.episode;
   intent++;
@@ -326,7 +328,7 @@ function handleComplete() {
   saveProgress(ep, 0);
   state = { ...state, progress: 1, isPlaying: false, status: "ended", error: null };
   haptic("success");
-  track("listen_completed", { id: ep.id });
+  if (!isPreviewAudio(ep.audioUrl)) track("listen_completed", { id: ep.id, fullPlayback });
   completedListeners.forEach((l) => l(ep));
   emit();
   // Auto-advance the drop: play the next recap so a hands-busy listener
@@ -346,7 +348,7 @@ function failPlayback(message: string) {
     error: message,
     pausedUntil: pauseExpiry(state.episode),
   };
-  if (id) track("playback_error", { id, message });
+  if (id && !isPreviewAudio(state.episode?.audioUrl)) track("playback_error", { id, message });
   emit();
 }
 
@@ -500,7 +502,7 @@ export const playerStore = {
       started: same && state.started,
     };
     haptic("tap");
-    track("play_intent", { id: ep.id });
+    if (!isPreviewAudio(ep.audioUrl)) track("play_intent", { id: ep.id });
     if (typeof window === "undefined" || !ep.audioUrl) {
       failPlayback("Audio is not available for this episode yet.");
       return;

@@ -89,6 +89,11 @@ it("keeps a single playable unfinished show and clears finished or expired progr
   saveProgress(show, 22.5);
   expect(resumeSeconds(show)).toBe(22);
   expect(resumeSeconds({ ...show, id: "other" })).toBe(0);
+  for (const audioUrl of ["blob:sample", "data:audio/wav,AA", "__fixture_audio__"]) {
+    saveProgress({ ...show, id: "preview", audioUrl }, 30);
+    expect(resumeSeconds(show)).toBe(22);
+    expect(resumeSeconds({ ...show, audioUrl })).toBe(0);
+  }
   saveProgress(show, 178);
   expect(resumeSeconds(show)).toBe(0);
   saveProgress(show, 67);

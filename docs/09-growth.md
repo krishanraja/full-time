@@ -57,7 +57,7 @@ All calls pass through `src/lib/analytics.ts`. The helper queues briefly while P
 | ------------------------- | ------------------------------------ | ------------------------ | ---------------------------------- |
 | `play_intent`             | `{ id }`                             | `player-store.ts`        | User tried to start an item        |
 | `play_started` | `id` and when known `dropId`, `punditId` | Unmuted playback began or the new source advanced after unmuting | Listen start, independent of buffering |
-| `listen_completed`        | `{ id }`                             | real media `ended` event | Item reached true completion       |
+| `listen_completed` | `id`, `fullPlayback` | Media element reached `ended` | End of the item and evidence of a full pass |
 | `playback_error`          | `{ id, message }`                    | media failure            | Reliability and asset diagnosis    |
 | `pundit_switch_committed` | `id`, `dropId`, `punditId`, `previousPunditId`, `autoplay`, `verified` | Both voices started on one match | Confirmed same-match change in this tab |
 | `push_opt_in`             | none                                 | `push-client.ts`         | Notification conversion            |
@@ -66,7 +66,9 @@ All calls pass through `src/lib/analytics.ts`. The helper queues briefly while P
 | `signin_gate_shown`       | `{ surface }`                        | gated surfaces           | Auth friction                      |
 | `name_a_game`             | `{ generated }`                      | `archive.tsx`            | Legacy archive demand and failures |
 
-`listen_completed` comes only from the audio element. Missing media cannot generate completion.
+The pilot still counts an end with `listen_completed`. Seeking to the end can trigger it. Report the subset with `fullPlayback=true` alongside that total before interpreting a finish as consumption. On the local branch this requires the first end on that element, one played range spanning the track within a quarter second of each edge and no observed jump, muted section or zero volume. A pause can qualify. A bookmark start, unreadable ranges or a replay on the same element can leave a real listen unconfirmed. Older events lack the field. Neither measure can show whether a person heard the speaker or paid attention.
+
+A missing file cannot complete. Blob, data and fixture audio produce no player events, receipts or saved places. Testing an actual HTTP track still requires an isolated analytics sink.
 
 ## Event rules
 

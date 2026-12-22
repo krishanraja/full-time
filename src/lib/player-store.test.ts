@@ -528,6 +528,92 @@ describe("audible Pundit changes and media controls", () => {
   });
   afterAll(() => vi.unstubAllGlobals());
 
+  it.each(["blob:synthetic", " data:audio/wav,AA", "__fixture_audio__"])(
+    "keeps the %s rehearsal out of every playback measure",
+    async (audioUrl) => {
+      vi.resetModules();
+      const { playerStore } = await import("./player-store");
+      const item = { ...episode("local"), audioUrl };
+      capture.mockClear();
+      recordDailyListen.mockClear();
+      playerStore.play(item);
+      const media = FakeAudio.all.at(-1)!;
+      media.emit("playing");
+      media.ended = true;
+      media.emit("ended");
+      expect(playerStore.get().status).toBe("ended");
+      playerStore.play({ ...item, id: "local-error" });
+      FakeAudio.all.at(-1)!.emit("error");
+      expect(playerStore.get().status).toBe("error");
+      expect(recordDailyListen).not.toHaveBeenCalled();
+      expect(capture).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["paused", true],
+    ["seek", false],
+    ["skip after full pass", false],
+    ["resume from bookmark", false],
+    ["muted", false],
+    ["volume zero", false],
+    ["unavailable", false],
+    ["gap", false],
+    ["bad range", false],
+  ] as const)("separates an end from full playback (%s)", async (condition, fullPlayback) => {
+    vi.resetModules();
+    const { playerStore } = await import("./player-store");
+    const show = episode("end");
+    capture.mockClear();
+    playerStore.play(show, undefined, condition === "resume from bookmark" ? 40 : 0);
+    const media = FakeAudio.all.at(-1)!;
+    if (condition !== "unavailable") {
+      Object.assign(media, {
+        played: {
+          length: condition === "gap" ? 2 : 1,
+          start: () => {
+            if (condition === "bad range") throw new Error("media detached");
+            return 0;
+          },
+          end: () => media.duration,
+        },
+      });
+    }
+    media.emit("playing");
+    if (condition === "paused") {
+      media.pause();
+      playerStore.resume();
+      media.emit("playing");
+    } else if (condition === "muted" || condition === "volume zero") {
+      media.muted = condition === "muted";
+      Object.assign(media, { volume: media.muted ? 1 : 0 });
+      media.emit("volumechange");
+      media.muted = false;
+      Object.assign(media, { volume: 1 });
+      media.emit("volumechange");
+    } else if (condition === "skip after full pass") {
+      media.ended = true;
+      media.emit("ended");
+      expect(capture).toHaveBeenCalledWith("listen_completed", { id: show.id, fullPlayback: true });
+      capture.mockClear();
+      playerStore.resume();
+      media.ended = false;
+      media.emit("playing");
+    }
+    if (condition === "seek" || condition === "skip after full pass") {
+      playerStore.seek(0.99);
+      media.emit("seeking");
+    }
+    media.currentTime = media.duration;
+    media.ended = true;
+    media.emit("ended");
+    media.emit("ended");
+    expect(playerStore.get().status).toBe("ended");
+    expect(capture.mock.calls.filter(([name]) => name === "listen_completed")).toEqual([
+      ["listen_completed", { id: show.id, fullPlayback }],
+    ]);
+  });
+
   it("measures a different voice on this match only after both have played", async () => {
     vi.resetModules();
     const { playerStore } = await import("./player-store");

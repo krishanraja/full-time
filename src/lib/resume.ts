@@ -1,4 +1,5 @@
 import type { Episode } from "@/data/mockEpisodes";
+import { isPreviewAudio } from "./playback-evidence";
 
 // Keep just one unfinished show on this device, with no account details.
 const KEY = "ft-unfinished-edition";
@@ -32,7 +33,7 @@ function readProgress() {
 }
 
 export function resumePoint(ep: Episode | null) {
-  if (!ep || ep.format !== "daily") return null;
+  if (!ep || ep.format !== "daily" || isPreviewAudio(ep.audioUrl)) return null;
   const saved = readProgress();
   return saved?.id === ep.id && saved.seconds < ep.durationSec - 5 ? saved : null;
 }
@@ -71,7 +72,7 @@ export function watchProgress(refresh: () => void, pausedUntil?: number) {
 }
 
 export function saveProgress(ep: Episode, seconds: number) {
-  if (ep.format !== "daily" || !Number.isFinite(seconds)) return;
+  if (ep.format !== "daily" || !Number.isFinite(seconds) || isPreviewAudio(ep.audioUrl)) return;
   try {
     const storage = window.localStorage;
     if (seconds >= 5 && seconds < ep.durationSec - 5) {
