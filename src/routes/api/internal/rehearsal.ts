@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { emptyDispatchBody } from "@/lib/api/editorial-request";
 import { isCronAuthorized } from "@/lib/cron-auth";
 
 export const Route = createFileRoute("/api/internal/rehearsal")({
@@ -9,8 +10,21 @@ export const Route = createFileRoute("/api/internal/rehearsal")({
         if (process.env.ENABLE_PRIVATE_REHEARSALS !== "true") {
           return Response.json({ error: "Private rehearsals are disabled." }, { status: 409 });
         }
-        const matchId = new URL(request.url).searchParams.get("matchId");
-        if (!matchId) return Response.json({ error: "matchId is required." }, { status: 400 });
+        const params = new URL(request.url).searchParams;
+        const matchId = params.get("matchId");
+        const token = params.get("token");
+        if (
+          !matchId ||
+          !/^[a-zA-Z0-9_-]{1,100}$/.test(matchId) ||
+          (token !== null && !/^[a-zA-Z0-9_.:-]{1,120}$/.test(token)) ||
+          params.getAll("matchId").length !== 1 ||
+          params.size !== (token === null ? 1 : 2) ||
+          !(await emptyDispatchBody(request))
+        )
+          return Response.json(
+            { error: "Use one matchId, an optional retry token and an empty body." },
+            { status: 400 },
+          );
         const started = Date.now();
         const requestId = request.headers.get("x-vercel-id");
         console.log(
@@ -19,7 +33,12 @@ export const Route = createFileRoute("/api/internal/rehearsal")({
         try {
           const result = await (
             await import("@/lib/pundit/pundit-rehearsal.server")
-          ).runPrivatePunditRehearsal(matchId);
+          ).runScriptRehearsal(matchId, `manual:${token ?? crypto.randomUUID()}`);
+          if (!result)
+            return Response.json(
+              { error: "Check the prior request or existing run." },
+              { status: 409 },
+            );
           console.log(
             JSON.stringify({
               level: "info",

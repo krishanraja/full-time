@@ -54,7 +54,10 @@ begin
               'status',case when current_run.status='running' then 'interrupted' else current_run.status end,
               'spend',current_run.promise_checks->'spend'
             )) end
-    where current_run.coverage_date=excluded.coverage_date
+    -- A specific founder-approved repair can be judged at most once,
+    -- including when an older script used a different request ID.
+    where not starts_with(current_run.idempotency_key,'approved-recovery:')
+      and current_run.coverage_date=excluded.coverage_date
       and current_run.mode=excluded.mode and current_run.harness_version=excluded.harness_version
       and (current_run.status='queued' or current_run.request_id is distinct from request_key)
       and not (current_run.previous_attempts @> jsonb_build_array(jsonb_build_object('requestId',request_key)))

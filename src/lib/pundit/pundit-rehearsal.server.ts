@@ -35,21 +35,78 @@ async function mapLimit<T, R>(items: T[], limit: number, run: (item: T) => Promi
   return results;
 }
 
+type RehearsalOptions = {
+  includeAudio: boolean;
+  requireConfirmation?: boolean;
+  claimToken?: string;
+  ledger?: ModelLedger;
+};
+
 export async function runPrivatePunditRehearsal(
   matchId: string,
-  options: {
-    includeAudio?: boolean;
-    requireConfirmation?: boolean;
-    claimToken?: string;
-    ledger?: ModelLedger;
-  } = {},
+  options: RehearsalOptions & { includeAudio: true },
 ) {
   const startedAt = Date.now();
-  const ledger: ModelLedger = options.ledger ?? { editions: {}, production: {} };
-  const { input, entities, coverageDate } = await loadStructuredMatch(matchId, {
+  const structured = await loadStructuredMatch(matchId, {
     forShow: true,
     requireConfirmation: options.requireConfirmation,
   });
+  return rehearse(matchId, options, structured, startedAt);
+}
+
+// A text-only rehearsal still commissions the claim lab and writers. Reserve
+// the same day as production, without recording a full audio rehearsal.
+export async function runScriptRehearsal(matchId: string, requestId: string) {
+  const startedAt = Date.now();
+  const structured = await loadStructuredMatch(matchId, { forShow: true });
+  const { claimRun, finishRun } = await import("./daily-orchestrator.server");
+  const run = await claimRun({
+    coverageDate: structured.coverageDate,
+    mode: "editorial",
+    requestId,
+  });
+  if (!run) return null;
+  const owner = { runId: run.id, claimToken: run.claim_token, matchId };
+  const ledger: ModelLedger = { editions: {}, production: {} };
+  let result: Awaited<ReturnType<typeof rehearse>>;
+  try {
+    result = await rehearse(
+      matchId,
+      {
+        includeAudio: false,
+        claimToken: run.claim_token,
+        ledger,
+      },
+      structured,
+      startedAt,
+    );
+  } catch (error) {
+    await finishRun({
+      ...owner,
+      status: "failed",
+      failure: "Private script rehearsal failed.",
+      promiseChecks: { passed: false, spend: modelSpend(ledger) },
+    });
+    throw error;
+  }
+  const passed = result.status === "narration_review";
+  await finishRun({
+    ...owner,
+    status: passed ? "passed" : "quarantined",
+    dropId: result.dropId,
+    promiseChecks: { passed, revision: result.revision, spend: result.spend },
+  });
+  return result;
+}
+
+async function rehearse(
+  matchId: string,
+  options: RehearsalOptions,
+  structured: Awaited<ReturnType<typeof loadStructuredMatch>>,
+  startedAt: number,
+) {
+  const ledger: ModelLedger = options.ledger ?? { editions: {}, production: {} };
+  const { input, entities, coverageDate } = structured;
   if (options.includeAudio) {
     const { requireRecordingPath } = await import("./preflight.server");
     await requireRecordingPath({ coverageDate, matchId }, options.requireConfirmation === true);

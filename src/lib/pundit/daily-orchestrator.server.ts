@@ -19,10 +19,20 @@ function assertCoverageDate(value: string) {
 
 export async function claimRun(input: {
   coverageDate: string;
-  mode: RunMode;
+  mode: RunMode | "editorial";
   requestId?: string | null;
+  recovery?: { dropId: string; scriptSha256: string };
 }) {
-  const key = `pundit-v1:${input.coverageDate}:${input.mode}`;
+  if (
+    input.recovery &&
+    (input.mode !== "editorial" ||
+      !/^[a-f0-9-]{36}$/.test(input.recovery.dropId) ||
+      !/^[a-f0-9]{64}$/.test(input.recovery.scriptSha256))
+  )
+    throw new Error("Invalid editorial recovery identity.");
+  const key = input.recovery
+    ? `approved-recovery:${input.recovery.dropId}:${input.recovery.scriptSha256}`
+    : `pundit-v1:${input.coverageDate}:${input.mode}`;
   const rows = await serviceRpc<EditorialRunRow[]>("claim_editorial_run", {
     target_key: key,
     target_coverage_date: input.coverageDate,

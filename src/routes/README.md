@@ -106,7 +106,7 @@ Unknown AI Pundit IDs and malformed drop IDs return `400`. On the Today endpoint
 | `/api/internal/judge-calibration`    | Score scripts of known quality against the live judges, to check the publication bar   |
 | `/api/internal/gaffer-adversarial`   | V15 Gaffer text test: 40 adversarial questions, counts and cost only, capped at $0.25    |
 | `POST /api/internal/publish-drop` | Exact JSON drop, revision and listening decision IDs. Service rechecks staged editions and confirms the publication receipt. See [operations](../../docs/06-ops.md#review-and-release). |
-| `/api/internal/rehearsal`            | Rehearsal inspection and control                                                       |
+| `/api/internal/rehearsal`            | Private all-six script rehearsal. One match, optional retry token, day lock and spend receipt. No narration                                                       |
 | `/api/internal/produce-variant`      | Narration, mastering and share card for one AI Pundit edition (called by the workflow) |
 | `/api/internal/predictions-register` | Pre-kickoff registration                                                               |
 | `/api/internal/forecast-train`       | Held-out forecast training                                                             |

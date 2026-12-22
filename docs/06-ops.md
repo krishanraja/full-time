@@ -159,6 +159,10 @@ The proposed worker accepts one scheduled request ID per London coverage day and
 
 Engineering owns the queue and status lookup. The release operator checks the run ID against the editorial receipt. The manual workflow validates a single action, sends one request and polls up to 40 times, 20 seconds apart. A successful dispatch is provisional. Expect `private_pass` for a successful rehearsal. The `awaiting_review` result raises an operator alert. The original workflow receipt stays at that handoff even after a separate release. A skipped, withheld, failed, unknown or timed-out run calls for inspection. Never resubmit generation on a missing reply. Look up the original run, database rows, provider spend and public edition first.
 
+The older `POST /api/internal/rehearsal` commissions all six scripts and no narration. Use one `matchId`, an optional non-secret retry `token`, and an empty body. It uses the same day lock, records the result as `editorial`, and cannot qualify as a full audio rehearsal. A conflict or repeated request returns 409. For a single AI Pundit use the private diagnostic above.
+
+An approved historical script repair also takes that lock. The drop and exact script digest can have only one paid evaluation, even after a refusal. The operator checks prior spending and the original script again after acquiring ownership. A missing receipt blocks further expenditure. Never edit the digest, approval or run row to try again.
+
 The recording branch accepts only `inspect` with no manifest or `stage` with a frozen manifest. The previous `publish` wording misdescribed staging. Do not combine recovery, voice production, listening review or recording inputs with one another or with daily options. Roll back this workflow with its route, keep the dispatch and publication flags off during rollback and inspect active durable runs first. All execution, spending and publication authority remain separate.
 
 ## Morning listening handoff

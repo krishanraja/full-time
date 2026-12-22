@@ -5,6 +5,7 @@ declare
   k text := 'fixture-claim-' || gen_random_uuid();
   d date := '2026-10-08';
   token text := 'manual:gh-'||gen_random_uuid();
+  reviewed text := 'approved-recovery:'||gen_random_uuid()||':'||repeat('a',64);
   owned public.editorial_runs;
 begin
   select * into strict owned from public.claim_editorial_run(k,d,'publication','pundit-v1','first');
@@ -73,6 +74,17 @@ begin
   perform public.claim_editorial_run(k||'-first',d+1,'full_rehearsal','pundit-v1',token||'-fresh');
   if exists (select from public.claim_editorial_run(k||'-next',d+2,'full_rehearsal','pundit-v1',token)) then
     raise exception 'A historic request ID could be reused';
+  end if;
+  select * into strict owned from public.claim_editorial_run(
+    reviewed,d+3,'editorial','pundit-v1','one-review');
+  if exists (select from public.claim_editorial_run(
+      k||'-normal',d+3,'publication','pundit-v1','daily')) then
+    raise exception 'A normal run overlapped paid recovery';
+  end if;
+  update public.editorial_runs set status='failed' where id=owned.id;
+  if exists (select from public.claim_editorial_run(
+      reviewed,d+3,'editorial','pundit-v1','second-review')) then
+    raise exception 'A different request ID bought the exact same approved recovery';
   end if;
 end;
 $test$;

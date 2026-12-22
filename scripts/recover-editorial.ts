@@ -12,7 +12,7 @@ import { judgeCandidate } from "../src/lib/pundit/pundit-generator.server";
 import { persistEditorialRehearsal } from "../src/lib/pundit/editorial-repository.server";
 import { loadRightsClearedOriginalityCorpus } from "../src/lib/pundit/research-originality.server";
 import { maxSourceSimilarity } from "../src/lib/pundit/research-originality";
-import { finishRun } from "../src/lib/pundit/daily-orchestrator.server";
+import { claimRun, finishRun } from "../src/lib/pundit/daily-orchestrator.server";
 import type { HarnessResult, PunditVariantCandidate } from "../src/lib/pundit/types";
 
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -47,7 +47,7 @@ const report: Record<string, unknown> = {
   published: false,
 };
 let runId: string | undefined;
-const claimToken = crypto.randomUUID();
+let claimToken: string | undefined;
 async function runtime(path: string, body?: unknown) {
   const response = await fetch(base + path, {
     method: body === undefined ? "GET" : "POST",
@@ -118,37 +118,35 @@ try {
   });
   report.hardChecks = hard;
   if (hard.some((item) => !item.passed)) throw Error("Free publication gates refused the repair.");
-  // An INSERT with a unique key, rather than the retrying claim RPC, means a
-  // failed paid review cannot silently be dispatched a second time.
-  const priorRecoveries = await serviceRest<Parameters<typeof remainingRecoveryBudget>[0]>(
-    `editorial_runs?idempotency_key=like.${encodeURIComponent(`approved-recovery:${dropId}:%`)}&select=status,promise_checks`,
-  );
-  const remainingUsd = Math.min(
-    manifest.maxPassCostUsd ?? 1,
-    remainingRecoveryBudget(
-      priorRecoveries,
-      manifest.maxReviewPasses,
-      manifest.totalReviewBudgetUsd,
-    ),
-  );
-  report.remainingModelBudgetBeforeUsd = remainingUsd;
-  const runs = await serviceRest<Array<{ id: string }>>("editorial_runs", {
-    method: "POST",
-    prefer: "return=representation",
-    body: {
-      idempotency_key: `approved-recovery:${dropId}:${hash(candidate.displayScript)}`,
-      coverage_date: coverageDate,
-      mode: "editorial",
-      claim_token: claimToken,
-      status: "running",
-      harness_version: "pundit-v1",
-      match_id: manifest.matchId,
-      request_id: process.env.GITHUB_RUN_ID ?? "operator-recovery",
-      started_at: new Date().toISOString(),
-    },
+  // The shared day lock excludes live writers. The exact recovery key
+  // remains single-use even when the previous review was refused.
+  const remainingBudget = async (exclude?: string) => {
+    const prior = await serviceRest<Parameters<typeof remainingRecoveryBudget>[0]>(
+      `editorial_runs?idempotency_key=like.${encodeURIComponent(`approved-recovery:${dropId}:%`)}&select=status,promise_checks${exclude ? `&id=neq.${exclude}` : ""}`,
+    );
+    return Math.min(
+      manifest.maxPassCostUsd ?? 1,
+      remainingRecoveryBudget(prior, manifest.maxReviewPasses, manifest.totalReviewBudgetUsd),
+    );
+  };
+  await remainingBudget();
+  const run = await claimRun({
+    coverageDate,
+    mode: "editorial",
+    requestId: process.env.GITHUB_RUN_ID ? `manual:gh-${process.env.GITHUB_RUN_ID}` : null,
+    recovery: { dropId, scriptSha256: hash(candidate.displayScript) },
   });
-  runId = runs[0]?.id;
-  if (!runId) throw Error("Recovery was not claimed.");
+  if (!run) throw Error("Recovery was not claimed.");
+  runId = run.id;
+  claimToken = run.claim_token;
+  // A previous writer could have finished between preflight and our claim.
+  const [current] = await serviceRest<{ display_script: string }[]>(
+    `pundit_variants?id=eq.${stored[0].id}&status=eq.quarantined&daily_drops.status=eq.quarantined&select=display_script,daily_drops!inner(status)`,
+  );
+  if (!current || hash(current.display_script) !== manifest.originalScriptSha256)
+    throw Error("The reviewed script changed before recovery.");
+  const remainingUsd = await remainingBudget(runId);
+  report.remainingModelBudgetBeforeUsd = remainingUsd;
   const judged = await onOwnMeter(remainingUsd, () => judgeCandidate({ candidate, pack, claims }));
   report.costUsd = judged.costUsd;
   report.editorialChecks = judged.result;
@@ -204,7 +202,7 @@ try {
   });
 } catch (error) {
   report.failure = error instanceof Error ? error.message : "Recovery failed closed.";
-  if (runId)
+  if (runId && claimToken)
     await finishRun({
       claimToken,
       runId,
