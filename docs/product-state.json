@@ -89,8 +89,8 @@
       "Playwright measured zero document scroll and zero screen-region overflow on Today, Teams, Settings, and Teams with the mini player, at 412x765, 390x664, 375x548 and 1280x800."
     ],
     "teams": [
-      "Teams (/following) lists the twenty clubs of the current Premier League season with their crests, from getPremierLeagueClubs in src/lib/api/feed.functions.ts, which replaced getTeamsAndLeagues. The current season is read from stored matches, because league_id af_39 alone returns 25 clubs including relegated ones.",
-      "There are no league rows and no coming-later leagues. The page says a follow is saved for later and everyone hears the same show.",
+      "The 2026-12-22 local Teams route (/following) reads the current season’s twenty distinct clubs from the latest standings or falls back to stored matches. Earlier seasons and partial lists are labelled.",
+      "The featured match stays the same for everyone. Guests save clubs on this device or just this tab when storage is unavailable. Account follows are separate and a lost reply offers an explicit retry.",
       "Follows saved before 2026-09-27 (other leagues' clubs, league: ids, legacy ids) stay in storage and are excluded from the followed count."
     ],
     "settings": [

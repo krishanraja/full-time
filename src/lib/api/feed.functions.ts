@@ -13,7 +13,9 @@ import {
   PREMIER_LEAGUE_ID,
   clubDisplayName,
   crestUrl,
-  currentSeasonClubIds,
+  clubSeason,
+  leagueSeasonFor,
+  tableClubIds,
   currentSeasonClubs,
 } from "@/lib/premier-league";
 
@@ -165,67 +167,50 @@ export const getEpisode = createServerFn({ method: "GET" })
     return shape(row as unknown as EpisodeRow);
   });
 
-/** The twenty clubs of the current Premier League season, for Teams.
- *
- *  It used to return every stored team and league: 120 clubs from five
- *  leagues, from 1. FC Heidenheim to Wolves, on a product that covers one.
- *
- *  The latest standings snapshot names all twenty from matchday one, so it
- *  comes first; `teams.league_id` alone returned 25, relegated clubs
- *  included. Without a snapshot, the clubs that play in the stored season
- *  with all twenty (`currentSeasonClubIds`). */
+/** Current-season standings name all twenty clubs on matchday one. If
+ * unavailable, prefer a complete stored season and identify the fallback. */
 export const getPremierLeagueClubs = createServerFn({ method: "GET" }).handler(async () => {
   const sb = publicClient();
+  const now = new Date();
+  const current = leagueSeasonFor(londonDate(now));
+  let season: number | null = current;
   let ids: string[] = [];
   try {
-    // Service role: standings_snapshots has no public policy.
+    // Standings have no public policy. Only return public club records.
     const { serviceRest } = await import("@/lib/pundit/service-rest.server");
-    const snapshots = await serviceRest<Array<{ rows: Array<{ team_id?: unknown }> | null }>>(
-      `standings_snapshots?league_id=eq.${PREMIER_LEAGUE_ID}&select=rows&order=captured_at.desc&limit=1`,
+    const snapshots = await serviceRest<Array<{ rows: unknown }>>(
+      `standings_snapshots?league_id=eq.${PREMIER_LEAGUE_ID}&season=eq.${current}&captured_at=lte.${encodeURIComponent(now.toISOString())}&select=rows&order=captured_at.desc&limit=1`,
+      { timeoutMs: 1_500 },
     );
-    const fromTable = (snapshots[0]?.rows ?? []).flatMap((row) =>
-      typeof row?.team_id === "string" ? [row.team_id] : [],
-    );
-    if (fromTable.length >= PREMIER_LEAGUE_CLUBS) ids = fromTable;
-  } catch (error) {
-    console.warn(
-      JSON.stringify({
-        level: "warn",
-        message: "teams_standings_unavailable",
-        error: error instanceof Error ? error.message : String(error),
-      }),
-    );
+    ids = tableClubIds(snapshots[0]?.rows);
+  } catch {
+    console.warn(JSON.stringify({ level: "warn", message: "teams_standings_unavailable" }));
   }
   if (!ids.length) {
-    const seasons = await sb
-      .from("matches")
-      .select("season")
-      .eq("league_id", PREMIER_LEAGUE_ID)
-      .not("season", "is", null)
-      .order("season", { ascending: false })
-      .limit(1);
-    if (seasons.error) throw new Error(seasons.error.message);
-    const latest = seasons.data?.[0]?.season;
-    if (latest == null) return { clubs: [] };
     const matches = await sb
       .from("matches")
       .select("season, home_team_id, away_team_id")
       .eq("league_id", PREMIER_LEAGUE_ID)
-      .in("season", [latest, latest - 1])
-      .limit(2000);
-    if (matches.error) throw new Error(matches.error.message);
-    ids = currentSeasonClubIds(matches.data ?? []);
+      .in("season", [current, current - 1])
+      .limit(1000)
+      .abortSignal(AbortSignal.timeout(2_500));
+    if (matches.error) throw new Error("The league list is unavailable.");
+    ({ ids, season } = clubSeason(matches.data ?? []));
   }
-  if (!ids.length) return { clubs: [] };
-  const teams = await sb.from("teams").select("id, name, crest_url").in("id", ids);
-  if (teams.error) throw new Error(teams.error.message);
+  if (!ids.length) return { clubs: [], season: null, previous: false };
+  const teams = await sb
+    .from("teams")
+    .select("id, name, crest_url")
+    .in("id", ids)
+    .abortSignal(AbortSignal.timeout(2_500));
+  if (teams.error) throw new Error("The team names are unavailable.");
   const clubs = currentSeasonClubs(
-    teams.data ?? [],
+    teams.data.filter((team) => team.name.trim()),
     ids.map((id) => ({ home_team_id: id, away_team_id: id })),
   ).map((team) => ({
     id: team.id,
     name: clubDisplayName(team.name),
     crestUrl: crestUrl(team.crest_url),
   }));
-  return { clubs };
+  return { clubs, season, previous: season !== current };
 });

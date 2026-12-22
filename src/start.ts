@@ -2,6 +2,7 @@ import { createStart, createMiddleware } from "@tanstack/react-start";
 
 import { renderErrorPage } from "./lib/error-page";
 import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
+import { hasClientSupabaseConfig } from "@/lib/supabase-availability";
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
   try {
@@ -19,6 +20,9 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
 });
 
 export const startInstance = createStart(() => ({
-  functionMiddleware: [attachSupabaseAuth],
+  // Without browser storage there is no bearer token. Public functions can
+  // still run. Private functions independently require a verified server session.
+  functionMiddleware:
+    typeof window !== "undefined" && !hasClientSupabaseConfig() ? [] : [attachSupabaseAuth],
   requestMiddleware: [errorMiddleware],
 }));

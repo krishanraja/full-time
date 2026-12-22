@@ -46,8 +46,8 @@ export function MiniPlayer({ onToday = false }: { onToday?: boolean }) {
 
   return (
     <Dialog.Root open={expanded} onOpenChange={setExpanded}>
-      <div className="relative z-[1] mx-auto mb-[clamp(8px,1.4dvh,12px)] mt-1 w-[calc(100%-32px)] max-w-[416px] shrink-0">
-        <div className="relative flex items-center gap-3 overflow-hidden rounded-[3px] bg-card p-[7px] shadow-[inset_0_0_0_1px_rgba(241,233,218,0.06)]">
+      <div className="relative z-[1] mx-auto mb-[clamp(8px,1.4dvh,12px)] mt-1 w-[calc(100%-32px)] max-w-[416px] shrink-0 [@media(max-height:440px)]:mt-0 [@media(max-height:440px)]:mb-1">
+        <div className="relative flex items-center gap-3 overflow-hidden rounded-[3px] bg-card p-[7px] [@media(max-height:440px)]:py-[3px] shadow-[inset_0_0_0_1px_rgba(241,233,218,0.06)]">
           <div className="absolute inset-x-0 bottom-0 h-[2px] bg-white/5">
             <div
               className="h-full bg-[var(--lime)] transition-[width] duration-200"

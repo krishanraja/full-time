@@ -64,7 +64,11 @@ The local `20261222093000_daily_listen_validation.sql` change requires the signe
 
 New billing is disabled in application code. Retained columns support existing subscriber management and future reviewed reactivation.
 
-Premier League only is an application-response rule, not a schema migration, and it has shipped. Ruling (Krish, 2026-09-27): Premier League teams only, across the product. The league id is one constant, `PREMIER_LEAGUE_ID` (`af_39`) in `src/lib/premier-league.ts`; team `af_39` is Wolves, so league ids are compared only against league ids. `getPremierLeagueClubs` in `src/lib/api/feed.functions.ts` (which replaced `getTeamsAndLeagues`) returns the twenty clubs of the current season: the clubs that appear in a match of the latest stored Premier League season, because `teams.league_id = af_39` alone returned 25 on 2026-09-27, relegated clubs included. Existing follows of other leagues' clubs, `league:` ids, and legacy ids remain stored in `follows` and are excluded from the Teams count.
+Teams covers the Premier League only (Krish, 2026-09-27). The league id is `PREMIER_LEAGUE_ID` (`af_39`) in `src/lib/premier-league.ts`. Team `af_39` is Wolves. Compare league ids only with league ids. Filtering clubs on `teams.league_id` alone returned 25 on 2026-09-27, including relegated sides.
+
+On the 2026-12-22 local branch, `getPremierLeagueClubs` first reads the current season’s standings, with a July boundary in London and exactly twenty distinct provider ids. Fallback uses this and last season’s matches, preferring a complete season and then the latest of equally complete seasons. A previous or partial list is labelled. Legacy clubs and league ids stay in storage and are excluded from the visible count.
+
+`follows` uses the existing owner, entity type and entity id key. An explicit team save upserts with conflict ignored or deletes the exact row, then reads the same key under the verified account. A lost reply can be retried without reversing the first operation. Account reads never update the guest list. The existing device key may contain pre-change data of unknown origin. Preserve it locally without copying it into an account. A guest whose storage is unavailable sees a tab-only warning.
 
 ### Editorial intelligence
 

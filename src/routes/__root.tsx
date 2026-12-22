@@ -83,13 +83,13 @@ function NotFoundComponent() {
     <div className="flex flex-1 items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <p className="mt-2 text-sm text-muted-foreground">No match here. Try the home feed.</p>
+        <p className="mt-2 text-sm text-muted-foreground">That page isn’t available. Try Today.</p>
         <div className="mt-6">
           <Link
             to="/"
             className="inline-flex items-center justify-center rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground"
           >
-            Go home
+            Go to Today
           </Link>
         </div>
       </div>
@@ -212,7 +212,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en-GB">
       <head>
         {/* Google tag (gtag.js), top of <head> as Google asks. React 19 still
             emits charset, viewport, preloads and stylesheets ahead of it, so
@@ -266,11 +266,18 @@ function RootComponent() {
             className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
             aria-hidden
           />
+          <a
+            href="#screen"
+            className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-sm focus:bg-card focus:px-4 focus:py-3"
+          >
+            Skip to content
+          </a>
           <AppHeader />
           {/* Full width, so a legacy page that does need the last-resort
               scroll scrolls wherever the pointer is; the column sits inside. */}
           <div
             id="screen"
+            tabIndex={-1}
             className="relative z-[1] flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-contain"
           >
             <div
@@ -278,7 +285,13 @@ function RootComponent() {
                 wideLayout ? "max-w-5xl" : readingLayout ? "max-w-2xl" : "max-w-md"
               }`}
             >
-              <Outlet />
+              {pathname === "/" ? (
+                <Outlet />
+              ) : (
+                <main className="flex flex-1 flex-col">
+                  <Outlet />
+                </main>
+              )}
               {!oneScreenTab && <SiteFooter />}
             </div>
           </div>
