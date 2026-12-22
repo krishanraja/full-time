@@ -137,7 +137,9 @@ beforeEach(() => {
     superseded: [],
     held: 0,
   }));
-  rest.rpc.mockReset().mockImplementation(async (_name, args) => args.p_events.length);
+  rest.rpc
+    .mockReset()
+    .mockImplementation(async (_name, args) => ({ events: args.p_events.length, withheld: [] }));
   provider = {
     "/leagues": {
       response: [
@@ -517,6 +519,17 @@ describe("optional evidence and receipts", () => {
     expect(ledger()[0].request_id).toBe(body.requestId);
     expect(body.requestId).toBeTruthy();
   });
+  it("preserves the match and reports a withheld measurement to the operator", async () => {
+    rest.rpc.mockResolvedValueOnce({ events: 1, withheld: ["home_shots", "possession"] });
+    const { status, body } = await ingest();
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ enriched: 1, finished: 1 });
+    expect(body.warnings).toContainEqual(
+      expect.stringMatching(/withheld.*home_shots, possession/i),
+    );
+    expect(ledger()[0].warnings).toEqual(body.warnings);
+  });
+
   it("keeps genuine zeroes, omits unreadable fields and records partial coverage", async () => {
     provider["/fixtures/statistics"] = {
       response: [
@@ -667,7 +680,7 @@ describe("the run ends before the 800 second platform limit", () => {
   it("preserves confirmed progress and starts no optional work after the deadline", async () => {
     rest.rpc.mockImplementationOnce(async () => {
       vi.setSystemTime(Date.now() + 736_000);
-      return 1;
+      return { events: 1, withheld: [] };
     });
     const { status, body } = await ingest();
     expect(status).toBe(504);

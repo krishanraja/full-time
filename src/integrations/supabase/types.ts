@@ -1292,6 +1292,30 @@ export type Database = {
         }
         Relationships: []
       }
+      match_stat_holds: {
+        Row: {
+          incoming_values: Json
+          match_id: string
+          observed_at: string
+          previous_values: Json
+          withheld: string[]
+        }
+        Insert: {
+          incoming_values: Json
+          match_id: string
+          observed_at: string
+          previous_values: Json
+          withheld: string[]
+        }
+        Update: {
+          incoming_values?: Json
+          match_id?: string
+          observed_at?: string
+          previous_values?: Json
+          withheld?: string[]
+        }
+        Relationships: []
+      }
       match_stats: {
         Row: {
           away_blocked: number | null
@@ -2571,7 +2595,7 @@ export type Database = {
           p_players: Json
           p_stats: Json
         }
-        Returns: number
+        Returns: Json
       }
     }
     Enums: {

@@ -6,12 +6,26 @@ alter table public.ingest_runs
   add column if not exists http_status integer check (http_status between 100 and 599),
   add column if not exists request_id text;
 
+-- Preserve displaced counts for operator review. Store just the two
+-- normalized measurement rows, never a raw provider response.
+create table public.match_stat_holds (
+  match_id text not null,
+  observed_at timestamptz not null,
+  withheld text[] not null,
+  previous_values jsonb not null,
+  incoming_values jsonb not null,
+  primary key (match_id, observed_at)
+);
+alter table public.match_stat_holds enable row level security;
+revoke all on public.match_stat_holds from public, anon, authenticated, service_role;
+grant select, insert on public.match_stat_holds to service_role;
+
 -- One transaction per finished fixture. Never use several HTTP calls to
 -- replace the same match's events. The parent upsert serialises concurrent
 -- writers for this ID and rolls back along with every dependent write.
 create or replace function public.store_finished_match(
   p_match jsonb, p_players jsonb, p_events jsonb, p_stats jsonb, p_context jsonb
-) returns integer
+) returns jsonb
 language plpgsql security invoker set search_path = ''
 as $$
 declare
@@ -22,6 +36,7 @@ declare
   home_goals integer;
   away_goals integer;
   event_count integer;
+  withheld text[] := '{}';
 begin
   if m.id is null or m.league_id is distinct from 'af_39' or m.season is null
     or m.home_team_id is not distinct from m.away_team_id
@@ -152,9 +167,78 @@ begin
     raise exception 'Unexpected stored event count for %', m.id;
   end if;
 
-  -- Missing fields in a later feed must never erase earlier measurements.
+  -- An omitted field keeps its last value until the provider changes
+  -- another member of its group. Never make up a new breakdown from an
+  -- earlier total. Keep unrelated values, including previous xG.
   if p_stats is not null then
-    insert into public.match_stats as prior
+    declare
+      earlier jsonb;
+      incoming jsonb := jsonb_strip_nulls(to_jsonb(s));
+      merged jsonb;
+      club text;
+      group_name text;
+      home_percent bigint;
+      away_percent bigint;
+      fields text[];
+      total bigint;
+      on_target bigint;
+      blocked bigint;
+      inside bigint;
+      outside bigint;
+      invalid boolean;
+    begin
+      select jsonb_strip_nulls(to_jsonb(st)) into earlier
+        from public.match_stats st where st.match_id=m.id for update;
+      earlier:=coalesce(earlier,'{}'::jsonb);
+      merged:=earlier || incoming;
+      foreach club in array array['home','away','possession'] loop
+        group_name:=case when club='possession' then club else club||'_shots' end;
+        if club='possession' then
+          fields:=array['home_possession','away_possession'];
+        else
+          fields:=array[club||'_shots',club||'_sot',club||'_blocked',
+                        club||'_shots_inside_box',club||'_shots_outside_box'];
+        end if;
+
+        if exists (select from unnest(fields) k
+            where incoming ? k and earlier ? k and incoming->k <> earlier->k)
+          and exists (select from unnest(fields) k where earlier ? k and not (incoming ? k))
+        then
+          merged:=(merged - fields) || (select coalesce(jsonb_object_agg(k,incoming->k),'{}')
+            from unnest(fields) k where incoming ? k);
+          withheld:=array_append(withheld,group_name);
+        end if;
+
+        -- Mirror measurement-integrity.ts at the write boundary.
+        if club='possession' then
+          home_percent:=(merged->>'home_possession')::bigint;
+          away_percent:=(merged->>'away_possession')::bigint;
+          invalid:=home_percent not between 0 and 100 or away_percent not between 0 and 100
+            or abs(home_percent+away_percent-100)>1;
+        else
+          inside:=(merged->>(club||'_shots_inside_box'))::bigint;
+          outside:=(merged->>(club||'_shots_outside_box'))::bigint;
+          total:=coalesce((merged->>(club||'_shots'))::bigint,inside+outside);
+          on_target:=(merged->>(club||'_sot'))::bigint;
+          blocked:=(merged->>(club||'_blocked'))::bigint;
+          invalid:=least(total,inside,outside,on_target,blocked)<0
+            or greatest(inside,outside,on_target,blocked)>total or inside+outside<>total
+            or on_target+blocked>total;
+        end if;
+        if invalid then
+          merged:=merged-fields;
+          withheld:=array_append(withheld,group_name);
+        end if;
+      end loop;
+      if cardinality(withheld)>0 then
+        withheld:=array(select distinct value from unnest(withheld) value order by value);
+        insert into public.match_stat_holds(match_id,observed_at,withheld,previous_values,incoming_values)
+          values (m.id,c.updated_at,withheld,earlier,incoming)
+          on conflict (match_id,observed_at) do nothing;
+      end if;
+      s:=jsonb_populate_record(null::public.match_stats,merged);
+    end;
+    insert into public.match_stats
       (match_id, source, home_xg, away_xg, home_possession, away_possession,
        home_shots, away_shots, home_sot, away_sot, home_corners, away_corners,
        home_blocked, away_blocked, home_saves, away_saves, home_fouls, away_fouls,
@@ -167,28 +251,28 @@ begin
        s.home_shots_outside_box, s.away_shots_outside_box)
     on conflict (match_id) do update set
       updated_at = now(), source = excluded.source,
-      home_xg = coalesce(excluded.home_xg, prior.home_xg),
-      away_xg = coalesce(excluded.away_xg, prior.away_xg),
-      home_possession = coalesce(excluded.home_possession, prior.home_possession),
-      away_possession = coalesce(excluded.away_possession, prior.away_possession),
-      home_shots = coalesce(excluded.home_shots, prior.home_shots),
-      away_shots = coalesce(excluded.away_shots, prior.away_shots),
-      home_sot = coalesce(excluded.home_sot, prior.home_sot),
-      away_sot = coalesce(excluded.away_sot, prior.away_sot),
-      home_corners = coalesce(excluded.home_corners, prior.home_corners),
-      away_corners = coalesce(excluded.away_corners, prior.away_corners),
-      home_blocked = coalesce(excluded.home_blocked, prior.home_blocked),
-      away_blocked = coalesce(excluded.away_blocked, prior.away_blocked),
-      home_saves = coalesce(excluded.home_saves, prior.home_saves),
-      away_saves = coalesce(excluded.away_saves, prior.away_saves),
-      home_fouls = coalesce(excluded.home_fouls, prior.home_fouls),
-      away_fouls = coalesce(excluded.away_fouls, prior.away_fouls),
-      home_offsides = coalesce(excluded.home_offsides, prior.home_offsides),
-      away_offsides = coalesce(excluded.away_offsides, prior.away_offsides),
-      home_shots_inside_box = coalesce(excluded.home_shots_inside_box, prior.home_shots_inside_box),
-      away_shots_inside_box = coalesce(excluded.away_shots_inside_box, prior.away_shots_inside_box),
-      home_shots_outside_box = coalesce(excluded.home_shots_outside_box, prior.home_shots_outside_box),
-      away_shots_outside_box = coalesce(excluded.away_shots_outside_box, prior.away_shots_outside_box);
+      home_xg = excluded.home_xg,
+      away_xg = excluded.away_xg,
+      home_possession = excluded.home_possession,
+      away_possession = excluded.away_possession,
+      home_shots = excluded.home_shots,
+      away_shots = excluded.away_shots,
+      home_sot = excluded.home_sot,
+      away_sot = excluded.away_sot,
+      home_corners = excluded.home_corners,
+      away_corners = excluded.away_corners,
+      home_blocked = excluded.home_blocked,
+      away_blocked = excluded.away_blocked,
+      home_saves = excluded.home_saves,
+      away_saves = excluded.away_saves,
+      home_fouls = excluded.home_fouls,
+      away_fouls = excluded.away_fouls,
+      home_offsides = excluded.home_offsides,
+      away_offsides = excluded.away_offsides,
+      home_shots_inside_box = excluded.home_shots_inside_box,
+      away_shots_inside_box = excluded.away_shots_inside_box,
+      home_shots_outside_box = excluded.home_shots_outside_box,
+      away_shots_outside_box = excluded.away_shots_outside_box;
   end if;
 
   insert into public.match_context as old_context
@@ -202,7 +286,7 @@ begin
     home_gk_subbed = excluded.home_gk_subbed, away_gk_subbed = excluded.away_gk_subbed,
     feeds_agree = excluded.feeds_agree, crosscheck_src = excluded.crosscheck_src,
     source = excluded.source, updated_at = excluded.updated_at;
-  return event_count;
+  return jsonb_build_object('events',event_count,'withheld',withheld);
 end;
 $$;
 revoke all on function public.store_finished_match(jsonb,jsonb,jsonb,jsonb,jsonb)

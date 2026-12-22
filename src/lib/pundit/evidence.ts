@@ -1,4 +1,5 @@
 import { sha256Hex } from "./hash";
+import { inconsistentMeasurements } from "./measurement-integrity";
 import type { EvidenceItem, EvidencePack } from "./types";
 
 export function evidenceHash(pack: EvidencePack) {
@@ -360,6 +361,10 @@ function scoreProgression(goals: TimedGoal[], homeTeam: string, awayTeam: string
 const intakeStatKeys: Record<string, keyof NonNullable<StructuredMatchInput["stats"]>> = {
   "stats.home_shots": "homeShots",
   "stats.away_shots": "awayShots",
+  "stats.home_shots_inside_box": "homeShotsInsideBox",
+  "stats.away_shots_inside_box": "awayShotsInsideBox",
+  "stats.home_shots_outside_box": "homeShotsOutsideBox",
+  "stats.away_shots_outside_box": "awayShotsOutsideBox",
   "stats.home_sot": "homeShotsOnTarget",
   "stats.away_sot": "awayShotsOnTarget",
   "stats.home_possession": "homePossession",
@@ -395,8 +400,21 @@ export function buildEvidencePack(input: StructuredMatchInput, version = 1): Evi
   const withheld = new Set(conflicts.map((item) => item.id));
   // Remove both disagreeing observations before any arithmetic. Dependent
   // derivations remain absent because their counted inputs are unavailable.
-  for (const item of conflicts)
-    if (stats) Object.assign(stats, { [intakeStatKeys[item.id]]: null });
+  // A disputed count invalidates arithmetic over its companions, even
+  // when they make the older total recoverable by simple addition.
+  const counts = new Map<string, unknown>(conflicts.map(({ id }) => [id, undefined]));
+  for (const [id, key] of Object.entries(intakeStatKeys)) {
+    if (stats?.[key] != null && !withheld.has(id)) counts.set(id, stats[key]);
+  }
+  for (const item of input.intakeEvidence?.facts ?? []) {
+    if (!withheld.has(item.id)) counts.set(item.id, item.value);
+  }
+  // Check the union before attaching isolated intake facts. A supplemental
+  // count can contradict a different field without sharing its ID.
+  const inconsistent = inconsistentMeasurements(counts);
+  for (const issue of inconsistent) for (const id of issue.ids) withheld.add(id);
+  for (const id of withheld)
+    if (stats && intakeStatKeys[id]) Object.assign(stats, { [intakeStatKeys[id]]: null });
   const facts: EvidenceItem[] = [
     fact("match.home_team", "Home team", match.homeTeam, match.source, "matches.home_team_id"),
     fact("match.away_team", "Away team", match.awayTeam, match.source, "matches.away_team_id"),
@@ -592,14 +610,15 @@ export function buildEvidencePack(input: StructuredMatchInput, version = 1): Evi
     ["blocked", "Shots blocked in the match", stats?.homeBlocked, stats?.awayBlocked],
   ] as const) {
     if (!finite(home) || !finite(away)) continue;
+    const column = key === "shots_on_target" ? "sot" : key;
     derivations.push(
       derived(
         `derived.match_${key}`,
         label,
         home + away,
         stats?.source ?? "provider",
-        `stats.home_${key},stats.away_${key}`,
-        `home_${key} + away_${key}`,
+        `stats.home_${column},stats.away_${column}`,
+        `home_${column} + away_${column}`,
       ),
     );
   }
@@ -894,6 +913,7 @@ export function buildEvidencePack(input: StructuredMatchInput, version = 1): Evi
     unavailableEvidence: [
       ...unavailableEvidence,
       ...(input.intakeEvidence?.unavailable ?? []),
+      ...inconsistent.map((item) => `inconsistent_counts:${item.group}`),
       ...conflicts.map(
         (item) =>
           `sources_disagree:${item.id}; both observations and dependent derivations withheld`,

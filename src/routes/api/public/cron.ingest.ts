@@ -504,7 +504,8 @@ async function runIngest(run: IngestRun, deadline: number): Promise<IngestOutcom
       // already hold. Expected goals arrived for every match to 31 August and
       // for none after it, so re-ingesting an August fixture today would write
       // null over a figure the provider itself gave us, and the loss would be
-      // silent and permanent. A statistic the provider omits is left alone.
+      // silent and permanent. The database checks any related counts
+      // before carrying them forward after a change.
       stats = { match_id: mid, source: "api-football" };
       const unreadable: string[] = [];
       for (const [column, label] of STAT_FIELDS) {
@@ -628,7 +629,7 @@ async function runIngest(run: IngestRun, deadline: number): Promise<IngestOutcom
   for (const { fixture: f, context, timeline, stats } of snapshots) {
     const id = context.match_id;
     try {
-      const count = await serviceRpc<number>(
+      const storedMatch = await serviceRpc<unknown>(
         "store_finished_match",
         {
           p_match: {
@@ -642,7 +643,17 @@ async function runIngest(run: IngestRun, deadline: number): Promise<IngestOutcom
         },
         requestTimeout(deadline),
       );
-      if (count !== timeline.events.length) throw new Error("Unconfirmed stored event count.");
+      const receipt = z
+        .object({
+          events: z.literal(timeline.events.length),
+          withheld: z.array(z.enum(["home_shots", "away_shots", "possession"])),
+        })
+        .safeParse(storedMatch);
+      if (!receipt.success) throw new Error("Unconfirmed stored event count.");
+      if (receipt.data.withheld.length)
+        warnings.push(
+          `Withheld conflicting or outdated statistics for ${id}: ${receipt.data.withheld.join(", ")}.`,
+        );
       stored.add(id);
       run.enriched++;
     } catch (error) {

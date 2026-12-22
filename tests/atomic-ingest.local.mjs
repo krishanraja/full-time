@@ -27,7 +27,8 @@ const call = async (path, body, { anon = false, prefer } = {}) => {
     throw new Error(`${path.split("?")[0]}: ${response.status} ${text.slice(0, 200)}`);
   return text ? JSON.parse(text) : null;
 };
-const store = (snapshot, opts) => call("rpc/store_finished_match", snapshot, opts);
+const receipt = (snapshot, opts) => call("rpc/store_finished_match", snapshot, opts);
+const store = (snapshot, opts) => receipt(snapshot, opts).then(({ events }) => events);
 const observe = (snapshot, dispute = false, opts) =>
   call(
     "rpc/observe_finished_scores",
@@ -261,6 +262,69 @@ test("atomic recovery, concurrent replay, row identity and rollback", async () =
   );
   assert.equal(retained[0].context.home_gk_subbed, true);
   assert.equal(retained[0].events.filter((e) => e.type === "sub").length, 1);
+  const updateStats = async (changes) => {
+    const next = {
+      ...complete,
+      p_context: { ...complete.p_context, updated_at: tick() },
+      p_stats: { match_id: match, ...changes },
+    };
+    await observe(next);
+    const pending = await receipt(next);
+    const [active] = await call(
+      `match_stats?match_id=eq.${match}&select=home_shots,home_xg,away_shots,away_sot,away_blocked,away_shots_inside_box,away_shots_outside_box,home_possession,away_possession`,
+    );
+    return { active, pending };
+  };
+  const valid = {
+    away_shots: 10,
+    away_sot: 5,
+    away_blocked: 2,
+    away_shots_inside_box: 6,
+    away_shots_outside_box: 4,
+    home_possession: 53,
+    away_possession: 47,
+  };
+  const initial = await updateStats(valid);
+  assert.deepEqual(initial.pending, { events: 3, withheld: [] });
+  assert.deepEqual(initial.active, { ...valid, home_shots: 14, home_xg: 1.2 });
+  const partial = await updateStats({ away_shots: 10 });
+  assert.deepEqual(partial.active, initial.active);
+  assert.deepEqual(partial.pending.withheld, []);
+  const changed = await updateStats({ away_shots: 12, home_possession: 51 });
+  assert.deepEqual(changed.pending.withheld, ["away_shots", "possession"]);
+  assert.deepEqual(changed.active, {
+    home_shots: 14,
+    home_xg: 1.2,
+    away_shots: 12,
+    away_sot: null,
+    away_blocked: null,
+    away_shots_inside_box: null,
+    away_shots_outside_box: null,
+    home_possession: 51,
+    away_possession: null,
+  });
+  const bad = await updateStats({ ...valid, away_shots: 6, home_possession: 80 });
+  assert.deepEqual(bad.pending.withheld, ["away_shots", "possession"]);
+  assert.equal(bad.active.away_shots, null);
+  assert.equal(bad.active.home_possession, null);
+  const restored = await updateStats(valid);
+  assert.deepEqual(restored, initial);
+  const holds = await call(
+    `match_stat_holds?match_id=eq.${match}&select=previous_values,incoming_values&order=observed_at`,
+  );
+  assert.equal(holds.length, 2);
+  assert.equal(holds[0].previous_values.away_shots_inside_box, 6);
+  assert.equal(holds[0].incoming_values.away_shots, 12);
+  assert.equal(holds[1].incoming_values.away_sot, 5);
+  assert.equal(holds[1].incoming_values.away_shots, 6);
+  if (process.env.FT_TEST_ANON_KEY)
+    await assert.rejects(
+      call("match_stat_holds?select=match_id", null, { anon: true }),
+      /401|403|404/,
+    );
+  console.log(
+    "Unchanged partial retained, changed partial separated, contradictory report withheld, private old values preserved, valid restored.",
+  );
   console.log("A reduced replay and a lost substitution at equal length left the original intact.");
   console.log(
     "24 alternating score corrections, 24 rejected late writes and joined readers saw consistent rows.",

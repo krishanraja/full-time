@@ -10,6 +10,7 @@ import { currentCoverageDate } from "@/lib/london-date";
 import { editionPunditFor } from "@/lib/edition-pundit";
 import { crestUrl, isPremierLeague } from "@/lib/premier-league";
 import { serviceRest } from "@/lib/pundit/service-rest.server";
+import { inconsistentMeasurements } from "@/lib/pundit/measurement-integrity";
 import { resultFields } from "@/lib/pundit/match-result";
 import { checkedReceipt } from "@/lib/pundit/settled-receipt.server";
 import { RECEIPT_PAGE_SIZE } from "@/lib/public-receipt";
@@ -229,9 +230,12 @@ export function projectProofCards(
     // A repeated id cannot unambiguously support a public statement.
     byId.set(item.id, byId.has(item.id) ? null : item);
   }
+  const counts = new Map<string, unknown>();
+  for (const [id, item] of byId) if (id.startsWith("stats.")) counts.set(id, item?.value);
+  const unsafe = new Set(inconsistentMeasurements(counts).flatMap((issue) => issue.ids));
   return claims
     .flatMap((claim): PublicProofCard[] => {
-      if (!claim.thesis?.trim()) return [];
+      if (!claim.thesis?.trim() || claim.evidence_refs.some((id) => unsafe.has(id))) return [];
       const supporting = [
         ...new Set(
           claim.evidence_refs.flatMap((id) => {

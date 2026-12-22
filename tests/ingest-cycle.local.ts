@@ -56,6 +56,9 @@ type Mode =
   | "incomplete"
   | "changed_partial"
   | "changed_empty"
+  | "rich_stats"
+  | "partial_stats"
+  | "invalid_stats"
   | "stale"
   | "cup";
 type Cycle = { date: string; fixture: number; mode: Mode; sequence: number };
@@ -117,7 +120,28 @@ function provider(url: URL, { date, fixture: id, mode }: Cycle) {
     case "/fixtures/statistics":
       if (mode === "throttled")
         return new Response(null, { status: 429, headers: { "Retry-After": "120" } });
-      return answer([home, away].map((team) => ({ team, statistics: stats })));
+      if (mode === "partial_stats")
+        return answer([{ team: home, statistics: [{ type: "Total Shots", value: 6 }] }]);
+      return answer(
+        [home, away].map((team) => ({
+          team,
+          statistics:
+            team === home && (mode === "rich_stats" || mode === "invalid_stats")
+              ? stats.map((stat) => ({
+                  ...stat,
+                  value:
+                    (
+                      {
+                        "Total Shots": mode === "rich_stats" ? 10 : 6,
+                        "Shots on Goal": 8,
+                        "Shots insidebox": 7,
+                        "Shots outsidebox": 3,
+                      } as Record<string, number>
+                    )[String(stat.type)] ?? stat.value,
+                }))
+              : stats,
+        })),
+      );
     case "/fixtures/lineups":
       return answer(
         [home, away].map((team) => ({
@@ -318,6 +342,51 @@ it("runs the scheduled intake, a refused date, a recovery, repeated and concurre
       expect(await evidence()).toBe(goal);
     }
     cycle.mode = "complete";
+    const readStats = async () =>
+      serviceRest(
+        "match_stats?match_id=eq." +
+          mid +
+          "&select=home_shots,home_sot,home_shots_inside_box,home_shots_outside_box,away_shots,home_xg",
+      );
+    cycle.mode = "rich_stats";
+    vi.setSystemTime(Date.now() + 1_000);
+    await dispatch("POST", 200);
+    expect(await readStats()).toEqual([
+      {
+        home_shots: 10,
+        home_sot: 8,
+        home_shots_inside_box: 7,
+        home_shots_outside_box: 3,
+        away_shots: 9,
+        home_xg: 1.1,
+      },
+    ]);
+    for (const mode of ["partial_stats", "invalid_stats"] as const) {
+      cycle.mode = mode;
+      vi.setSystemTime(Date.now() + 1_000);
+      const result = await dispatch("POST", 200);
+      expect.soft(result.warnings).toContainEqual(expect.stringMatching(/withheld.*home_shots/i));
+      expect
+        .soft(await readStats())
+        .toEqual([
+          {
+            home_shots: mode === "partial_stats" ? 6 : null,
+            home_sot: null,
+            home_shots_inside_box: null,
+            home_shots_outside_box: null,
+            away_shots: 9,
+            home_xg: 1.1,
+          },
+        ]);
+      const pack = buildEvidencePack((await loadStructuredMatch(mid, { forShow: true })).input);
+      expect
+        .soft(pack.derivations.find((x) => x.id === "derived.home_inside_box_percent"))
+        .toBeUndefined();
+      expect.soft(pack.facts.find((x) => x.id === "stats.home_sot")).toBeUndefined();
+      expect.soft(await evidence()).toBe(goal);
+    }
+    cycle.mode = "complete";
+    vi.setSystemTime(Date.now() + 1_000);
     const burst = await Promise.all([
       dispatch("POST", 200),
       dispatch("POST", 200),
