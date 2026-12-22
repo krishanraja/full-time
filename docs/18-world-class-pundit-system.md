@@ -74,7 +74,9 @@ Key code:
 
 The `recent` field is removed. The evidence pack an edition reads is deterministic: the pack its licensed claims name, else the latest sealed pack for the drop (`editionPack`). Before, the query took `limit=1` with no order across up to four sealed packs per drop. The 2026-08-31 La Liga edition stays published in the database but no longer reaches Today.
 
-The shareable variant route applies the same proof-card projection. A proof card is omitted when a licensed claim has no referenced item in the sealed evidence.
+The shareable variant route applies the same proof-card projection. A card needs a licensed claim and a recorded, referenced value in the sealed pack. Empty entries and duplicate lines are omitted. Zero is a recorded value. A model estimate must name its model. Equal claim counts prefer the most recent available sealed pack.
+
+Local changes on 22 December 2026 require a released parent and edition, a completed London coverage date, a publication time no later than the request and positive audio duration and size on Today, shared links and Reporter RSS. Web playback requires HTTPS, apart from a local test bridge. Metadata validation cannot establish that an audio file plays. The separate show alarm probes the newest recording. A stale match shows Archive and the year even if a suspended tab resumes after midnight. A refresh updates navigation without replacing an active show. The test-tone marker is confined to the explicit development fixture. A failed feed read yields a non-cacheable 503 with a 60-second retry hint. A successful empty feed remains valid RSS.
 
 ## Generated visual model
 

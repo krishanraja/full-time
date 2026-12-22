@@ -123,6 +123,10 @@ All exposed public tables use RLS. The general policy is:
 
 Never use `user_metadata` for authorization. Never rely on `TO authenticated` without a row ownership condition. Never add `SECURITY DEFINER` to bypass a permission problem.
 
+### Local publication boundary check · 22 December 2026
+
+The app checks the public status and publication time of both the day and the recording. The existing table policy on `pundit_variants` tests its own status only. A direct public table read can therefore reach a row marked published even when its parent is withheld or its timestamp is in the future. The example at [tests/release-visibility.local.sql](../tests/release-visibility.local.sql) creates nine synthetic rows and tests two proposed restrictive policies on both listener roles inside a rollback. It is outside the migration chain. An access change needs separate approval, a review of historical rows and staging checks, including existing public media URLs, which table policies cannot withdraw. No change to the live read policies is implied.
+
 ## Storage
 
 | Bucket     | Content                     | Access                        |

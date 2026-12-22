@@ -7,13 +7,7 @@ import type {
   PublicProofCard,
   PublicToday,
 } from "@/lib/api/editorial-public.server";
-import {
-  coverageDateLabel,
-  coverageDateShortLabel,
-  currentCoverageDate,
-  londonDayBounds,
-  londonDate,
-} from "@/lib/london-date";
+import { coverageDateLabel, coverageDateShortLabel } from "@/lib/london-date";
 import { canPause, playerStore, usePlayer } from "@/lib/player-store";
 import { clubDisplayName } from "@/lib/premier-league";
 import { PUNDIT_HUES } from "@/lib/pundit-cover";
@@ -68,18 +62,18 @@ function emptyStateCopy(state: PublicToday["state"]) {
   switch (state) {
     case "prelaunch":
       return {
-        title: "First show is on the way",
-        body: "We publish the moment a Premier League match passes every check.",
+        title: "No show available yet",
+        body: "We don’t have a checked recording to play. Try again later.",
       };
     case "off_day":
       return {
-        title: "No match to cover today",
-        body: "Nothing finished on this date. Your AI Pundit is back for the next one.",
+        title: "No match to cover",
+        body: "No Premier League match finished on this date.",
       };
     default:
       return {
-        title: "Nothing ready just yet",
-        body: "We only play shows that passed every check. Come back soon.",
+        title: "No edition ready",
+        body: "There’s no checked recording available for this match.",
       };
   }
 }
@@ -225,6 +219,20 @@ function ProofSheet({ cards, punditName }: { cards: PublicProofCard[]; punditNam
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
   const card = cards[Math.min(index, cards.length - 1)];
+  const current = useRef<HTMLDivElement>(null);
+  const stepping = useRef(false);
+  const step = (next: number) => {
+    if (next < 0 || next >= cards.length) return;
+    stepping.current = true;
+    setIndex(next);
+  };
+  useEffect(() => {
+    if (!stepping.current) return;
+    stepping.current = false;
+    // Back and Next are disabled at the ends of the list. Move keyboard
+    // focus to the new, scrollable evidence before it can fall to the body.
+    current.current?.focus({ preventScroll: true });
+  }, [index]);
   return (
     <Drawer
       open={open}
@@ -267,6 +275,7 @@ function ProofSheet({ cards, punditName }: { cards: PublicProofCard[]; punditNam
         {card && (
           <div
             key={card.id}
+            ref={current}
             tabIndex={0}
             data-vaul-no-drag=""
             role="region"
@@ -277,7 +286,7 @@ function ProofSheet({ cards, punditName }: { cards: PublicProofCard[]; punditNam
               <p className="text-[12px] font-semibold tracking-[0.06em] text-ink-2">THE CLAIM</p>
               <p className="serif mt-1 text-[19px] leading-snug">{card.claim}</p>
               <p className="mt-3 text-[12px] font-semibold tracking-[0.06em] text-ink-2">
-                THE MATCH FACT
+                THE EVIDENCE
               </p>
               <ul className="mt-1 list-disc space-y-1 pl-5">
                 {card.evidence.map((line) => (
@@ -299,7 +308,7 @@ function ProofSheet({ cards, punditName }: { cards: PublicProofCard[]; punditNam
           <div className="mt-3 flex shrink-0 items-center justify-between">
             <button
               type="button"
-              onClick={() => setIndex((value) => Math.max(0, value - 1))}
+              onClick={() => step(index - 1)}
               disabled={index === 0}
               className="min-h-11 px-2 text-sm font-semibold disabled:opacity-30"
             >
@@ -313,7 +322,7 @@ function ProofSheet({ cards, punditName }: { cards: PublicProofCard[]; punditNam
             </span>
             <button
               type="button"
-              onClick={() => setIndex((value) => Math.min(cards.length - 1, value + 1))}
+              onClick={() => step(index + 1)}
               disabled={index >= cards.length - 1}
               className="min-h-11 px-2 text-sm font-semibold text-foreground disabled:opacity-30"
             >
@@ -329,24 +338,15 @@ function ProofSheet({ cards, punditName }: { cards: PublicProofCard[]; punditNam
 /** Keep an open player honest across London midnight, including a sleeping phone.
  *  The server may be serving yesterday's cached response. Never change the
  *  listener's playing episode just because the date has rolled over. */
-function MatchDate({ date, competition }: { date: string; competition: string }) {
-  const [due, setDue] = useState<string | null>(null);
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const refresh = () => {
-      clearTimeout(timer);
-      const now = new Date();
-      setDue(currentCoverageDate(now));
-      const midnight = londonDayBounds(londonDate(now)).end;
-      timer = setTimeout(refresh, midnight.getTime() - now.getTime() + 100);
-    };
-    refresh();
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, []);
+function MatchDate({
+  date,
+  competition,
+  due,
+}: {
+  date: string;
+  competition: string;
+  due: string | null;
+}) {
   const archive = due !== null && date < due;
   return (
     <p
@@ -369,6 +369,10 @@ export function TodayShowPlayer({
   show,
   matches,
   state,
+  due,
+  coverageDate,
+  checking,
+  onCheck,
   pending,
   switchError,
   onOpen,
@@ -379,6 +383,10 @@ export function TodayShowPlayer({
   show: TodayShow | null;
   matches: PublicMatch[];
   state: PublicToday["state"];
+  due: string | null;
+  coverageDate: string;
+  checking: boolean;
+  onCheck: () => void;
   pending: { dropId: string; pundit: PunditId } | null;
   switchError: string | null;
   /** Open another pundit's show about the match on screen. */
@@ -400,11 +408,24 @@ export function TodayShowPlayer({
     const empty = emptyStateCopy(state);
     return (
       <main className="flex min-h-0 flex-1 flex-col justify-center py-4">
-        <p className="eyebrow">Premier League</p>
+        <p className="eyebrow">
+          Premier League ·{" "}
+          <time dateTime={coverageDate}>
+            {coverageDateShortLabel(coverageDate)} {coverageDate.slice(0, 4)}
+          </time>
+        </p>
         <h1 className="serif mt-2 max-w-[14ch] text-[clamp(38px,11vw,50px)] leading-[0.98]">
           {empty.title}
         </h1>
         <p className="mt-4 max-w-[34ch] text-[15px] leading-relaxed text-ink-2">{empty.body}</p>
+        <button
+          type="button"
+          className="mt-5 min-h-11 self-start font-semibold underline underline-offset-4 disabled:opacity-70"
+          onClick={onCheck}
+          disabled={checking}
+        >
+          {checking ? "Checking…" : "Check again"}
+        </button>
       </main>
     );
   }
@@ -422,7 +443,12 @@ export function TodayShowPlayer({
     } satisfies PublicMatch);
   const fixture = show.fixture ?? match.fixture;
   const earlier = index >= 0 ? matches[index + 1] : undefined;
-  const later = index > 0 ? matches[index - 1] : undefined;
+  const later =
+    index > 0
+      ? matches[index - 1]
+      : index < 0
+        ? matches.find((item) => item.coverageDate > show.coverageDate)
+        : undefined;
 
   const active = player.episode?.id === episode.id;
   const pause = active && canPause(player);
@@ -435,7 +461,7 @@ export function TodayShowPlayer({
     : active
       ? {
           playing: "PLAYING",
-          paused: "PAUSED",
+          paused: player.started ? "PAUSED" : progress > 0 ? "RESUME" : "READY",
           loading: "LOADING",
           error: "RETRY",
           ended: "REPLAY",
@@ -481,7 +507,8 @@ export function TodayShowPlayer({
         <StepButton target={earlier} direction="earlier" disabled={busy} onStep={onStep} />
         <MatchDate
           date={show.coverageDate}
-          competition={fixture?.competition ?? "Premier League"}
+          due={due}
+          competition={fixture?.competition ?? "Match"}
         />
         <StepButton target={later} direction="later" disabled={busy} onStep={onStep} />
       </div>
@@ -493,9 +520,12 @@ export function TodayShowPlayer({
         {fixture ? (
           <Board fixture={fixture} seed={match.dropId} />
         ) : (
-          <h1 id="today-match" className="serif text-[34px]">
-            {coverageDateLabel(match.coverageDate)}
-          </h1>
+          <div className="text-center">
+            <h1 id="today-match" className="serif text-[clamp(20px,8cqh,34px)]">
+              {coverageDateLabel(match.coverageDate)}
+            </h1>
+            <p className="mt-1 text-sm text-ink-2">Match details unavailable</p>
+          </div>
         )}
       </section>
 

@@ -1,3 +1,9 @@
+import {
+  completedMatchDay,
+  hasReleasedAt,
+  hasReleasedAudio,
+  type PublishedMedia,
+} from "@/lib/published-show";
 import { currentCoverageDate } from "@/lib/london-date";
 import { editionPunditFor } from "@/lib/edition-pundit";
 import { crestUrl, isPremierLeague } from "@/lib/premier-league";
@@ -11,14 +17,18 @@ function publicConfig() {
   return { url, key };
 }
 
+// Evidence is optional for the public transport. Give a slow pack lookup
+// a smaller budget than the player so a verified recording can still open.
+const evidenceRead = <T>(path: string) => serviceRest<T>(path, { timeoutMs: 2_000 });
+
 async function publicRest<T>(path: string): Promise<T> {
   const { url, key } = publicConfig();
   const response = await fetch(`${url}/rest/v1/${path}`, {
     headers: { apikey: key, Authorization: `Bearer ${key}` },
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(5_000),
   });
   if (!response.ok) {
-    throw new Error(`Editorial API ${response.status}: ${(await response.text()).slice(0, 180)}`);
+    throw new Error(`Editorial API ${response.status}`);
   }
   return (await response.json()) as T;
 }
@@ -185,14 +195,28 @@ const VARIANT_SELECT =
   "id,drop_id,pundit_id,spec_version,thesis,title,description,display_script,performance_plan,audio_url,audio_bytes,audio_duration_sec,share_image_url,transcript,published_at";
 
 function selectedClaimIds(variant: PublicVariant): string[] {
-  const value = variant.thesis.selectedClaimIds;
+  const value = variant.thesis?.selectedClaimIds;
   if (!Array.isArray(value)) return [];
   return value.filter((item): item is string => typeof item === "string" && isValidDropId(item));
 }
 
-function evidenceLine(item: EvidenceItem): string {
-  const value = Array.isArray(item.value) ? item.value.join(", ") : item.value;
-  return `${item.label}: ${value == null || value === "" ? "not recorded" : String(value)}`;
+function evidenceLine(item: EvidenceItem): string | null {
+  const values = Array.isArray(item.value) ? item.value : [item.value];
+  const recorded = values.filter((v) =>
+    typeof v === "string"
+      ? v.trim() !== ""
+      : typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v)),
+  );
+  if (!recorded.length || !item.label?.trim()) return null;
+  const line = `${item.label}: ${recorded.join(", ")}`;
+  if (item.kind !== "estimate") return line;
+  const model = item.model?.trim();
+  if (!model) return null;
+  // Current packs already name the model in the label. Keep older labels
+  // unambiguous when they carry the attribution in the model field only.
+  return item.label.includes(model) && /estimat/i.test(item.label)
+    ? line
+    : `${line} (estimate from ${model})`;
 }
 
 export function projectProofCards(
@@ -202,10 +226,16 @@ export function projectProofCards(
   const byId = new Map(evidence.map((item) => [item.id, item]));
   return claims
     .flatMap((claim): PublicProofCard[] => {
-      const supporting = claim.evidence_refs.flatMap((id) => {
-        const item = byId.get(id);
-        return item ? [evidenceLine(item)] : [];
-      });
+      if (!claim.thesis?.trim()) return [];
+      const supporting = [
+        ...new Set(
+          claim.evidence_refs.flatMap((id) => {
+            const item = byId.get(id);
+            const line = item && evidenceLine(item);
+            return line ? [line] : [];
+          }),
+        ),
+      ];
       if (!supporting.length) return [];
       const boundary = claim.missing_evidence.length
         ? "This leaves out some facts we could not check."
@@ -250,18 +280,20 @@ export function editionPack<T extends { id: string }>(
     if (!claim.evidence_pack_id) continue;
     votes.set(claim.evidence_pack_id, (votes.get(claim.evidence_pack_id) ?? 0) + 1);
   }
-  const named = [...votes.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-  return packsNewestFirst.find((pack) => pack.id === named) ?? packsNewestFirst[0] ?? null;
+  // Stable ordering lets the newest sealed pack win a tie.
+  return (
+    [...packsNewestFirst].sort((a, b) => (votes.get(b.id) ?? 0) - (votes.get(a.id) ?? 0))[0] ?? null
+  );
 }
 
 async function editionDetails(variant: PublicVariant) {
   const ids = selectedClaimIds(variant);
   const [packs, claims] = await Promise.all([
-    serviceRest<EvidencePackRow[]>(
-      `evidence_packs?drop_id=eq.${encodeURIComponent(variant.drop_id)}&sealed_at=not.is.null&select=id,match_id,facts,derivations,unavailable_evidence,sealed_at&order=sealed_at.desc&limit=8`,
+    evidenceRead<EvidencePackRow[]>(
+      `evidence_packs?drop_id=eq.${encodeURIComponent(variant.drop_id)}&sealed_at=not.is.null&select=id,match_id,facts,derivations,unavailable_evidence,sealed_at&order=sealed_at.desc,id.desc&limit=8`,
     ),
     ids.length
-      ? serviceRest<Array<LicensedClaimRow & { evidence_pack_id: string }>>(
+      ? evidenceRead<Array<LicensedClaimRow & { evidence_pack_id: string }>>(
           `analysis_claims?id=in.(${ids.join(",")})&status=eq.licensed&select=id,evidence_pack_id,thesis,type,evidence_refs,alternative_explanation,missing_evidence`,
         )
       : Promise.resolve([]),
@@ -269,13 +301,13 @@ async function editionDetails(variant: PublicVariant) {
   const pack = editionPack(packs, claims);
   if (!pack) return NO_DETAILS;
 
-  const matches = await serviceRest<MatchIdentityRow[]>(
+  const matches = await evidenceRead<MatchIdentityRow[]>(
     `matches?id=eq.${encodeURIComponent(pack.match_id)}&select=id,league_id,home_team_id,away_team_id,home:home_team_id(crest_url),away:away_team_id(crest_url)&limit=1`,
   );
   const match = matches[0] ?? null;
   const order = new Map(ids.map((id, index) => [id, index]));
   const orderedClaims = claims
-    .filter((claim) => claim.evidence_pack_id === pack.id)
+    .filter((claim) => order.has(claim.id) && claim.evidence_pack_id === pack.id)
     .sort(
       (a, b) =>
         (order.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (order.get(b.id) ?? Number.MAX_SAFE_INTEGER),
@@ -301,7 +333,7 @@ export function fixtureFromPack(facts: readonly EvidenceItem[]): PublicFixture |
   };
   const number = (id: string) => {
     const found = value(id);
-    return typeof found === "number" && Number.isFinite(found) ? found : null;
+    return typeof found === "number" && Number.isSafeInteger(found) && found >= 0 ? found : null;
   };
   const homeTeam = text("match.home_team");
   const awayTeam = text("match.away_team");
@@ -309,7 +341,7 @@ export function fixtureFromPack(facts: readonly EvidenceItem[]): PublicFixture |
   // structured-match.server.ts writes these placeholders when a team or
   // league join misses. "Home 0, Away 0" on a scoreboard is a broken layout
   // that looks like a result.
-  if (homeTeam === "Home" && awayTeam === "Away") return null;
+  if (homeTeam === "Home" || awayTeam === "Away" || homeTeam === awayTeam) return null;
   const competition = text("match.competition");
   return {
     homeTeam,
@@ -341,7 +373,7 @@ async function safeEditionDetails(variant: PublicVariant) {
         level: "error",
         message: "public_edition_details_failed",
         variantId: variant.id,
-        error: error instanceof Error ? error.message : String(error),
+        error: error instanceof Error ? error.name : "Unknown",
       }),
     );
     return NO_DETAILS;
@@ -403,25 +435,62 @@ export { editionPunditFor };
 
 const MATCH_LIMIT = 8;
 
-async function premierLeagueMatches(include?: string): Promise<PublicMatch[]> {
+const mediaColumns = "drop_id,pundit_id,published_at,audio_url,audio_bytes,audio_duration_sec";
+const dropColumns = "id,coverage_date,canonical_pundit,status,published_at";
+
+function releasedDropFilter(through: string, now: Date, prefix = "") {
+  return `${prefix}status=eq.published&${prefix}coverage_date=lte.${through}&${prefix}published_at=lte.${now.toISOString()}`;
+}
+
+async function releasedVoices(drops: DropSummaryRow[], now: Date) {
+  const ids = drops.map((drop) => drop.id).join(",");
+  const rows = await publicRest<(VariantPresenceRow & PublishedMedia)[]>(
+    `pundit_variants?drop_id=in.(${ids})&status=eq.published&select=${mediaColumns}`,
+  );
+  return rows.filter((row) => hasReleasedAudio(row, now));
+}
+
+// Read both publication states in a single database snapshot. A published
+// variant alone is insufficient if its parent was held or was an off day.
+async function publishedEdition(dropId: string, pundit: PunditId, now: Date) {
+  if (!isValidDropId(dropId)) return null;
+  const filter = releasedDropFilter(currentCoverageDate(now), now, "daily_drops.");
+  const rows = await publicRest<Array<PublicVariant & { daily_drops: PublicDrop | null }>>(
+    `pundit_variants?drop_id=eq.${dropId}&pundit_id=eq.${pundit}&status=eq.published&${filter}&select=${VARIANT_SELECT},daily_drops!inner(${dropColumns})&limit=1`,
+  );
+  if (!rows[0]) return null;
+  const { daily_drops: drop, ...variant } = rows[0];
+  if (
+    drop?.id !== dropId ||
+    drop.status !== "published" ||
+    !completedMatchDay(drop.coverage_date, now) ||
+    !hasReleasedAt(drop.published_at, now) ||
+    variant.drop_id !== dropId ||
+    variant.pundit_id !== pundit ||
+    !hasReleasedAudio(variant, now)
+  )
+    return null;
+  return { drop, variant };
+}
+
+async function premierLeagueMatches(now: Date, include?: string): Promise<PublicMatch[]> {
+  const eligible = releasedDropFilter(currentCoverageDate(now), now);
   const drops = await publicRest<DropSummaryRow[]>(
-    `daily_drops?status=eq.published&select=id,coverage_date,canonical_pundit&order=coverage_date.desc&limit=${MATCH_LIMIT + 4}`,
+    `daily_drops?${eligible}&select=id,coverage_date,canonical_pundit&order=coverage_date.desc&limit=${MATCH_LIMIT + 4}`,
   );
   if (include && isValidDropId(include) && !drops.some((drop) => drop.id === include)) {
     drops.push(
       ...(await publicRest<DropSummaryRow[]>(
-        `daily_drops?id=eq.${encodeURIComponent(include)}&status=eq.published&select=id,coverage_date,canonical_pundit&limit=1`,
+        `daily_drops?id=eq.${encodeURIComponent(include)}&${eligible}&select=id,coverage_date,canonical_pundit&limit=1`,
       )),
     );
   }
   if (!drops.length) return [];
   const dropIds = drops.map((drop) => drop.id).join(",");
   const [variants, packs] = await Promise.all([
-    publicRest<VariantPresenceRow[]>(
-      `pundit_variants?drop_id=in.(${dropIds})&status=eq.published&select=drop_id,pundit_id`,
-    ),
-    serviceRest<PackMatchRow[]>(
-      `evidence_packs?drop_id=in.(${dropIds})&sealed_at=not.is.null&select=drop_id,match_id,sealed_at`,
+    releasedVoices(drops, now),
+    evidenceRead<PackMatchRow[]>(
+      `evidence_packs?drop_id=in.(${dropIds})&sealed_at=not.is.null&select=drop_id,match_id,sealed_at&order=sealed_at.desc,id.desc`,
     ),
   ]);
   const matchIds = [...new Set(packs.map((pack) => pack.match_id))];
@@ -449,14 +518,12 @@ const PREMIER_LEAGUE_ONLY_SINCE = "2026-09-01";
  *  match is not. Without this, a service-role outage turned Today into a 503
  *  although every show was still playable. The league is taken on trust from
  *  the date, the scoreboard waits for the pack, and the show still plays. */
-async function unverifiedMatches(): Promise<PublicMatch[]> {
+async function unverifiedMatches(now: Date): Promise<PublicMatch[]> {
   const drops = await publicRest<DropSummaryRow[]>(
-    `daily_drops?status=eq.published&coverage_date=gte.${PREMIER_LEAGUE_ONLY_SINCE}&select=id,coverage_date,canonical_pundit&order=coverage_date.desc&limit=${MATCH_LIMIT}`,
+    `daily_drops?${releasedDropFilter(currentCoverageDate(now), now)}&coverage_date=gte.${PREMIER_LEAGUE_ONLY_SINCE}&select=id,coverage_date,canonical_pundit&order=coverage_date.desc&limit=${MATCH_LIMIT}`,
   );
   if (!drops.length) return [];
-  const variants = await publicRest<VariantPresenceRow[]>(
-    `pundit_variants?drop_id=in.(${drops.map((drop) => drop.id).join(",")})&status=eq.published&select=drop_id,pundit_id`,
-  );
+  const variants = await releasedVoices(drops, now);
   return drops.flatMap((drop): PublicMatch[] => {
     const published = new Set(
       variants.filter((row) => row.drop_id === drop.id).map((row) => row.pundit_id),
@@ -477,36 +544,43 @@ async function unverifiedMatches(): Promise<PublicMatch[]> {
 }
 
 export async function getPublicToday(pundit: PunditId, dropId?: string): Promise<PublicToday> {
-  const coverageDate = currentCoverageDate();
+  const now = new Date();
+  const coverageDate = currentCoverageDate(now);
   const [drops, matches] = await Promise.all([
     publicRest<PublicDrop[]>(
       `daily_drops?coverage_date=eq.${encodeURIComponent(coverageDate)}&select=id,coverage_date,canonical_pundit,status,published_at&limit=1`,
     ),
-    premierLeagueMatches(dropId).catch((error: unknown) => {
+    premierLeagueMatches(now, dropId).catch((error: unknown) => {
       console.error(
         JSON.stringify({
           level: "error",
           message: "public_today_matches_failed",
-          error: error instanceof Error ? error.message : String(error),
+          error: error instanceof Error ? error.name : "Unknown",
         }),
       );
-      return unverifiedMatches();
+      return unverifiedMatches(now);
     }),
   ]);
-  const drop = drops[0] ?? null;
+  const daily = drops[0];
+  const drop =
+    daily &&
+    (daily.status === "off_day" ||
+      (daily.status === "published" && hasReleasedAt(daily.published_at, now)))
+      ? daily
+      : null;
   const featured = (dropId && matches.find((match) => match.dropId === dropId)) || matches[0];
   const editionPundit = featured ? editionPunditFor(featured, pundit) : null;
   let edition: PublicEdition | null = null;
   if (featured && editionPundit) {
-    const rows = await publicRest<PublicVariant[]>(
-      `pundit_variants?drop_id=eq.${featured.dropId}&pundit_id=eq.${editionPundit}&status=eq.published&select=${VARIANT_SELECT}&limit=1`,
-    );
-    if (rows[0]) edition = { coverageDate: featured.coverageDate, variant: rows[0] };
+    const selected = await publishedEdition(featured.dropId, editionPundit, now);
+    if (selected && featured.coverageDate === selected.drop.coverage_date)
+      edition = { coverageDate: selected.drop.coverage_date, variant: selected.variant };
   }
   const details = edition ? await safeEditionDetails(edition.variant) : NO_DETAILS;
   const isToday =
     edition != null &&
     drop?.status === "published" &&
+    edition.coverageDate === coverageDate &&
     edition.variant.drop_id === drop.id &&
     edition.variant.pundit_id === pundit;
   const state = !drop
@@ -534,18 +608,12 @@ export async function getPublicVariant(
   dropId: string,
   pundit: PunditId,
 ): Promise<PublicToday | null> {
-  const rows = await publicRest<PublicVariant[]>(
-    `pundit_variants?drop_id=eq.${encodeURIComponent(dropId)}&pundit_id=eq.${pundit}&status=eq.published&select=${VARIANT_SELECT}&limit=1`,
-  );
-  const variant = rows[0] ?? null;
-  if (!variant) return null;
-  const drops = await publicRest<PublicDrop[]>(
-    `daily_drops?id=eq.${encodeURIComponent(dropId)}&select=id,coverage_date,canonical_pundit,status,published_at&limit=1`,
-  );
-  const drop = drops[0] ?? null;
+  const selected = await publishedEdition(dropId, pundit, new Date());
+  if (!selected) return null;
+  const { variant, drop } = selected;
   const details = await safeEditionDetails(variant);
   return {
-    coverageDate: drop?.coverage_date ?? variant.published_at.slice(0, 10),
+    coverageDate: drop.coverage_date,
     state: "published" as const,
     drop,
     variant,
@@ -563,9 +631,19 @@ export type ReporterFeedItem = PublicVariant & {
 };
 
 export async function getReporterFeed(limit = 100) {
-  const safeLimit = Math.min(100, Math.max(1, limit));
-  return publicRest<ReporterFeedItem[]>(
-    `pundit_variants?pundit_id=eq.zen&status=eq.published&select=${VARIANT_SELECT},daily_drops!inner(coverage_date,published_at)&order=published_at.desc&limit=${safeLimit}`,
+  const safeLimit = Number.isFinite(limit) ? Math.min(100, Math.max(1, Math.trunc(limit))) : 100;
+  const now = new Date();
+  const filter = releasedDropFilter(currentCoverageDate(now), now, "daily_drops.");
+  const rows = await publicRest<ReporterFeedItem[]>(
+    `pundit_variants?pundit_id=eq.zen&status=eq.published&${filter}&published_at=lte.${now.toISOString()}&select=${VARIANT_SELECT},daily_drops!inner(coverage_date,published_at)&order=published_at.desc,id.desc&limit=${safeLimit}`,
+  );
+  return rows.filter(
+    (row) =>
+      row.pundit_id === "zen" &&
+      row.daily_drops &&
+      completedMatchDay(row.daily_drops.coverage_date, now) &&
+      hasReleasedAt(row.daily_drops.published_at, now) &&
+      hasReleasedAudio(row, now),
   );
 }
 

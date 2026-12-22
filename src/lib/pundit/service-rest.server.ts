@@ -28,6 +28,7 @@ export async function serviceRest<T>(
     body?: unknown;
     prefer?: string;
     range?: { from: number; to: number };
+    timeoutMs?: number;
   } = {},
 ): Promise<T> {
   const { url, key } = serviceConfig();
@@ -41,7 +42,7 @@ export async function serviceRest<T>(
       ...(init.range ? { Range: `${init.range.from}-${init.range.to}` } : {}),
     },
     body: init.body === undefined ? undefined : JSON.stringify(uniformRows(init.body)),
-    signal: AbortSignal.timeout(30_000),
+    signal: AbortSignal.timeout(init.timeoutMs ?? 30_000),
   });
   if (!response.ok) {
     throw new Error(

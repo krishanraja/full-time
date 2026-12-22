@@ -17,10 +17,13 @@ import { PunditCover } from "./PunditCover";
  * pressed play on, and named no match. Its cover is the one the AI Pundit
  * printed for this match on Today.
  */
-export function MiniPlayer() {
+export function MiniPlayer({ onToday = false }: { onToday?: boolean }) {
   const { episode, isPlaying, progress, status, started } = usePlayer();
   const [expanded, setExpanded] = useState(false);
-  const visible = episode != null && (started || status === "loading" || status === "error");
+  const visible =
+    episode != null &&
+    (!onToday || episode.format !== "daily") &&
+    (started || status === "loading" || status === "error");
   useEffect(() => {
     if (!visible) setExpanded(false);
   }, [visible]);
@@ -62,7 +65,7 @@ export function MiniPlayer() {
                   punditId={episode.punditId}
                   seed={episode.coverSeed}
                   fixture={
-                    episode.homeTeam
+                    episode.homeTeam && episode.scoreKnown !== false
                       ? {
                           homeTeam: episode.homeTeam,
                           awayTeam: episode.awayTeam,

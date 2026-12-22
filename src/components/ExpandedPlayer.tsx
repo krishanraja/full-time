@@ -78,13 +78,15 @@ export function ExpandedPlayer() {
             show only "{pundit} edition" and a model-written headline. */}
               {(episode.format !== "daily" || episode.matchLabel) && (
                 <>
-                  <div className="mt-[clamp(6px,1.5dvh,12px)] flex items-baseline gap-3">
-                    <div className="serif text-[clamp(44px,9dvh,72px)] leading-none [font-variant-numeric:lining-nums]">
-                      {episode.homeScore}
-                      <span className="text-muted-foreground/40">·</span>
-                      <span className="text-muted-foreground">{episode.awayScore}</span>
+                  {episode.scoreKnown !== false && (
+                    <div className="mt-[clamp(6px,1.5dvh,12px)] flex items-baseline gap-3">
+                      <div className="serif text-[clamp(44px,9dvh,72px)] leading-none [font-variant-numeric:lining-nums]">
+                        {episode.homeScore}
+                        <span className="text-muted-foreground/40">·</span>
+                        <span className="text-muted-foreground">{episode.awayScore}</span>
+                      </div>
                     </div>
-                  </div>
+                  )}
                   <div className="serif mt-[clamp(6px,1.5dvh,12px)] text-[clamp(18px,3.6dvh,26px)] leading-tight">
                     {episode.homeTeam} <span className="text-ink-2">v</span> {episode.awayTeam}
                   </div>

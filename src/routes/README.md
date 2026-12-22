@@ -79,7 +79,7 @@ The app is a completely no-scroll experience (Ruling, Krish, 2026-09-27). The do
 | `PUT /api/profile/pundit`                               | `api/profile/pundit.ts`                    | Explicit choice in a signed device cookie, plus a checked write for a signed-in account        |
 | `POST /api/stripe/webhook`                              | `api/stripe/webhook.ts`                    | Existing billing state synchronization                      |
 
-Unknown AI Pundit IDs and malformed drop IDs return `400`. On the Today endpoint, a malformed or unshowable `drop` is ignored and Today opens on the newest Premier League match. Missing published variants return `404`. Current-drop service failures return `503` rather than fabricated content.
+Unknown AI Pundit IDs and malformed drop IDs return `400`. On the Today endpoint, a malformed or unshowable `drop` is ignored and Today opens on the newest Premier League match. Missing published variants return `404`. An unavailable Today, direct edition or podcast read returns `503`. An empty catalogue still returns valid RSS. Today and direct links check released parent and child together, including dates and media metadata. See [public edition contract](../../docs/18-world-class-pundit-system.md).
 
 ## Protected operator API
 

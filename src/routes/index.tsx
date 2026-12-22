@@ -4,11 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { TodayShowPlayer } from "@/components/TodayShowPlayer";
 import { PERSONALITIES, type PersonalityId } from "@/components/PersonalitySelector";
 import { useAuth } from "@/hooks/use-auth";
+import { useCoverageDay } from "@/hooks/use-coverage-day";
 import { usePunditPreference } from "@/hooks/use-pundit-preference";
 import { validPundit } from "@/lib/pundit-preference";
 import { editionPunditFor } from "@/lib/edition-pundit";
 import { canPause, playerStore } from "@/lib/player-store";
-import { editionEpisode, showFrom, type TodayShow } from "@/lib/today-show-model";
+import { editionEpisode, parseToday, showFrom, type TodayShow } from "@/lib/today-show-model";
 import { pageSeo } from "@/lib/seo";
 import type { PublicMatch, PublicToday } from "@/lib/api/editorial-public.server";
 import { fixtureVariant, todayFixture } from "@/fixtures/today";
@@ -22,7 +23,7 @@ async function fetchToday(pundit: PersonalityId, drop: string | undefined) {
     signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) throw new Error("We could not fetch today's show.");
-  return (await response.json()) as PublicToday;
+  return parseToday(await response.json());
 }
 
 /** One pundit's show about one match. A 404 means that pundit published
@@ -32,7 +33,7 @@ async function fetchShow(drop: string, pundit: PersonalityId) {
     signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) throw new Error("We could not fetch that checked show.");
-  return (await response.json()) as PublicToday;
+  return parseToday(await response.json());
 }
 
 /** The show the listener last committed to on Today: switched to, stepped
@@ -70,6 +71,14 @@ function Home() {
   const queryClient = useQueryClient();
   const auth = useAuth();
   const useFixture = search.fixture === "today";
+  const due = useCoverageDay();
+  const lastDay = useRef<string | null>(null);
+  useEffect(() => {
+    if (lastDay.current && due !== lastDay.current && !useFixture) {
+      void queryClient.invalidateQueries({ queryKey: ["today"] });
+    }
+    lastDay.current = due;
+  }, [due, queryClient, useFixture]);
   const preference = usePunditPreference(auth);
   const [explicitChoice, setExplicitChoice] = useState<PersonalityId>();
   const preferred = explicitChoice ?? search.pundit ?? preference.choice;
@@ -111,8 +120,9 @@ function Home() {
     queryFn: () => fetchToday(openingPundit!, search.drop),
     retry: false,
     staleTime: 60_000,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    networkMode: "always",
     enabled: !useFixture && openingPundit !== null,
   });
 
@@ -136,7 +146,9 @@ function Home() {
           : await queryClient.fetchQuery({
               queryKey: ["show", dropId, pundit],
               queryFn: () => fetchShow(dropId, pundit),
-              staleTime: 5 * 60_000,
+              staleTime: 60_000,
+              networkMode: "always",
+              retry: false,
             });
         if (controller.signal.aborted) return;
         const found = response ? showFrom(response) : null;
@@ -183,14 +195,14 @@ function Home() {
   // Only when there is nothing to show. A failed background refetch keeps
   // the last good data; replacing it with this screen took away the play
   // control while the audio kept playing.
-  if (!useFixture && today.isError && !today.data) {
+  if (!useFixture && today.isError && !today.data && !view) {
     return (
       <main className="flex min-h-0 flex-1 flex-col justify-center py-4">
         <h1 className="serif text-[clamp(38px,11vw,50px)] leading-[0.98] [text-wrap:balance]">
-          The show is having a wobble
+          We couldn’t load the show
         </h1>
         <p className="mt-4 text-[15px] leading-relaxed text-ink-2">
-          Your saved AI Pundit is safe. Try again in a moment.
+          Check your connection and try again.
         </p>
         <button
           type="button"
@@ -203,11 +215,12 @@ function Home() {
     );
   }
 
-  if (!data) {
+  if (!data && !view) {
     return (
       <main
         className="flex min-h-0 flex-1 flex-col items-center justify-center gap-[clamp(16px,4dvh,40px)] py-4"
         aria-label="Loading today's show"
+        aria-busy="true"
       >
         <div className="h-[min(47vw,26.4dvh,206px)] w-[min(47vw,26.4dvh,206px)] animate-pulse rounded-full bg-white/[0.04]" />
         <div className="grid w-full grid-cols-6 gap-[7px]">
@@ -223,16 +236,24 @@ function Home() {
     );
   }
 
-  const show = view ?? showFrom(data);
-  const matches = data.matches;
+  const show = view ?? (data ? showFrom(data) : null);
+  const matches = data?.matches ?? [];
+  const refreshFailed = !useFixture && today.isError;
 
   return (
     <TodayShowPlayer
       show={show}
       matches={matches}
-      state={data.state}
+      due={due}
+      coverageDate={data?.coverageDate ?? show!.coverageDate}
+      checking={today.isFetching}
+      onCheck={() => void today.refetch()}
+      state={data?.state ?? "published"}
       pending={pending}
-      switchError={switchError ?? (useFixture ? null : preference.issue)}
+      switchError={
+        switchError ??
+        (refreshFailed ? "Couldn’t refresh matches." : useFixture ? null : preference.issue)
+      }
       onOpen={(dropId, pundit) => void open(dropId, pundit, true)}
       onPlay={(played) => setView(played)}
       onStep={(match: PublicMatch) => {
@@ -241,6 +262,7 @@ function Home() {
       }}
       onRetry={() => {
         if (failed) void open(failed.dropId, failed.pundit, failed.remember);
+        else if (refreshFailed) void today.refetch();
         else preference.retry();
       }}
     />

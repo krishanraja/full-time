@@ -10,6 +10,8 @@ export type Episode = {
   hook: string;
   homeTeam: string;
   awayTeam: string;
+  /** False when the edition names both teams without a verified score. */
+  scoreKnown?: boolean;
   homeScore: number;
   awayScore: number;
   competition: string;

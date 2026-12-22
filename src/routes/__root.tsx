@@ -282,7 +282,7 @@ function RootComponent() {
               {!oneScreenTab && <SiteFooter />}
             </div>
           </div>
-          {pathname !== "/" && <MiniPlayer />}
+          <MiniPlayer onToday={pathname === "/"} />
           <BottomNav />
           <div className="app-grain" aria-hidden />
         </div>
