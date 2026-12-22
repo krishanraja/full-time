@@ -187,6 +187,7 @@ it("runs the scheduled intake, a refused date, a recovery, repeated and concurre
   vi.useFakeTimers({ toFake: ["Date"] });
   const transport = globalThis.fetch;
   const unexpected: string[] = [];
+  let upstream = 0;
   const cycle: Cycle = { date: "2026-12-16", fixture: 810012, mode: "refused", sequence: 0 };
   const useDay = (day: number, fixture: number) => {
     cycle.date = "2026-12-" + day;
@@ -199,6 +200,7 @@ it("runs the scheduled intake, a refused date, a recovery, repeated and concurre
     if (url.origin === root && url.pathname.startsWith("/rest/v1/"))
       return transport(input, { ...init, redirect: "error" });
     try {
+      upstream++;
       return provider(url, cycle);
     } catch (err) {
       unexpected.push(url.hostname + url.pathname);
@@ -238,6 +240,25 @@ it("runs the scheduled intake, a refused date, a recovery, repeated and concurre
       request: new Request("http://127.0.0.1/api/public/cron/ingest"),
     });
     expect(unauthorised.status).toBe(401);
+    const rejectedId = trace + "-rejected";
+    for (const [query, body] of [
+      ["", "{}"],
+      ["?data=" + cycle.date, "{}"],
+      ["?date=" + cycle.date, '{"date":"2026-12-19"}'],
+      ["?date=" + cycle.date + "&dryRun=1", ""],
+    ]) {
+      const request = new Request("http://127.0.0.1/api/public/cron/ingest" + query, {
+        method: "POST",
+        headers: { Authorization: "Bearer " + secret, "x-vercel-id": rejectedId },
+        body,
+      });
+      expect((await handlers.POST({ request })).status).toBe(400);
+    }
+    expect(upstream).toBe(0);
+    expect(await serviceRest("ingest_runs?select=request_id&request_id=eq." + rejectedId)).toEqual(
+      [],
+    );
+
     expect(await dispatch("GET", 503)).toMatchObject({ ok: false, enriched: 0, calls: 1 });
     cycle.mode = "expired";
     expect(await dispatch("POST", 504)).toMatchObject({

@@ -12,7 +12,8 @@ const receipt = {
   enriched: 1,
   warnings: [],
   ok: true,
-  crosscheck: { disagreed: 0 },
+  calls: 6,
+  crosscheck: { agreed: 1, disagreed: 0, unmatched: 0 },
 };
 
 describe("bounded historical intake", () => {
@@ -50,6 +51,17 @@ describe("bounded historical intake", () => {
     { heldContent: false },
     { crosscheck: null },
     { crosscheck: { disagreed: 1 } },
+    { crosscheck: { disagreed: 0 } },
+    { crosscheck: { agreed: 1, disagreed: 0, unmatched: 1 } },
+    { crosscheck: { agreed: 0, disagreed: 0, unmatched: 1 } },
+    { crosscheck: { agreed: 2, disagreed: 0, unmatched: 0 } },
+    { calls: 0 },
+    { calls: null },
+    { result: "no_finals" },
+    { error: "Partial write" },
+    { lostWrites: ["fixture"] },
+    { rejected: ["fixture"] },
+    { finished: 0, enriched: 0, result: "no_fixtures" },
   ])("stops at an ambiguous receipt %j", (patch) => {
     expect(confirmedIntake({ ...receipt, ...patch }, date, "2026")).toBe(false);
   });
@@ -57,7 +69,7 @@ describe("bounded historical intake", () => {
     expect(confirmedIntake(receipt, date, "2026")).toBe(true);
     expect(
       confirmedIntake(
-        { ...receipt, finished: 0, enriched: 0, result: "no_fixtures" },
+        { ...receipt, finished: 0, enriched: 0, crosscheck: undefined, result: "no_fixtures" },
         date,
         "2026",
       ),

@@ -6,8 +6,8 @@ on:
   workflow_dispatch:
     inputs:
       date:
-        description: "YYYY-MM-DD to ingest (default: yesterday, UK time)"
-        required: false
+        description: "Approved match date in London (YYYY-MM-DD)"
+        required: true
       season:
         description: "Season year (default: FT_SEASON, else 2026)"
         required: false
@@ -23,11 +23,9 @@ jobs:
       - name: Trigger daily ingest
         run: |
           set -euo pipefail
-          args=()
-          if [[ -n "${DATE_IN:-}" ]]; then
-            [[ "$DATE_IN" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || exit 2
-            args+=(--url-query "date=$DATE_IN")
-          fi
+          [[ "${DATE_IN:-}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || exit 2
+          [[ "$(TZ=Europe/London date --date="$DATE_IN" +%F)" == "$DATE_IN" ]] || exit 2
+          args=(--url-query "date=$DATE_IN")
           if [[ -n "${SEASON_IN:-}" ]]; then
             [[ "$SEASON_IN" =~ ^20[0-9]{2}$ ]] || exit 2
             args+=(--url-query "season=$SEASON_IN")
@@ -43,12 +41,18 @@ jobs:
           jq -c '{requestId, date, season, ok, finished, enriched, result, crosscheck, heldContent, calls, warnings, aborted, error}' response.json
           if [[ "$status" != 200 ]] || ! jq -e --arg date "$DATE_IN" --arg season "$SEASON_IN" '
             .ok == true and ((has("heldContent") | not) or .heldContent == 0) and
-            (.requestId | type == "string" and length > 0) and
-            ($date == "" or .date == $date) and ($season == "" or (.season|tostring) == $season) and
+            ((has("aborted") or has("error") or has("lostWrites") or has("rejected")) | not) and
+            (.requestId | type == "string" and test("[^[:space:]]")) and
+            .date == $date and
+            .season == (($date[0:4] | tonumber) - (if $date[5:7] < "07" then 1 else 0 end)) and
+            ($season == "" or (.season|tostring) == $season) and
+            (.calls | type == "number" and . > 0 and floor == .) and
             (.finished | type == "number" and . >= 0 and floor == .) and
             .finished == .enriched and (.warnings | type == "array") and
-            ((.finished == 0 and (.result == "no_fixtures" or .result == "no_finals")) or
-             (.finished > 0 and .crosscheck.disagreed == 0))' response.json >/dev/null; then
+            ((.finished == 0 and (has("crosscheck") | not) and
+              (.result == "no_fixtures" or .result == "no_finals")) or
+             (.finished > 0 and (has("result") | not) and .crosscheck.agreed == .finished and
+              .crosscheck.disagreed == 0 and .crosscheck.unmatched == 0))' response.json >/dev/null; then
             echo "::error title=Ingest recovery::Inspect the request ID and stored match before any further action."
             exit 1
           fi

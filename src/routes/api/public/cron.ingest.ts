@@ -6,6 +6,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { requestTimeout, RunDeadline } from "@/lib/api/request-budget";
+import { emptyDispatchBody } from "@/lib/api/editorial-request";
 import { apiFootballClient } from "@/lib/api/api-football.server";
 import {
   checkedEvents,
@@ -134,7 +135,9 @@ async function handleIngest({ request }: { request: Request }) {
   console.log(JSON.stringify({ level: "info", message: "ingest_started", requestId }));
 
   const url = new URL(request.url);
-  const date = url.searchParams.get("date") ?? currentCoverageDate();
+  // Scheduled requests follow London midnight. A manual replay must stay
+  // on the operator's date, including when the same dispatch is run again.
+  const date = url.searchParams.get("date") ?? (request.method === "GET" ? currentCoverageDate() : "");
   const season = url.searchParams.get("season") ?? process.env.FT_SEASON ?? "2026";
   if (
     !z.iso.date().safeParse(date).success ||
@@ -144,12 +147,13 @@ async function handleIngest({ request }: { request: Request }) {
     date >= `${Number(season) + 1}-07-01` ||
     url.searchParams.getAll("date").length > 1 ||
     url.searchParams.getAll("season").length > 1 ||
-    url.searchParams.has("skipCoverage")
+    [...url.searchParams.keys()].some((key) => key !== "date" && key !== "season") ||
+    !(await emptyDispatchBody(request))
   ) {
     // Invalid dates cannot be written to the ledger's date column. Log the refusal
     // without reflecting untrusted query strings into operator output.
     const error =
-      "Expected one non-future coverage date in the specified season. Coverage checks are required.";
+      "Use only a non-future date and optional season in the query. Manual recovery requires a date and an empty body or {}.";
     console.error(JSON.stringify({ level: "error", message: "ingest_rejected", requestId, error }));
     return Response.json({ ok: false, error, calls: 0 }, { status: 400 });
   }

@@ -106,7 +106,7 @@ Unknown AI Pundit IDs and malformed drop IDs return `400`. On the Today endpoint
 
 | Endpoint                             | Purpose                                                                                |
 | ------------------------------------ | -------------------------------------------------------------------------------------- |
-| `/api/public/cron/ingest`            | Scheduled GET and single-date recovery POST. Score observations precede detail writes. A content hold requires review even after score recovery.                                         |
+| `/api/public/cron/ingest`            | Scheduled GET defaults to yesterday in London. A recovery POST requires `date` in the query, optional `season` and an empty body or `{}`. Score observations precede detail writes. A content hold requires review even after score recovery.                                         |
 | `/api/public/cron/daily-drop`        | Disabled legacy recovery generator                                                     |
 | `/api/internal/daily-rehearsal`      | One scheduled claim per day and mode. A manual token requires the original coverage date                                                           |
 | `/api/internal/preflight`            | Checks the requested voices, providers, release, match and existing evidence on that date. No dispatch                             |

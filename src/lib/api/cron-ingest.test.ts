@@ -84,7 +84,7 @@ const REFUSED = { errors: { plan: "Free plans do not have access to this season"
 
 let provider: Record<string, unknown>;
 
-async function ingest(query = "date=2026-12-20", method: "GET" | "POST" = "POST") {
+async function ingest(query = "date=2026-12-20", method: "GET" | "POST" = "POST", body?: string) {
   const handler = (
     Route.options as unknown as {
       server: {
@@ -95,6 +95,7 @@ async function ingest(query = "date=2026-12-20", method: "GET" | "POST" = "POST"
   const pending = handler({
     request: new Request(`https://x.test/api/public/cron/ingest?${query}`, {
       method,
+      body,
       headers: { Authorization: "Bearer secret" },
     }),
   });
@@ -137,13 +138,11 @@ beforeEach(() => {
     superseded: [],
     held: 0,
   }));
-  rest.rpc
-    .mockReset()
-    .mockImplementation(async (_name, args) => ({
-      events: args.p_events.length,
-      withheld: [],
-      held: 0,
-    }));
+  rest.rpc.mockReset().mockImplementation(async (_name, args) => ({
+    events: args.p_events.length,
+    withheld: [],
+    held: 0,
+  }));
   provider = {
     "/leagues": {
       response: [
@@ -179,6 +178,11 @@ describe("what the ingest says about a day", () => {
     "date=2026-12-20&date=2026-12-19",
     "season=2026&season=2025",
     "date=2026-12-20&skipCoverage=1",
+    "date=2026-12-20&dryRun=true",
+    "data=2026-12-19",
+    "date=2026-12-20&seas0n=2025",
+    "season=2026",
+    "",
   ])(
     "rejects invalid recovery parameters before contacting the feed or database (%s)",
     async (query) => {
@@ -189,6 +193,29 @@ describe("what the ingest says about a day", () => {
       expect(rest.calls).toEqual([]);
     },
   );
+
+  it.each(['{"date":"2026-12-19"}', '{"dryRun":true}', "bad", " ".repeat(129)])(
+    "rejects ignored or oversized manual input before contacting the feed or database",
+    async (input) => {
+      const reply = await ingest("date=2026-12-20", "POST", input);
+      expect(reply.status).toBe(400);
+      expect(reply.body.calls).toBe(0);
+      expect(db.calls).toEqual([]);
+      expect(rest.calls).toEqual([]);
+    },
+  );
+
+  it("keeps the scheduled default and accepts an explicit recovery with an empty object", async () => {
+    for (const request of [
+      () => ingest("", "GET"),
+      () => ingest("date=2026-12-20&season=2026", "POST", "{}"),
+    ]) {
+      const { status, body } = await request();
+      expect(status).toBe(200);
+      expect(body.date).toBe("2026-12-20");
+      expect(body.enriched).toBe(1);
+    }
+  });
 
   it.each([
     {},

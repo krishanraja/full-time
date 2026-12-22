@@ -40,7 +40,12 @@ export function confirmedIntake(body, date, season) {
   return Boolean(
     body?.ok === true &&
     (!Object.hasOwn(body, "heldContent") || body.heldContent === 0) &&
-    !body.aborted &&
+    body.aborted === undefined &&
+    body.error === undefined &&
+    body.lostWrites === undefined &&
+    body.rejected === undefined &&
+    Number.isSafeInteger(body.calls) &&
+    body.calls > 0 &&
     typeof body.requestId === "string" &&
     body.requestId.trim() &&
     body.date === date &&
@@ -51,8 +56,11 @@ export function confirmedIntake(body, date, season) {
     Array.isArray(body.warnings) &&
     body.warnings.length === 0 &&
     (body.finished === 0
-      ? ["no_fixtures", "no_finals"].includes(body.result)
-      : body.crosscheck?.disagreed === 0),
+      ? ["no_fixtures", "no_finals"].includes(body.result) && body.crosscheck === undefined
+      : body.result === undefined &&
+        body.crosscheck?.agreed === body.finished &&
+        body.crosscheck.disagreed === 0 &&
+        body.crosscheck.unmatched === 0),
   );
 }
 
