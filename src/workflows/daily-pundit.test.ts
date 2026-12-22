@@ -6,6 +6,7 @@ import { PUNDIT_IDS } from "@/lib/pundit/types";
 const steps = vi.hoisted(() => ({
   claimEditorialRunStep: vi.fn(),
   completeRunStep: vi.fn(),
+  confirmRecordingStep: vi.fn(),
   finalizeProducedDropStep: vi.fn(),
   generatePunditStep: vi.fn(),
   persistEditorialStep: vi.fn(),
@@ -135,6 +136,39 @@ it("distinguishes a failed audio request from an edition withheld before audio",
     productionFailed: ["zen"],
     writtenButNotProduced: ["gaffer", "stats", "romantic", "doomer", "banter"],
   });
+});
+
+it("recovers the same take from storage without another recording request", async () => {
+  steps.producePunditStep.mockRejectedValueOnce(new Error("lost confirmation"));
+  steps.confirmRecordingStep.mockResolvedValueOnce({ punditId: "zen", passed: true });
+  expect(publicRunOutcome(await dailyPunditWorkflow(publish))).toBe("awaiting_review");
+  expect(steps.producePunditStep).toHaveBeenCalledTimes(1);
+  expect(steps.confirmRecordingStep).toHaveBeenCalledExactlyOnceWith({
+    dropId: "drop",
+    revision: "revision",
+    variantId: "zen-id",
+    punditId: "zen",
+    publicationRequested: true,
+    coverageDate,
+  });
+  expect(steps.finalizeProducedDropStep).toHaveBeenCalledOnce();
+  const { report } = steps.queueListeningReviewStep.mock.calls[0][0];
+  expect(report.spend).toMatchObject({ productionRecovered: ["zen"], productionUnconfirmed: [] });
+});
+
+it("holds mismatched and malformed receipts and records the interrupted draft", async () => {
+  steps.producePunditStep.mockResolvedValueOnce({ punditId: "zen", passed: "false" });
+  steps.confirmRecordingStep.mockResolvedValueOnce(null);
+  await expect(dailyPunditWorkflow(publish)).rejects.toThrow(/confirmation/);
+  expect(steps.finalizeProducedDropStep).not.toHaveBeenCalled();
+  expect(steps.completeRunStep).toHaveBeenCalledWith(
+    expect.objectContaining({
+      mode: "publication",
+      status: "failed",
+      dropId: "drop",
+      promiseChecks: expect.objectContaining({ revision: "revision" }),
+    }),
+  );
 });
 
 it("does not turn an interrupted production reply into a zero-dollar estimate", async () => {

@@ -8,7 +8,7 @@ export type ModelLedger = {
   // Undefined means the step was never entered. Null means no reply arrived.
   claim?: Charge | null;
   editions: Partial<Record<PunditId, Edition | null>>;
-  production: Partial<Record<PunditId, "passed" | "failed" | "unconfirmed">>;
+  production: Partial<Record<PunditId, "passed" | "failed" | "unconfirmed" | "recovered">>;
 };
 
 export function modelSpend(ledger: ModelLedger) {
@@ -54,6 +54,7 @@ export function modelSpend(ledger: ModelLedger) {
       (id) => ledger.editions[id]?.written && !ledger.production[id],
     ),
     productionFailed: pundits.filter((id) => ledger.production[id] === "failed"),
+    productionRecovered: pundits.filter((id) => ledger.production[id] === "recovered"),
     productionUnconfirmed: pundits.filter((id) => ledger.production[id] === "unconfirmed"),
   };
 }

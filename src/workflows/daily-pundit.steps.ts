@@ -198,9 +198,7 @@ export async function persistEditorialStep(input: {
 type ProducedVariant = {
   punditId: PunditId;
   passed: boolean;
-  reused?: boolean;
   failures?: readonly string[];
-  assets?: { audioUrl: string; audioPath: string; shareImageUrl: string; sharePath: string };
 };
 
 /** Production runs in the Nitro server function, which is the only runtime
@@ -223,18 +221,69 @@ export async function producePunditStep(input: {
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` },
     body: JSON.stringify(input),
     signal: AbortSignal.timeout(800_000),
+    redirect: "error",
   });
-  const text = await response.text();
-  if (!response.ok) {
+  const punditId = input.generated.candidate.punditId;
+  // An explicit refusal can be reported. A gateway failure or an unknown
+  // response leaves the take unconfirmed until we check the saved revision.
+  if ([400, 401, 403, 404, 409, 422].includes(response.status)) {
+    await response.body?.cancel();
     return {
-      punditId: input.generated.candidate.punditId,
+      punditId,
       passed: false,
-      failures: [`Variant production ${response.status}: ${text.slice(0, 300)}`],
+      failures: [`Recording request refused (HTTP ${response.status}).`],
     };
   }
-  return JSON.parse(text) as ProducedVariant;
+  const { readJsonObject } = await import("@/lib/api/json-response.server");
+  const problem = "Invalid production receipt.";
+  const reply = await readJsonObject(response, 64 * 1024, problem);
+  if (reply.punditId !== punditId || typeof reply.passed !== "boolean") throw new Error(problem);
+  return reply.passed
+    ? { punditId, passed: true }
+    : { punditId, passed: false, failures: ["Recording did not pass. Check the private edition."] };
 }
 producePunditStep.maxRetries = 0;
+
+// This step can safely retry a database read. It has no speech or model calls.
+// The normal checks still verify the asset digests and final harness results.
+export async function confirmRecordingStep(input: {
+  coverageDate: string;
+  dropId: string;
+  revision: string;
+  variantId: string;
+  punditId: PunditId;
+  publicationRequested: boolean;
+}): Promise<ProducedVariant | null> {
+  "use step";
+  const { readProductionRecord } = await import("@/lib/pundit/variant-rehydrate.server");
+  const { stored, parent, editorialPassed } = await readProductionRecord(input.variantId);
+  if (
+    parent.coverage_date !== input.coverageDate ||
+    parent.status !== "narration_review" ||
+    parent.publication_requested !== input.publicationRequested ||
+    parent.editorial_revision !== input.revision ||
+    stored.id !== input.variantId ||
+    stored.drop_id !== input.dropId ||
+    stored.pundit_id !== input.punditId ||
+    stored.editorial_revision !== input.revision ||
+    !stored.production_token
+  )
+    return null;
+  const { punditId } = input;
+  if (stored.status === "quarantined" && stored.audio_quality?.passed === false)
+    return { punditId, passed: false, failures: ["The recording was quarantined."] };
+  if (
+    stored.status !== "approved" ||
+    !editorialPassed ||
+    !stored.script_identity_verified ||
+    !stored.audio_url ||
+    !stored.share_image_url ||
+    stored.audio_quality?.passed !== true ||
+    stored.audio_quality.revision !== input.revision
+  )
+    return null;
+  return { punditId, passed: true };
+}
 
 export async function quarantineEditorialDropStep(
   dropId: string,

@@ -15,6 +15,7 @@ const manifestPath = path.join(
 const expectedSteps = [
   "claimEditorialRunStep",
   "completeRunStep",
+  "confirmRecordingStep",
   "finalizeProducedDropStep",
   "generatePunditStep",
   "persistEditorialStep",

@@ -1,39 +1,11 @@
+import { readJsonObject } from "@/lib/api/json-response.server";
 import { z } from "zod";
 import type { Provider } from "./model-selection.server";
 
 // Completion output is capped at 16,000 tokens. Bound the surrounding reply
 // as it arrives, including chunked responses with no Content-Length.
-export async function readModelEnvelope(response: Response, limit = 1_048_576) {
-  if (
-    !response.body ||
-    response.status !== 200 ||
-    Number(response.headers.get("content-length")) > limit
-  ) {
-    void response.body?.cancel().catch(() => {});
-    throw new Error("Invalid model response.");
-  }
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder("utf-8", { fatal: true });
-  let length = 0;
-  let text = "";
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      length += value.byteLength;
-      if (length > limit) throw new Error("Oversized response.");
-      text += decoder.decode(value, { stream: true });
-    }
-    const raw: unknown = JSON.parse(text + decoder.decode());
-    if (raw === null || typeof raw !== "object" || Array.isArray(raw)) throw new Error();
-    return raw as Record<string, unknown>;
-  } catch {
-    void reader.cancel().catch(() => {});
-    // A JSON parse error can contain the provider's text.
-    throw new Error("Invalid model response.");
-  } finally {
-    reader.releaseLock();
-  }
+export function readModelEnvelope(response: Response, limit = 1_048_576) {
+  return readJsonObject(response, limit, "Invalid model response.");
 }
 
 const tokens = z.int().nonnegative();

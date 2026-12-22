@@ -4,6 +4,7 @@ import type { PunditId } from "@/lib/pundit/types";
 import {
   claimEditorialRunStep,
   completeRunStep,
+  confirmRecordingStep,
   finalizeProducedDropStep,
   generatePunditStep,
   persistEditorialStep,
@@ -94,6 +95,7 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
 
   let matchId: string | undefined;
   let dropId: string | undefined;
+  let revision: string | undefined;
   const ledger: ModelLedger = { editions: {}, production: {} };
   try {
     const requireConfirmation = input.mode === "publication";
@@ -140,6 +142,7 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
       publicationRequested: input.mode === "publication",
     });
     dropId = persisted.dropId;
+    revision = persisted.revision;
     if (persisted.status !== "narration_review") {
       const shared =
         variants.length > 1 && persisted.sharedFailures.length
@@ -186,12 +189,33 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
     const production: Awaited<ReturnType<typeof producePunditStep>>[] = [];
     for (const [index, result] of recordings.entries()) {
       const id = selected[index].candidate.punditId;
-      if (result.status === "rejected" || result.value.punditId !== id) {
+      if (
+        result.status === "rejected" ||
+        result.value?.punditId !== id ||
+        typeof result.value.passed !== "boolean"
+      ) {
         ledger.production[id] = "unconfirmed";
         continue;
       }
       ledger.production[id] = result.value.passed ? "passed" : "failed";
       production.push(result.value);
+    }
+    // Do not retry narration. A dropped response may follow a successful
+    // commit. Resolve only the missing receipts with a read-only step.
+    for (const { candidate } of selected) {
+      const id = candidate.punditId;
+      if (ledger.production[id] !== "unconfirmed") continue;
+      const recovered = await confirmRecordingStep({
+        dropId: persisted.dropId,
+        revision: persisted.revision,
+        variantId: variantIds.get(id)!,
+        punditId: id,
+        publicationRequested: requireConfirmation,
+        coverageDate,
+      });
+      if (!recovered || recovered.punditId !== id) continue;
+      ledger.production[id] = recovered.passed ? "recovered" : "failed";
+      production.push(recovered);
     }
     if (production.length !== selected.length)
       throw new Error("Recording confirmation is missing.");
@@ -261,7 +285,7 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
       matchId,
       dropId,
       successfulVariants: 0,
-      promiseChecks: { passed: false, failure, spend: modelSpend(ledger) },
+      promiseChecks: { passed: false, failure, revision, spend: modelSpend(ledger) },
       failure,
     });
     throw error;
