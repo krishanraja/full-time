@@ -85,6 +85,44 @@ export const Route = createFileRoute("/")({
   component: Home,
 });
 
+// A normal link still works if a script request failed before the app
+// attached. The empty href reloads this path and keeps the requested match.
+function OpeningHelp({ audioUrl }: { audioUrl?: string | null }) {
+  return (
+    <>
+      <div className="opening-help mx-auto w-full max-w-md bg-card px-4 pt-2 text-sm">
+        <p>Still waiting for the player?</p>
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
+          {audioUrl && (
+            <a
+              href={audioUrl}
+              rel="noreferrer"
+              className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+            >
+              Open audio
+            </a>
+          )}
+          <a
+            href=""
+            className="inline-flex min-h-11 shrink-0 items-center font-semibold underline underline-offset-4"
+          >
+            Reload page
+          </a>
+        </div>
+      </div>
+      <noscript>
+        <div role="main" className="native-hint my-4">
+          <h1 className="serif text-[30px] leading-tight">We couldn’t open the player</h1>
+          <p className="mt-3 text-ink-2">Turn on JavaScript for the full player.</p>
+          <a href="" className="mt-2 inline-flex min-h-11 items-center font-semibold underline">
+            Check again
+          </a>
+        </div>
+      </noscript>
+    </>
+  );
+}
+
 function Home() {
   const search = Route.useSearch();
   const hydrated = useHydrated();
@@ -381,22 +419,25 @@ function Home() {
 
   if (!data && !view) {
     return (
-      <main
-        className="flex min-h-0 flex-1 flex-col items-center justify-center gap-[clamp(16px,4dvh,40px)] py-4"
-        aria-label="Loading today's show"
-        aria-busy="true"
-      >
-        <div className="h-[min(47vw,26.4dvh,206px)] w-[min(47vw,26.4dvh,206px)] animate-pulse rounded-full bg-white/[0.04]" />
-        <div className="grid w-full grid-cols-6 gap-[7px]">
-          {PERSONALITIES.map((item) => (
-            <div
-              key={item.id}
-              className="h-[clamp(48px,8.8dvh,68px)] animate-pulse rounded-[2px] bg-white/[0.04]"
-            />
-          ))}
-        </div>
-        <div className="h-[clamp(52px,7.6dvh,58px)] w-full animate-pulse rounded-full bg-white/[0.04]" />
-      </main>
+      <>
+        <main
+          className="flex min-h-0 flex-1 flex-col items-center justify-center gap-[clamp(16px,4dvh,40px)] py-4"
+          aria-label="Loading today's show"
+          aria-busy="true"
+        >
+          <div className="h-[min(47vw,26.4dvh,206px)] w-[min(47vw,26.4dvh,206px)] animate-pulse rounded-full bg-white/[0.04]" />
+          <div className="grid w-full grid-cols-6 gap-[7px]">
+            {PERSONALITIES.map((item) => (
+              <div
+                key={item.id}
+                className="h-[clamp(48px,8.8dvh,68px)] animate-pulse rounded-[2px] bg-white/[0.04]"
+              />
+            ))}
+          </div>
+          <div className="h-[clamp(52px,7.6dvh,58px)] w-full animate-pulse rounded-full bg-white/[0.04]" />
+        </main>
+        {!hydrated && <OpeningHelp />}
+      </>
     );
   }
 
@@ -406,49 +447,54 @@ function Home() {
   const missingMatch = !!search.drop && !view && show?.variant.drop_id !== search.drop;
 
   return (
-    <TodayShowPlayer
-      show={missingMatch ? null : show}
-      missingMatch={missingMatch}
-      requested={explicitChoice ?? search.pundit}
-      refreshFailed={refreshFailed}
-      opening={!useFixture && !view && !openingPundit}
-      matches={matches}
-      due={due}
-      coverageDate={data?.coverageDate ?? show!.coverageDate}
-      checking={today.isFetching}
-      canRefresh={!search.drop && !useFixture}
-      onCheck={async () => {
-        const next = await today.refetch();
-        if (next.isError) return "Couldn’t refresh matches.";
-        if (missingMatch && (!next.data || showFrom(next.data)?.variant.drop_id !== search.drop))
-          return "This match is still unavailable.";
-        return (next.data?.matches[0]?.coverageDate ?? "") > (latest ?? "")
-          ? "A newer match is available."
-          : "No newer show yet.";
-      }}
-      state={data?.state ?? "published"}
-      pending={pending}
-      switchError={
-        switchError ??
-        (refreshFailed
-          ? "Couldn’t refresh matches."
-          : unavailableCheck
-            ? "Couldn’t check this show."
-            : useFixture
-              ? null
-              : preference.issue)
-      }
-      onOpen={(dropId, pundit) => void open(dropId, pundit, true)}
-      onPlay={(played) => setView(played)}
-      onStep={(match: PublicMatch) => {
-        const pundit = editionPunditFor(match, preferred);
-        if (pundit) void open(match.dropId, pundit, false);
-      }}
-      onRetry={() => {
-        if (failed) void open(failed.dropId, failed.pundit, failed.remember);
-        else if (refreshFailed || unavailableCheck) void today.refetch();
-        else preference.retry();
-      }}
-    />
+    <>
+      <TodayShowPlayer
+        show={missingMatch ? null : show}
+        missingMatch={missingMatch}
+        requested={explicitChoice ?? search.pundit}
+        refreshFailed={refreshFailed}
+        opening={!useFixture && !view && !openingPundit}
+        matches={matches}
+        due={due}
+        coverageDate={data?.coverageDate ?? show!.coverageDate}
+        checking={today.isFetching}
+        canRefresh={!search.drop && !useFixture}
+        onCheck={async () => {
+          const next = await today.refetch();
+          if (next.isError) return "Couldn’t refresh matches.";
+          if (missingMatch && (!next.data || showFrom(next.data)?.variant.drop_id !== search.drop))
+            return "This match is still unavailable.";
+          return (next.data?.matches[0]?.coverageDate ?? "") > (latest ?? "")
+            ? "A newer match is available."
+            : "No newer show yet.";
+        }}
+        state={data?.state ?? "published"}
+        pending={pending}
+        switchError={
+          switchError ??
+          (refreshFailed
+            ? "Couldn’t refresh matches."
+            : unavailableCheck
+              ? "Couldn’t check this show."
+              : useFixture
+                ? null
+                : preference.issue)
+        }
+        onOpen={(dropId, pundit) => void open(dropId, pundit, true)}
+        onPlay={(played) => setView(played)}
+        onStep={(match: PublicMatch) => {
+          const pundit = editionPunditFor(match, preferred);
+          if (pundit) void open(match.dropId, pundit, false);
+        }}
+        onRetry={() => {
+          if (failed) void open(failed.dropId, failed.pundit, failed.remember);
+          else if (refreshFailed || unavailableCheck) void today.refetch();
+          else preference.retry();
+        }}
+      />
+      {!hydrated && (
+        <OpeningHelp audioUrl={missingMatch || useFixture ? null : show?.variant.audio_url} />
+      )}
+    </>
   );
 }

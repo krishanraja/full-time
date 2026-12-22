@@ -501,6 +501,66 @@
   background: var(--ink);
 }
 
+/* Outside the layout so a slow script never moves the Play target.
+   Reveal in one step, including for listeners who reduce motion. */
+@keyframes show-reload {
+  from,
+  to {
+    visibility: visible;
+  }
+}
+.opening-help {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 2;
+  visibility: hidden;
+  animation: show-reload 1ms linear 12s forwards;
+}
+
+/* The browser parses the noscript controls only when scripting is off. */
+#screen:has(.native-hint) {
+  .opening-help,
+  main[aria-busy="true"],
+  main.today-screen:not(:has(.native-show)),
+  main button {
+    display: none;
+  }
+  &:has(.native-show, main:not(.today-screen, [aria-busy="true"])) .native-hint {
+    display: none;
+  }
+}
+.today-screen:has(.native-show) {
+  display: flex;
+  min-height: min-content;
+  .today-navigation {
+    justify-content: center;
+  }
+  .today-navigation > [aria-hidden],
+  .today-rail,
+  .today-transport,
+  .today-options,
+  .today-spacer {
+    display: none;
+  }
+  .today-board {
+    min-height: clamp(110px, 25dvh, 250px);
+  }
+  @media (min-width: 500px) and (max-height: 480px) {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      "date rail"
+      "board rail";
+    .native-show {
+      padding-block: 0;
+    }
+    noscript {
+      grid-area: rail;
+      align-self: center;
+    }
+  }
+}
+
 /* During streaming the score and six covers can paint several frames
    before the controls. Reserve only missing rows. The final spacer ends
    these temporary grid rules even before hydration or if JavaScript fails. */

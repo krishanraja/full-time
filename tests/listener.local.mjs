@@ -77,6 +77,30 @@ async function keyboardDrawer(page, trigger, check) {
   );
 }
 
+async function reloadPlayer(context) {
+  const page = await context.newPage();
+  const entry = "**/*tanstack-start-dev-client-entry*";
+  await page.route(entry, (route) => route.abort());
+  await Promise.all([page.waitForRequest(entry), page.goto(today)]);
+  const help = page.locator(".opening-help");
+  const reload = page.getByRole("link", { name: "Reload page" });
+  await help.waitFor({ state: "attached" });
+  assert(await help.isHidden(), "no error before the player has had time to start");
+  // Advance only this reveal, including when reduced motion is enabled.
+  await help.evaluate((element) => {
+    for (const animation of element.getAnimations()) animation.finish();
+  });
+  await reload.waitFor();
+  assert.equal(await reload.evaluate((link) => link.href), today);
+  await page.unroute(entry);
+  await Promise.all([page.waitForEvent("domcontentloaded"), reload.press("Enter")]);
+  await button(page, /^Play The Reporter/).waitFor();
+  assert.equal(page.url(), today);
+  await help.waitFor({ state: "detached" });
+  assert.equal(await page.locator("audio").count(), 0);
+  await page.close();
+}
+
 async function playToday(context) {
   const page = await context.newPage();
   const errors = [];
@@ -260,6 +284,9 @@ test(
       });
       await t.test("first enabled Play, pause, keyboard dialogs and a match with two voices", () =>
         playToday(context),
+      );
+      await t.test("a blocked script has a keyboard route back to the same match", () =>
+        reloadPlayer(context),
       );
       const response = await fetch(today, { redirect: "error" });
       assert.equal(response.status, 200);

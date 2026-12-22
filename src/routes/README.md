@@ -43,6 +43,8 @@ The proof and AI Pundit drawers move focus inside on opening. Tab and Shift+Tab 
 
 Read show opens the released display script in a dialog. It names the date, match, AI Pundit and synthetic voice. About this show explains when the written version is absent. Neither button plays audio or records a listen. The dialog controls the same player as Today. A newer match waits while the listener reads or checks the proof. If that match has no proof, closing the old proof returns keyboard focus to the adjacent playback controls.
 
+If JavaScript is off and the server supplied a released recording, the opening page offers browser audio controls, a direct link to the same file and the released script where available. These controls do not send receipts or look up a preference. An open copy cannot observe later corrections. New requests for reviewed media still go through the release check. A missing or slow script exposes a plain reload link after twelve seconds. It preserves the match and AI Pundit in the address. If the browser remembers a failed script after a reload, the listener can still open that recording directly when it came with the page.
+
 ### Coming back to Today
 
 A starting or playing edition keeps its controls on return from another tab. On a fresh visit, finished, paused, failed and silent selections yield to the requested match and saved AI Pundit. A paused daily recording keeps its place for up to seven days. On return after that, clear the saved position and paused player, even if there is no newer match or the refresh fails. The live screen keeps an in-progress listen during a date change. Once it finishes, a newer match can appear without starting audio. A deliberate step back through the archive survives a refresh of the same list.

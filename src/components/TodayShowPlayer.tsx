@@ -19,6 +19,7 @@ import type {
 import { coverageDateLabel, coverageDateShortLabel } from "@/lib/london-date";
 import type { Episode } from "@/data/mockEpisodes";
 import { canPause, playerStore, usePlayer, usePlayerControls } from "@/lib/player-store";
+import { isPreviewAudio } from "@/lib/playback-evidence";
 import { clubDisplayName } from "@/lib/premier-league";
 import { PUNDIT_HUES } from "@/lib/pundit-cover";
 import type { PunditId } from "@/lib/pundit/types";
@@ -555,7 +556,8 @@ export function TodayShowPlayer({
     if (panel && !expanded) setPanel(null);
   }, [panel, expanded]);
   const show = expanded ? preview : currentShow;
-  const ready = useHydrated() && !opening;
+  const hydrated = useHydrated();
+  const ready = hydrated && !opening;
   const options = useRef<HTMLButtonElement>(null);
   const navigation = useRef<HTMLDivElement>(null);
   const focusStep = useRef<"earlier" | "later" | null>(null);
@@ -642,6 +644,11 @@ export function TodayShowPlayer({
               {matches.length ? "Open latest show" : "Go to Today"}
             </Link>
           )}
+          <noscript>
+            <a href="" className="inline-flex min-h-11 items-center font-semibold underline">
+              Check again
+            </a>
+          </noscript>
           <button
             ref={checkButton}
             type="button"
@@ -793,6 +800,54 @@ export function TodayShowPlayer({
           </div>
         )}
       </section>
+
+      {/* Only the exact released edition in the opening HTML is playable
+          without scripting. Never preload, resolve a profile or log a start. */}
+      {!hydrated && episode.audioUrl && !isPreviewAudio(episode.audioUrl) && (
+        <noscript>
+          <section className="native-show pb-4 pt-3" aria-label="Recording">
+            <h2 className="serif text-[clamp(24px,4dvh,30px)] leading-tight">
+              {episode.punditName}
+            </h2>
+            {requested && !match.pundits.includes(requested) && (
+              <p className="text-sm">No show from {personality(requested).name} for this match.</p>
+            )}
+            <p className="mt-1 text-sm text-ink-2">
+              AI Pundit · Synthetic voice · {fmt(episode.durationSec)}
+            </p>
+            <audio
+              className="mt-3 w-full"
+              aria-label={`Play ${episode.punditName} on ${matchLabel(fixture) ?? "this match"}`}
+              controls
+              preload="none"
+            >
+              <source src={episode.audioUrl} />
+            </audio>
+            <div className="mt-2 flow-root">
+              <a
+                className="float-right ml-3 inline-flex min-h-11 items-center font-semibold underline"
+                href={episode.audioUrl}
+                rel="noreferrer"
+              >
+                Open audio
+              </a>
+              {episode.script && (
+                <details>
+                  <summary className="min-h-11 cursor-pointer py-2 font-semibold">
+                    Read show
+                  </summary>
+                  <p className="clear-both whitespace-pre-line pb-3 leading-relaxed [overflow-wrap:anywhere]">
+                    {episode.script}
+                  </p>
+                </details>
+              )}
+            </div>
+            <p className="mt-1 text-sm text-ink-2">
+              Turn on JavaScript for other voices and match evidence.
+            </p>
+          </section>
+        </noscript>
+      )}
 
       <section aria-labelledby="pundit-rail-label" className="today-rail shrink-0">
         <h2

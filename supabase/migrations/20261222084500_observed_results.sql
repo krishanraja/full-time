@@ -133,4 +133,3 @@ revoke all on function public.observe_finished_scores(jsonb,timestamptz,boolean)
   from public,anon,authenticated;
 grant execute on function public.observe_finished_scores(jsonb,timestamptz,boolean) to service_role;
 commit;
-
