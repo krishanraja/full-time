@@ -516,6 +516,67 @@ describe("a refused database write", () => {
     expect(rest.rpc.mock.calls[0][1].p_context.feeds_agree).toBe(false);
   });
 
+  it.each(["incomplete", "mixed", "teams write failed"])(
+    "records a contrary score before the rest of the match can fail (%s)",
+    async (issue) => {
+      vi.stubEnv("FOOTBALL_DATA_KEY", "fixture");
+      const other = {
+        ...fixture,
+        fixture: { ...fixture.fixture, id: 8 },
+        teams: { home: { id: 3, name: "East FC" }, away: { id: 4, name: "West County" } },
+      };
+      const finals = issue === "mixed" ? [fixture, other] : [fixture];
+      provider["/fixtures"] = { response: finals };
+      provider["/fixtures/events"] = { response: [] };
+      if (issue === "teams write failed") refuse("teams");
+      provider["/v4/competitions/PL/matches"] = {
+        matches: finals.map((f) => ({
+          status: "FINISHED",
+          competition: { code: "PL" },
+          utcDate: f.fixture.date,
+          homeTeam: f.teams.home,
+          awayTeam: f.teams.away,
+          score: { fullTime: { home: 1, away: f === fixture ? 1 : 0 } },
+        })),
+      };
+      rest.observe
+        .mockResolvedValueOnce({
+          count: finals.length,
+          alerts: [],
+          superseded: [],
+          held: 0,
+        })
+        .mockResolvedValueOnce({
+          count: 1,
+          alerts: ["af_7"],
+          superseded: [],
+          held: 1,
+        });
+      const { status, body } = await ingest();
+      expect(status).toBe(issue === "teams write failed" ? 500 : 502);
+      expect(rest.observe).toHaveBeenNthCalledWith(
+        2,
+        "observe_finished_scores",
+        expect.objectContaining({
+          p_secondary_dispute: true,
+          p_results: [expect.objectContaining({ id: "af_7" })],
+        }),
+        expect.any(Number),
+      );
+      expect(body).toMatchObject({ ok: false, heldContent: 1, enriched: finals.length - 1 });
+      expect(ledger()[0].warnings).toContainEqual(
+        expect.stringMatching(/CROSS-CHECK DISAGREEMENT/),
+      );
+      if (issue !== "teams write failed")
+        expect(body.crosscheck).toEqual({ agreed: finals.length - 1, disagreed: 1, unmatched: 0 });
+      if (issue === "mixed")
+        expect(rest.rpc.mock.calls[0][1].p_context).toMatchObject({
+          match_id: "af_8",
+          feeds_agree: true,
+        });
+    },
+  );
+
   it("does not cache an unanswered head to head request as a pair that never met", async () => {
     provider["/fixtures/headtohead"] = REFUSED;
     const { body } = await ingest();

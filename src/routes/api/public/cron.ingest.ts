@@ -137,7 +137,8 @@ async function handleIngest({ request }: { request: Request }) {
   const url = new URL(request.url);
   // Scheduled requests follow London midnight. A manual replay must stay
   // on the operator's date, including when the same dispatch is run again.
-  const date = url.searchParams.get("date") ?? (request.method === "GET" ? currentCoverageDate() : "");
+  const date =
+    url.searchParams.get("date") ?? (request.method === "GET" ? currentCoverageDate() : "");
   const season = url.searchParams.get("season") ?? process.env.FT_SEASON ?? "2026";
   if (
     !z.iso.date().safeParse(date).success ||
@@ -378,6 +379,53 @@ async function runIngest(run: IngestRun, deadline: number): Promise<IngestOutcom
   }
   await observe(all.map(({ f }) => f));
 
+  // Check every validated final before the teams write or rich fetch.
+  // A broken timeline is precisely when the last complete snapshot might
+  // otherwise remain eligible despite a newly disputed result.
+  const confirmation = new Map<FinishedFixture, boolean>();
+  const disputes: FinishedFixture[] = [];
+  if (FD_KEY) {
+    for (const lg of live) {
+      const mine = all.filter(({ f }) => f.league.id === lg.afId);
+      if (!mine.length) continue;
+      let scores: unknown[];
+      try {
+        const response = await fetch(
+          `https://api.football-data.org/v4/competitions/${lg.fd}/matches?dateFrom=${DATE}&dateTo=${DATE}`,
+          {
+            headers: { "X-Auth-Token": FD_KEY },
+            signal: signal(),
+          },
+        );
+        if (!response.ok) continue;
+        const matches = ((await response.json()) as Json)?.matches;
+        if (!Array.isArray(matches)) continue;
+        scores = matches;
+      } catch {
+        // An unanswered check is unknown. It can never lift a prior hold.
+        continue;
+      }
+      for (const { f } of mine) {
+        const agrees = scoreAgreement(scores, f);
+        if (agrees === null) continue;
+        confirmation.set(f, agrees);
+        if (agrees) continue;
+        disputes.push(f);
+        const msg = `CROSS-CHECK DISAGREEMENT ${f.teams.home.name} v ${f.teams.away.name}: api-football ${f.goals.home}-${f.goals.away}, football-data reports a different result. This match will NOT be generated.`;
+        console.error("[ingest] " + msg);
+        warnings.push(msg);
+      }
+    }
+  }
+  if (disputes.length) await observe(disputes, true);
+  const crosscheck = {
+    agreed: confirmation.size - disputes.length,
+    disagreed: disputes.length,
+    unmatched: all.length - confirmation.size,
+  };
+  if (crosscheck.unmatched)
+    warnings.push(`No independent score confirmation for ${crosscheck.unmatched} match(es).`);
+
   // The table the two clubs went into the match carrying.
   //
   // The standings written later in this run are the table after it, which is
@@ -562,70 +610,13 @@ async function runIngest(run: IngestRun, deadline: number): Promise<IngestOutcom
       away_gk_name: aGk.name,
       home_gk_subbed: hGk.subbed,
       away_gk_subbed: aGk.subbed,
-      feeds_agree: null,
-      crosscheck_src: null,
+      feeds_agree: confirmation.get(f) ?? null,
+      crosscheck_src: confirmation.has(f) ? "football-data.org" : null,
       source: "api-football",
       updated_at: run.startedAt,
     };
     snapshots.push({ fixture: f, context, timeline, stats });
   }
-
-  // ---- score cross-check. football-data.org free tier is SCORES ONLY, so
-  // it is used for exactly one thing: proving the scoreline independently.
-  let agreed = 0;
-  let disagreed = 0;
-  let unmatched = FD_KEY ? 0 : snapshots.length;
-  if (FD_KEY) {
-    for (const lg of live) {
-      const mine = snapshots.filter(({ fixture }) => fixture.league.id === lg.afId);
-      if (!mine.length) continue;
-      let fdList: Json[] | null = null;
-      try {
-        const r = await fetch(
-          `https://api.football-data.org/v4/competitions/${lg.fd}/matches?dateFrom=${DATE}&dateTo=${DATE}`,
-          {
-            headers: { "X-Auth-Token": FD_KEY },
-            signal: signal(),
-          },
-        );
-        if (r.ok) {
-          const matches = ((await r.json()) as Json)?.matches;
-          if (Array.isArray(matches)) fdList = matches;
-        }
-      } catch {
-        fdList = null;
-      }
-      if (!fdList) {
-        unmatched += mine.length;
-        continue;
-      }
-      for (const { fixture: f, context: ctx } of mine) {
-        const ok = scoreAgreement(fdList, f);
-        if (ok === null) {
-          unmatched++;
-          continue;
-        }
-        ctx.crosscheck_src = "football-data.org";
-        ctx.feeds_agree = ok;
-        if (ok) agreed++;
-        else {
-          disagreed++;
-          const msg = `CROSS-CHECK DISAGREEMENT ${f.teams.home.name} v ${f.teams.away.name}: api-football ${f.goals.home}-${f.goals.away}, football-data reports a different result. This match will NOT be generated.`;
-          console.error("[ingest] " + msg);
-          warnings.push(msg);
-        }
-      }
-    }
-  }
-
-  if (disagreed)
-    await observe(
-      snapshots
-        .filter(({ context }) => context.feeds_agree === false)
-        .map(({ fixture }) => fixture),
-      true,
-    );
-  if (unmatched) warnings.push(`No independent score confirmation for ${unmatched} match(es).`);
 
   // The parent score, events, context and measurements must agree even if
   // recovery overlaps the cron. Never fall back to separate REST writes.
@@ -674,7 +665,10 @@ async function runIngest(run: IngestRun, deadline: number): Promise<IngestOutcom
   }
   const accepted = ranked.filter(({ f }) => stored.has(`af_${f.fixture.id}`));
   if (!accepted.length) {
-    return { status: lostWrites.length ? 500 : 502, body: { ok: false, rejected, lostWrites } };
+    return {
+      status: lostWrites.length ? 500 : 502,
+      body: { ok: false, rejected, lostWrites, crosscheck },
+    };
   }
 
   // ---- h2h cache: one call per pairing per season, the only
@@ -915,7 +909,7 @@ async function runIngest(run: IngestRun, deadline: number): Promise<IngestOutcom
       ...(rejected.length ? { rejected } : {}),
       ...(lostWrites.length ? { lostWrites } : {}),
       enriched: run.enriched,
-      crosscheck: { agreed, disagreed, unmatched },
+      crosscheck,
       standings,
       estimates,
       drift,

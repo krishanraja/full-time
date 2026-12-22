@@ -56,6 +56,7 @@ type Mode =
   | "disagree"
   | "complete"
   | "incomplete"
+  | "secondary_partial"
   | "changed_partial"
   | "changed_empty"
   | "rich_stats"
@@ -83,7 +84,12 @@ function provider(url: URL, { date, fixture: id, mode }: Cycle) {
           homeTeam: home,
           awayTeam: away,
           utcDate: mode === "stale" ? "2025-09-08T12:00:00Z" : fixture.fixture.date,
-          score: { fullTime: { home: mode === "disagree" ? 2 : score, away: 0 } },
+          score: {
+            fullTime: {
+              home: mode === "disagree" || mode === "secondary_partial" ? 2 : score,
+              away: 0,
+            },
+          },
         },
       ],
     });
@@ -107,7 +113,7 @@ function provider(url: URL, { date, fixture: id, mode }: Cycle) {
       return answer(mode === "empty" ? [] : [fixture]);
     case "/fixtures/events":
       return answer(
-        mode === "incomplete" || mode === "changed_empty"
+        mode === "incomplete" || mode === "changed_empty" || mode === "secondary_partial"
           ? []
           : [
               {
@@ -339,12 +345,25 @@ it("runs the scheduled intake, a refused date, a recovery, repeated and concurre
     cycle.mode = "incomplete";
     expect(await dispatch("POST", 502)).toMatchObject({ ok: false, enriched: 0 });
     expect(await evidence()).toBe(goal);
-    for (const change of ["changed_partial", "changed_empty"] as const) {
+    for (const change of ["changed_partial", "changed_empty", "secondary_partial"] as const) {
       cycle.mode = change;
       vi.setSystemTime(Date.now() + 1_000);
-      const attempt = await dispatch("POST", change === "changed_partial" ? 502 : 500);
+      const attempt = await dispatch("POST", change === "changed_empty" ? 500 : 502);
       expect(attempt).toMatchObject({ ok: false, enriched: 0 });
-      expect(attempt.warnings).toContainEqual(expect.stringMatching(/Conflicting final score/));
+      expect
+        .soft(attempt.warnings)
+        .toContainEqual(expect.stringMatching(/Conflicting final score/));
+      if (change === "secondary_partial") {
+        expect.soft(attempt.crosscheck).toEqual({ agreed: 0, disagreed: 1, unmatched: 0 });
+        const [receipt] = await serviceRest<Array<{ secondary_dispute: boolean }>>(
+          "match_score_observations?match_id=eq." +
+            mid +
+            "&observed_at=eq." +
+            encodeURIComponent(new Date().toISOString()) +
+            "&secondary_dispute=is.true&select=secondary_dispute",
+        );
+        expect.soft(receipt?.secondary_dispute).toBe(true);
+      }
       const last = await serviceRest(
         "matches?id=eq." +
           mid +
