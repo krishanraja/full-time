@@ -3,7 +3,7 @@
 - **Status:** Current runbook
 - **Owner:** Release operator and on-call
 - **Purpose:** Operate rehearsals, publication, incidents, secrets, deployments, and rollback safely.
-- **Last reviewed:** 2026-09-22
+- **Last reviewed:** 2026-12-22
 
 ## Default posture
 
@@ -38,22 +38,47 @@ From 2026-09-21 until at latest 2026-10-01, `PUNDIT_WRITER_MODEL` and `PUNDIT_JU
 | 04:45           | `/api/internal/daily-rehearsal`      | Run the six-variant durable workflow                         |
 | 06:30 and 16:30 | `/api/internal/predictions-register` | Register upcoming predictions before kickoff                 |
 
-The release operator owns the 00:15 UTC ingest and 09:47 UTC show alarm. Use the London coverage date, the Vercel request ID and the matching `ingest_runs` receipt. Each valid run attempts one receipt and logs `ingest_completed`. A missing receipt requires log inspection, even on HTTP 200.
+### Match intake and recovery
+
+The release operator owns the 00:15 UTC ingest and the 09:47 UTC show alarm. The editorial owner handles withholding and the release owner authorises any retry affecting production. Use the London coverage date, usually yesterday, and the Vercel request ID or generated request ID. The local change in `20261222090000_atomic_match_ingest.sql` adds HTTP status and request ID to `ingest_runs`. It has not been verified in production. Every authorised, valid attempt logs `ingest_completed` and tries to write a receipt. If there is only `ingest_started`, check for a timeout. If the ledger failed, use the completion log and stored rows before deciding whether to recover.
 
 | Signal | Operator check and action |
 | --- | --- |
-| 400, `ingest_rejected` | Correct invalid or future date or malformed season. No provider call or ledger write was attempted. |
-| 503 | Inspect event coverage for the requested season and league. Never bypass the coverage check to force a show. |
-| 502 | Inspect fixture warnings for plan refusal, invalid payload, wrong season, date or duplicate match. A refusal does not prove which plan is active. Stop until the source is restored and its rights are confirmed. |
-| 500 | Check underlying exception and individual table writes. Some rows may already exist. Inspect event counts and failed cleanup before retrying. |
-| 200, zero finished | The feed returned no finished match. Compare against official results before calling it a rest day. |
-| 200, finished matches | Check scores, events, enrichment, ledger warnings and score agreement before inspecting daily selection. A finished match alone does not establish publication. |
+| 400 or 401 | Correct the credentials, date or season. The season starts in July for intake validation. Use one real date and season. Never bypass the coverage check. No provider request should occur. |
+| 503 | Check season entitlement and event coverage for league 39. Inspect the exact warning for a refusal, malformed reply or network failure. A refusal alone does not establish the plan or the cause of an older gap. |
+| 502 | Check for a partial feed, wrong season, club or date, mismatched score, duplicate fixture or rejected timeline. Inspect `rejected`. The previous match snapshot remains in place for rejected matches. |
+| 500 | Inspect database errors and `lostWrites`. Check the migration and team records. Other fixtures in the same run may have committed. |
+| 200 with no finished matches | `no_fixtures` means an empty response. `no_finals` means fixtures with no final score yet. Compare with official completed results through yesterday before declaring a rest day. |
+| 200 with finished matches | Compare finished and enriched counts, inspect warnings and score agreement. An explicit disagreement blocks selection. Unknown confirmation is recorded as unknown. The absence of an optional figure is never a zero. |
+| No receipt or duplicate start time | Read `ingest_ledger_failed` and `ingest_completed` by request ID. Two start times may coincide. Count separate attempts, then inspect which transaction supplied the stored match. |
+
+Use an authorised read for one date. Older deployments may lack the new columns. `select *` below is confined to the service-only run ledger.
+
+```sql
+select * from public.ingest_runs
+where coverage_date = :coverage_date order by started_at desc limit 10;
+
+select m.id, m.home_score, m.away_score, c.feeds_agree, c.updated_at,
+       count(e.id) as events,
+       count(e.id) filter (where e.type in ('goal','penalty_goal','own_goal')
+                            and e.team_id=m.home_team_id) as home_goals,
+       count(e.id) filter (where e.type in ('goal','penalty_goal','own_goal')
+                            and e.team_id=m.away_team_id) as away_goals
+from public.matches m left join public.match_context c on c.match_id=m.id
+left join public.match_events e on e.match_id=m.id
+where m.league_id='af_39' and (m.kickoff_at at time zone 'Europe/London')::date=:coverage_date
+group by m.id,c.feeds_agree,c.updated_at;
+```
+
+The provider client shares a maximum of two rate-limit retries across the run. It waits 25 seconds by default, honours a shorter HTTP Retry-After and stops if the requested wait is longer. A transport or plan refusal does not trigger automatic repeats. Resolve the cause and confirm rights first. With approval, run [Manual Daily Ingest Recovery](../.github/workflows/daily-ingest.yml) **once** for one affected date. Stop and escalate renewed failure to the release owner. No paid generation, narration or publication is part of that retry.
+
+The local writer serialises by fixture. Compare stored goals to the result, review any unmatched or disputed confirmations, and compare the request ID and counts against the receipt. Verify selection, the 04:45 UTC run, licences, factual and editorial decisions, voice approval and owner listening separately. Check the date, artwork, evidence, beginning and end of the actual audio on Today. Verify the next scheduled cycle independently. No recovery claim rests on a green HTTP status.
 
 [Show Alarm](../.github/workflows/show-alarm.yml) compares Today with official results through yesterday in London. One missed match day permits editorial withholding. Two or more trigger a red run. An unreadable calendar, impossible or future latest date also fails. Check the Actions error and summary. A green status alone cannot establish successful publication or explain why a show was withheld.
 
-For a transient rate limit the provider client waits 25 seconds and retries up to twice. For other failures, resolve the cause first. With explicit approval, replay **one** affected date through Manual Daily Ingest Recovery once. Avoid overlap with scheduled or manual ingest because replacing events uses separate writes. Stop on renewed failure and escalate to the release owner. Compare the run receipt with stored scores and event counts before proceeding. Never replay paid generation or publication as part of intake recovery. Inspect the 04:45 UTC editorial run, evidence licences, rights, factual and listening decisions separately. Verify the intended coverage date, playable edition and next scheduled run independently.
+**Rollout and rollback.** After approval, apply the additive migration first, validate the RPC with disposable fixtures, and drain legacy writers before changing the route. The new writer fails closed when the RPC is unavailable. Never overlap old delete-and-replace writers with new ones. If the release regresses, hold ingestion and downstream generation, revert the affected code through the release owner, keep all existing match rows, receipts and schema, and compare readbacks before resuming. If the alarm is reverted, check the official results and playable show manually.
 
-For rollback, revert the affected change on a local branch, repeat the provider, cron and alarm tests and seek deployment approval. Retain all existing receipts and match data. Do not rely on a rolled-back alarm without manually checking the latest date and official results.
+**Local proof.** Use a fresh disposable Supabase database with ordered migrations and loopback-only REST. Set `FT_TEST_URL`, `FT_TEST_SERVICE_KEY` and `FT_TEST_ANON_KEY` for that database only. Run `node --test tests/atomic-ingest.local.mjs` and `pnpm exec vitest run --config tests/local.config.mts`. They write synthetic fixtures, run the actual HTTP handlers against stubbed providers, and verify database and evidence results. The separate `tests/daily-listens.local.sql` rolls back its fixtures. None of these runs establishes production freshness or editorial clearance.
 
 The other GitHub workflows that reach production are manual recovery only. Every request uses `Authorization: Bearer $CRON_SECRET`. A missing secret rejects the request.
 

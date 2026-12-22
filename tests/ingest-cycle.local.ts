@@ -1,0 +1,257 @@
+// Synthetic upstream answers only. The route, auth check, Supabase client,
+// PostgREST, storage, editorial selection and deterministic evidence are real.
+// Use a disposable migrated database. No writing or narration steps run.
+import { randomUUID } from "node:crypto";
+import { expect, it, vi } from "vitest";
+import { Route } from "@/routes/api/public/cron.ingest";
+import { selectFeatureMatch } from "@/lib/pundit/daily-orchestrator.server";
+import { loadStructuredMatch } from "@/lib/pundit/structured-match.server";
+import { buildEvidencePack } from "@/lib/pundit/evidence";
+import { serviceRest } from "@/lib/pundit/service-rest.server";
+import { config } from "../vercel";
+
+vi.mock("@/lib/sources/fotmob.server", () => ({
+  fotmobAdapter: () => ({
+    id: "local",
+    rights: { basis: "fixture" },
+    fetchMatchStats: async () => null,
+  }),
+}));
+const clubs = Array.from({ length: 20 }, (_, i) => ({
+  id: 800000 + i,
+  name: "Fixture Team " + String(i + 1),
+}));
+const [home, away] = clubs;
+const stats = [
+  ["expected_goals", 1.1],
+  ["Ball Possession", "50%"],
+  ["Total Shots", 9],
+  ["Shots on Goal", 4],
+  ["Shots insidebox", 5],
+  ["Shots outsidebox", 4],
+  ["Corner Kicks", 3],
+  ["Blocked Shots", 1],
+  ["Goalkeeper Saves", 3],
+  ["Fouls", 9],
+  ["Offsides", 0],
+].map(([type, value]) => ({ type, value }));
+const roleKey = process.env.FT_TEST_SERVICE_KEY;
+const root = process.env.FT_TEST_URL;
+const trace = randomUUID();
+const handlers = (
+  Route.options as unknown as {
+    server: {
+      handlers: Record<"GET" | "POST", (input: { request: Request }) => Promise<Response>>;
+    };
+  }
+).server.handlers;
+type Mode = "refused" | "empty" | "disagree" | "complete" | "incomplete";
+type Cycle = { date: string; fixture: number; mode: Mode; sequence: number };
+function provider(url: URL, { date, fixture: id, mode }: Cycle) {
+  const fixture = {
+    fixture: { id, date: date + "T15:00:00Z", status: { short: "FT" } },
+    teams: { home, away },
+    goals: { home: 1, away: 0 },
+    league: { id: 39, season: 2026, round: "Regular Season - 16" },
+  };
+  const answer = (response: unknown[]) =>
+    Response.json({ results: response.length, response, errors: [] });
+  if (url.hostname === "api.football-data.org")
+    return Response.json({
+      matches: [
+        {
+          status: "FINISHED",
+          homeTeam: home,
+          awayTeam: away,
+          utcDate: fixture.fixture.date,
+          score: { fullTime: { home: mode === "disagree" ? 2 : 1, away: 0 } },
+        },
+      ],
+    });
+  if (url.hostname !== "v3.football.api-sports.io") throw Error("Unexpected egress");
+  switch (url.pathname) {
+    case "/leagues":
+      return mode === "refused"
+        ? Response.json({ errors: { plan: "Season access refused" } })
+        : answer([
+            {
+              league: { id: 39 },
+              seasons: [{ year: 2026, coverage: { fixtures: { events: true } } }],
+            },
+          ]);
+    case "/fixtures":
+      expect(url.searchParams.get("date")).toBe(date);
+      return answer(mode === "empty" ? [] : [fixture]);
+    case "/fixtures/events":
+      return answer(
+        mode === "incomplete"
+          ? []
+          : [
+              {
+                time: { elapsed: 45, extra: 1 },
+                type: "Goal",
+                detail: "Normal Goal",
+                player: { id: 812345, name: "Fixture Forward" },
+                team: home,
+              },
+            ],
+      );
+    case "/fixtures/statistics":
+      return answer([home, away].map((team) => ({ team, statistics: stats })));
+    case "/fixtures/lineups":
+      return answer(
+        [home, away].map((team) => ({
+          team,
+          startXI: [{ player: { id: team.id + 100, name: "Test Keeper", pos: "G" } }],
+        })),
+      );
+    case "/fixtures/headtohead":
+      return answer([
+        { ...fixture, fixture: { ...fixture.fixture, id: 810010, date: "2025-09-02T13:30:00Z" } },
+        { ...fixture, fixture: { ...fixture.fixture, id: 810011, date: "2026-12-30T15:00:00Z" } },
+      ]);
+    case "/standings":
+      return answer([
+        {
+          league: {
+            id: 39,
+            season: 2026,
+            standings: [
+              clubs.map((team, i) => ({ team, rank: i + 1, points: 34 - i, all: { played: 16 } })),
+            ],
+          },
+        },
+      ]);
+    default:
+      throw Error("Unexpected provider route");
+  }
+}
+it("runs the scheduled intake, a refused date, a recovery, repeated and concurrent replays, and the next match day", async () => {
+  expect(root).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+  expect(roleKey).toBeTruthy();
+  expect(config.crons).toContainEqual({ path: "/api/public/cron/ingest", schedule: "15 0 * * *" });
+  const secret = randomUUID();
+  vi.stubEnv("SUPABASE_URL", root);
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", roleKey);
+  vi.stubEnv("API_FOOTBALL_KEY", "test-only");
+  vi.stubEnv("FOOTBALL_DATA_KEY", "test-only");
+  vi.stubEnv("FT_SEASON", "2026");
+  vi.stubEnv("CRON_SECRET", secret);
+  vi.stubEnv("FT_EVIDENCE_INTAKE_ENABLED", "false");
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const transport = globalThis.fetch;
+  const unexpected: string[] = [];
+  const cycle: Cycle = { date: "2026-12-16", fixture: 810012, mode: "refused", sequence: 0 };
+  const useDay = (day: number, fixture: number) => {
+    cycle.date = "2026-12-" + day;
+    cycle.fixture = fixture;
+    vi.setSystemTime(new Date("2026-12-" + (day + 1) + "T00:15:00Z"));
+  };
+  useDay(16, 810012);
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.origin === root && url.pathname.startsWith("/rest/v1/"))
+      return transport(input, { ...init, redirect: "error" });
+    try {
+      return provider(url, cycle);
+    } catch (err) {
+      unexpected.push(url.hostname + url.pathname);
+      throw err;
+    }
+  });
+  const dispatch = async (method: "GET" | "POST", expected: number) => {
+    const reqId = trace + "-" + ++cycle.sequence;
+    const query = method === "GET" ? "" : "?date=" + cycle.date + "&season=2026";
+    const request = new Request("http://127.0.0.1/api/public/cron/ingest" + query, {
+      method,
+      headers: { Authorization: "Bearer " + secret, "x-vercel-id": reqId },
+    });
+    const response = await handlers[method]({ request });
+    const result = await response.json();
+    expect(response.status, JSON.stringify(result)).toBe(expected);
+    expect(result.date).toBe(cycle.date);
+    const records = await serviceRest(
+      "ingest_runs?request_id=eq." +
+        reqId +
+        "&select=coverage_date,http_status,finished,enriched,calls,warnings",
+    );
+    expect(records).toEqual([
+      {
+        coverage_date: cycle.date,
+        http_status: expected,
+        finished: result.finished,
+        enriched: result.enriched,
+        calls: result.calls,
+        warnings: result.warnings,
+      },
+    ]);
+    return result;
+  };
+  try {
+    const unauthorised = await handlers.GET({
+      request: new Request("http://127.0.0.1/api/public/cron/ingest"),
+    });
+    expect(unauthorised.status).toBe(401);
+    expect(await dispatch("GET", 503)).toMatchObject({ ok: false, enriched: 0, calls: 1 });
+    cycle.mode = "empty";
+    expect(await dispatch("POST", 200)).toMatchObject({
+      ok: true,
+      result: "no_fixtures",
+      finished: 0,
+    });
+    useDay(17, 810012);
+    cycle.mode = "disagree";
+    expect((await dispatch("GET", 200)).crosscheck.disagreed).toBe(1);
+    await expect(selectFeatureMatch(cycle.date)).rejects.toThrow(/cross-check/);
+    await expect(loadStructuredMatch("af_810012", { forShow: true })).rejects.toThrow(/ineligible/);
+    cycle.mode = "complete";
+    expect(await dispatch("POST", 200)).toMatchObject({
+      ok: true,
+      enriched: 1,
+      warnings: [],
+      standings: 1,
+    });
+    const mid = await selectFeatureMatch(cycle.date);
+    expect(mid).toBe("af_810012");
+    const evidence = async () => {
+      const { input, coverageDate } = await loadStructuredMatch(mid, { forShow: true });
+      expect(coverageDate).toBe(cycle.date);
+      expect(input.events).toHaveLength(1);
+      expect(input.feedsAgree).toBe(true);
+      expect(input.stats?.homeXg).toBe(1.1);
+      expect(input.headToHead).toHaveLength(1);
+      // The table stamped by a later recovery must not become historical
+      // context. This assertion remains deterministic on other system dates.
+      if (input.table)
+        expect(Date.parse(input.table.capturedAt)).toBeLessThan(Date.parse("2026-12-18T12:00:00Z"));
+      expect(input.headToHead?.[0].date).toContain("2025-09-02");
+      const pack = buildEvidencePack(input);
+      expect(pack.facts.find((item) => item.id === "match.home_score")?.value).toBe(1);
+      return input.events[0].id;
+    };
+    const goal = await evidence();
+    cycle.mode = "incomplete";
+    expect(await dispatch("POST", 502)).toMatchObject({ ok: false, enriched: 0 });
+    expect(await evidence()).toBe(goal);
+    cycle.mode = "complete";
+    const burst = await Promise.all([
+      dispatch("POST", 200),
+      dispatch("POST", 200),
+      dispatch("GET", 200),
+    ]);
+    for (const replay of burst)
+      expect(replay).toMatchObject({ ok: true, enriched: 1, warnings: [] });
+    expect(await evidence()).toBe(goal);
+    useDay(18, 810013);
+    expect(await dispatch("GET", 200)).toMatchObject({ ok: true, enriched: 1, warnings: [] });
+    expect(await selectFeatureMatch(cycle.date)).toBe("af_810013");
+    const latest = await loadStructuredMatch("af_810013", { forShow: true });
+    expect(latest.input.form?.home).toHaveLength(1);
+    expect(unexpected).toEqual([]);
+    console.log("Local intake cycle passed", { attempts: cycle.sequence, trace, goal });
+  } finally {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  }
+});

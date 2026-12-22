@@ -1,0 +1,301 @@
+import { z } from "zod";
+import { londonDate } from "@/lib/london-date";
+import { statKey } from "./provider-stats";
+import { PREMIER_LEAGUE, PREMIER_LEAGUE_CLUBS } from "@/lib/premier-league";
+
+const id = z.number().int().positive();
+const name = z.string().trim().min(1).max(250);
+const team = z.object({ id, name, logo: z.string().nullish() });
+const score = z.number().int().nonnegative();
+const fixtureStatus = z.enum([
+  "TBD",
+  "NS",
+  "1H",
+  "HT",
+  "2H",
+  "ET",
+  "BT",
+  "P",
+  "SUSP",
+  "INT",
+  "FT",
+  "AET",
+  "PEN",
+  "PST",
+  "CANC",
+  "ABD",
+  "AWD",
+  "WO",
+  "LIVE",
+]);
+
+// A malformed non-final must not make a refused day look like a rest day.
+const fixture = z.object({
+  fixture: z.object({
+    id,
+    date: z.iso.datetime({ offset: true }),
+    status: z.object({ short: fixtureStatus }),
+  }),
+  league: z.object({
+    id: z.literal(PREMIER_LEAGUE.providerId),
+    season: z.number().int(),
+    round: z.string().nullish(),
+  }),
+  teams: z.object({ home: team, away: team }),
+  goals: z.object({ home: score.nullable(), away: score.nullable() }),
+});
+
+export function finishedFixtures(input: unknown, date: string, season: number) {
+  const parsed = z.array(fixture).safeParse(input);
+  if (!parsed.success) return null;
+  const seen = new Set<number>();
+  const playing = new Set<number>();
+  const finished = [];
+  for (const f of parsed.data) {
+    const { home, away } = f.teams;
+    if (
+      f.league.season !== season ||
+      londonDate(new Date(f.fixture.date)) !== date ||
+      home.id === away.id ||
+      seen.has(f.fixture.id)
+    )
+      return null;
+    seen.add(f.fixture.id);
+    if (f.fixture.status.short !== "FT") continue;
+    if (
+      f.goals.home == null ||
+      f.goals.away == null ||
+      playing.has(home.id) ||
+      playing.has(away.id)
+    )
+      return null;
+    playing.add(home.id);
+    playing.add(away.id);
+    finished.push({ ...f, goals: { home: f.goals.home, away: f.goals.away } });
+  }
+  return finished;
+}
+
+export type FinishedFixture = NonNullable<ReturnType<typeof finishedFixtures>>[number];
+
+const participant = z.object({ id: id.nullish(), name: name.nullish() });
+const events = z.array(
+  z.object({
+    type: z.enum(["Goal", "Card", "subst", "Var"]),
+    detail: z.string().max(250).nullish(),
+    team: z.object({ id }),
+    player: participant.nullish(),
+    assist: participant.nullish(),
+    time: z.object({
+      elapsed: z.number().int().min(0).max(130),
+      extra: z.number().int().nonnegative().nullish(),
+    }),
+  }),
+);
+
+function eventType(e: z.infer<typeof events>[number]) {
+  const detail = e.detail ?? "";
+  switch (e.type) {
+    case "Goal":
+      if (/Own/i.test(detail)) return "own_goal";
+      if (/Missed/i.test(detail)) return "penalty_miss";
+      if (/Penalty/i.test(detail)) return "penalty_goal";
+      return "goal";
+    case "Card":
+      if (/Second/i.test(detail)) return "second_yellow";
+      if (/Red/i.test(detail)) return "red";
+      return "yellow";
+    case "subst":
+      return "sub";
+    case "Var":
+      return "var";
+  }
+}
+
+/** The score and event timeline are one factual statement. Refuse a partial
+ *  list before it can replace a better one. Normalise substitutions as in the
+ *  evidence pack: the entrant is the actor (the provider calls them assist). */
+export function checkedEvents(input: unknown, f: FinishedFixture) {
+  const parsed = events.safeParse(input);
+  if (!parsed.success) return null;
+  const players = new Map<string, { id: string; name: string; team_id: string }>();
+  const rows = [];
+  const seen = new Set<string>();
+  let home = 0;
+  let away = 0;
+  for (const e of parsed.data) {
+    if (e.team.id !== f.teams.home.id && e.team.id !== f.teams.away.id) return null;
+    const teamId = `af_${e.team.id}`;
+    const type = eventType(e);
+    const otherSide = e.team.id === f.teams.home.id ? f.teams.away.id : f.teams.home.id;
+    // An own goal counts for the team in the event. The scorer belongs to
+    // the conceding side, including when they also appear in a substitution.
+    for (const p of [e.player, e.assist]) {
+      if (!p?.id) continue;
+      if (!p.name) return null;
+      const playerId = `af_${p.id}`;
+      const club = type === "own_goal" && p === e.player ? `af_${otherSide}` : teamId;
+      const prior = players.get(playerId);
+      if (prior && prior.team_id !== club) return null;
+      players.set(playerId, { id: playerId, name: p.name, team_id: club });
+    }
+    const actor = type === "sub" ? e.assist : e.player;
+    const counterpart = type === "sub" ? e.player : e.assist;
+    const row = {
+      match_id: `af_${f.fixture.id}`,
+      minute: e.time.elapsed,
+      added_time: e.time.extra ?? null,
+      type,
+      team_id: teamId,
+      player_id: actor?.id ? `af_${actor.id}` : null,
+      player_name: actor?.name ?? null,
+      assist_player_id: counterpart?.id ? `af_${counterpart.id}` : null,
+      detail: type === "sub" ? `off:${e.player?.name ?? ""}` : (e.detail ?? null),
+      source: "api-football",
+    };
+    const identity = JSON.stringify(row);
+    if (seen.has(identity)) return null;
+    seen.add(identity);
+    rows.push(row);
+    if (["goal", "penalty_goal", "own_goal"].includes(type)) {
+      if (e.team.id === f.teams.home.id) home++;
+      else away++;
+    }
+  }
+  if (home !== f.goals.home || away !== f.goals.away) return null;
+  return { players: [...players.values()], events: rows };
+}
+
+// Statistics and line-ups are optional. Wrong-team or duplicate responses
+// cannot safely be attached to a fixture, even if their values look plausible.
+function sides<T extends { team: { id: number } }>(rows: T[], f: FinishedFixture) {
+  const allowed = new Set([f.teams.home.id, f.teams.away.id]);
+  return rows.every((row) => allowed.delete(row.team.id));
+}
+const statistics = z
+  .array(
+    z.object({
+      team: z.object({ id }),
+      statistics: z
+        .array(z.object({ type: name, value: z.union([z.string(), z.number()]).nullish() }))
+        .min(1),
+    }),
+  )
+  .min(1)
+  .max(2);
+export function checkedStats(input: unknown, f: FinishedFixture) {
+  const parsed = statistics.safeParse(input);
+  if (!parsed.success || !sides(parsed.data, f)) return [];
+  for (const side of parsed.data) {
+    const keys = side.statistics.map((stat) => statKey(stat.type));
+    if (keys.includes("") || new Set(keys).size !== keys.length) return [];
+  }
+  return parsed.data;
+}
+
+const lineups = z
+  .array(
+    z.object({
+      team: z.object({ id }),
+      startXI: z
+        .array(z.object({ player: z.object({ id, name, pos: z.string().nullish() }) }))
+        .max(11),
+    }),
+  )
+  .min(1)
+  .max(2);
+export function startingKeeper(input: unknown, f: FinishedFixture, teamId: number) {
+  const parsed = lineups.safeParse(input);
+  if (!parsed.success || !sides(parsed.data, f)) return null;
+  const lineup = parsed.data.find((row) => row.team.id === teamId);
+  const keepers = lineup?.startXI.filter(({ player }) => player.pos === "G");
+  if (keepers?.length !== 1) return null;
+  const { player } = keepers[0];
+  return { id: `af_${player.id}`, name: player.name };
+}
+
+const meeting = z.object({
+  fixture: z.object({
+    id,
+    date: z.iso.datetime({ offset: true }),
+    status: z.object({ short: z.string() }),
+  }),
+  league: z.object({ id }),
+  teams: z.object({ home: z.object({ id }), away: z.object({ id }) }),
+  goals: z.object({ home: score.nullable(), away: score.nullable() }),
+});
+
+export function checkedMeetings(input: unknown, f: FinishedFixture) {
+  const parsed = z.array(meeting).safeParse(input);
+  if (!parsed.success) return null;
+  const teams = new Set([f.teams.home.id, f.teams.away.id]);
+  const seen = new Set<number>();
+  const meetings = [];
+  for (const r of parsed.data) {
+    if (
+      r.fixture.status.short !== "FT" ||
+      r.league.id !== f.league.id ||
+      r.fixture.id === f.fixture.id ||
+      Date.parse(r.fixture.date) >= Date.parse(f.fixture.date)
+    )
+      continue;
+    const { home, away } = r.teams;
+    if (
+      !teams.has(home.id) ||
+      !teams.has(away.id) ||
+      home.id === away.id ||
+      seen.has(r.fixture.id) ||
+      r.goals.home == null ||
+      r.goals.away == null
+    )
+      return null;
+    seen.add(r.fixture.id);
+    meetings.push({
+      date: r.fixture.date,
+      home_id: `af_${home.id}`,
+      away_id: `af_${away.id}`,
+      home_goals: r.goals.home,
+      away_goals: r.goals.away,
+    });
+  }
+  return meetings.sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+}
+
+const standing = z.object({
+  team,
+  rank: id.max(PREMIER_LEAGUE_CLUBS),
+  points: z.number().int(),
+  goalsDiff: z.number().int().nullish(),
+  all: z.object({
+    played: score.max((PREMIER_LEAGUE_CLUBS - 1) * 2),
+    win: score.max((PREMIER_LEAGUE_CLUBS - 1) * 2).nullish(),
+    draw: score.max((PREMIER_LEAGUE_CLUBS - 1) * 2).nullish(),
+    lose: score.max((PREMIER_LEAGUE_CLUBS - 1) * 2).nullish(),
+  }),
+  description: z.string().nullish(),
+});
+
+// An incomplete or cross-season table would change the next match ranking.
+// Keep the previous eligible snapshot instead.
+export function checkedStandings(input: unknown, season: number) {
+  const schema = z
+    .array(
+      z.object({
+        league: z.object({
+          id: z.literal(PREMIER_LEAGUE.providerId),
+          season: z.literal(season),
+          standings: z.array(z.array(standing).length(PREMIER_LEAGUE_CLUBS)).length(1),
+        }),
+      }),
+    )
+    .length(1);
+  const data = schema.safeParse(input);
+  if (!data.success) return null;
+  const rows = data.data[0].league.standings[0];
+  if (
+    new Set(rows.map((row) => row.rank)).size !== rows.length ||
+    new Set(rows.map((row) => row.team.id)).size !== rows.length
+  )
+    return null;
+  return rows;
+}

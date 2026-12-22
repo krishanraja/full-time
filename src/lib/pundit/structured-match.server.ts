@@ -1,16 +1,7 @@
-import { londonDate } from "@/lib/london-date";
+import { addCalendarDays, londonLocalTime, londonDate } from "@/lib/london-date";
+import { PREMIER_LEAGUE_ID } from "@/lib/premier-league";
 import type { PriorMatch, PriorMeeting, StructuredMatchInput } from "./evidence";
 import { loadIntakeEvidence } from "./evidence-intake.server";
-
-type MatchRow = {
-  id: string;
-  kickoff_at: string;
-  home_score: number | null;
-  away_score: number | null;
-  leagues: { name: string } | null;
-  home: { name: string } | null;
-  away: { name: string } | null;
-};
 
 function nullableNumber(value: number | string | null | undefined): number | null {
   if (value === null || value === undefined || value === "") return null;
@@ -78,49 +69,63 @@ const FORM_MATCHES = 3;
  *  inside the window simply has less form, which is the honest answer. */
 const FORM_WINDOW_DAYS = 60;
 
-export async function loadStructuredMatch(matchId: string, options: { evidenceEnd?: string } = {}) {
+export async function loadStructuredMatch(
+  matchId: string,
+  options: { evidenceEnd?: string; forShow?: boolean } = {},
+) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const [{ data: match, error: matchError }, { data: events }, { data: stats }, { data: context }] =
-    await Promise.all([
-      supabaseAdmin
-        .from("matches")
-        .select(
-          "id, kickoff_at, home_team_id, away_team_id, home_score, away_score, league_id, season, leagues:league_id(name), home:home_team_id(name), away:away_team_id(name)",
-        )
-        .eq("id", matchId)
-        .single(),
-      supabaseAdmin
-        .from("match_events")
-        // The assist is embedded by constraint name, not by column:
-        // match_events has two foreign keys into players, so the column form is
-        // ambiguous. The whole select has to stay one string literal, because
-        // supabase-js parses it at compile time to type the row and a
-        // concatenated expression types every column as an error.
-        .select(
-          "id, type, minute, added_time, team_id, player_name, detail, source, teams:team_id(name), assist:players!match_events_assist_player_id_fkey(name)",
-        )
-        .eq("match_id", matchId)
-        .order("minute"),
-      supabaseAdmin.from("match_stats").select("*").eq("match_id", matchId).maybeSingle(),
-      supabaseAdmin
-        .from("match_context")
-        .select("feeds_agree, matchday, home_gk_name, away_gk_name, home_gk_subbed, away_gk_subbed")
-        .eq("match_id", matchId)
-        .maybeSingle(),
-    ]);
+  // The result and the evidence for it must be the same revision, even if
+  // a correction commits while we read. PostgREST embeds these relations in
+  // one SQL statement. A read error cannot masquerade as an empty timeline.
+  const { data: match, error: matchError } = await supabaseAdmin
+    .from("matches")
+    .select(
+      `
+      id,status,kickoff_at,home_team_id,away_team_id,home_score,away_score,league_id,season,
+      leagues:league_id(name),home:home_team_id(name),away:away_team_id(name),
+      events:match_events(id,type,minute,added_time,team_id,player_name,detail,source,
+        teams:team_id(name),assist:players!match_events_assist_player_id_fkey(name)),
+      stats:match_stats(*),
+      context:match_context(feeds_agree,matchday,home_gk_name,away_gk_name,home_gk_subbed,away_gk_subbed)
+    `,
+    )
+    .eq("id", matchId)
+    .order("minute", { referencedTable: "events" })
+    .order("added_time", { referencedTable: "events", nullsFirst: true })
+    .order("id", { referencedTable: "events" })
+    .single();
   if (matchError || !match) throw new Error(matchError?.message ?? "Match not found.");
-  const row = match as unknown as MatchRow;
+  const { events, stats, context } = match;
+  if (
+    match.status !== "finished" ||
+    match.home_score == null ||
+    match.away_score == null ||
+    !match.home?.name ||
+    !match.away?.name ||
+    !match.leagues?.name
+  ) {
+    throw new Error("Missing final score or fixture identity.");
+  }
+  if (options.forShow) {
+    if (match.league_id !== PREMIER_LEAGUE_ID || !context || context.feeds_agree === false)
+      throw new Error("Match is ineligible for a Premier League show.");
+    const goals = events.filter((event) =>
+      ["goal", "own_goal", "penalty_goal"].includes(event.type),
+    );
+    if (
+      goals.length !== match.home_score + match.away_score ||
+      goals.filter((event) => event.team_id === match.home_team_id).length !== match.home_score ||
+      goals.filter((event) => event.team_id === match.away_team_id).length !== match.away_score
+    )
+      throw new Error("Stored events do not support the final score.");
+  }
+  const row = match;
+  const playedOn = londonDate(new Date(row.kickoff_at));
 
   // Form and head-to-head, both already in the database and until now read by
   // nobody. Fetched after the match itself because both queries need its
   // kickoff time and its two teams.
-  const rowWithTeams = match as unknown as MatchRow & {
-    home_team_id: string;
-    away_team_id: string;
-    league_id: string | null;
-    season: number | null;
-  };
-  const teamIds = [rowWithTeams.home_team_id, rowWithTeams.away_team_id].filter(Boolean);
+  const teamIds = [row.home_team_id, row.away_team_id].filter(Boolean);
   const [{ data: priorRows }, { data: h2hRows }, { data: standingsRows }, { data: estimateRows }] =
     await Promise.all([
       teamIds.length
@@ -130,6 +135,9 @@ export async function loadStructuredMatch(matchId: string, options: { evidenceEn
               "kickoff_at, home_team_id, away_team_id, home_score, away_score, home:home_team_id(name), away:away_team_id(name)",
             )
             .eq("status", "finished")
+            .eq("league_id", row.league_id)
+            .not("home_score", "is", null)
+            .not("away_score", "is", null)
             .lt("kickoff_at", row.kickoff_at)
             // The lower bound is the fix: without it the query happily returns a
             // result from the previous calendar year and calls it form.
@@ -143,10 +151,12 @@ export async function loadStructuredMatch(matchId: string, options: { evidenceEn
             .order("kickoff_at", { ascending: false })
             .limit(FORM_MATCHES * 4)
         : Promise.resolve({ data: [] }),
-      teamIds.length === 2
+      teamIds.length === 2 && row.season != null
         ? supabaseAdmin
             .from("h2h_cache")
             .select("meetings")
+            .eq("league_id", row.league_id)
+            .eq("season", row.season)
             // The pairing is stored in whichever order the ingest saw it, and a
             // row cannot have the same team on both sides, so asking for both
             // columns to be one of these two teams matches it either way round.
@@ -163,13 +173,16 @@ export async function loadStructuredMatch(matchId: string, options: { evidenceEn
       // this result was in it. A table captured before the match cannot license
       // a statement about the position after it, and the most recent snapshot
       // would fold in later rounds when a backfill reaches an old fixture.
-      rowWithTeams.league_id && rowWithTeams.season != null
+      row.league_id && row.season != null
         ? supabaseAdmin
             .from("standings_snapshots")
             .select("rows, captured_at")
-            .eq("league_id", rowWithTeams.league_id)
-            .eq("season", rowWithTeams.season)
+            .eq("league_id", row.league_id)
+            .eq("season", row.season)
             .gte("captured_at", row.kickoff_at)
+            // A recovery long after the match has only today's table. Leave it
+            // out, even if it is the first snapshot since kickoff.
+            .lt("captured_at", londonLocalTime(addCalendarDays(playedOn, 1), 12).toISOString())
             .order("captured_at", { ascending: true })
             .limit(1)
         : Promise.resolve({ data: [] }),
@@ -198,8 +211,8 @@ export async function loadStructuredMatch(matchId: string, options: { evidenceEn
     ]);
   const prior = (priorRows ?? []) as unknown as PriorRow[];
   const teamName = new Map([
-    [rowWithTeams.home_team_id, row.home?.name],
-    [rowWithTeams.away_team_id, row.away?.name],
+    [row.home_team_id, row.home?.name],
+    [row.away_team_id, row.away?.name],
   ]);
 
   // Two clubs, not twenty. A full table is about three thousand characters per
@@ -220,8 +233,8 @@ export async function loadStructuredMatch(matchId: string, options: { evidenceEn
   const table = snapshot
     ? {
         capturedAt: snapshot.captured_at,
-        home: standingFor(rowWithTeams.home_team_id),
-        away: standingFor(rowWithTeams.away_team_id),
+        home: standingFor(row.home_team_id),
+        away: standingFor(row.away_team_id),
       }
     : undefined;
   const meetings = (
@@ -233,13 +246,26 @@ export async function loadStructuredMatch(matchId: string, options: { evidenceEn
       away_goals?: number;
     }>
   )
-    .filter((meeting) => meeting.date && meeting.home_id && meeting.away_id)
+    .filter(
+      (meeting) =>
+        meeting?.date &&
+        Date.parse(meeting.date) < Date.parse(row.kickoff_at) &&
+        meeting.home_id &&
+        meeting.away_id &&
+        meeting.home_id !== meeting.away_id &&
+        teamName.has(meeting.home_id) &&
+        teamName.has(meeting.away_id) &&
+        Number.isInteger(meeting.home_goals) &&
+        meeting.home_goals! >= 0 &&
+        Number.isInteger(meeting.away_goals) &&
+        meeting.away_goals! >= 0,
+    )
     .map((meeting): PriorMeeting => ({
       date: meeting.date!,
       homeTeam: teamName.get(meeting.home_id!) ?? meeting.home_id!,
       awayTeam: teamName.get(meeting.away_id!) ?? meeting.away_id!,
-      homeGoals: meeting.home_goals ?? 0,
-      awayGoals: meeting.away_goals ?? 0,
+      homeGoals: meeting.home_goals!,
+      awayGoals: meeting.away_goals!,
     }))
     .sort((left, right) => right.date.localeCompare(left.date))
     .slice(0, FORM_MATCHES);
@@ -247,12 +273,12 @@ export async function loadStructuredMatch(matchId: string, options: { evidenceEn
   const input: StructuredMatchInput = {
     match: {
       id: row.id,
-      homeTeam: row.home?.name ?? "Home",
-      awayTeam: row.away?.name ?? "Away",
-      homeScore: row.home_score ?? 0,
-      awayScore: row.away_score ?? 0,
+      homeTeam: match.home.name,
+      awayTeam: match.away.name,
+      homeScore: match.home_score,
+      awayScore: match.away_score,
       kickoffAt: row.kickoff_at,
-      competition: row.leagues?.name ?? "Competition",
+      competition: match.leagues.name,
       source: "database-verified",
     },
     events: (events ?? []).map((event) => ({
@@ -314,18 +340,16 @@ export async function loadStructuredMatch(matchId: string, options: { evidenceEn
       home: priorMatches(
         prior.filter(
           (item) =>
-            item.home_team_id === rowWithTeams.home_team_id ||
-            item.away_team_id === rowWithTeams.home_team_id,
+            item.home_team_id === row.home_team_id || item.away_team_id === row.home_team_id,
         ),
-        rowWithTeams.home_team_id,
+        row.home_team_id,
       ).slice(0, FORM_MATCHES),
       away: priorMatches(
         prior.filter(
           (item) =>
-            item.home_team_id === rowWithTeams.away_team_id ||
-            item.away_team_id === rowWithTeams.away_team_id,
+            item.home_team_id === row.away_team_id || item.away_team_id === row.away_team_id,
         ),
-        rowWithTeams.away_team_id,
+        row.away_team_id,
       ).slice(0, FORM_MATCHES),
     },
     headToHead: meetings,
@@ -355,6 +379,6 @@ export async function loadStructuredMatch(matchId: string, options: { evidenceEn
   return {
     input,
     entities,
-    coverageDate: londonDate(new Date(row.kickoff_at)),
+    coverageDate: playedOn,
   };
 }

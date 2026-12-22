@@ -35,7 +35,7 @@ export async function selectFeatureMatch(coverageDate: string) {
   const bounds = londonDayBounds(coverageDate);
   const { data, error } = await supabaseAdmin
     .from("matches")
-    .select("id, importance_score, kickoff_at")
+    .select("id, importance_score, kickoff_at, match_context(feeds_agree)")
     // The Premier League only. Without this the day's most important match
     // anywhere won, and the 2026-08-31 show was Barcelona v Rayo Vallecano on
     // a day a Premier League match was also played. A day without a finished
@@ -46,24 +46,22 @@ export async function selectFeatureMatch(coverageDate: string) {
     .not("away_score", "is", null)
     .gte("kickoff_at", bounds.start.toISOString())
     .lt("kickoff_at", bounds.end.toISOString())
-    .order("importance_score", { ascending: false })
+    .order("importance_score", { ascending: false, nullsFirst: false })
+    .order("kickoff_at")
+    .order("id")
     .limit(20);
   if (error) throw new Error(error.message);
   const candidates = data ?? [];
   if (!candidates.length) {
     throw new Error(`No finished ${PREMIER_LEAGUE.name} match is available for ${coverageDate}.`);
   }
-  const { data: contexts, error: contextError } = await supabaseAdmin
-    .from("match_context")
-    .select("match_id, feeds_agree")
-    .in(
-      "match_id",
-      candidates.map((match) => match.id),
-    );
-  if (contextError) throw new Error(contextError.message);
-  const agreement = new Map((contexts ?? []).map((row) => [row.match_id, row.feeds_agree]));
-  const selected = candidates.find((match) => agreement.get(match.id) !== false);
-  if (!selected) throw new Error("Every candidate match failed the independent score cross-check.");
+  // The join is a single database snapshot. A missing context row can
+  // mean a pre-migration partial write. A populated row with unknown
+  // agreement is still distinct from an explicit score disagreement.
+  const selected = candidates.find(
+    (match) => match.match_context && match.match_context.feeds_agree !== false,
+  );
+  if (!selected) throw new Error("No candidate has match context and a clear score cross-check.");
   return selected.id;
 }
 

@@ -24,7 +24,7 @@ export async function runPrivatePunditRehearsal(
   matchId: string,
   options: { includeAudio?: boolean } = {},
 ) {
-  const { input, entities, coverageDate } = await loadStructuredMatch(matchId);
+  const { input, entities, coverageDate } = await loadStructuredMatch(matchId, { forShow: true });
   const pack = buildEvidencePack(input);
   const claims = await generateClaimLaboratory(pack);
   const variants = await generateAllPundits({ pack, claims });

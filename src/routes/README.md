@@ -3,7 +3,7 @@
 - **Status:** Current
 - **Owner:** Engineering
 - **Purpose:** Explain TanStack Start file routing and identify the exact public, compatibility, crawler, and operator surfaces.
-- **Last reviewed:** 2026-10-21
+- **Last reviewed:** 2026-12-22
 
 TanStack Start generates routes from files in this directory. Do not create `src/pages`, `app`, or a second root layout. [`__root.tsx`](./__root.tsx) owns the document shell, the no-scroll frame, Today/Teams/Settings navigation, providers, shared player, and error boundaries. Never edit generated `routeTree.gen.ts`.
 
@@ -84,7 +84,7 @@ Unknown AI Pundit IDs and malformed drop IDs return `400`. On the Today endpoint
 
 | Endpoint                             | Purpose                                                                                |
 | ------------------------------------ | -------------------------------------------------------------------------------------- |
-| `/api/public/cron/ingest`            | Scheduled Premier League ingest and settlement                                         |
+| `/api/public/cron/ingest`            | Scheduled GET and single-date recovery POST with per-match transactions and run receipts                                         |
 | `/api/public/cron/daily-drop`        | Disabled legacy recovery generator                                                     |
 | `/api/internal/daily-rehearsal`      | Durable six-variant workflow                                                           |
 | `/api/internal/preflight`            | Free check of everything a paid run needs before it starts                             |

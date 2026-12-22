@@ -1,0 +1,186 @@
+// Opt-in integration check. Use a disposable local Supabase with the migrations
+// applied. No production configuration is read, no fixture data is deleted.
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import test from "node:test";
+
+const url = new URL(process.env.FT_TEST_URL ?? "http://127.0.0.1:54321");
+assert.match(url.origin, /^http:\/\/127\.0\.0\.1:\d+$/, "Loopback test database only");
+const key = process.env.FT_TEST_SERVICE_KEY;
+assert.ok(key, "Supply a disposable local FT_TEST_SERVICE_KEY");
+const root = url.origin + "/rest/v1/";
+const call = async (path, body, { anon = false, prefer } = {}) => {
+  const token = anon ? process.env.FT_TEST_ANON_KEY : key;
+  const response = await fetch(root + path, {
+    method: body ? "POST" : "GET",
+    redirect: "error",
+    signal: AbortSignal.timeout(10000),
+    headers: {
+      ...(token ? { apikey: token, Authorization: "Bearer " + token } : {}),
+      ...(prefer ? { Prefer: prefer } : {}),
+      "Content-Type": "application/json",
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await response.text();
+  if (!response.ok)
+    throw new Error(`${path.split("?")[0]}: ${response.status} ${text.slice(0, 200)}`);
+  return text ? JSON.parse(text) : null;
+};
+const store = (snapshot, opts) => call("rpc/store_finished_match", snapshot, opts);
+
+test("atomic recovery, concurrent replay, row identity and rollback", async () => {
+  const match = "test_" + randomUUID();
+  const home = match + "_home";
+  const away = match + "_away";
+  const who = match + "_scorer";
+  const time = new Date().toISOString();
+  await call(
+    "leagues",
+    { id: "af_39", name: "Premier League", country: "England" },
+    {
+      prefer: "resolution=ignore-duplicates",
+    },
+  );
+  await call(
+    "teams",
+    [home, away].map((id) => ({ id, name: id, short: "TST", league_id: "af_39" })),
+  );
+  const snapshot = {
+    p_match: {
+      id: match,
+      league_id: "af_39",
+      season: 2026,
+      home_team_id: home,
+      away_team_id: away,
+      home_score: 1,
+      away_score: 0,
+      kickoff_at: "2026-12-20T15:00:00Z",
+      importance_score: 3,
+    },
+    p_players: [{ id: who, name: "Scorer", team_id: home }],
+    p_events: [
+      {
+        match_id: match,
+        minute: 10,
+        added_time: null,
+        type: "goal",
+        team_id: home,
+        player_id: who,
+        player_name: "Scorer",
+        assist_player_id: null,
+        detail: "Normal Goal",
+        source: "api-football",
+      },
+    ],
+    p_stats: { match_id: match, home_shots: 8, home_xg: 1.2 },
+    p_context: {
+      match_id: match,
+      matchday: 17,
+      home_gk_subbed: false,
+      away_gk_subbed: false,
+      feeds_agree: true,
+      crosscheck_src: "football-data.org",
+      updated_at: time,
+    },
+  };
+  const events = () => call(`match_events?match_id=eq.${match}&select=id,minute,type`);
+  const read = async () => ({
+    events: await events(),
+    match: await call(`matches?id=eq.${match}&select=home_score,away_score,season`),
+    stats: await call(`match_stats?match_id=eq.${match}&select=home_shots,home_xg`),
+    context: await call(`match_context?match_id=eq.${match}&select=matchday,feeds_agree`),
+  });
+  assert.equal(await store(snapshot), 1);
+  const saved = await read();
+  assert.equal(saved.events.length, 1);
+  assert.deepEqual(saved.match, [{ home_score: 1, away_score: 0, season: 2026 }]);
+  assert.deepEqual(saved.stats, [{ home_shots: 8, home_xg: 1.2 }]);
+  assert.deepEqual(saved.context, [{ matchday: 17, feeds_agree: true }]);
+  const burst = Array.from({ length: 24 }, () => store(snapshot));
+  const reads = Array.from({ length: 12 }, () => events());
+  const [counts, observed] = await Promise.all([Promise.all(burst), Promise.all(reads)]);
+  assert.ok(counts.every((n) => n === 1));
+  for (const rows of observed) assert.deepEqual(rows, saved.events);
+  assert.deepEqual(await read(), saved);
+  const broken = structuredClone(snapshot);
+  broken.p_match.home_score = 2;
+  broken.p_events.push({ ...snapshot.p_events[0], minute: 30 });
+  broken.p_stats.home_shots = 14;
+  // The NOT NULL violation is on the last table written by the function.
+  broken.p_context.home_gk_subbed = null;
+  await assert.rejects(store(broken), /23502/);
+  assert.deepEqual(await read(), saved);
+  await assert.rejects(store({ ...snapshot, p_events: [] }), /support the score/);
+  await assert.rejects(
+    store({ ...snapshot, p_events: [{ ...snapshot.p_events[0], match_id: "wrong" }] }),
+    /Invalid/,
+  );
+  await assert.rejects(
+    store({
+      ...snapshot,
+      p_context: { ...snapshot.p_context, updated_at: "2001-01-01T00:00:00Z" },
+    }),
+    /newer ingest/,
+  );
+  await assert.rejects(
+    store({
+      ...snapshot,
+      p_match: { ...snapshot.p_match, home_score: 0 },
+      p_events: [],
+    }),
+    /erase the timeline/,
+  );
+  await assert.rejects(
+    store({
+      ...snapshot,
+      p_match: { ...snapshot.p_match, home_team_id: away, away_team_id: home },
+      p_events: [{ ...snapshot.p_events[0], team_id: away }],
+    }),
+    /Fixture identity changed/,
+  );
+  if (process.env.FT_TEST_ANON_KEY)
+    await assert.rejects(store(snapshot, { anon: true }), /401|403|404/);
+  assert.deepEqual(await read(), saved);
+  const corrected = {
+    ...broken,
+    p_context: snapshot.p_context,
+    p_stats: { match_id: match, home_shots: 14 },
+  };
+  assert.equal(await store(corrected), 2);
+  const newer = await read();
+  assert.deepEqual(newer.stats, [{ home_shots: 14, home_xg: 1.2 }]);
+  assert.equal(newer.events.length, 2);
+  assert.ok(newer.events.some((e) => e.id === saved.events[0].id));
+  assert.equal(newer.match[0].home_score, 2);
+  assert.equal(await store(corrected), 2);
+  assert.deepEqual((await events()).map((e) => e.id).sort(), newer.events.map((e) => e.id).sort());
+  await store({ ...corrected, p_context: { ...snapshot.p_context, feeds_agree: false } });
+  await assert.rejects(
+    store({ ...corrected, p_context: { ...snapshot.p_context, feeds_agree: null } }),
+    /disagreement/,
+  );
+  assert.equal((await read()).context[0].feeds_agree, false);
+  assert.equal(await store(corrected), 2);
+  // Alternate real corrections while observers read the result and its
+  // evidence in one embedded PostgREST statement, as the show builder does.
+  const readRevision = async () => {
+    const [row] = await call(
+      `matches?id=eq.${match}&select=home_score,events:match_events(id),stats:match_stats(home_shots),context:match_context(feeds_agree)`,
+    );
+    assert.equal(row.home_score, row.events.length);
+    assert.equal(row.stats.home_shots, row.home_score === 1 ? 8 : 14);
+    assert.equal(row.context.feeds_agree, true);
+    assert.ok(row.events.some((event) => event.id === saved.events[0].id));
+  };
+  const rounds = Array.from({ length: 24 }, (_, index) =>
+    Promise.all([store(index % 2 === 0 ? snapshot : corrected), readRevision()]),
+  );
+  await Promise.all(rounds);
+  await store(corrected);
+  await readRevision();
+  console.log("24 alternating score corrections and joined readers saw consistent rows.");
+  console.log(
+    "24 concurrent replays, 12 readers, 1 stable goal. Late failure rolled back. Correction kept xG and existing event ID.",
+  );
+});

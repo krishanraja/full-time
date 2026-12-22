@@ -43,6 +43,10 @@ erDiagram
 
 `episodes` and `drops` do not define the current six-pundit release. They remain for archive compatibility.
 
+The local `store_finished_match` function in `20261222090000_atomic_match_ingest.sql` accepts a service-only match snapshot. The parent upsert locks that fixture. Its score, players, provider events, measurements and context commit together. Identical provider events retain their IDs. An older snapshot, a score mismatch or an unconfirmed replacement of a disputed score aborts the transaction. Provider omissions preserve earlier numeric measurements. League and club references, optional caches and run receipts remain separate writes.
+
+The show loader reads score, timeline, statistics and context together. The ranking uses only a table captured in the preceding seven London dates. Post-match standings must have been captured between kickoff and noon in London the following day. Prior meetings are filtered by pairing, league, season of the cache and kickoff. Historical evidence stays sealed.
+
 ### User, access, and commercial data
 
 | Tables                | Purpose                                   | Access rule                                              |

@@ -14,6 +14,7 @@ const db = vi.hoisted(() => ({
 }));
 const rest = vi.hoisted(() => ({
   calls: [] as Array<{ path: string; init?: { method?: string; body?: unknown } }>,
+  rpc: vi.fn(),
   fail: (_path: string) => false as boolean,
 }));
 
@@ -50,6 +51,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
   };
 });
 vi.mock("@/lib/pundit/service-rest.server", () => ({
+  serviceRpc: rest.rpc,
   serviceRest: async (path: string, init?: { method?: string; body?: unknown }) => {
     rest.calls.push({ path, init });
     if (rest.fail(path)) throw new Error(`refused ${path}`);
@@ -65,7 +67,7 @@ vi.mock("@/lib/sources/fotmob.server", () => ({
 
 const fixture = {
   fixture: { id: 7, date: "2026-12-20T15:00:00Z", status: { short: "FT" } },
-  league: { id: 39, round: "Regular Season - 17" },
+  league: { id: 39, season: 2026, round: "Regular Season - 17" },
   teams: { home: { id: 1, name: "Home Town" }, away: { id: 2, name: "Away City" } },
   goals: { home: 1, away: 0 },
 };
@@ -126,19 +128,23 @@ beforeEach(() => {
   db.calls.length = 0;
   rest.calls.length = 0;
   rest.fail = () => false;
-  db.answer = (call) =>
-    call.table === "match_events" && call.op === "insert"
-      ? { data: [{ id: "new-1" }], error: null }
-      : undefined;
+  db.answer = () => undefined;
+  rest.rpc.mockReset().mockImplementation(async (_name, args) => args.p_events.length);
   provider = {
     "/leagues": {
-      response: [{ seasons: [{ year: 2026, coverage: { fixtures: { events: true } } }] }],
+      response: [
+        { league: { id: 39 }, seasons: [{ year: 2026, coverage: { fixtures: { events: true } } }] },
+      ],
     },
     "/fixtures": { response: [fixture] },
     "/fixtures/events": { response: [goal] },
   };
   vi.stubGlobal("fetch", async (input: string) => {
     const path = new URL(input).pathname;
+    if (path === "/fixtures/events" && new URL(input).searchParams.get("fixture") === "8")
+      return Response.json({
+        response: [{ ...goal, team: { id: 3 }, player: { id: 12, name: "Other scorer" } }],
+      });
     return new Response(JSON.stringify(provider[path] ?? { response: [] }));
   });
 });
@@ -155,6 +161,10 @@ describe("what the ingest says about a day", () => {
     "date=2026-11-31",
     "date=2026-12-20&season=20xx",
     "date=2026-12-20%26foo",
+    "date=2026-12-20&season=2025",
+    "date=2026-12-20&date=2026-12-19",
+    "season=2026&season=2025",
+    "date=2026-12-20&skipCoverage=1",
   ])(
     "rejects invalid recovery parameters before contacting the feed or database (%s)",
     async (query) => {
@@ -172,6 +182,13 @@ describe("what the ingest says about a day", () => {
     { response: {} },
     { response: [{}] },
     { response: [fixture, fixture] },
+    { response: [fixture, { ...fixture, fixture: { ...fixture.fixture, id: 8 } }] },
+    { response: [{ ...fixture, league: { id: 39 } }] },
+    { response: [{ ...fixture, fixture: { ...fixture.fixture, status: { short: "STALE" } } }] },
+    { response: [{ ...fixture, fixture: { ...fixture.fixture, date: "2026-12-20" } }] },
+    { response: [{ ...fixture, teams: { home: fixture.teams.home, away: fixture.teams.home } }] },
+    { response: [{ ...fixture, goals: { home: 1.1, away: 0 } }] },
+    { response: [{ ...fixture, goals: { home: -1, away: 0 } }] },
     { response: [{ ...fixture, goals: { home: null, away: 2 } }] },
     { response: [{ ...fixture, league: { id: 39, season: 2025 } }] },
     { response: [{ ...fixture, fixture: { ...fixture.fixture, date: "2026-12-19T15:00:00Z" } }] },
@@ -184,36 +201,30 @@ describe("what the ingest says about a day", () => {
     expect(db.calls).toEqual([]);
   });
 
-  it("recovers from a refused scheduled run and retains one goal across two replays", async () => {
+  it("submits the same single goal on recovery and two replays after a refused scheduled run", async () => {
     provider["/fixtures"] = REFUSED;
     expect((await ingest("", "GET")).status).toBe(502);
     expect(db.calls).toHaveLength(0);
     provider["/fixtures"] = { response: [fixture] };
-    const rows = new Map<string, unknown>();
-    let serial = 0;
-    db.answer = (call) => {
-      if (call.table !== "match_events") return undefined;
-      if (call.op === "insert") {
-        const data = (call.args[0] as unknown[]).map((row) => {
-          const id = String(++serial);
-          rows.set(id, row);
-          return { id };
-        });
-        return { data, error: null };
-      }
-      expect(call.args).toEqual([
-        ["eq", "match_id", "af_7"],
-        ["not", "id", "in", `(${serial})`],
-      ]);
-      for (const id of rows.keys()) if (id !== String(serial)) rows.delete(id);
-      return { error: null };
-    };
     for (let attempt = 0; attempt < 3; attempt++) {
       expect((await ingest()).body).toMatchObject({ ok: true, finished: 1, enriched: 1 });
-      expect([...rows.values()]).toEqual([
-        expect.objectContaining({ match_id: "af_7", type: "goal" }),
-      ]);
+      expect(rest.rpc).toHaveBeenLastCalledWith(
+        "store_finished_match",
+        expect.objectContaining({
+          p_match: expect.objectContaining({
+            id: "af_7",
+            season: 2026,
+            home_score: 1,
+            away_score: 0,
+          }),
+          p_events: [expect.objectContaining({ match_id: "af_7", type: "goal" })],
+          p_players: [{ id: "af_11", name: "Scorer", team_id: "af_1" }],
+          p_context: expect.objectContaining({ match_id: "af_7" }),
+        }),
+      );
     }
+    expect(rest.rpc).toHaveBeenCalledTimes(3);
+    expect(ledger().map((r) => r.http_status)).toEqual([502, 200, 200, 200]);
     expect(ledger().map((run) => run.coverage_date)).toEqual(Array(4).fill("2026-12-20"));
     expect(completions().filter((entry) => !entry.ok)).toHaveLength(1);
     expect(completions().filter((entry) => entry.ok)).toHaveLength(3);
@@ -235,7 +246,7 @@ describe("what the ingest says about a day", () => {
     provider["/fixtures"] = { response: [] };
     const { status, body } = await ingest();
     expect(status).toBe(200);
-    expect(body).toMatchObject({ ok: true, finished: 0, warnings: [] });
+    expect(body).toMatchObject({ ok: true, result: "no_fixtures", finished: 0, warnings: [] });
     expect(ledger()).toEqual([expect.objectContaining({ finished: 0, enriched: 0, warnings: [] })]);
     expect(completions()).toEqual([expect.objectContaining({ ok: true, finished: 0 })]);
   });
@@ -248,13 +259,14 @@ describe("what the ingest says about a day", () => {
     expect(ledger()).toHaveLength(1);
   });
 
-  it("records the run when it stops on an exception", async () => {
+  it("records a preflight transport refusal without echoing socket errors", async () => {
     vi.stubGlobal("fetch", async () => {
       throw new Error("socket closed");
     });
     const { status, body } = await ingest();
-    expect(status).toBe(500);
-    expect(body).toMatchObject({ ok: false, error: "socket closed" });
+    expect(status).toBe(503);
+    expect(body).toMatchObject({ ok: false, calls: 1 });
+    expect(body.warnings.join(" ")).toContain("unreachable");
     expect(ledger()).toHaveLength(1);
   });
 
@@ -275,7 +287,7 @@ describe("what the ingest says about a day", () => {
 });
 
 describe("a refused database write", () => {
-  it.each(["leagues", "teams", "matches"])("on %s ends the run as a failure", async (table) => {
+  it.each(["leagues", "teams"])("on %s ends the run as a failure", async (table) => {
     refuse(table);
     const { status, body } = await ingest();
     expect(status).toBe(500);
@@ -284,44 +296,128 @@ describe("a refused database write", () => {
     expect(eventCalls()).toEqual([]);
   });
 
-  it.each(["players", "match_events", "match_context"])(
-    "on %s fails the run after the rest of the day is stored",
+  it.each(["matches", "players", "match_events", "match_context", "match_stats"])(
+    "reports no committed enrichment when the transaction fails on %s",
     async (table) => {
-      refuse(table);
+      rest.rpc.mockRejectedValueOnce(new Error("refused " + table));
       const { status, body } = await ingest();
       expect(status).toBe(500);
-      expect(body).toMatchObject({ ok: false, finished: 1, enriched: 1 });
-      expect(body.lostWrites).toHaveLength(1);
-      expect(ledger()).toHaveLength(1);
+      expect(body).toMatchObject({ ok: false, finished: 1, enriched: 0, lostWrites: ["af_7"] });
+      expect(ledger()[0]).toMatchObject({ http_status: 500, enriched: 0 });
+      expect(body.warnings.join(" ")).toContain(table);
+      expect(eventCalls()).toEqual([]);
+      expect(rest.rpc).toHaveBeenCalledOnce();
     },
   );
 
-  it("never deletes a match's stored events when the new ones are refused", async () => {
-    refuse("match_events");
-    await ingest();
-    expect(eventCalls().map((call) => call.op)).toEqual(["insert"]);
-  });
-
-  it("adds the new events first and then removes only the old ones", async () => {
-    await ingest();
-    expect(eventCalls().map((call) => call.op)).toEqual(["insert", "delete"]);
-    expect(eventCalls()[1].args).toEqual([
-      ["eq", "match_id", "af_7"],
-      ["not", "id", "in", "(new-1)"],
-    ]);
-  });
-
-  it("takes the new events back out when the old ones cannot be removed", async () => {
-    db.answer = (call) => {
-      if (call.table !== "match_events") return undefined;
-      if (call.op === "insert") return { data: [{ id: "new-1" }], error: null };
-      const removingOld = JSON.stringify(call.args).includes('"not"');
-      return removingOld ? { error: { message: "refused" } } : { error: null };
-    };
+  it("refuses to claim a committed match without the database count", async () => {
+    rest.rpc.mockResolvedValueOnce(null);
     const { status, body } = await ingest();
     expect(status).toBe(500);
-    expect(eventCalls()[2].args).toEqual([["in", "id", ["new-1"]]]);
-    expect(body.warnings.join(" ")).toContain("The events already stored were kept.");
+    expect(body).toMatchObject({ ok: false, enriched: 0 });
+    expect(eventCalls()).toEqual([]);
+  });
+
+  it("commits the other match if one snapshot cannot be stored", async () => {
+    provider["/fixtures"] = {
+      response: [
+        fixture,
+        {
+          ...fixture,
+          fixture: { ...fixture.fixture, id: 8 },
+          teams: { home: { id: 3, name: "New Town" }, away: { id: 4, name: "New City" } },
+        },
+      ],
+    };
+    rest.rpc.mockRejectedValueOnce(new Error("transaction aborted"));
+    const { status, body } = await ingest();
+    expect(status).toBe(500);
+    expect(body).toMatchObject({ ok: false, finished: 2, enriched: 1, lostWrites: ["af_7"] });
+    expect(rest.rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    REFUSED,
+    { response: [] },
+    { response: [null] },
+    { response: [goal, goal] },
+    { response: [{ ...goal, team: { id: 2 } }] },
+    { response: [{ ...goal, team: { id: 3 } }] },
+    { response: [{ ...goal, time: { elapsed: -1 } }] },
+    { response: [{ ...goal, type: "unknown" }] },
+  ])("withholds the entire snapshot for incomplete events (%j)", async (payload) => {
+    provider["/fixtures/events"] = payload;
+    const { status, body } = await ingest();
+    expect(status).toBe(502);
+    expect(body).toMatchObject({ ok: false, finished: 1, enriched: 0, rejected: ["af_7"] });
+    expect(rest.rpc).not.toHaveBeenCalled();
+  });
+
+  it("accepts a legitimate nil-nil but keeps a denied events request distinct", async () => {
+    provider["/fixtures"] = { response: [{ ...fixture, goals: { home: 0, away: 0 } }] };
+    provider["/fixtures/events"] = { response: [] };
+    expect((await ingest()).body).toMatchObject({ ok: true, finished: 1, enriched: 1 });
+    provider["/fixtures/events"] = REFUSED;
+    expect((await ingest()).status).toBe(502);
+    expect(rest.rpc).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the entrant as actor and maps the withdrawn keeper to the assist ID", async () => {
+    const sub = {
+      ...goal,
+      type: "subst",
+      player: { id: 12, name: "Keeper" },
+      assist: { id: 13, name: "Entrant" },
+    };
+    provider["/fixtures/events"] = { response: [goal, sub] };
+    provider["/fixtures/lineups"] = {
+      response: [{ team: { id: 1 }, startXI: [{ player: { id: 12, name: "Keeper", pos: "G" } }] }],
+    };
+    await ingest();
+    expect(rest.rpc.mock.calls[0][1].p_events[1]).toMatchObject({
+      type: "sub",
+      player_id: "af_13",
+      assist_player_id: "af_12",
+    });
+    expect(rest.rpc.mock.calls[0][1].p_context.home_gk_subbed).toBe(true);
+  });
+
+  it("excludes post-match and stale tables from the ranking on replay", async () => {
+    await ingest();
+    const path = rest.calls.find((c) => c.path.startsWith("standings_snapshots?"))?.path;
+    expect(path).toContain("captured_at=lt.2026-12-20T00:00:00.000Z");
+    expect(path).toContain("captured_at=gte.2026-12-13T00:00:00.000Z");
+  });
+
+  it("distinguishes postponed fixtures from an empty calendar", async () => {
+    provider["/fixtures"] = {
+      response: [
+        {
+          ...fixture,
+          fixture: { ...fixture.fixture, status: { short: "PST" } },
+          goals: { home: null, away: null },
+        },
+      ],
+    };
+    expect((await ingest()).body).toMatchObject({ ok: true, result: "no_finals", enriched: 0 });
+    expect(rest.rpc).not.toHaveBeenCalled();
+  });
+
+  it("saves a disagreement with the match so selection can withhold it", async () => {
+    vi.stubEnv("FOOTBALL_DATA_KEY", "fixture");
+    provider["/v4/competitions/PL/matches"] = {
+      matches: [
+        {
+          status: "FINISHED",
+          homeTeam: fixture.teams.home,
+          awayTeam: fixture.teams.away,
+          score: { fullTime: { home: 0, away: 2 } },
+        },
+      ],
+    };
+    const { body } = await ingest();
+    expect(body.crosscheck).toEqual({ agreed: 0, disagreed: 1, unmatched: 0 });
+    expect(rest.rpc.mock.calls[0][1].p_context.feeds_agree).toBe(false);
   });
 
   it("does not cache an unanswered head to head request as a pair that never met", async () => {
@@ -330,4 +426,93 @@ describe("a refused database write", () => {
     expect(body.ok).toBe(true);
     expect(db.calls.some((call) => call.table === "h2h_cache" && call.op === "upsert")).toBe(false);
   });
+});
+
+describe("optional evidence and receipts", () => {
+  it.each([
+    [null],
+    [{ team: { id: 3 }, statistics: [{ type: "Total Shots", value: 20 }] }],
+    [{ team: { id: 1 }, statistics: [null] }],
+    [
+      {
+        team: { id: 1 },
+        statistics: [
+          { type: "Total Shots", value: 6 },
+          { type: "total_shots", value: 2 },
+        ],
+      },
+    ],
+  ])("does not attach a malformed optional row to an otherwise valid match (%j)", async (row) => {
+    provider["/fixtures/statistics"] = { response: [row] };
+    provider["/fixtures/lineups"] = { response: [null] };
+    provider["/fixtures/headtohead"] = { response: [{ fixture, league: fixture.league }] };
+    const { body } = await ingest();
+    expect(body).toMatchObject({ ok: true, enriched: 1, crosscheck: { unmatched: 1 } });
+    expect(body.warnings.join(" ")).toContain("Missing or malformed");
+    expect(body.warnings.join(" ")).toContain("Invalid past meetings");
+    expect(rest.rpc.mock.calls[0][1].p_stats).toBeNull();
+    expect(ledger()[0].request_id).toBe(body.requestId);
+    expect(body.requestId).toBeTruthy();
+  });
+  it("keeps genuine zeroes, omits unreadable fields and records partial coverage", async () => {
+    provider["/fixtures/statistics"] = {
+      response: [
+        {
+          team: { id: 1 },
+          statistics: [
+            { type: "Total Shots", value: 0 },
+            { type: "Expected Goals", value: " " },
+            { type: "Ball Possession", value: "94%" },
+          ],
+        },
+      ],
+    };
+    const { body } = await ingest();
+    expect(rest.rpc.mock.calls[0][1].p_stats).toEqual({
+      match_id: "af_7",
+      home_shots: 0,
+      home_possession: 94,
+      source: "api-football",
+    });
+    expect(body.warnings.join(" ")).toContain("Unreadable statistics");
+  });
+  it("reports contradictory independent matches as unconfirmed", async () => {
+    vi.stubEnv("FOOTBALL_DATA_KEY", "fixture");
+    provider["/v4/competitions/PL/matches"] = {
+      matches: [1, 2].map((home) => ({
+        status: "FINISHED",
+        homeTeam: fixture.teams.home,
+        awayTeam: fixture.teams.away,
+        score: { fullTime: { home, away: 0 } },
+      })),
+    };
+    const { body } = await ingest();
+    expect(body.crosscheck).toEqual({ agreed: 0, disagreed: 0, unmatched: 1 });
+    expect(rest.rpc.mock.calls[0][1].p_context.feeds_agree).toBeNull();
+  });
+});
+
+it("records the scorer for the conceding side on an own goal", async () => {
+  provider["/fixtures/events"] = { response: [{ ...goal, detail: "Own Goal" }] };
+  await ingest();
+  expect(rest.rpc.mock.calls[0][1]).toMatchObject({
+    p_events: [{ type: "own_goal", team_id: "af_1" }],
+    p_players: [{ team_id: "af_2" }],
+  });
+});
+
+it("never writes a partial or cross-season table", async () => {
+  provider["/standings"] = {
+    response: [
+      { league: { id: 39, season: 2025, standings: [[{ team: fixture.teams.home, rank: 1 }]] } },
+    ],
+  };
+  const { body } = await ingest();
+  expect(body).toMatchObject({ ok: true, standings: 0 });
+  expect(body.warnings.join(" ")).toContain("invalid table");
+  expect(
+    rest.calls.some(
+      (call) => call.path.startsWith("standings_snapshots") && call.init?.method === "POST",
+    ),
+  ).toBe(false);
 });

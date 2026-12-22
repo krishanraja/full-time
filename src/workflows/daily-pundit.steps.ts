@@ -41,7 +41,7 @@ export async function prepareEditorialStep(matchId: string, requestedCoverageDat
     import("@/lib/pundit/research-originality.server"),
     import("@/lib/pundit/self-originality.server"),
   ]);
-  const structured = await loadStructuredMatch(matchId);
+  const structured = await loadStructuredMatch(matchId, { forShow: true });
   if (structured.coverageDate !== requestedCoverageDate) {
     throw new Error(
       `Selected match belongs to ${structured.coverageDate}, not ${requestedCoverageDate}.`,
