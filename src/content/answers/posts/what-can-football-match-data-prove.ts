@@ -41,7 +41,7 @@ const post: AnswerPost = {
     {
       heading: "A note on expected goals",
       paragraphs: [
-        "Full Time's match data provider stopped sending expected goals on 1 September 2026. Since then the shows read shot quality from where shots were taken, inside or outside the box, rather than quoting an expected-goals figure as a counted fact.",
+        "Expected goals, or xG, adds up a model’s estimate of the chance of scoring from each shot. Two models can give the same shot different values. A count of shots inside the box tells you where those shots came from. On its own it cannot give you an xG figure.",
       ],
     },
   ],
@@ -59,7 +59,7 @@ const post: AnswerPost = {
     {
       question: "Where can I see the facts behind a claim?",
       answer:
-        "Tap Show me why on Today. Each card shows the claim, the recorded facts behind it and a note on what they cannot prove.",
+        "When a show has supporting evidence, tap Show me why on Today. Each card names the claim, the recorded facts behind it and a limit on what they can prove.",
     },
   ],
   sources: [
@@ -71,7 +71,7 @@ const post: AnswerPost = {
   ],
   related: ["how-does-full-time-check-the-facts", "who-are-the-six-ai-pundits"],
   datePublished: "2026-10-21",
-  dateModified: "2026-10-21",
+  dateModified: "2026-12-22",
   keywords: [
     "football match data",
     "football statistics limits",

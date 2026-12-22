@@ -1,7 +1,7 @@
 // Shared text for /llms.txt and /llms-full.txt, so the two machine-facing
 // files cannot drift apart. Lifecycle wording follows docs/product-state.json
 // and docs/22-vision-and-beta.md: a live beta run as a pilot for invited fans,
-// with public release targeted (not promised) for December 2026.
+// with no confirmed public release date.
 
 import { SITE_URL } from "@/lib/site-url";
 
@@ -11,21 +11,22 @@ export const LLMS_ORIENTATION: readonly string[] = [
   "> One real football match. Six AI Pundits. Pick the brain you fancy.",
   "",
   "Full Time is an AI-native football audio product in a pilot beta. One set of checked",
-  "match facts can produce six complete shows, each with a different AI Pundit,",
-  "argument, humour system, script, synthetic performance and generated edition look.",
+  "match facts can support six distinct AI Pundits. Each writes a separate show",
+  "with its own argument and synthetic voice. Each edition needs approval.",
+  "The available recordings vary by match. Check the date on Today.",
   "Important claims may include a Show me why card with the supporting match fact and",
   "a boundary explaining what that fact cannot prove.",
   "",
   `Canonical origin: ${SITE_URL}`,
   "Language: en-GB. Publisher: Full Time, a Mindmaker LLC company (Mindmaker Ltd in the UK).",
-  "Lifecycle: live beta, run as a pilot for invited Premier League fans. Public release is targeted for December 2026; that is a target, not a promise.",
+  "Full Time is running a pilot beta for invited Premier League fans. There is no confirmed public release date.",
   "Contact: krish@fulltime.fm",
   "",
   "## Key surfaces",
   "",
-  `- [Today](${SITE_URL}/): one Premier League match, its six AI Pundits and the player.`,
-  `- [Teams](${SITE_URL}/following): the twenty Premier League clubs of the current season, saved for later.`,
-  `- [Settings](${SITE_URL}/settings): AI Pundit choice, optional account, morning recap, feedback and disclosure.`,
+  `- [Today](${SITE_URL}/): one Premier League match, its available AI Pundits and the player.`,
+  `- [Teams](${SITE_URL}/following): save club preferences. The page labels a partial list or an earlier season.`,
+  `- [Settings](${SITE_URL}/settings): AI Pundit choice, optional account, recap availability, feedback and disclosure.`,
   `- [Answers](${SITE_URL}/answers): plain answers to common questions about Full Time.`,
   `- [Archive](${SITE_URL}/archive): labelled legacy archive and demo material; new on-demand narration is paused.`,
   `- [Reporter RSS feed](${SITE_URL}/api/public/feed.rss): the retained canonical Reporter distribution feed.`,
@@ -39,9 +40,9 @@ export const LLMS_NOTES: readonly string[] = [
   "",
   "- Call all six public products AI Pundits on every surface.",
   "- Full Time is not a human podcast imitation and not a betting product.",
-  "- All six AI Pundits are free during the beta; new checkout is disabled.",
+  "- All six AI Pundits are free during the beta. New subscriptions are paused.",
   "- Do not claim a public launch date, daily reliability, forecast performance, personal show generation or Big Five coverage.",
-  "- Full Time covers the Premier League only: the daily show, Today and Teams (the twenty clubs of the current season). Do not claim other leagues.",
+  "- Full Time covers the Premier League only. Following a club saves a preference. Everyone gets the same match.",
   "- Today has no track-record entry. The unlisted results page checks settled match calls individually.",
   "- Archive scores and team names come from match data. Leave a missing score unknown.",
   "- Personalised surfaces are noindex and carry no public editorial catalogue.",

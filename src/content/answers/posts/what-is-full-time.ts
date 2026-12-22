@@ -5,22 +5,22 @@ const post: AnswerPost = {
   question: "What is Full Time?",
   title: "What is Full Time?",
   description:
-    "Full Time turns one real Premier League match into six complete audio shows, each made by a different AI Pundit from the same checked facts.",
+    "Hear a short take on a Premier League match. Full Time has six AI Pundits, each with a different way of reading the game.",
   answer:
-    "Full Time is a football audio app. It takes one real Premier League match, checks the facts, and hands them to six AI Pundits. Each one writes and performs its own complete show, with its own argument and humour. You pick the one you fancy. It is free during the beta and needs no account.",
+    "Full Time is a free football audio app. Open Today for a Premier League match and hear an AI Pundit explain a moment that mattered. Six AI Pundits work from the same checked facts. The available voices vary by match. You can listen without an account during the beta.",
   sections: [
     {
-      heading: "One match, six complete shows",
+      heading: "How two AI Pundits can see the same game",
       paragraphs: [
-        "Most match recaps give you one take. Full Time gives you six. Every AI Pundit starts from the same checked facts about the same match, then makes a separate show: its own thesis, its own choice of what matters, its own jokes and its own synthetic voice.",
-        "Switching AI Pundit is not a different voice reading the same script. Each edition is written from scratch, so switching starts the new show from the beginning.",
+        "Imagine a team scores first, concedes and wins 2–1. The Reporter might explain the goal that settled it. The Doomer might ask why the winners let their lead slip in the first place. Each AI Pundit writes a separate show and performs it with a synthetic voice.",
+        "Tap a different available AI Pundit to hear another argument. A new show starts at the beginning. If you left that edition unfinished on this device, you may be able to resume it.",
       ],
     },
     {
       heading: "What you see when you open it",
       paragraphs: [
-        "Today shows one Premier League match on one screen: the competition and date, both clubs with their crests, the score, and the six AI Pundits as a row you can tap. An AI Pundit that made no show for that match is dimmed rather than hidden.",
-        "Teams lists the twenty clubs of the current Premier League season, so you can save the ones you follow. Settings holds your AI Pundit choice, an optional account and a way to send feedback.",
+        "Check the date above the score. When there is no new show, Today can show an earlier match with its original date. A dimmed cover means there is no recording from that AI Pundit for this match.",
+        "Save the clubs you follow in Teams. Everyone gets the same match. In Settings you can choose your usual AI Pundit, sign in or send feedback.",
       ],
     },
     {
@@ -33,7 +33,7 @@ const post: AnswerPost = {
     {
       heading: "Where it is now",
       paragraphs: [
-        "Full Time is in a pilot beta for invited Premier League fans. Public release is targeted for December 2026; that is a target, not a promise, and it waits on a written bar about turning up every match morning and getting the facts right.",
+        "Full Time is running a pilot beta for invited Premier League fans. There is no confirmed public release date. Regular coverage and accuracy come first.",
       ],
     },
   ],
@@ -45,8 +45,7 @@ const post: AnswerPost = {
     },
     {
       question: "Do I need an account to listen?",
-      answer:
-        "No. You can open Today and play any of the six AI Pundits without signing in. An account is optional.",
+      answer: "No. You can play any available show on Today without signing in.",
     },
     {
       question: "How do I send feedback?",
@@ -60,7 +59,7 @@ const post: AnswerPost = {
   ],
   related: ["who-are-the-six-ai-pundits", "how-does-full-time-check-the-facts"],
   datePublished: "2026-10-21",
-  dateModified: "2026-10-21",
+  dateModified: "2026-12-22",
   keywords: ["Full Time", "AI football podcast", "Premier League audio", "AI Pundit"],
 };
 

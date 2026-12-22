@@ -5,9 +5,9 @@ const post: AnswerPost = {
   question: "How does Full Time check the facts in an AI football show?",
   title: "How does Full Time check the facts in an AI football show?",
   description:
-    "Every Full Time show is written from a sealed set of match facts, then passes automated fact, number, name and audio checks before it publishes.",
+    "How Full Time checks the score, numbers, names and synthetic audio in a match recap, and how to flag a mistake.",
   answer:
-    "Full Time seals the match facts before any AI writes a word. Writers may only use claims licensed from those facts. Each show then faces twenty-five checks, from exact numbers and names to independent quality judges, plus audio checks. A show that fails is held back, not published. The checks can still miss things.",
+    "Full Time saves a fixed set of match facts before an AI Pundit starts writing. Each script faces twenty-five checks, including the score, names and numbers. The recording gets its own checks. Only approved editions can appear on Today. Mistakes can still slip through.",
   sections: [
     {
       heading: "Step one: seal the facts",
@@ -32,13 +32,13 @@ const post: AnswerPost = {
     {
       heading: "Publish what passed, hold back what did not",
       paragraphs: [
-        "Since 5 September 2026, each AI Pundit's edition is judged on its own. A drop publishes every edition that passed all of its checks and withholds the rest. If none pass, nothing publishes that day, and Today keeps showing the latest checked show with its real date.",
+        "Each AI Pundit’s edition needs a separate release decision. One can be available while another is held back. When no new edition is ready, Today can offer an earlier match with its original date.",
       ],
     },
     {
       heading: "What the checks do not promise",
       paragraphs: [
-        "Checks reduce mistakes; they do not abolish them. Full Time's terms say plainly that it does not promise every claim will be correct. If you hear a wrong score, name or fact, report it: it is treated as a top-priority fix and answered the same day.",
+        "A check can miss a mistake. If a score, name or claim sounds wrong, send the match, the AI Pundit and the words you heard through Send feedback in Settings. A timestamp helps us find the line.",
       ],
     },
   ],
@@ -68,7 +68,7 @@ const post: AnswerPost = {
   ],
   related: ["what-can-football-match-data-prove", "what-is-full-time"],
   datePublished: "2026-10-21",
-  dateModified: "2026-10-21",
+  dateModified: "2026-12-22",
   keywords: ["AI fact checking", "AI football show accuracy", "evidence pack", "Show me why"],
 };
 

@@ -3,7 +3,7 @@
 - **Status:** Current
 - **Owner:** Founder and product
 - **Purpose:** Define the answer hub at `/answers`: what it is for, its quality bar, where questions come from, the weekly cadence, and how to add a post.
-- **Last reviewed:** 2026-12-15
+- **Last reviewed:** 2026-12-22
 
 ## What it is
 
@@ -53,6 +53,8 @@ Writer's job:
 - the claim boundaries of [`21-go-to-market-agent.md`](./21-go-to-market-agent.md) and [`10-support.md`](./10-support.md) apply: no public launch date as a promise, no betting framing, no other leagues, no claim that waived gates passed, no promise of perfect accuracy;
 - the voice of [`01-brand.md`](./01-brand.md): short, concrete, warm, AI Pundit everywhere;
 - nothing internal: no secret or environment variable name, no database identifier, no vendor or data-provider name, no private evidence-intake detail.
+
+The 22 December local copy distinguishes six free AI Pundits from the recordings actually available for one match. Teams may display a partial or older club list and saves a preference only. Do not imply automatic publication, a reply deadline or a new release date. Use the dated status in [the pilot decision](22-vision-and-beta.md) for the December target. Check the HTML, Markdown, Atom, sitemap dates and both machine-readable summaries together after an edit.
 
 ## Where questions come from
 
