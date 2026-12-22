@@ -6,7 +6,12 @@ import { EditorialInputError, showBlocker, type ShowMatch } from "./show-eligibi
 import { selectFeatureMatch } from "./daily-orchestrator.server";
 import { getPunditSpec } from "./specs";
 import { serviceRest } from "./service-rest.server";
-import { assessPreflight, type PreflightReadings, type PreflightReport } from "./preflight";
+import {
+  assessPreflight,
+  draftBlocker,
+  type PreflightReadings,
+  type PreflightReport,
+} from "./preflight";
 import { PUNDIT_IDS, type PunditId } from "./types";
 
 type ReleaseRow = {
@@ -17,7 +22,31 @@ type ReleaseRow = {
   gate_snapshot_hash: string | null;
 };
 type GateRunRow = { passed: boolean; snapshot: { passed?: boolean } | null };
-type DropRow = { id: string; status: string };
+async function readDraft(day: string): Promise<PreflightReadings["existingDrop"]> {
+  const [row] = await serviceRest<
+    {
+      id: string;
+      status: string;
+      publication_requested: boolean;
+      packs: { match_id: string }[];
+    }[]
+  >(
+    `daily_drops?coverage_date=eq.${encodeURIComponent(day)}&select=id,status,publication_requested,packs:evidence_packs!evidence_packs_drop_id_fkey(match_id)&limit=1`,
+  );
+  if (!row) return null;
+  return {
+    id: row.id,
+    status: row.status,
+    publicationRequested: row.publication_requested,
+    matchIds: [...new Set(row.packs.map((pack) => pack.match_id))],
+  };
+}
+
+export async function requireWritingSlot(day: string, matchId: string) {
+  const conflict = draftBlocker(await readDraft(day), matchId);
+  if (conflict) throw new EditorialInputError(conflict);
+}
+
 type MatchRow = ShowMatch & { stats: { match_id: string } | null };
 
 const isSet = (name: string) => Boolean(process.env[name]?.trim());
@@ -58,14 +87,12 @@ export async function evaluatePreflight(
     if (present) punditsWithConfiguredVoice.push(punditId);
   }
 
-  const [release, voices, drops, privateStorageVerified] = await Promise.all([
+  const [release, voices, existingDrop, privateStorageVerified] = await Promise.all([
     serviceRest<ReleaseRow[]>(
       "release_state?singleton=eq.true&select=status,public_launch_enabled,gates_verified_at,verified_revision,gate_snapshot_hash",
     ),
     readClearedVoices(),
-    serviceRest<DropRow[]>(
-      `daily_drops?coverage_date=eq.${encodeURIComponent(input.coverageDate)}&select=id,status&limit=1`,
-    ),
+    readDraft(input.coverageDate),
     assertPrivateStaging().then(
       () => true,
       () => false,
@@ -131,7 +158,7 @@ export async function evaluatePreflight(
     punditsWithSelectedVoice: [...new Set(voices.map((voice) => voice.pundit_id))],
     privateStorageVerified,
     punditsWithConfiguredVoice,
-    existingDrop: drops[0] ?? null,
+    existingDrop,
     match,
     selectionFailure,
   };

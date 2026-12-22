@@ -29,10 +29,13 @@ export type PreflightReadings = {
   privateStorageVerified: boolean;
   punditsWithSelectedVoice: string[];
   punditsWithConfiguredVoice: string[];
-  /** A drop already covering the requested date. One drop per date is a unique
-   *  constraint, so a second run for the same date fails on persistence, after
-   *  the writing has been paid for. */
-  existingDrop: { id: string; status: string } | null;
+  /** Every pack already attached to this day must refer to the proposed match. */
+  existingDrop: {
+    id: string;
+    status: string;
+    publicationRequested: boolean;
+    matchIds: string[];
+  } | null;
   /** Whether the match this run would cover has the material a pack is built
    *  from: the requested match, or the one the daily selection picks. */
   match: {
@@ -64,6 +67,17 @@ const REQUIRED_SETTINGS = [
   "ELEVENLABS_API_KEY",
   "CRON_SECRET",
 ] as const;
+
+export function draftBlocker(drop: PreflightReadings["existingDrop"], matchId?: string) {
+  if (!drop) return null;
+  if (drop.status === "published")
+    return "A published drop already covers this date and cannot be replaced.";
+  if (drop.publicationRequested && ["approved", "narration_review"].includes(drop.status))
+    return "A production is in recording or listening review. Check its existing receipt.";
+  if (matchId && drop.matchIds.some((id) => id !== matchId))
+    return "The draft for this date contains another match. Reconcile the original fixture first.";
+  return null;
+}
 
 export function assessPreflight(
   readings: PreflightReadings,
@@ -101,14 +115,12 @@ export function assessPreflight(
     }
   }
 
-  if (readings.existingDrop && readings.existingDrop.status !== "published") {
+  const conflict = draftBlocker(readings.existingDrop, readings.match?.id);
+  if (conflict) blockers.push(conflict);
+  else if (readings.existingDrop)
     warnings.push(
-      `A ${readings.existingDrop.status} drop already covers this date and will be reused or will block persistence.`,
+      `A ${readings.existingDrop.status} draft already covers this date. Check the prior receipt.`,
     );
-  }
-  if (readings.existingDrop?.status === "published") {
-    blockers.push("A published drop already covers this date and cannot be replaced.");
-  }
 
   const match = readings.match;
   if (match) {

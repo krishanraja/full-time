@@ -55,6 +55,8 @@ export async function runPrivatePunditRehearsal(
     await requireRecordingPath({ coverageDate, matchId }, options.requireConfirmation === true);
   } else {
     requireWritingModels();
+    const { requireWritingSlot } = await import("./preflight.server");
+    await requireWritingSlot(coverageDate, matchId);
   }
   const pack = buildEvidencePack(input);
   const originalityCorpus = await loadRightsClearedOriginalityCorpus();

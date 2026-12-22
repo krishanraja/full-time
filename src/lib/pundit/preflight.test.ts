@@ -31,6 +31,13 @@ const ready = (): PreflightReadings => ({
   selectionFailure: null,
 });
 
+const slot = {
+  id: "d1",
+  status: "quarantined",
+  publicationRequested: false,
+  matchIds: ["af_1557393"],
+};
+
 const assess = (changes: Partial<PreflightReadings>) =>
   assessPreflight({ ...ready(), ...changes }, PUNDIT_IDS);
 
@@ -111,15 +118,33 @@ describe("deciding whether a run is worth paying for", () => {
   });
 
   it("refuses a date that already published", () => {
-    expect(
-      assess({ existingDrop: { id: "d1", status: "published" } }).blockers.join(" "),
-    ).toContain("already covers this date");
+    expect(assess({ existingDrop: { ...slot, status: "published" } }).blockers.join(" ")).toContain(
+      "already covers this date",
+    );
   });
 
   it("warns rather than refuses on a quarantined date", () => {
-    const report = assess({ existingDrop: { id: "d1", status: "quarantined" } });
+    const report = assess({ existingDrop: slot });
     expect(report.ready).toBe(true);
     expect(report.warnings.join(" ")).toContain("quarantined");
+  });
+
+  it.each([
+    { ...slot, matchIds: ["af_other"] },
+    { ...slot, matchIds: ["af_1557393", "af_other"] },
+    { ...slot, status: "narration_review", publicationRequested: true },
+    { ...slot, status: "approved", publicationRequested: true },
+  ])("stops before model work when a draft is incompatible or held %#", (existingDrop) => {
+    const report = assess({ existingDrop });
+    expect(report.canStart).toBe(false);
+    expect(report.blockers.join(" ")).toMatch(/another match|listening review/);
+  });
+
+  it("can still use the same fixture or a fresh building slot", () => {
+    expect(assess({ existingDrop: { ...slot, status: "building", matchIds: [] } }).canStart).toBe(
+      true,
+    );
+    expect(assess({ existingDrop: { ...slot, status: "approved" } }).canStart).toBe(true);
   });
 
   it("refuses a match with nothing to write about", () => {
