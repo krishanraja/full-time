@@ -59,7 +59,8 @@ declare
 begin
   select * into strict d from public.daily_drops where id=target_drop_id for update;
   select * into strict run from public.editorial_runs where id=target_run_id
-    and coverage_date=d.coverage_date and claim_token=target_claim and mode='publication' for update;
+    and coverage_date=d.coverage_date and claim_token=target_claim and mode='publication'
+    and draft_revision=target_revision for update;
   if target_revision is null or d.editorial_revision is distinct from target_revision
     or not d.publication_requested or report->'passed' is distinct from 'true'::jsonb
     or report->>'revision' is distinct from target_revision::text
@@ -135,6 +136,7 @@ begin
 
   perform from public.editorial_runs
     where coverage_date=d.coverage_date and mode='publication' and status='narration_review'
+      and draft_revision=target_revision
       and promise_checks->>'revision'=target_revision::text and promise_checks->'passed'='true'::jsonb
     for update;
   if not found then raise exception 'No completed run waiting for listening review'; end if;

@@ -159,11 +159,33 @@ Engineering owns the queue and status lookup. The release operator checks the ru
 
 The recording branch accepts only `inspect` with no manifest or `stage` with a frozen manifest. The previous `publish` wording misdescribed staging. Do not combine recovery, voice production, listening review or recording inputs with one another or with daily options. Roll back this workflow with its route, keep the dispatch and publication flags off during rollback and inspect active durable runs first. All execution, spending and publication authority remain separate.
 
+## Morning listening handoff
+
+The 04:45 UTC dispatch is earlier than the public freshness alarm. Monitor the private worker for `edition_ready_for_listening` with its run, drop and revision. The release operator checks the inbox before the 06:45 London target, including when the log line is absent. Allow for the British Summer Time change. The log is an operator signal. Delivery to a human needs separate verification.
+
+Run the following in a protected operator shell with the existing service credentials, private bucket and a reviewed local `tsx` installation. Use the first command to inspect yesterday in London or supply one explicit coverage date. Keep the output in the protected session.
+
+```sh
+tsx scripts/listening-inbox.ts
+tsx scripts/listening-inbox.ts "$DAY"
+```
+
+- For `awaiting_review`, use the listed object in the private bucket with the existing authorised session. Confirm each take's identity, full duration and evidence. Continue with the review below. For `published`, check the delivery surfaces.
+- Exit 2 means another state, including a confirmed retirement. For `no_run` consult the fixture calendar and ingest receipt. For a refusal, stale calendar, owner conflict, overdue run or unexpected gap, engineering investigates before another dispatch. Exit 1 means the requested result could not be verified.
+- For `reconcile`, stop new work and check the actual provider receipts, workflow owner, original checks and interrupted writes first. The command accepts only the exact production day, run, drop and revision in the inbox. Private rehearsals and already reviewed takes cannot use this path. A running owner must be stale for over three hours and the operator must confirm it is inactive.
+
+Use exactly one of the following actions with operator authority. `listen` verifies the sealed evidence, current voice and editorial decisions, full MP3 and PNG digests, then puts the existing set in the listening queue. `retire` closes that specific interrupted draft as quarantined and retains its bytes and spend record. It does not schedule a replacement. The operator may read the inbox again after a lost acknowledgement. Verify the same revision, state and retained spend.
+
+```sh
+tsx scripts/listening-inbox.ts listen "$DAY" "$RUN_ID" "$DROP_ID" "$REVISION"
+tsx scripts/listening-inbox.ts retire "$DAY" "$RUN_ID" "$DROP_ID" "$REVISION"
+```
+
 ## Review and release
 
-These steps apply only to the proposed local revision. Release authority, provider spending and any migration require separate approval. A private rehearsal or a recovered recording cannot be promoted through this path.
+These steps apply only to the proposed local revision. Release authority, provider spending and any migration require separate approval. A private rehearsal stays private. A recovered production must complete the same listening and release checks as any other production.
 
-1. Engineering drains old workers with the flags off. Check the full migration chain through `20261222112000_reviewed_publication.sql`, private bucket policies, reviewed domains, release snapshot and denied listener access on a disposable target. The 4 September waiver remains a historical launch decision. It supplies no new listening result.
+1. Engineering drains old workers with the flags off. Check the full migration chain through `20261222121500_reconcile_recording_hold.sql`, private bucket policies, reviewed domains, release snapshot and denied listener access on a disposable target. The 4 September waiver remains a historical launch decision. It supplies no new listening result.
 2. After a normal publication run, look up the day's `editorial_runs` row in `narration_review`. Match its `promise_checks.revision` to `daily_drops.editorial_revision` and its approved machine report. Confirm the match, six editorial verdicts, every withheld reason and the spend record. An approved parent still has no public media. On a missing or failed handoff reconcile the existing run and staged objects before attempting recovery.
 3. The editorial and rights owners verify the sealed match, each claim, chronology, verdicts, persona baseline, licence and voice permissions against the exact script, recording and artwork. Read `edition_review_digest(variant_id)` privately. Krish hears the whole take, checks pronunciation, fidelity, editorial judgment and listening quality, and explicitly accepts or declines this recording. A sample, an audition and machine metrics cannot stand in for that decision.
 4. Only an authorised operator may record that actual decision in the protected `audio_reviews` ledger. Retain the reviewer identity, founder panel, full seconds heard, defects, notes, exact revision and digest. The three factual, editorial and rights confirmations must come from the responsible humans. Record `publication_authorized_at` only on explicit permission for this take. Never use fixture values. A later founder decision supersedes the earlier one. Changed facts, text, permissions, voice, audio or artwork require fresh review.

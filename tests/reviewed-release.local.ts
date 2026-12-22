@@ -8,6 +8,7 @@ import { syntheticDraft, useLocalDatabase } from "./editorial-fixture";
 import { PUNDIT_IDS } from "@/lib/pundit/types";
 import { mediaAddress } from "@/lib/pundit/asset-storage.server";
 import { publishReviewedDrop } from "@/lib/pundit/reviewed-publication.server";
+import { listeningInbox, resolveRecordingHold } from "@/lib/pundit/listening-inbox.server";
 import { sha256Hex } from "@/lib/pundit/hash";
 
 beforeEach(useLocalDatabase);
@@ -135,6 +136,18 @@ it.runIf(reviewer)(
       queueListeningReview({ ...hold, report: { ...promise, publishing: ["banter"] } }),
     ).rejects.toThrow();
     await Promise.all([queueListeningReview(hold), queueListeningReview(hold)]);
+    const handoff = await listeningInbox(date);
+    expect(handoff).toMatchObject({
+      status: "awaiting_review",
+      runId: run!.id,
+      dropId,
+      revision,
+      editions: [{ pundit: "zen", variantId, privateObject: audio.path }],
+    });
+    expect(JSON.stringify(handoff)).not.toContain(run!.claim_token);
+    await expect(resolveRecordingHold(["retire", date, run!.id, dropId, revision])).rejects.toThrow(
+      /No interrupted recording/,
+    );
     await expect(
       queueListeningReview({ ...hold, report: { ...promise, changed: true } }),
     ).rejects.toThrow();

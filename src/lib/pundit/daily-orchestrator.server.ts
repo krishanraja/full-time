@@ -91,6 +91,16 @@ export async function queueListeningReview(input: ListeningReviewInput) {
     report: input.report,
   });
   if (saved !== input.dropId) throw new Error("Listening review hold could not be confirmed.");
+  console.log(
+    JSON.stringify({
+      level: "info",
+      message: "edition_ready_for_listening",
+      owner: "editorial",
+      runId: input.runId,
+      dropId: input.dropId,
+      revision: input.revision,
+    }),
+  );
 }
 
 export async function finishRun(input: {

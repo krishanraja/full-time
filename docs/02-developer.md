@@ -107,6 +107,7 @@ These rules protect the product contract:
 | Forecasts and receipts | `forecast-training.server.ts`, `prediction-orchestrator.server.ts`                       |
 | Orchestration          | `src/workflows/daily-pundit.ts`, `daily-pundit.steps.ts`, `daily-orchestrator.server.ts` |
 | Release gate           | `release-readiness.server.ts`                                                            |
+| Private recording handoff | `scripts/listening-inbox.ts`, `listening-inbox.server.ts` and `20261222121500_reconcile_recording_hold.sql` |
 | Publication decision | `promise-checks.server.ts`, `reviewed-publication.server.ts` and `20261222112000_reviewed_publication.sql` |
 | Cost and stub          | `model-cost.ts`, `model-stub.server.ts`                                                  |
 | Preflight and calibration | `preflight.ts`, `preflight.server.ts`, `judge-calibration.server.ts`, `calibration.ts` |
@@ -135,7 +136,7 @@ The older `recap-generator.server.ts` and `episode-pipeline.functions.ts` remain
 - Published variants, sealed evidence, registered predictions, and receipts preserve immutability.
 - Do not hand-edit `src/integrations/supabase/types.ts`; regenerate it from the confirmed target after schema changes.
 
-The local 22 December type snapshot was generated from the public schema on a disposable database with the repository migrations through `20261222114500`, using `@supabase/postgres-meta@0.96.9` and the existing PostgREST 14.5 type setting. It describes the proposed schema. Reconcile with an approved target before rollout and inspect any drift separately. Keep the matching schema probe in `daily-listen.ts` until that rollout is verified.
+The local 22 December type snapshot was generated from the public schema on a disposable database with the repository migrations through `20261222121500`, using `@supabase/postgres-meta@0.96.9` and the existing PostgREST 14.5 type setting. It describes the proposed schema. Reconcile with an approved target before rollout and inspect any drift separately. Keep the matching schema probe in `daily-listen.ts` until that rollout is verified.
 
 See [`04-data-model.md`](./04-data-model.md).
 

@@ -325,6 +325,7 @@ export type Database = {
           claim_token: string | null
           coverage_date: string
           created_at: string
+          draft_revision: string | null
           failure: string | null
           finished_at: string | null
           harness_version: string
@@ -343,6 +344,7 @@ export type Database = {
           claim_token?: string | null
           coverage_date: string
           created_at?: string
+          draft_revision?: string | null
           failure?: string | null
           finished_at?: string | null
           harness_version: string
@@ -361,6 +363,7 @@ export type Database = {
           claim_token?: string | null
           coverage_date?: string
           created_at?: string
+          draft_revision?: string | null
           failure?: string | null
           finished_at?: string | null
           harness_version?: string
@@ -2422,6 +2425,7 @@ export type Database = {
           claim_token: string | null
           coverage_date: string
           created_at: string
+          draft_revision: string | null
           failure: string | null
           finished_at: string | null
           harness_version: string
@@ -2473,6 +2477,16 @@ export type Database = {
         Args: {
           report: Json
           target_claim: string
+          target_drop_id: string
+          target_revision: string
+          target_run_id: string
+        }
+        Returns: string
+      }
+      resolve_recording_hold: {
+        Args: {
+          checks: Json
+          resolution: string
           target_drop_id: string
           target_revision: string
           target_run_id: string

@@ -42,6 +42,59 @@ function sameSet(actual: string[], expected: string[]) {
   );
 }
 
+/** Read-only verification shared by the listening handoff and final release. */
+export async function verifyStagedEditions(
+  dropId: string,
+  revision: string,
+  parent: Pick<Parent, "coverage_date" | "review_pack_id">,
+  ids: string[],
+) {
+  if (!ids.length || ids.length > 6 || new Set(ids).size !== ids.length)
+    throw new Error("Expected distinct staged editions.");
+  const [, voices, editions] = await Promise.all([
+    checkSealedMatch(dropId, parent.review_pack_id, parent.coverage_date, true),
+    readClearedVoices(),
+    Promise.all(ids.map(readProductionRecord)),
+  ]);
+  for (const { candidate, stored, editorialPassed } of editions) {
+    const metrics = stored.audio_quality?.metrics;
+    if (
+      !editorialPassed ||
+      stored.status !== "approved" ||
+      stored.drop_id !== dropId ||
+      stored.editorial_revision !== revision ||
+      candidate.specVersion !== getPunditSpec(candidate.punditId).version ||
+      !metrics ||
+      !evaluateAudioQuality(metrics, candidate.punditId).passed ||
+      !spokenIdentity(stored.spoken_script, stored.display_script) ||
+      !tagsAllowlisted(stored.spoken_script) ||
+      !voices.some(
+        (v) =>
+          v.id === stored.voice_candidate_id &&
+          v.pundit_id === candidate.punditId &&
+          v.provider_voice_ref === stored.tts_voice_id,
+      )
+    )
+      throw new Error("Edition no longer meets production requirements.");
+    await assertNarrationPersonality(candidate.punditId, candidate.personalityBaseline);
+  }
+  const promise = await runDropPromiseChecks({
+    dropId,
+    revision,
+    coverageDate: parent.coverage_date,
+    reviewedIds: ids,
+  });
+  if (
+    !promise.passed ||
+    !sameSet(
+      promise.publishing,
+      editions.map((e) => e.candidate.punditId),
+    )
+  )
+    throw new Error("Staged editions could not be verified.");
+  return promise;
+}
+
 /** This path can only inspect staged takes. It cannot commission a writer,
  * synthesise audio, create a review or lift a quarantine. The database binds
  * the human decisions again under the parent lock at the point of release. */
@@ -70,47 +123,7 @@ export async function publishReviewedDrop(input: z.infer<typeof publicationReque
   // A lost response can be retried with exactly the same decisions. It must
   // never add a second edition or reopen an already published day.
   if (parent.status !== "published") {
-    const [, voices, editions] = await Promise.all([
-      checkSealedMatch(dropId, parent.review_pack_id, parent.coverage_date, true),
-      readClearedVoices(),
-      Promise.all(ids.map(readProductionRecord)),
-    ]);
-    for (const { candidate, stored, editorialPassed } of editions) {
-      const metrics = stored.audio_quality?.metrics;
-      if (
-        !editorialPassed ||
-        stored.status !== "approved" ||
-        stored.drop_id !== dropId ||
-        stored.editorial_revision !== revision ||
-        candidate.specVersion !== getPunditSpec(candidate.punditId).version ||
-        !metrics ||
-        !evaluateAudioQuality(metrics, candidate.punditId).passed ||
-        !spokenIdentity(stored.spoken_script, stored.display_script) ||
-        !tagsAllowlisted(stored.spoken_script) ||
-        !voices.some(
-          (v) =>
-            v.id === stored.voice_candidate_id &&
-            v.pundit_id === candidate.punditId &&
-            v.provider_voice_ref === stored.tts_voice_id,
-        )
-      )
-        throw new Error("Edition no longer meets production requirements.");
-      await assertNarrationPersonality(candidate.punditId, candidate.personalityBaseline);
-    }
-    const promise = await runDropPromiseChecks({
-      dropId,
-      revision,
-      coverageDate: parent.coverage_date,
-      reviewedIds: ids,
-    });
-    if (
-      !promise.passed ||
-      !sameSet(
-        promise.publishing,
-        editions.map((e) => e.candidate.punditId),
-      )
-    )
-      throw new Error("Staged editions could not be verified.");
+    await verifyStagedEditions(dropId, revision, parent, ids);
   }
 
   const result = decision.parse(

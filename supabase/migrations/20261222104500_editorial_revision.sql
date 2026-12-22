@@ -1,6 +1,8 @@
 -- One edition is written against one sealed pack. A technical retry can
 -- address only that edition. Existing historical rows remain unversioned.
-alter table public.editorial_runs add column claim_token uuid;
+alter table public.editorial_runs
+  add column claim_token uuid,
+  add column draft_revision uuid;
 
 alter table public.daily_drops
   add column editorial_revision uuid,
@@ -140,6 +142,10 @@ begin
     generation_cost_usd = p_cost, editorial_revision = revision_id,
     review_pack_id = pack.id, publication_requested = p_publication
   where id = parent.id;
+  if p_owner is not null then
+    update public.editorial_runs set draft_revision=revision_id
+      where coverage_date=parent.coverage_date and claim_token=p_owner and status='running';
+  end if;
   return jsonb_build_object('revision',revision_id,'variantIds',saved);
 end;
 $$;

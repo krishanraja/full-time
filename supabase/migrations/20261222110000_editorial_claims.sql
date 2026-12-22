@@ -33,7 +33,7 @@ begin
       request_key,now(),gen_random_uuid()
     ) on conflict(idempotency_key) do update
       set status='running',request_id=excluded.request_id,started_at=now(),claim_token=excluded.claim_token,
-          finished_at=null,failure=null,promise_checks='{}',match_id=null,
+          finished_at=null,failure=null,promise_checks='{}',match_id=null,draft_revision=null,
           -- Save only the previous receipt, never prompts, scripts or claim tokens.
           previous_attempts=case when current_run.status='queued' then current_run.previous_attempts
             else current_run.previous_attempts || jsonb_build_array(jsonb_build_object(
