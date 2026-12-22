@@ -1,3 +1,4 @@
+import { TONE_SECONDS } from "./tone";
 import type {
   PublicFixture,
   PublicMatch,
@@ -79,7 +80,7 @@ function variant(match: FixtureMatch, pundit: PunditId): PublicVariant {
     performance_plan: [],
     audio_url: "__fixture_audio__",
     audio_bytes: null,
-    audio_duration_sec: 12, // Match the synthetic WAV in today-show-model.ts.
+    audio_duration_sec: TONE_SECONDS,
     share_image_url: null,
     transcript: null,
     published_at: `${match.coverageDate}T06:00:00.000Z`,

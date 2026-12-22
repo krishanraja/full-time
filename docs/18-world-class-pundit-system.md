@@ -60,7 +60,7 @@ Key code:
 - `matchId` and `teamIds` from the sealed evidence pack;
 - `fixture`: both team names and, when the pack carries them, both scores and the competition, read from the same sealed evidence pack as the proof cards, plus both club crests from `teams.crest_url`; null rather than a half-filled fixture when either team name is missing (`fixtureFromPack`, `cb59be3`), and rendered on Today as the scoreboard. Placeholder sides "Home", "Away", and "Competition" are never rendered as a result;
 - `proofCards`, capped at three;
-- `matches`: Premier League matches with at least one published show, newest first by coverage date, at most eight, each `{dropId, coverageDate, fixture, pundits, canonicalPundit}`, where `pundits` lists who published in the fixed six-AI-Pundit order.
+- `matches`: Premier League matches with at least one published show, newest first by coverage date, at most eight, plus the requested older match if available. Each lists `dropId`, `coverageDate`, `fixture`, `pundits` and `canonicalPundit`. `pundits` lists who published in the fixed six-AI-Pundit order. A well-formed link to an unavailable match returns no edition. The listener can open the newest one explicitly.
 
 Newly reviewed editions use the evidence pack recorded on the release. The internal pack ID stays off the public response. Older editions without that link use the pack named by licensed claims, falling back to the latest sealed pack (`editionPack`). The historical 31 August La Liga edition falls outside Today’s Premier League list.
 

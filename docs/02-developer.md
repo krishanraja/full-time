@@ -35,6 +35,8 @@ Run `pnpm run test:listener` with an installed Chromium or Chrome. Set `FT_TEST_
 
 The browser holds the initial script, checks the disabled Play button and presses Enter as soon as the player is ready. It checks actual unmuted playback, pause, the written show, proof, speed, seeking, keyboard focus and an earlier two-voice match. A separate loopback response rolls Today to a newer match after playback ends. Replay from Teams must restore the correct match and Pause. Withdrawing that recording must stop it and keep the newer edition silent. A blocked entry script must offer a keyboard reload that preserves the address without autoplay. Four viewport checks force separate paints as the HTML arrives. Keep the provisional row sizes in `src/styles.css` aligned with Today when the controls change.
 
+After `pnpm run build`, run `pnpm run test:bundle` with the same browser. This checks the emitted server and browser files together. A broken split between scripts can pass the dev tests and leave the production player stuck. The server has no database credentials. Expect a failed opening read before the browser gets the synthetic match. The test supplies a WAV, verifies progress, navigates to Settings and back, and checks a private URL. It intercepts all browser requests, including both analytics loaders. No listening or measurement event leaves the browser.
+
 To inspect the same guest journey, use a development server and open `/?fixture=today`. The dates, teams, evidence and scores are examples. The player makes a twelve-second tone. This check cannot establish the quality of a recording, the signed-in return count or the freshness of public coverage.
 
 ### Rehearse a morning on a throwaway database

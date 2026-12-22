@@ -1,20 +1,11 @@
 // Run with pnpm run test:listener. Use a separate dev root so Vite cannot
 // inject real .env values or rewrite the working tree's generated routes.
 import assert from "node:assert/strict";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { chromium } from "playwright-core";
+import { isolateListener, launchBrowser, observeAudio } from "./browser.local.mjs";
 
-const executablePath =
-  process.env.FT_TEST_CHROMIUM ||
-  [
-    "/usr/bin/chromium",
-    "/usr/bin/google-chrome",
-    "/usr/bin/chromium-browser",
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-  ].find(existsSync);
 const origin = "http://127.0.0.1:3480";
 const today = origin + "/?fixture=today";
 
@@ -34,16 +25,7 @@ async function startFixture(t) {
   for (const entry of ["src", "public", "tsconfig.json", "vite.config.ts", "package.json"]) {
     cpSync(entry, join(directory, entry), { recursive: true });
   }
-  // node --test isolates this file. Start the server without project secrets.
-  for (const key of Object.keys(process.env)) {
-    if (
-      !/^(?:PATH|HOME|USERPROFILE|SYSTEMROOT|TEMP|TMPDIR|TMP|LANG|USER|COMSPEC|PATHEXT)$/i.test(key)
-    ) {
-      delete process.env[key];
-    }
-  }
-  process.env.DO_NOT_TRACK = "1";
-  process.env.VERCEL_TELEMETRY_DISABLED = "1";
+  isolateListener();
   process.chdir(directory);
   const { createServer } = await import("vite");
   server = await createServer({
@@ -99,18 +81,6 @@ async function reloadPlayer(context) {
   await help.waitFor({ state: "detached" });
   assert.equal(await page.locator("audio").count(), 0);
   await page.close();
-}
-
-async function observeAudio(page) {
-  await page.addInitScript(() => {
-    window.sounds = [];
-    window.Audio = class extends Audio {
-      constructor(...args) {
-        super(...args);
-        window.sounds.push(this);
-      }
-    };
-  });
 }
 
 async function playToday(context) {
@@ -354,12 +324,8 @@ test(
   "a guest can open the development edition without a connection to any service",
   { timeout: 120000 },
   async (t) => {
-    assert(
-      executablePath && existsSync(executablePath),
-      "Set FT_TEST_CHROMIUM to an installed Chromium or Chrome binary",
-    );
     await startFixture(t);
-    const browser = await chromium.launch({ executablePath });
+    const browser = await launchBrowser();
     try {
       const context = await browser.newContext({
         serviceWorkers: "block",

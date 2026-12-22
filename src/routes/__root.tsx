@@ -198,15 +198,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: `${SITE_URL}/answers/feed.xml`,
       },
     ],
-    scripts: [
-      {
-        // PostHog product analytics. Shared project; the product super-property
-        // separates ventures. Publishable client key (safe in page markup).
-        children: guardAnalytics(
-          "(function(){var s=document.createElement('script');s.async=true;s.src='https://us-assets.i.posthog.com/static/array.js';s.onload=function(){window.posthog.init('phc_uNKPzXzC9QCgkZo2VcTmpwVTNuKtZpghXdeuA5ciBBaz',{api_host:'https://us.i.posthog.com',person_profiles:'identified_only',capture_pageview:true,capture_pageleave:true});window.posthog.register({product:'full_time'});};document.head.appendChild(s);})();",
-        ),
-      } as unknown as { src: string },
-    ],
   }),
   shellComponent: RootShell,
   component: RootComponent,
@@ -214,12 +205,19 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   errorComponent: ErrorComponent,
 });
 
+// Route head scripts run again on client navigation. Both loaders belong
+// to the document and share the guard for private sign-in and billing links.
+const POSTHOG_INIT = guardAnalytics(
+  "(function(){var s=document.createElement('script');s.async=true;s.src='https://us-assets.i.posthog.com/static/array.js';s.onload=function(){window.posthog.init('phc_uNKPzXzC9QCgkZo2VcTmpwVTNuKtZpghXdeuA5ciBBaz',{api_host:'https://us.i.posthog.com',person_profiles:'identified_only',capture_pageview:true,capture_pageleave:true});window.posthog.register({product:'full_time'});};document.head.appendChild(s);})();",
+);
+
 function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="en-GB">
       <head>
         {/* Account callbacks must be recognised before loading either analytics library. */}
         <script dangerouslySetInnerHTML={{ __html: GOOGLE_TAG_INIT }} />
+        <script dangerouslySetInnerHTML={{ __html: POSTHOG_INIT }} />
         <HeadContent />
       </head>
       <body>

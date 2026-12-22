@@ -1,0 +1,148 @@
+// Run after pnpm run build. Only a browser can tell whether a valid bundle
+// actually starts. The development server uses a different module graph.
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+import test from "node:test";
+import { pathToFileURL } from "node:url";
+import { isolateListener, launchBrowser, observeAudio } from "./browser.local.mjs";
+import { TONE_SECONDS, fixtureTone } from "../src/fixtures/tone.ts";
+
+const origin = "https://listener.invalid";
+const media = origin + "/test-tone.wav";
+
+const dropId = "11111111-1111-4111-8111-111111111111";
+const coverageDate = "2026-09-20";
+const fixture = {
+  homeTeam: "North Town",
+  awayTeam: "South City",
+  homeScore: 1,
+  awayScore: 0,
+  competition: "Premier League",
+};
+
+const audio = Buffer.from(fixtureTone());
+const today = {
+  state: "published",
+  coverageDate,
+  fixture,
+  proofCards: [],
+  drop: { id: dropId },
+  matches: [{ dropId, coverageDate, fixture, pundits: ["zen"], canonicalPundit: "zen" }],
+  latest: null,
+  variant: {
+    id: "22222222-2222-4222-8222-222222222222",
+    drop_id: dropId,
+    pundit_id: "zen",
+    title: "Local audio check",
+    display_script: "This recording contains a test tone.",
+    audio_url: media,
+    audio_duration_sec: TONE_SECONDS,
+    audio_bytes: audio.length,
+    published_at: "2026-09-21T06:00:00.000Z",
+  },
+};
+
+test(
+  "a production guest can play, visit Settings and return to the same recording",
+  { timeout: 60000 },
+  async () => {
+    const output = resolve(".vercel/output");
+    const entry = resolve(output, "functions/__server.func/index.mjs");
+    assert(existsSync(entry), "Run pnpm run build first");
+    isolateListener();
+    process.env.NODE_ENV = "production";
+    const errors = [];
+    globalThis.fetch = async () => {
+      errors.push("unexpected request from server");
+      throw Error("Network disabled in the built listener test");
+    };
+    const app = (await import(pathToFileURL(entry).href)).default;
+    const opening = await app.fetch(new Request(origin + "/"), {});
+    assert.equal(opening.status, 200);
+    const html = await opening.text();
+    const browser = await launchBrowser();
+    try {
+      const page = await browser.newPage({
+        serviceWorkers: "block",
+        reducedMotion: "reduce",
+        viewport: { width: 390, height: 844 },
+      });
+      page.setDefaultTimeout(12000);
+      page.on("pageerror", (e) => errors.push(e.message));
+      await observeAudio(page);
+      let plays = 0;
+      let products = 0;
+      let tags = 0;
+      await page.route("**/*", (route) => {
+        const request = route.request();
+        const { origin: host, pathname, href } = new URL(request.url());
+        // Never deliver test events to the measurement services. Replaying
+        // a client navigation must not initialise a second product tracker.
+        if (host === "https://us-assets.i.posthog.com" && pathname === "/static/array.js") {
+          products++;
+          return route.fulfill({
+            contentType: "text/javascript",
+            body: "window.posthog={init(){},register(){},capture(){}}",
+          });
+        }
+        if (host === "https://www.googletagmanager.com" && pathname === "/gtag/js") {
+          tags++;
+          return route.fulfill({ contentType: "text/javascript", body: "" });
+        }
+        if (host === origin && request.method() === "GET") {
+          if (pathname === "/api/profile/pundit")
+            return route.fulfill({ json: { pundit: null, source: null } });
+          if (pathname === `/api/public/drops/${dropId}/variants/zen`)
+            return route.fulfill({ json: today });
+          if (pathname === "/") return route.fulfill({ contentType: "text/html", body: html });
+          if (pathname === "/api/public/drops/today") return route.fulfill({ json: today });
+          if (href === media) {
+            plays++;
+            return route.fulfill({ contentType: "audio/wav", body: audio });
+          }
+          if (
+            /^\/(?:assets\/)?[\w.$-]+\.(?:js|css|png|svg|ico|woff2?|webmanifest)$/.test(pathname)
+          ) {
+            const file = resolve(output, "static", pathname.slice(1));
+            if (existsSync(file)) return route.fulfill({ path: file });
+          }
+        }
+        errors.push(request.method() + " " + pathname);
+        return route.abort();
+      });
+      await page.goto(origin);
+      const button = (name) => page.getByRole("button", { name });
+      const play = button(/^Play The Reporter/);
+      await play.waitFor();
+      assert.equal(plays, 0, "download before Play");
+      await play.press("Enter");
+      await page.waitForFunction(() =>
+        window.sounds.some((a) => !a.paused && !a.muted && !a.error && a.currentTime > 0.2),
+      );
+      await button(/^Pause The Reporter/).press("Space");
+      assert(plays > 0);
+      await page.getByRole("link", { name: "Settings", exact: true }).press("Enter");
+      await button(/^Change AI Pundit\. The Reporter/).waitFor();
+      await page.getByRole("link", { name: "Today", exact: true }).press("Enter");
+      await button(/^(Play|Resume) The Reporter on North Town/).waitFor();
+      assert(await page.evaluate(() => window.sounds.length === 1 && window.sounds[0].paused));
+      const once = { tags: 1, products: 1 };
+      assert.deepEqual({ tags, products }, once);
+      // A full navigation with private parameters must keep both services
+      // out, even after changing tabs clears the query string.
+      await page.goto(origin + "/?email=listener%40example.invalid");
+      await play.waitFor();
+      assert(await page.evaluate(() => window.__ftPrivateReturn));
+      await page.getByRole("link", { name: "Settings", exact: true }).press("Enter");
+      await button(/^Change AI Pundit\. The Reporter/).waitFor();
+      assert.deepEqual({ tags, products }, once);
+    } catch (error) {
+      if (errors.length) throw new Error(errors.join(", "), { cause: error });
+      throw error;
+    } finally {
+      await browser.close();
+    }
+    assert.deepEqual(errors, []);
+  },
+);
