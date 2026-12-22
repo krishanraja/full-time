@@ -231,3 +231,30 @@ it.each([
 ] as const)("keeps workflow completion distinct from the editorial result %#", (payload, want) => {
   expect(publicRunOutcome(payload)).toBe(want);
 });
+
+it("uses the same scheduled ID all day and a separate namespace for deliberate retries", () =>
+  livePosture(async () => {
+    vi.useFakeTimers();
+    try {
+      for (const hour of ["04", "05"]) {
+        vi.setSystemTime(new Date("2026-12-21T" + hour + ":45:00Z"));
+        expect((await invoke("GET", "")).status).toBe(202);
+        expect(start).toHaveBeenLastCalledWith(expect.any(Function), [
+          expect.objectContaining({ runToken: "scheduled:2026-12-20:publication" }),
+        ]);
+      }
+      for (const token of ["gh-123", "gh-123", "gh-124"]) {
+        expect((await invoke("POST", "token=" + token, "{}")).status).toBe(202);
+        expect(start).toHaveBeenLastCalledWith(expect.any(Function), [
+          expect.objectContaining({ runToken: "manual:" + token }),
+        ]);
+      }
+      vi.setSystemTime(new Date("2026-12-22T04:45:00Z"));
+      await invoke("GET", "");
+      expect(start).toHaveBeenLastCalledWith(expect.any(Function), [
+        expect.objectContaining({ runToken: "scheduled:2026-12-21:publication" }),
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  }));

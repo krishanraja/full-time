@@ -100,7 +100,7 @@ Unknown AI Pundit IDs and malformed drop IDs return `400`. On the Today endpoint
 | ------------------------------------ | -------------------------------------------------------------------------------------- |
 | `/api/public/cron/ingest`            | Scheduled GET and single-date recovery POST with per-match transactions and run receipts                                         |
 | `/api/public/cron/daily-drop`        | Disabled legacy recovery generator                                                     |
-| `/api/internal/daily-rehearsal`      | Validate date, match and voice subset, then dispatch the durable daily workflow                                                           |
+| `/api/internal/daily-rehearsal`      | One scheduled claim per day and mode. POST validates the match, voices and optional retry token                                                           |
 | `/api/internal/preflight`            | Private readiness for the requested voices, providers, release and match. A 200 checks all requested voices. No dispatch                             |
 | `/api/internal/evidence-intake`      | Authenticated read-only verification of Drive evidence through the product match loader |
 | `/api/internal/judge-calibration`    | Score scripts of known quality against the live judges, to check the publication bar   |

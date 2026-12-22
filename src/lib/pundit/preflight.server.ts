@@ -2,7 +2,7 @@ import { editorialMode } from "@/lib/api/editorial-request";
 import { modelRequirements } from "./model-selection.server";
 import { assertPrivateStaging } from "./asset-storage.server";
 import { readClearedVoices } from "./voice-clearance.server";
-import { showBlocker, type ShowMatch } from "./show-eligibility";
+import { EditorialInputError, showBlocker, type ShowMatch } from "./show-eligibility";
 import { selectFeatureMatch } from "./daily-orchestrator.server";
 import { getPunditSpec } from "./specs";
 import { serviceRest } from "./service-rest.server";
@@ -142,5 +142,5 @@ export async function evaluatePreflight(
 // never turn a queued private run into a publication request or vice versa.
 export async function requireRecordingPath(input: RunRequest, publication: boolean) {
   const report = await evaluatePreflight(input, publication ? "publication" : "full_rehearsal");
-  if (!report.canStart) throw new Error(report.blockers.join(" "));
+  if (!report.canStart) throw new EditorialInputError(report.blockers.join(" "));
 }

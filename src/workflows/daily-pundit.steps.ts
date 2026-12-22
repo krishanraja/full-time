@@ -9,14 +9,17 @@ function assertCoverageDate(value: string) {
   return value;
 }
 
-export async function claimEditorialRunStep(input: { coverageDate: string; mode: DailyRunMode }) {
+export async function claimEditorialRunStep(input: {
+  coverageDate: string;
+  mode: DailyRunMode;
+  runToken?: string;
+}) {
   "use step";
   const { claimRun } = await import("@/lib/pundit/daily-orchestrator.server");
-  const { stepId } = getStepMetadata();
   return claimRun({
     coverageDate: assertCoverageDate(input.coverageDate),
     mode: input.mode,
-    requestId: stepId,
+    requestId: input.runToken ?? getStepMetadata().stepId,
   });
 }
 
@@ -34,22 +37,57 @@ export async function prepareEditorialStep(
 ) {
   "use step";
   const startedAt = Date.now();
+  const { EditorialInputError } = await import("@/lib/pundit/show-eligibility");
+  const ready = await loadInputs(
+    matchId,
+    requestedCoverageDate,
+    requireConfirmation,
+    pundits,
+  ).catch((error: unknown) => ({
+    failed: true as const,
+    failure:
+      error instanceof EditorialInputError
+        ? error.message
+        : "Match preparation failed before model work.",
+    costUsd: 0,
+    unpricedRequests: 0,
+  }));
+  if ("failed" in ready) return ready;
+
+  const [{ generateClaimLaboratory }, { measureModelStep }] = await Promise.all([
+    import("@/lib/pundit/pundit-generator.server"),
+    import("@/lib/pundit/model-cost"),
+  ]);
+  const reading = await measureModelStep(() => generateClaimLaboratory(ready.pack), startedAt);
+  if (reading.failed) return reading;
+  return { ...ready, claimCostUsd: reading.costUsd, claims: reading.value };
+}
+prepareEditorialStep.maxRetries = 0;
+
+// Keep the free checks separate. A specific block before generation has a
+// known zero cost. An interrupted step without a reply remains unconfirmed.
+async function loadInputs(
+  matchId: string,
+  requestedCoverageDate: string,
+  requireConfirmation: boolean,
+  pundits?: PunditId[],
+) {
   const [
     { loadStructuredMatch },
     { buildEvidencePack },
-    { generateClaimLaboratory },
+    { EditorialInputError },
     { loadRightsClearedOriginalityCorpus },
     { loadRecentlyPublishedLines },
   ] = await Promise.all([
     import("@/lib/pundit/structured-match.server"),
     import("@/lib/pundit/evidence"),
-    import("@/lib/pundit/pundit-generator.server"),
+    import("@/lib/pundit/show-eligibility"),
     import("@/lib/pundit/research-originality.server"),
     import("@/lib/pundit/self-originality.server"),
   ]);
   const structured = await loadStructuredMatch(matchId, { forShow: true, requireConfirmation });
   if (structured.coverageDate !== requestedCoverageDate) {
-    throw new Error(
+    throw new EditorialInputError(
       `Selected match belongs to ${structured.coverageDate}, not ${requestedCoverageDate}.`,
     );
   }
@@ -66,21 +104,14 @@ export async function prepareEditorialStep(
     // whether it is too close to ours, which nothing has ever asked.
     loadRecentlyPublishedLines(structured.coverageDate),
   ]);
-  const { measureModelStep } = await import("@/lib/pundit/model-cost");
-  const reading = await measureModelStep(() => generateClaimLaboratory(pack), startedAt);
-  if (reading.failed) return reading;
   return {
     coverageDate: structured.coverageDate,
-    claimCostUsd: reading.costUsd,
     entities: structured.entities,
     pack,
-    claims: reading.value,
     originalityCorpus,
     recentLines,
   };
 }
-prepareEditorialStep.maxRetries = 0;
-
 type Prepared = Exclude<Awaited<ReturnType<typeof prepareEditorialStep>>, { failed: true }>;
 
 export async function generatePunditStep(input: {

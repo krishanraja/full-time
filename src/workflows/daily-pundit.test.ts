@@ -162,3 +162,21 @@ it.each([
   expect(steps.claimEditorialRunStep).not.toHaveBeenCalled();
   expect(steps.generatePunditStep).not.toHaveBeenCalled();
 });
+
+it("records zero for a confirmed preparation block and unknown for a lost step", async () => {
+  const reason = "Missing a voice clearance.";
+  steps.prepareEditorialStep.mockResolvedValueOnce({
+    failed: true,
+    failure: reason,
+    costUsd: 0,
+    unpricedRequests: 0,
+  });
+  await expect(dailyPunditWorkflow(publish)).rejects.toThrow(reason);
+  const [first] = steps.completeRunStep.mock.calls[0];
+  expect(first.promiseChecks.spend).toMatchObject({ totalUsd: 0, incompleteSteps: [] });
+  steps.prepareEditorialStep.mockRejectedValueOnce(new Error("Could not confirm step delivery."));
+  await expect(dailyPunditWorkflow(publish)).rejects.toThrow();
+  const [second] = steps.completeRunStep.mock.calls[1];
+  expect(second.promiseChecks.spend).toMatchObject({ totalUsd: null, incompleteSteps: ["claim"] });
+  expect(steps.generatePunditStep).not.toHaveBeenCalled();
+});

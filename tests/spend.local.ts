@@ -164,3 +164,18 @@ it("only sends the eligible script to production and keeps its failed audio sepa
     writtenButNotProduced: ["gaffer", "stats", "romantic", "doomer", "banter"],
   });
 });
+
+it("ignores a second delivery of a withheld dispatch on a different worker step", async () => {
+  const calls = fixture();
+  const same = { ...input, runToken: "manual:" + randomUUID() };
+  const first = await dailyPunditWorkflow(same);
+  expect(first).toMatchObject({ promise: { passed: false } });
+  step.id = randomUUID();
+  const replay = await dailyPunditWorkflow(same);
+  expect.soft(replay).toMatchObject({ skipped: true });
+  expect.soft(calls).toHaveBeenCalledTimes(16);
+  step.id = randomUUID();
+  const fresh = await dailyPunditWorkflow({ ...input, runToken: "manual:" + randomUUID() });
+  expect(fresh).toMatchObject({ promise: { passed: false } });
+  expect(calls).toHaveBeenCalledTimes(32);
+});

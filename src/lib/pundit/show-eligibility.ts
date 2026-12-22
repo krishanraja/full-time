@@ -1,6 +1,10 @@
 import { londonDate } from "@/lib/london-date";
 import { PREMIER_LEAGUE_ID } from "@/lib/premier-league";
 
+/** Only deliberately written, operator-safe details may be carried out of
+ * a free input check. Provider and database response bodies stay private. */
+export class EditorialInputError extends Error {}
+
 export type ShowMatch = {
   id: string;
   status: string;

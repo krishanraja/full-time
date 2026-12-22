@@ -65,9 +65,11 @@ async function handle({ request }: { request: Request }) {
       import("workflow/api"),
       import("@/workflows/daily-pundit"),
     ]);
-    // A fresh token per dispatch, so re-running a date starts a new durable run
-    // rather than replaying the previous one's completed steps.
-    const runToken = url.searchParams.get("token") ?? new Date().toISOString();
+    // Scheduled redelivery must not repeat a failed or withheld day's spend.
+    // A new, intentional POST may name its own stable, non-secret request ID.
+    const runToken = request.method === "GET"
+      ? `scheduled:${coverageDate}:${mode}`
+      : `manual:${url.searchParams.get("token") ?? crypto.randomUUID()}`;
     // Explicit matches still have to pass the same evidence check.
     const run = await start(dailyPunditWorkflow, [
       {

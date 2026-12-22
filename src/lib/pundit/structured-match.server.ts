@@ -1,5 +1,5 @@
 import { addCalendarDays, londonLocalTime, londonDate } from "@/lib/london-date";
-import { showBlocker } from "./show-eligibility";
+import { EditorialInputError, showBlocker } from "./show-eligibility";
 import type { PriorMatch, PriorMeeting, StructuredMatchInput } from "./evidence";
 import { loadIntakeEvidence } from "./evidence-intake.server";
 
@@ -108,8 +108,9 @@ export async function loadStructuredMatch(
     .order("minute", { referencedTable: "events" })
     .order("added_time", { referencedTable: "events", nullsFirst: true })
     .order("id", { referencedTable: "events" })
-    .single();
-  if (matchError || !match) throw new Error(matchError?.message ?? "Match not found.");
+    .maybeSingle();
+  if (matchError) throw new EditorialInputError("Could not load the requested match.");
+  if (!match) throw new EditorialInputError("Requested match was not found.");
   const { events, stats, context } = match;
   if (
     match.status !== "finished" ||
@@ -119,11 +120,11 @@ export async function loadStructuredMatch(
     !match.away?.name ||
     !match.leagues?.name
   ) {
-    throw new Error("Missing final score or fixture identity.");
+    throw new EditorialInputError("Missing final score or fixture identity.");
   }
   if (options.forShow) {
     const blocker = showBlocker(match, undefined, options.requireConfirmation);
-    if (blocker) throw new Error(blocker);
+    if (blocker) throw new EditorialInputError(blocker);
   }
   const row = match;
   const playedOn = londonDate(new Date(row.kickoff_at));

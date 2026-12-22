@@ -87,7 +87,9 @@ jobs:
         if: ${{ steps.check.outputs.action == 'drop' }}
         run: |
           set -euo pipefail
-          args=()
+          # A re-run of this job must not start another paid writing pass.
+          [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ ]] || exit 2
+          args=(--url-query "token=gh-$GITHUB_RUN_ID")
           if [[ -n "$DATE_IN" ]]; then args+=(--url-query "date=$DATE_IN"); fi
           if [[ -n "$MATCH_IN" ]]; then args+=(--url-query "matchId=$MATCH_IN"); fi
           if [[ -n "$ATTEMPTS_IN" ]]; then args+=(--url-query "attempts=$ATTEMPTS_IN"); fi

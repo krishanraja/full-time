@@ -167,7 +167,12 @@ describe("no model work before a viable run", () => {
     ["placeholder in publication", () => vi.stubEnv("PUNDIT_MODEL_STUB", "true")],
   ] as const)("stops before claim generation when %s", async (_, breakPath) => {
     breakPath();
-    await expect(run()).rejects.toThrow();
+    await expect(run()).resolves.toMatchObject({
+      failed: true,
+      costUsd: 0,
+      unpricedRequests: 0,
+      failure: expect.any(String),
+    });
     expect(local.spend).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -177,7 +182,12 @@ describe("no model work before a viable run", () => {
       expect(report.ready).toBe(false);
       expect(report.blockers.join(" ")).toMatch(/private rehearsals/i);
     }
-    await expect(run(false, ["zen"])).rejects.toThrow(/private rehearsals/i);
+    await expect(run(false, ["zen"])).resolves.toMatchObject({
+      failed: true,
+      costUsd: 0,
+      unpricedRequests: 0,
+      failure: expect.stringMatching(/private rehearsals/i),
+    });
     expect(local.spend).not.toHaveBeenCalled();
   });
   it("preserves individual withholding and still needs an eligible recording", async () => {
@@ -191,7 +201,12 @@ describe("no model work before a viable run", () => {
     });
     await run();
     local.voices = [];
-    await expect(run()).rejects.toThrow(/no licensed/i);
+    await expect(run()).resolves.toMatchObject({
+      failed: true,
+      costUsd: 0,
+      unpricedRequests: 0,
+      failure: expect.stringMatching(/no licensed/i),
+    });
     expect(local.spend).toHaveBeenCalledOnce();
   });
   it("checks only requested voices for a private test and keeps unconfirmed facts private", async () => {
