@@ -4,7 +4,7 @@ import { fetchShow, forgetWithdrawn } from "@/lib/fetch-show";
 import { isPreviewAudio } from "@/lib/playback-evidence";
 import type { PunditId } from "@/lib/pundit/types";
 import { Pause, Play } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { canPause, playerStore, usePlayer, usePlayerControls } from "../lib/player-store";
 import { watchProgress } from "../lib/resume";
 import { HapticButton } from "./HapticButton";
@@ -18,11 +18,13 @@ function MiniReleaseCheck({
   drop,
   pundit,
   playing,
+  onWithdrawn,
 }: {
   id: string;
   drop: string;
   pundit: PunditId;
   playing: boolean;
+  onWithdrawn: () => void;
 }) {
   const client = useQueryClient();
   const check = useQuery({
@@ -34,8 +36,10 @@ function MiniReleaseCheck({
   });
   const withdrawn = check.isFetchedAfterMount && check.isSuccess && check.data === null;
   useEffect(() => {
-    if (withdrawn && playerStore.withdrawDaily(id)) forgetWithdrawn(client, drop, pundit);
-  }, [withdrawn, client, id, drop, pundit]);
+    if (!withdrawn || !playerStore.withdrawDaily(id)) return;
+    forgetWithdrawn(client, drop, pundit);
+    onWithdrawn();
+  }, [withdrawn, client, id, drop, pundit, onWithdrawn]);
   return null;
 }
 
@@ -65,6 +69,9 @@ export function MiniPlayer({ onToday = false }: { onToday?: boolean }) {
   const { episode, isPlaying, status, started, pausedUntil } = usePlayerControls();
   useEffect(() => watchProgress(playerStore.expirePaused, pausedUntil), [pausedUntil]);
   const [expanded, setExpanded] = useState(false);
+  const row = useRef<HTMLDivElement>(null);
+  const dismiss = useRef<HTMLButtonElement>(null);
+  const [withdrawal, setWithdrawal] = useState<"focus" | "announce" | null>(null);
   const visible =
     episode != null &&
     (!onToday || episode.format !== "daily") &&
@@ -72,6 +79,32 @@ export function MiniPlayer({ onToday = false }: { onToday?: boolean }) {
   useEffect(() => {
     if (!visible) setExpanded(false);
   }, [visible]);
+  useEffect(() => {
+    if (visible || onToday) setWithdrawal(null);
+    else if (withdrawal === "focus" && document.activeElement === document.body)
+      dismiss.current?.focus({ preventScroll: true });
+  }, [visible, onToday, withdrawal]);
+
+  if (!visible && !onToday && withdrawal)
+    return (
+      <div className="relative z-[1] mx-auto mb-1 flex w-[calc(100%-32px)] max-w-[416px] shrink-0 items-center justify-between gap-3 border-t border-[var(--pitch-line)] text-sm">
+        <p id="unavailable-show" role="status">
+          That show is no longer available.
+        </p>
+        <button
+          ref={dismiss}
+          type="button"
+          aria-describedby="unavailable-show"
+          className="tap min-h-11 shrink-0 px-1 font-semibold text-foreground underline underline-offset-4"
+          onClick={() => {
+            setWithdrawal(null);
+            document.getElementById("screen")?.focus({ preventScroll: true });
+          }}
+        >
+          Dismiss
+        </button>
+      </div>
+    );
   if (!episode || !visible) return null;
 
   const daily = episode.format === "daily";
@@ -99,9 +132,18 @@ export function MiniPlayer({ onToday = false }: { onToday?: boolean }) {
           drop={episode.coverSeed}
           pundit={episode.punditId}
           playing={isPlaying}
+          onWithdrawn={() => {
+            // When the focused transport disappears, leave the keyboard at
+            // the explanation. A listener editing Settings keeps that focus.
+            const inside = expanded || row.current?.contains(document.activeElement);
+            setWithdrawal(inside ? "focus" : "announce");
+          }}
         />
       )}
-      <div className="relative z-[1] mx-auto mb-[clamp(8px,1.4dvh,12px)] mt-1 w-[calc(100%-32px)] max-w-[416px] shrink-0 [@media(max-height:440px)]:mt-0 [@media(max-height:440px)]:mb-1">
+      <div
+        ref={row}
+        className="relative z-[1] mx-auto mb-[clamp(8px,1.4dvh,12px)] mt-1 w-[calc(100%-32px)] max-w-[416px] shrink-0 [@media(max-height:440px)]:mt-0 [@media(max-height:440px)]:mb-1"
+      >
         <div className="relative flex items-center gap-3 overflow-hidden rounded-[3px] bg-card p-[7px] [@media(max-height:440px)]:py-[3px] shadow-[inset_0_0_0_1px_rgba(241,233,218,0.06)]">
           <MiniProgress />
           <Dialog.Trigger
