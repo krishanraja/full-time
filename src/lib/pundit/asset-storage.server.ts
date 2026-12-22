@@ -90,6 +90,45 @@ function checkBytes(bytes: Uint8Array, type: string) {
   if (!valid || bytes.byteLength > MAX_BYTES) throw new Error("Invalid private media bytes.");
 }
 
+// Some speech responses are streamed without a declared size. Enforce the
+// same storage limit while reading, before transcription or hashing.
+export async function readMediaBytes(response: Response, type: string) {
+  if (
+    response.status !== 200 ||
+    response.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== type ||
+    Number(response.headers.get("content-length")) > MAX_BYTES ||
+    !response.body
+  ) {
+    await response.body?.cancel();
+    throw new Error("Invalid media response.");
+  }
+  const reader = response.body.getReader();
+  const pieces: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_BYTES) {
+        await reader.cancel();
+        throw new Error("Media exceeds the storage limit.");
+      }
+      pieces.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const piece of pieces) {
+    bytes.set(piece, offset);
+    offset += piece.byteLength;
+  }
+  checkBytes(bytes, type);
+  return bytes;
+}
+
 export async function verifyReviewObject(
   address: Address,
   expectedBytes?: number,
@@ -108,8 +147,7 @@ export async function verifyReviewObject(
     await response.body?.cancel();
     throw new Error("Private media type or size could not be verified.");
   }
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  checkBytes(bytes, address.type);
+  const bytes = await readMediaBytes(response, address.type);
   if (bytes.byteLength !== size || (await sha256Hex(bytes)) !== address.digest)
     throw new Error("Private media changed on readback.");
   return size;

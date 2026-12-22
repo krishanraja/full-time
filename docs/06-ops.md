@@ -125,7 +125,7 @@ Levers in order of size:
 2. **Ask for one repair round.** Add `&attempts=1` on an approved diagnostic. That caps the rounds at one. It cannot increase the configured ceiling. The cost depends on the selected provider and prompts. Quote it before any actual dispatch.
 3. **On Anthropic, the judge is Haiku 4.5** (`PUNDIT_JUDGE_MODEL=claude-haiku-4-5`, set 2026-09-06; replaced by OpenAI from 2026-09-21, see "Default posture"). A third of Sonnet's price for the same output volume, so roughly 30% off a full run. Judging a written rubric is more mechanical than writing to one, but this is a quality bet and it is unverified: run the judge calibration below against the published Barcelona script before trusting it in publication mode, and set the variable back to `claude-sonnet-4-6` if the scores move.
 4. **A passing judge writes nothing but its score.** Explanations are only ever read for a dimension that fell short, so the output contract asks for the span, reason and repair note only at three or below. The bill is what the judge writes.
-5. **`PUNDIT_MODEL_STUB=true`** runs the whole path for nothing. It proves the path holds, not that the writing is good, and it refuses to run in a publishing posture, so it can never put placeholder narration in front of a listener.
+5. **`PUNDIT_MODEL_STUB=true`** supplies local text responses. On this branch it also refuses real speech requests before checking quota. Keep publication off, use a disposable database and mock speech, transcription and storage in tests. A stub proves neither editorial quality nor permission to use a voice. The old flag alone could still reach the paid speech service.
 
 Do not cheapen the writer. Opus is doing the part that is actually hard.
 
@@ -213,7 +213,7 @@ The local draft writer clears previous recordings and checks with a replacement 
 - Use no more than three pronunciation dictionaries per request.
 - Require transcription, number identity, duration, speaking rate, loudness, true peak, dynamic range, and artifact checks.
 - Require enough remaining monthly characters for three takes of the script plus margin. `TTS_MONTHLY_CHARACTER_CAPACITY` is an optional plan floor.
-- Treat provider or transcription outages as blocking.
+- Stop on a refusal, interruption, oversized or invalid media, unavailable verification or missing transcript. A timeout can still have been billed. Check the provider receipt and the production token before any authorised recovery. Only a valid transcript with a number mismatch or excessive word error rate can trigger a new take within the approved limit. Speech and transcription share a 540-second network budget, with a separate 15-second quota check. Each quota read covers one recording, so reconcile the day's combined allowance before starting concurrent work.
 
 ## Content incident
 

@@ -23,6 +23,7 @@ import {
   type PersonalityBaselineRef,
 } from "@/lib/pundit/personality/registry";
 import { assertPerformanceIdentity } from "@/lib/pundit/performance";
+import { readMediaBytes } from "@/lib/pundit/asset-storage.server";
 import { concatenateNarrationMp3 } from "@/lib/pundit/audio-mastering.server";
 import type { PerformanceBeat, PunditId } from "@/lib/pundit/types";
 
@@ -466,6 +467,7 @@ async function tts(
   seed: number,
   apiKey: string,
   voiceId: string,
+  deadline: AbortSignal,
   pronunciationDictionaryLocators: Array<{
     pronunciation_dictionary_id: string;
     version_id: string;
@@ -495,21 +497,26 @@ async function tts(
       use_speaker_boost: true,
     };
 
+  deadline.throwIfAborted();
   const res = await fetch(
-    `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?output_format=mp3_44100_128`,
+    `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
     {
       method: "POST",
       headers: { "xi-api-key": apiKey, "Content-Type": "application/json", Accept: "audio/mpeg" },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(120_000),
+      redirect: "error",
+      signal: AbortSignal.any([deadline, AbortSignal.timeout(120_000)]),
     },
   );
-  if (!res.ok)
-    throw new Error(`ElevenLabs ${modelId} ${res.status}: ${(await res.text()).slice(0, 160)}`);
-  return new Uint8Array(await res.arrayBuffer());
+  if (!res.ok) {
+    await res.body?.cancel();
+    throw new Error(`ElevenLabs ${modelId} refused the take (${res.status}).`);
+  }
+  return readMediaBytes(res, "audio/mpeg");
 }
 
-async function transcribe(audio: Uint8Array, apiKey: string): Promise<string> {
+async function transcribe(audio: Uint8Array, apiKey: string, deadline: AbortSignal): Promise<string> {
+  deadline.throwIfAborted();
   const form = new FormData();
   form.append("file", new Blob([audio as BlobPart], { type: "audio/mpeg" }), "episode.mp3");
   form.append("model_id", "scribe_v1");
@@ -517,11 +524,17 @@ async function transcribe(audio: Uint8Array, apiKey: string): Promise<string> {
     method: "POST",
     headers: { "xi-api-key": apiKey },
     body: form,
-    signal: AbortSignal.timeout(120_000),
+    redirect: "error",
+    signal: AbortSignal.any([deadline, AbortSignal.timeout(120_000)]),
   });
-  if (!res.ok) throw new Error(`Scribe ${res.status}: ${(await res.text()).slice(0, 160)}`);
-  const d = (await res.json()) as { text?: string };
-  return d.text ?? "";
+  if (!res.ok) {
+    await res.body?.cancel();
+    throw new Error(`Transcript verification unavailable (${res.status}).`);
+  }
+  const d = (await res.json()) as { text?: string } | null;
+  if (typeof d?.text !== "string" || !d.text.trim())
+    throw new Error("No transcript for verification.");
+  return d.text;
 }
 
 /** Minimum monthly character capacity the plan must expose before narration
@@ -540,18 +553,24 @@ export function quotaShouldStop(input: {
   requestedCharacters: number;
   floor: number;
 }) {
+  if (
+    Object.values(input).some((count) => !Number.isSafeInteger(count) || count < 0) ||
+    !input.requestedCharacters
+  )
+    return { remaining: 0, stop: true };
   const remaining = Math.max(0, input.limit - input.used);
   const retryReserve = input.requestedCharacters * 3 + 10_000;
   return { remaining, stop: input.limit < input.floor || remaining < retryReserve };
 }
 
-/** Quota tripwire for six full variants plus retries. */
+/** A provider read for this recording. It does not reserve other workers' quota. */
 async function quotaState(
   apiKey: string,
   requestedCharacters: number,
 ): Promise<{ used: number; limit: number; remaining: number; stop: boolean }> {
   const r = await fetch("https://api.elevenlabs.io/v1/user/subscription", {
     headers: { "xi-api-key": apiKey },
+    redirect: "error",
     signal: AbortSignal.timeout(15_000),
   });
   if (!r.ok) {
@@ -614,19 +633,15 @@ export async function narrate(
   entities: string[] = [],
   options: NarrationOptions = {},
 ): Promise<NarrationResult> {
-  const apiKey = process.env.ELEVENLABS_API_KEY;
+  if (process.env.PUNDIT_MODEL_STUB === "true")
+    throw new Error("Speech services are disabled during a stubbed rehearsal.");
+  const apiKey = process.env.ELEVENLABS_API_KEY?.trim();
   if (!apiKey) throw new Error("ELEVENLABS_API_KEY missing");
   const punditId = options.punditId ?? "zen";
   await compilePersonalityBaseline(punditId);
   if (options.personalityBaseline)
     await assertNarrationPersonality(punditId, options.personalityBaseline);
   const voiceId = options.voiceId ?? voiceIdFor(punditId, options.voiceCandidate);
-
-  const q = await quotaState(apiKey, displayScript.length);
-  if (q.stop)
-    throw new Error(
-      `ElevenLabs capacity gate failed: used=${q.used}, limit=${q.limit}, remaining=${q.remaining}`,
-    );
 
   const spokenScript = applyPerformanceCadence(
     displayScript.trim(),
@@ -643,55 +658,58 @@ export async function narrate(
     throw new Error("narration: spoken_script does not canonicalise to the gated display script");
   }
 
+  if (!voiceId.trim() || !displayScript.trim()) throw new Error("Voice and script are required.");
+  const q = await quotaState(apiKey, Math.max(displayScript.length, spokenScript.length));
+  if (q.stop)
+    throw new Error(
+      `ElevenLabs capacity gate failed: used=${q.used}, limit=${q.limit}, remaining=${q.remaining}`,
+    );
+
   const seed = crc32(matchId) % 4_294_967_295;
   const ladder = ["eleven_v3", "eleven_v3", "eleven_multilingual_v2"].slice(
     0,
     narrationTakeLimit(options.maxTakes),
   );
-  let lastErr: unknown;
-
+  // The request may already have been charged when a provider or connection
+  // fails. Only a verified mismatch justifies spending on another take.
+  // Share a nine-minute provider budget across chunks, takes and verification
+  // so there is time left in the 800s host window for mastering and storage.
+  const deadline = AbortSignal.timeout(540_000);
+  let failure = "no verified take";
   for (const modelId of ladder) {
-    try {
-      const providerScript =
-        modelId === "eleven_v3" ? spokenScript : spokenScript.replace(/\[[^\]]*\]/g, " ");
-      const chunks = chunkSpokenForTts(providerScript);
-      const segments: Uint8Array[] = [];
-      for (const chunk of chunks) {
-        segments.push(
-          await tts(chunk, modelId, seed, apiKey, voiceId, options.pronunciationDictionaryLocators),
-        );
-      }
-      const audio = await concatenateNarrationMp3({ segments });
-      let transcript: string;
-      let wer: number;
-      let numbersOk: boolean;
-      try {
-        transcript = await transcribe(audio, apiKey);
-        numbersOk = fidelityNumbers(transcript, displayScript);
-        wer = fidelityWer(transcript, displayScript, entities);
-      } catch (e) {
-        lastErr = new Error(`fidelity verification unavailable: ${String(e)}`);
-        continue;
-      }
-      if (!numbersOk) {
-        lastErr = new Error("fidelity_numbers failed");
-        continue;
-      }
-      if (wer > 0.05) {
-        lastErr = new Error(`fidelity_wer ${wer.toFixed(3)} > 0.05`);
-        continue;
-      }
-      return finish(audio, spokenScript, modelId, seed, voiceId, chunks.length, {
-        wer,
-        numbers: numbersOk,
-        transcript,
-      });
-    } catch (e) {
-      lastErr = e;
-      console.warn(`[narrate] ${modelId} take failed:`, e);
+    const providerScript =
+      modelId === "eleven_v3" ? spokenScript : spokenScript.replace(/\[[^\]]*\]/g, " ");
+    const chunks = chunkSpokenForTts(providerScript);
+    const segments: Uint8Array[] = [];
+    for (const chunk of chunks) {
+      segments.push(
+        await tts(
+          chunk,
+          modelId,
+          seed,
+          apiKey,
+          voiceId,
+          deadline,
+          options.pronunciationDictionaryLocators,
+        ),
+      );
     }
+    const audio = await concatenateNarrationMp3({ segments });
+    const transcript = await transcribe(audio, apiKey, deadline);
+    const numbersOk = fidelityNumbers(transcript, displayScript);
+    const wer = fidelityWer(transcript, displayScript, entities);
+    if (!Number.isFinite(wer)) throw new Error("Invalid transcript comparison.");
+    if (!numbersOk || wer > 0.05) {
+      failure = !numbersOk ? "fidelity_numbers failed" : `fidelity_wer ${wer.toFixed(3)} > 0.05`;
+      continue;
+    }
+    return finish(audio, spokenScript, modelId, seed, voiceId, chunks.length, {
+      wer,
+      numbers: numbersOk,
+      transcript,
+    });
   }
-  throw new Error(`narration failed closed after ${ladder.length} takes: ${String(lastErr)}`);
+  throw new Error(`narration failed closed after ${ladder.length} takes: ${failure}`);
 }
 
 function finish(
