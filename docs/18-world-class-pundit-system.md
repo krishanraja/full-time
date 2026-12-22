@@ -9,21 +9,11 @@
 
 Full Time has six solo AI Pundits and a player-first Today surface. Production was recorded as a live beta under the [September override](./19-release-state.md). The local branch adds a private listening hold for the exact recording and an [independent release decision](./06-ops.md#review-and-release). Deployment, founder listening and public recovery remain unverified.
 
-The current product includes:
+The local branch keeps three tabs and one Premier League match at a time. All six solo voices are free. Each printed cover represents a different reading of the same match. A dimmed cover has no released edition for this match. A single available recording is named directly. The match chevrons change the fixture. The initial scoreboard uses the coverage date, with Archive and the year for older shows.
 
-- six versioned internal `PunditSpec` records exposed publicly as six AI Pundits;
-- a Today screen that shows one Premier League match at a time and never scrolls: competition and short date with earlier and later match chevrons, then a scoreboard with club crests, short club names, and the score;
-- the six AI Pundits as a rail for that match (the one novelty element), with any that made no show for it dimmed, then the AI Pundit's name and tag, play or pause, seek, real-media progress, and playback failure states;
-- safe AI Pundit and match switching as one transaction that preloads requested media, restarts at zero, preserves play or pause intent, commits after load, and keeps the old edition on failure; switching AI Pundit never changes match;
-- local and signed-in AI Pundit preference persistence after successful switching;
-- a match-first fallback: the newest Premier League match with a published show, by the requested AI Pundit when they made one, else the drop's canonical AI Pundit, else the first that did, named on the rail;
-- up to three public proof cards, shown one at a time in a **Show me why** bottom sheet, projected from sealed evidence and licensed claim IDs;
-- deterministic generated SVG avatars seeded by drop ID and AI Pundit ID;
-- three public navigation items: Today, Teams, and Settings, in a full-height frame where the document never scrolls;
-- a redirect from `/feed` to Today and a retained Reporter RSS endpoint;
-- immutable evidence packs, licensed claims, independent judges with written standards, bounded targeted repairs, audio checks, forecasts, settlement, per-edition publication, a per-step spend ceiling, a free preflight, a judge calibration harness, and release readiness controls.
+Play, pause, resume and seek work on the actual recording. A listener can read the script when available, check up to three proof cards, change speed or skip 15 seconds. Switching preloads the requested recording. On success it starts at zero with the same play or pause intent. On failure the current recording stays available with a retry. A shared match or voice that cannot be opened gets an explanation. A confirmed withdrawal stops playback and any replacement waits for Play.
 
-[`product-state.json`](./product-state.json) records the exact shipped behaviors and known product gaps.
+The web app keeps the three-tab frame on one screen at ordinary sizes. The screen region and longer sheets allow scrolling where needed for text size and short viewports. `/feed` redirects to Today. The Reporter RSS endpoint remains separate. See [the route guide](../src/routes/README.md) for the supported states and [product state](./product-state.json) for dated release observations.
 
 ## Public Today flow
 
@@ -72,7 +62,7 @@ Key code:
 - `proofCards`, capped at three;
 - `matches`: Premier League matches with at least one published show, newest first by coverage date, at most eight, each `{dropId, coverageDate, fixture, pundits, canonicalPundit}`, where `pundits` lists who published in the fixed six-AI-Pundit order.
 
-The `recent` field is removed. The evidence pack an edition reads is deterministic: the pack its licensed claims name, else the latest sealed pack for the drop (`editionPack`). Before, the query took `limit=1` with no order across up to four sealed packs per drop. The 2026-08-31 La Liga edition stays published in the database but no longer reaches Today.
+Newly reviewed editions use the evidence pack recorded on the release. The internal pack ID stays off the public response. Older editions without that link use the pack named by licensed claims, falling back to the latest sealed pack (`editionPack`). The historical 31 August La Liga edition falls outside Today’s Premier League list.
 
 The shareable variant route applies the same proof-card projection. A card needs a licensed claim and a recorded, referenced value in the sealed pack. Empty entries and duplicate lines are omitted. Zero is a recorded value. A model estimate must name its model. Equal claim counts prefer the most recent available sealed pack.
 
@@ -99,9 +89,11 @@ flowchart LR
     S --> H["Hard gates and independent judges"]
     H --> P["Performance plans"]
     P --> A["Narration and asset gates"]
-    A --> X["Per-edition publication"]
+    A --> B["Private recording held for review"]
+    B --> Q["Evidence, rights and editorial checks plus full founder listen"]
+    Q --> X["Authorise the exact editions and recheck stored media"]
     X --> W["Today and Reporter RSS"]
-    X --> R["Registered claims and settlement"]
+    I --> R["Separate forecast registration and settlement controls"]
 ```
 
 | Concern                           | Canonical path                                                                 |
@@ -119,7 +111,7 @@ flowchart LR
 | Publication decision | `promise-checks.server.ts`, `reviewed-publication.server.ts` and `20261222112000_reviewed_publication.sql` |
 | Cost, stub, preflight, calibration | `model-cost.ts`, `model-stub.server.ts`, `preflight.ts`, `judge-calibration.server.ts` |
 
-Selection and ingest are Premier League only (Ruling, Krish, 2026-09-27). `selectFeatureMatch` in `daily-orchestrator.server.ts` filters to `league_id = af_39` (`PREMIER_LEAGUE_ID` in `src/lib/premier-league.ts`), so a day without a finished Premier League match fails selection before any paid step, at zero spend. The operator `?matchId=` override still bypasses selection. The ingest (`src/routes/api/public/cron.ingest.ts`) and prediction sync (`prediction-orchestrator.server.ts`) pull the Premier League only, because enrichment takes the top twelve fixtures across every ingested league and left three of four Premier League matches unenriched on 2026-08-29. Before this, the 2026-08-31 published show was Barcelona v Rayo Vallecano (La Liga) and 2026-09-03 picked Toulouse v Lille.
+Selection and ingest are Premier League only (Ruling, Krish, 2026-09-27). `selectFeatureMatch` ranks finished fixtures for the London date and checks each timeline and score before spending. An explicit `matchId` skips ranking and still requires eligibility. Publication needs agreement from the second feed. A dispute blocks even private work. A recorded discrepancy can hold a previously released day and its legacy clips. See [match intake and recovery](./06-ops.md#match-intake-and-recovery).
 
 ## Safety switches
 
@@ -144,15 +136,15 @@ Missing flags deny work. Checkout needs pre-launch explicitly false and both bil
 
 ### Teams
 
-The shell says Teams and keeps `/following` for compatibility. `getPremierLeagueClubs` in `src/lib/api/feed.functions.ts` (which replaced `getTeamsAndLeagues`) returns the twenty clubs of the current Premier League season, with crests, on one screen; `league_id = af_39` alone returns 25, relegated clubs included. There are no league rows and no coming-later leagues, which supersedes the 2026-08-11 roadmap decision. The page says in one line that a follow is saved for later and everyone hears the same show. Follows saved before the change (other leagues' clubs, `league:` ids, and legacy ids) stay in storage and out of the count.
+`getPremierLeagueClubs` uses a complete current-season table when available, then checks this season's fixtures and finally the previous season. Teams labels previous-season or incomplete coverage. Device and account choices are separate. Existing follows outside the current list stay in storage and out of the count. Teams do not change the match offered on Today.
 
 ### Track record
 
-Today no longer carries the **How did they do?** entry. It was removed on 2026-09-27 and had never rendered in production, because the prediction ledger is empty and registration is disabled, so `/receipts` has no in-app entry. The direct `/receipts` page still calls the predictions endpoint, shows search and filters, and includes open-record logic. It is unlisted in navigation but is not yet the simplified settled-only page.
+Today has no track-record link. The unlisted `/receipts` page calls `/api/public/pundits/:id/receipts` and checks locked, settled calls against the result before displaying them. A shared link can select an older call. The older `/predictions` endpoint and the underlying table expose more information. Keep registration, training and public scoring off pending the [separate access decision](./06-ops.md#raw-forecast-access-is-a-release-blocker).
 
 ### Settings
 
-Settings is one card of rows: Your AI Pundit (which opens a picker drawer), account, the morning recap, and billing for existing Pro subscribers only. The AI disclosure required by [`05-content-safety.md`](./05-content-safety.md) and [`11-legal.md`](./11-legal.md) stays beneath it, shorter but not softer. The private-verification waitlist card, the Pro upsell priced while checkout is disabled, and six tall AI Pundit cards were cut on 2026-09-27.
+A listener can choose an AI Pundit, sign in by email, inspect recap availability, send feedback or read the AI disclosure and legal drafts. Existing linked billing accounts can reach management even when Pro access has ended. New checkout stays off.
 
 ## Schedules
 
@@ -161,10 +153,10 @@ Settings is one card of rows: Your AI Pundit (which opens a picker drawer), acco
 | UTC             | Endpoint                             | Responsibility                                        |
 | --------------- | ------------------------------------ | ----------------------------------------------------- |
 | 00:15           | `/api/public/cron/ingest`            | Premier League ingest and settlement                  |
-| 04:45           | `/api/internal/daily-rehearsal`      | Durable six-variant rehearsal or approved publication |
+| 04:45           | `/api/internal/daily-rehearsal`      | Durable workflow, private rehearsal or listening hold |
 | 06:30 and 16:30 | `/api/internal/predictions-register` | Pre-kickoff registration                              |
 
-Every request needs the exact cron bearer and its feature flag. GitHub workflows are manual recovery only.
+All three handlers require the exact cron bearer. Rehearsal, release and registration have separate controls. GitHub handles manual recovery and independently runs the secret-free show alarm at 09:47 UTC. See [Schedules](./06-ops.md#schedules).
 
 ## Database and release state
 

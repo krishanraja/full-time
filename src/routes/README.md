@@ -30,8 +30,8 @@ Only three destinations appear in the app shell:
 | Label    | URL          | File            | Current purpose                                                                                                                                                            |
 | -------- | ------------ | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Today    | `/`          | `index.tsx`     | One Premier League match at a time: competition and date with earlier and later chevrons, crests and score, the six AI Pundits as a rail, the player, written show and proof |
-| Teams    | `/following` | `following.tsx` | The twenty clubs of the current Premier League season, with crests, to follow                                                                                              |
-| Settings | `/settings`  | `settings.tsx`  | One card of rows: AI Pundit (picker drawer), account, morning recap, and billing for existing Pro subscribers only, with the AI disclosure beneath it                      |
+| Teams    | `/following` | `following.tsx` | Follow Premier League clubs. A partial list or an older season is labelled.                                                                                              |
+| Settings | `/settings`  | `settings.tsx`  | AI Pundit picker, account, recap, feedback, eligible billing management, AI disclosure and legal links                      |
 
 The route remains `/following` to preserve stored links and compatibility. The user-facing label is Teams. On this local branch guest follows stay on the device and signing in leaves the account list alone. Signed-in saves use an explicit state and readback through `setFollow`. A failed read blocks changes to that account until Retry succeeds. A failed save retains the prior state and offers the same intent again. The three tabs use the existing desktop header on short landscape phones to keep the player and clubs reachable.
 
@@ -110,13 +110,13 @@ Unknown AI Pundit IDs and malformed drop IDs return `400`. On the Today endpoint
 | ------------------------------------ | -------------------------------------------------------------------------------------- |
 | `/api/public/cron/ingest`            | Scheduled GET defaults to yesterday in London. A recovery POST requires `date` in the query, optional `season` and an empty body or `{}`. Score observations precede detail writes. A content hold requires review even after score recovery.                                         |
 | `/api/public/cron/daily-drop`        | Disabled legacy recovery generator                                                     |
-| `/api/internal/daily-rehearsal`      | One scheduled claim per day and mode. A manual token requires the original coverage date                                                           |
+| `/api/internal/daily-rehearsal`      | One scheduled claim per day and mode. Manual POST needs a completed London date. Repeated options reuse the attempt unless a fresh token is supplied.                                                           |
 | `/api/internal/preflight`            | Checks the requested voices, providers, release, match and existing evidence on that date. No dispatch                             |
 | `/api/internal/evidence-intake`      | Authenticated read-only verification of Drive evidence through the product match loader |
 | `/api/internal/judge-calibration`    | Score scripts of known quality against the live judges, to check the publication bar   |
 | `/api/internal/gaffer-adversarial`   | V15 Gaffer text test: 40 adversarial questions, counts and cost only, capped at $0.25    |
 | `POST /api/internal/publish-drop` | Exact JSON drop, revision and listening decision IDs. Service rechecks staged editions and confirms the publication receipt. See [operations](../../docs/06-ops.md#review-and-release). |
-| `/api/internal/rehearsal`            | Private all-six script rehearsal. One match, optional retry token, day lock and spend receipt. No narration                                                       |
+| `/api/internal/rehearsal`            | Private six-script rehearsal. One attempt per match unless a new token is supplied. Shared lock, spend receipt, no narration.                                                       |
 | `/api/internal/produce-variant`      | Narration, mastering and share card for one AI Pundit edition (called by the workflow) |
 | `/api/internal/predictions-register` | Pre-kickoff registration                                                               |
 | `/api/internal/forecast-train`       | Held-out forecast training                                                             |
@@ -124,12 +124,12 @@ Unknown AI Pundit IDs and malformed drop IDs return `400`. On the Today endpoint
 | `/api/internal/evaluation-run`       | Resumable 360-script evaluation                                                        |
 | `/api/internal/release-readiness`    | Revision-bound release-gate report                                                     |
 
-Internal and cron handlers use the shared timing-safe bearer validator and a feature-specific fail-closed flag.
+Internal and cron handlers use the shared timing-safe bearer validator. The release, evaluation, training and rehearsal features also have explicit controls. See [Operations](../../docs/06-ops.md).
 
 ## Known route gaps
 
 - The local `/receipts` view uses `/api/public/pundits/:id/receipts`. Each page checks up to 25 original records. `X-Results-More` and `X-Results-Withheld` distinguish additional pages and held records from a genuine empty history. A missing ID cannot select another result. Today has no entry. The legacy predictions endpoint and raw REST table still need a separate access decision before activation.
-- Legacy direct-URL routes (`/receipts`, `/archive`, `/episode/:id`, `/pro`, `/waitlist`, and the legal pages) were not re-laid-out for the no-scroll frame and scroll inside the screen region.
+- Longer direct pages (`/receipts`, `/archive`, `/episode/:id`, `/pro`, `/waitlist` and the legal pages) can scroll inside the screen region.
 - The local account and legal copy reflects the free beta. Privacy and terms still need counsel review.
 
 Record a gap in `docs/product-state.json` until code and live readback close it.
