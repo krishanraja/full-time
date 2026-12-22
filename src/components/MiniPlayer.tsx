@@ -1,10 +1,22 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { Pause, Play } from "lucide-react";
 import { useEffect, useState } from "react";
-import { canPause, playerStore, usePlayer } from "../lib/player-store";
+import { canPause, playerStore, usePlayer, usePlayerControls } from "../lib/player-store";
 import { HapticButton } from "./HapticButton";
 import { ExpandedPlayer } from "./ExpandedPlayer";
 import { PunditCover } from "./PunditCover";
+
+function MiniProgress() {
+  const { progress } = usePlayer();
+  return (
+    <div className="absolute inset-x-0 bottom-0 h-[2px] bg-white/5">
+      <div
+        className="h-full bg-[var(--lime)] origin-left transition-transform duration-200 motion-reduce:transition-none"
+        style={{ transform: `scaleX(${progress})` }}
+      />
+    </div>
+  );
+}
 
 /**
  * The show you started, carried onto Teams and Settings. A row of the
@@ -17,7 +29,7 @@ import { PunditCover } from "./PunditCover";
  * printed for this match on Today.
  */
 export function MiniPlayer({ onToday = false }: { onToday?: boolean }) {
-  const { episode, isPlaying, progress, status, started } = usePlayer();
+  const { episode, isPlaying, status, started } = usePlayerControls();
   const [expanded, setExpanded] = useState(false);
   const visible =
     episode != null &&
@@ -48,12 +60,7 @@ export function MiniPlayer({ onToday = false }: { onToday?: boolean }) {
     <Dialog.Root open={expanded} onOpenChange={setExpanded}>
       <div className="relative z-[1] mx-auto mb-[clamp(8px,1.4dvh,12px)] mt-1 w-[calc(100%-32px)] max-w-[416px] shrink-0 [@media(max-height:440px)]:mt-0 [@media(max-height:440px)]:mb-1">
         <div className="relative flex items-center gap-3 overflow-hidden rounded-[3px] bg-card p-[7px] [@media(max-height:440px)]:py-[3px] shadow-[inset_0_0_0_1px_rgba(241,233,218,0.06)]">
-          <div className="absolute inset-x-0 bottom-0 h-[2px] bg-white/5">
-            <div
-              className="h-full bg-[var(--lime)] transition-[width] duration-200"
-              style={{ width: `${progress * 100}%` }}
-            />
-          </div>
+          <MiniProgress />
           <Dialog.Trigger
             type="button"
             className="tap flex min-w-0 flex-1 items-center gap-3 text-left"

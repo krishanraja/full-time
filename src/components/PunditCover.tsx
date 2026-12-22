@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties } from "react";
+import { memo, useMemo, type CSSProperties } from "react";
 import { clubColours } from "@/lib/club-colours";
 import { COVER_HEIGHT, COVER_WIDTH, PUNDIT_HUES, coverArt } from "@/lib/pundit-cover";
 import type { PunditId } from "@/lib/pundit/types";
@@ -13,7 +13,7 @@ export type CoverFixture = {
 
 /** One AI Pundit's cover for one match (`src/lib/pundit-cover.ts`). Without
  *  a fixture it prints the pundit's paper with no goal marks. */
-export function PunditCover({
+export const PunditCover = memo(function PunditCover({
   punditId,
   seed,
   fixture,
@@ -27,15 +27,18 @@ export function PunditCover({
   className?: string;
   style?: CSSProperties;
 }) {
+  // React compares the innerHTML prop by reference. Preserve the object as
+  // well as the generated SVG across transport updates and voice changes.
   const markup = useMemo(
-    () =>
-      coverArt(punditId, {
+    () => ({
+      __html: coverArt(punditId, {
         seed,
         homeGoals: fixture?.homeScore ?? 0,
         awayGoals: fixture?.awayScore ?? 0,
         homeColours: clubColours(fixture?.homeTeam ?? ""),
         awayColours: clubColours(fixture?.awayTeam ?? ""),
       }),
+    }),
     [punditId, seed, fixture?.homeTeam, fixture?.awayTeam, fixture?.homeScore, fixture?.awayScore],
   );
   return (
@@ -49,8 +52,8 @@ export function PunditCover({
         preserveAspectRatio="xMidYMid slice"
         focusable="false"
         // Built only from numbers and fixed colours (pundit-cover.ts).
-        dangerouslySetInnerHTML={{ __html: markup }}
+        dangerouslySetInnerHTML={markup}
       />
     </span>
   );
-}
+});

@@ -47,7 +47,12 @@ function prevInQueue(): Episode | null {
   if (queueIndex > 0 && queue.length) return queue[queueIndex - 1];
   return null;
 }
-function emit() {
+// Only timelines need every media tick. Keep the last control snapshot
+// stable until a button, speed, episode or playback state can change.
+let controls: Omit<State, "progress"> = state;
+
+function emit(change: "progress" | "controls" = "controls") {
+  if (change === "controls") controls = state;
   listeners.forEach((l) => l());
 }
 
@@ -210,7 +215,7 @@ function wireAudio(audio: HTMLAudioElement, autoStart = false) {
       }
     }
     state = { ...state, progress: Math.min(1, Math.max(0, audio.currentTime / audio.duration)) };
-    emit();
+    emit("progress");
   });
   audio.addEventListener("ended", () => {
     // A queued end from a previous play must not complete a replay.
@@ -556,6 +561,14 @@ function getSnapshot() {
 }
 function getServerSnapshot() {
   return state;
+}
+
+function controlSnapshot() {
+  return controls;
+}
+
+export function usePlayerControls() {
+  return useSyncExternalStore(subscribe, controlSnapshot, controlSnapshot);
 }
 
 export function usePlayer() {

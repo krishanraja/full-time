@@ -9,7 +9,8 @@ import type {
   PublicToday,
 } from "@/lib/api/editorial-public.server";
 import { coverageDateLabel, coverageDateShortLabel } from "@/lib/london-date";
-import { canPause, playerStore, usePlayer } from "@/lib/player-store";
+import type { Episode } from "@/data/mockEpisodes";
+import { canPause, playerStore, usePlayer, usePlayerControls } from "@/lib/player-store";
 import { clubDisplayName } from "@/lib/premier-league";
 import { PUNDIT_HUES } from "@/lib/pundit-cover";
 import type { PunditId } from "@/lib/pundit/types";
@@ -218,6 +219,60 @@ const Board = memo(function Board({ fixture, seed }: { fixture: PublicFixture; s
     </>
   );
 });
+
+function ShowProgress({
+  episode,
+  resume,
+  ready,
+}: {
+  episode: Episode;
+  resume: number;
+  ready: boolean;
+}) {
+  const player = usePlayer();
+  const active = player.episode?.id === episode.id;
+  const progress = active ? player.progress : resume ? resume / episode.durationSec : 0;
+  const elapsed = progress * episode.durationSec;
+  const playerState = !ready
+    ? "LOADING"
+    : active
+      ? {
+          playing: "PLAYING",
+          paused: player.started ? "PAUSED" : progress > 0 ? "RESUME" : "READY",
+          loading: "LOADING",
+          error: "RETRY",
+          ended: "REPLAY",
+          idle: "READY",
+        }[player.status]
+      : resume > 0
+        ? "RESUME"
+        : "READY";
+  return (
+    <div className="min-w-0 flex-1">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+        <span role="status" className="text-[12.5px] font-semibold tracking-[0.07em]">
+          {playerState}
+        </span>
+        <span className="text-[14px] text-ink-2 [font-variant-numeric:tabular-nums]">
+          <b className="font-medium text-foreground">{fmt(elapsed)}</b> / {fmt(episode.durationSec)}
+        </span>
+      </div>
+      <input
+        className="today-progress -mb-[13px] -mt-[9px] w-full"
+        type="range"
+        min="0"
+        max={episode.durationSec || 1}
+        step={1}
+        value={Math.round(elapsed)}
+        onChange={(event) => playerStore.seek(Number(event.target.value) / episode.durationSec)}
+        aria-label="Show progress"
+        aria-valuetext={`${fmt(elapsed)} of ${fmt(episode.durationSec)}`}
+        style={progress ? ({ "--progress": `${progress * 100}%` } as CSSProperties) : undefined}
+        disabled={!active || !episode.durationSec || player.status === "error"}
+      />
+    </div>
+  );
+}
 
 function StepButton({
   target,
@@ -457,7 +512,7 @@ export function TodayShowPlayer({
   onStep: (match: PublicMatch) => void;
   onRetry: () => void;
 }) {
-  const player = usePlayer();
+  const player = usePlayerControls();
   type Panel = "controls" | "script" | "proof";
   const [panel, setPanel] = useState<{ name: Panel; show: TodayShow } | null>(null);
   const preview = panel?.show;
@@ -565,23 +620,7 @@ export function TodayShowPlayer({
   const active = player.episode?.id === episode.id;
   const pause = active && canPause(player);
   const resume = active ? 0 : saved;
-  const progress = active ? player.progress : resume ? resume / episode.durationSec : 0;
-  const elapsed = progress * episode.durationSec;
   const busy = pending !== null || !ready;
-  const playerState = !ready
-    ? "LOADING"
-    : active
-      ? {
-          playing: "PLAYING",
-          paused: player.started ? "PAUSED" : progress > 0 ? "RESUME" : "READY",
-          loading: "LOADING",
-          error: "RETRY",
-          ended: "REPLAY",
-          idle: "READY",
-        }[player.status]
-      : resume > 0
-        ? "RESUME"
-        : "READY";
   const shown = personality(madeBy);
   const setVisible = (name: Panel) => (open: boolean) => {
     setPanel((current) => (open ? { name, show } : current?.name === name ? null : current));
@@ -789,30 +828,7 @@ export function TodayShowPlayer({
             />
           )}
         </HapticButton>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-            <span role="status" className="text-[12.5px] font-semibold tracking-[0.07em]">
-              {playerState}
-            </span>
-            <span className="text-[14px] text-ink-2 [font-variant-numeric:tabular-nums]">
-              <b className="font-medium text-foreground">{fmt(elapsed)}</b> /{" "}
-              {fmt(episode.durationSec)}
-            </span>
-          </div>
-          <input
-            className="today-progress -mb-[13px] -mt-[9px] w-full"
-            type="range"
-            min="0"
-            max={episode.durationSec || 1}
-            step={1}
-            value={Math.round(elapsed)}
-            onChange={(event) => playerStore.seek(Number(event.target.value) / episode.durationSec)}
-            aria-label="Show progress"
-            aria-valuetext={`${fmt(elapsed)} of ${fmt(episode.durationSec)}`}
-            style={progress ? ({ "--progress": `${progress * 100}%` } as CSSProperties) : undefined}
-            disabled={!active || !episode.durationSec || player.status === "error"}
-          />
-        </div>
+        <ShowProgress episode={episode} resume={resume} ready={ready} />
       </section>
       {active && player.status === "error" && player.error && (
         <p role="alert" className="mt-2 shrink-0 text-xs text-[#ff8877]">

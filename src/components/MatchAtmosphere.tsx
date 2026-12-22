@@ -35,6 +35,7 @@ export function MatchAtmosphere({
     const container = document.getElementById(BACKDROP_ID);
     const seal = sealRef.current;
     if (!container || !seal || typeof ResizeObserver === "undefined") return;
+    let measured: Layout | null = null;
     const measure = (sync = false) => {
       const outer = container.getBoundingClientRect();
       const dial = seal.getBoundingClientRect();
@@ -46,6 +47,18 @@ export function MatchAtmosphere({
         cy: dial.top - outer.top + dial.height / 2,
         radius: dial.width / 2,
       };
+      // The initial observer notification and the loaded-font callback can
+      // describe exactly the same board. Avoid re-engraving the backdrop.
+      if (
+        measured &&
+        next.width === measured.width &&
+        next.height === measured.height &&
+        next.cx === measured.cx &&
+        next.cy === measured.cy &&
+        next.radius === measured.radius
+      )
+        return;
+      measured = next;
       // From the observer, commit before the browser paints: a deferred
       // update left the moved seal over the old light for a frame or two.
       if (sync) flushSync(() => setLayout(next));
@@ -68,8 +81,8 @@ export function MatchAtmosphere({
   }, [sealRef, homeTeam, awayTeam]);
 
   const markup = useMemo(
-    () =>
-      layout
+    () => ({
+      __html: layout
         ? atmosphere({
             seed,
             homeGoals: homeScore ?? 0,
@@ -79,6 +92,7 @@ export function MatchAtmosphere({
             ...layout,
           })
         : "",
+    }),
     [layout, seed, homeTeam, awayTeam, homeScore, awayScore],
   );
 
@@ -93,7 +107,7 @@ export function MatchAtmosphere({
           aria-hidden
           focusable="false"
           // Built only from numbers and fixed colours (match-atmosphere.ts).
-          dangerouslySetInnerHTML={{ __html: markup }}
+          dangerouslySetInnerHTML={markup}
         />
       )}
     </Backdrop>
