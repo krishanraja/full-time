@@ -10,7 +10,9 @@ export function editorialRequest(query: URLSearchParams, now = new Date()) {
     if (!allowed.has(key) || query.getAll(key).length !== 1) return null;
   }
   const token = query.get("token");
-  if (token !== null && !/^[a-zA-Z0-9_.:-]{1,120}$/.test(token)) return null;
+  // A retryable request cannot recompute yesterday after London midnight.
+  if (token !== null && (!query.has("date") || !/^[a-zA-Z0-9_.:-]{1,120}$/.test(token)))
+    return null;
   const coverageDate = query.get("date") ?? currentCoverageDate(now);
   const matchId = query.get("matchId") ?? undefined;
   const attempts = query.get("attempts");

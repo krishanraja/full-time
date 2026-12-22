@@ -244,12 +244,18 @@ it("uses the same scheduled ID all day and a separate namespace for deliberate r
         ]);
       }
       for (const token of ["gh-123", "gh-123", "gh-124"]) {
-        expect((await invoke("POST", "token=" + token, "{}")).status).toBe(202);
+        expect((await invoke("POST", "date=2026-12-20&token=" + token, "{}")).status).toBe(202);
         expect(start).toHaveBeenLastCalledWith(expect.any(Function), [
           expect.objectContaining({ runToken: "manual:" + token }),
         ]);
       }
+      expect((await invoke("POST", "token=gh-123", "{}")).status).toBe(400);
       vi.setSystemTime(new Date("2026-12-22T04:45:00Z"));
+      expect((await invoke("POST", "token=gh-123", "{}")).status).toBe(400);
+      expect((await invoke("POST", "date=2026-12-20&token=gh-123", "{}")).status).toBe(202);
+      expect(start).toHaveBeenLastCalledWith(expect.any(Function), [
+        expect.objectContaining({ runToken: "manual:gh-123", coverageDate: "2026-12-20" }),
+      ]);
       await invoke("GET", "");
       expect(start).toHaveBeenLastCalledWith(expect.any(Function), [
         expect.objectContaining({ runToken: "scheduled:2026-12-21:publication" }),

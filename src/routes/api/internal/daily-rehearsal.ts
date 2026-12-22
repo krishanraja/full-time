@@ -41,7 +41,7 @@ async function handle({ request }: { request: Request }) {
   const parsed = editorialRequest(url.searchParams);
   if (!parsed)
     return Response.json(
-      { error: "Invalid date, match, pundit subset or repair limit." },
+      { error: "Invalid request. A manual retry token requires an explicit completed date." },
       { status: 400 },
     );
   const { coverageDate, matchId, punditIds, maxAttempts } = parsed;

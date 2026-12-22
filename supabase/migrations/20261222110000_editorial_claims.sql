@@ -12,6 +12,16 @@ language plpgsql security invoker set search_path = '' as $$
 declare
   request_key text := coalesce(nullif(trim(target_request_id),''),gen_random_uuid()::text);
 begin
+  -- A manual workflow keeps its token across London midnight and deployment
+  -- changes. Serialise the token first, then check current and archived uses
+  -- even when another delivery specifies a different day or mode.
+  if starts_with(request_key,'manual:') then
+    perform pg_advisory_xact_lock(212770, hashtext(request_key));
+    if exists (
+      select from public.editorial_runs where request_id=request_key
+        or previous_attempts @> jsonb_build_array(jsonb_build_object('requestId',request_key))
+    ) then return; end if;
+  end if;
   perform pg_advisory_xact_lock(212769, target_coverage_date - date '2000-01-01');
   -- Match the draft and listening hold lock order. A late hold must be
   -- visible before another writer can replace an expired run.

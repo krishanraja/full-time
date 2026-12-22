@@ -4,6 +4,7 @@ do $test$
 declare
   k text := 'fixture-claim-' || gen_random_uuid();
   d date := '2026-10-08';
+  token text := 'manual:gh-'||gen_random_uuid();
   owned public.editorial_runs;
 begin
   select * into strict owned from public.claim_editorial_run(k,d,'publication','pundit-v1','first');
@@ -59,6 +60,19 @@ begin
   end if;
   if exists (select from public.editorial_runs where id=owned.id and status='running') then
     raise exception 'An expired writer in a different mode still owns the day';
+  end if;
+  -- The same manual catch-up request cannot acquire a second day or
+  -- switch to publication on a different deployment, even after a retry.
+  select * into strict owned from public.claim_editorial_run(
+    k||'-first',d+1,'full_rehearsal','pundit-v1',token);
+  update public.editorial_runs set status='failed' where id=owned.id;
+  if exists (select from public.claim_editorial_run(k||'-next',d+2,'full_rehearsal','pundit-v1',token))
+    or exists (select from public.claim_editorial_run(k||'-release',d+1,'publication','pundit-v1',token)) then
+    raise exception 'A manual request acquired a different date or mode';
+  end if;
+  perform public.claim_editorial_run(k||'-first',d+1,'full_rehearsal','pundit-v1',token||'-fresh');
+  if exists (select from public.claim_editorial_run(k||'-next',d+2,'full_rehearsal','pundit-v1',token)) then
+    raise exception 'A historic request ID could be reused';
   end if;
 end;
 $test$;
