@@ -158,6 +158,41 @@ describe("the alarm verifies the newest edition", () => {
     official.data[0].period = "unknown";
     await expect(run(payload("2026-12-20"), official)).rejects.toThrow(/calendar/);
   });
+  it.each(["PreMatch", "FirstHalf", "HalfTime", "SecondHalf", "Suspended", "Abandoned"])(
+    "treats an elapsed %s as unknown coverage",
+    async (period) => {
+      const official = calendar(["2026-12-21"]);
+      official.data[0].period = period;
+      await expect(run(payload("2026-12-20"), official)).rejects.toThrow(/unresolved.*2026-12-21/i);
+    },
+  );
+  it.each(["Postponed", "Cancelled"])("respects a confirmed %s", async (period) => {
+    const official = calendar(["2026-12-21"]);
+    official.data[0].period = period;
+    expect(await run(payload("2026-12-20"), official)).toMatchObject({ ok: true, missed: [] });
+  });
+  it.each(["", "2026-12-32 10:00:00", "2026-12-21 90:00:00", "2030-12-21 10:00:00"])(
+    "refuses an uninterpretable scheduled date %#",
+    async (kickoff) => {
+      const official = calendar([]);
+      official.data[1].kickoff = kickoff;
+      await expect(run(payload("2026-12-20"), official)).rejects.toThrow(/calendar|date/);
+    },
+  );
+  it("keeps today and earlier covered dates outside the gap", async () => {
+    const official = calendar(["2026-12-19", "2026-12-22"]);
+    official.data[0].period = "PreMatch";
+    official.data[1].period = "FirstHalf";
+    expect(await run(payload("2026-12-20"), official)).toMatchObject({ ok: true, missed: [] });
+  });
+  it("does not let an unresolved day mask two known missed days", async () => {
+    const official = calendar(["2026-12-19", "2026-12-20", "2026-12-21"]);
+    official.data[2].period = "SecondHalf";
+    expect(await run(payload("2026-12-18"), official)).toMatchObject({
+      ok: false,
+      missed: ["2026-12-19", "2026-12-20"],
+    });
+  });
   it("fails a duplicate calendar row even if the ID changes type", async () => {
     const official = calendar(["2026-12-21"]);
     Object.assign(official.data[1], { matchId: 1 });

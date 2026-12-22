@@ -142,6 +142,22 @@ export function assess({ latest, finals }) {
   return { ok: missed.length < MISSED_MATCH_DAYS, latest, missed };
 }
 
+// A 380-row list can still be stale. A fixture awaiting kickoff or a
+// resolution yesterday cannot establish that there was a rest day.
+function pendingDay(row) {
+  if (row.period === "Postponed" || row.period === "Cancelled") return;
+  if (
+    row.kickoffTimezoneString !== "Europe/London" ||
+    !["BST", "GMT"].includes(row.kickoffTimezone) ||
+    !/^\d{4}-\d\d-\d\d (?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(row.kickoff)
+  )
+    throw new Error("Invalid official calendar kickoff.");
+  const day = checkedDate(row.kickoff.slice(0, 10));
+  if (day < "2026-07-01" || day > "2027-06-30")
+    throw new Error("Official calendar date outside the configured season.");
+  return day;
+}
+
 /** `now` is the moment of the check. Yesterday is the last day whose show is due. */
 export async function checkShow({ now = new Date(), origin, req = requestJson, probe }) {
   const today = toLondonDate(now.toISOString());
@@ -155,6 +171,7 @@ export async function checkShow({ now = new Date(), origin, req = requestJson, p
     throw new Error("The official calendar is only configured for the 2026/27 season.");
   const edition = newestEdition(payload, latest, now);
   const dates = datesAfter(latest, yesterday.toISOString().slice(0, 10));
+  let unresolved;
   const ids = new Set();
   const periods = new Set([
     "PreMatch",
@@ -175,7 +192,13 @@ export async function checkShow({ now = new Date(), origin, req = requestJson, p
       if (!/^\d+$/.test(id) || ids.has(id) || !periods.has(row.period))
         throw new Error("Invalid official calendar.");
       ids.add(id);
-      if (row.period === "FullTime") finalResult(row);
+      if (row.period === "FullTime") {
+        finalResult(row);
+      } else {
+        const day = pendingDay(row);
+        if (day && dates.includes(day) && (!unresolved || day < unresolved.day))
+          unresolved = { day, period: row.period };
+      }
     }
     return page;
   };
@@ -185,6 +208,8 @@ export async function checkShow({ now = new Date(), origin, req = requestJson, p
   });
   // A known outage already has actionable dates. Never mask that verdict
   // behind a failure to retrieve an older MP3.
+  if (result.ok && unresolved)
+    throw new Error(`Unresolved official calendar on ${unresolved.day} (${unresolved.period}).`);
   if (result.ok && probe) await probe(edition);
   return result;
 }
