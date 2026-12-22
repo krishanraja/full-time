@@ -108,6 +108,14 @@ test("atomic recovery, concurrent replay, row identity and rollback", async () =
   if (process.env.FT_TEST_ANON_KEY) {
     await assert.rejects(observe(snapshot, false, { anon: true }), /401|403|404/);
     await assert.rejects(
+      call("match_estimate_changes?select=match_id", null, { anon: true }),
+      /401|403|404/,
+    );
+    await assert.rejects(
+      call("rpc/store_match_estimate", { p_estimate: {}, p_started_at: time }, { anon: true }),
+      /401|403|404/,
+    );
+    await assert.rejects(
       call("match_score_observations?select=match_id", null, { anon: true }),
       /401|403|404/,
     );

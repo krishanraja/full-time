@@ -767,7 +767,6 @@ async function runIngest(run: IngestRun, deadline: number): Promise<IngestOutcom
         }),
       ),
     ];
-    const rows: Array<Record<string, unknown>> = [];
     for (const { f } of accepted) {
       for (const source of sources) {
         const stats = await source.fetchMatchStats({
@@ -775,24 +774,46 @@ async function runIngest(run: IngestRun, deadline: number): Promise<IngestOutcom
           awayTeam: f.teams.away.name,
           date: String(f.fixture.date ?? DATE),
         });
-        if (!stats) continue;
-        rows.push({
-          match_id: `af_${f.fixture.id}`,
-          source_id: source.id,
-          model: stats.model,
-          rights_basis: source.rights.basis,
-          home_xg: stats.homeXg ?? null,
-          away_xg: stats.awayXg ?? null,
-        });
+        if (!stats || (stats.homeXg == null && stats.awayXg == null)) continue;
+        // No response is optional. Once an estimate arrives, a change can
+        // put a recording on hold. Check that decision before reporting OK.
+        const match = `af_${f.fixture.id}`;
+        try {
+          const result = await serviceRpc<unknown>(
+            "store_match_estimate",
+            {
+              p_started_at: run.startedAt,
+              p_estimate: {
+                match_id: match,
+                source_id: source.id,
+                model: stats.model,
+                rights_basis: source.rights.basis,
+                home_xg: stats.homeXg ?? null,
+                away_xg: stats.awayXg ?? null,
+              },
+            },
+            requestTimeout(deadline),
+          );
+          const receipt = z
+            .strictObject({
+              match: z.literal(match),
+              source: z.literal(source.id),
+              held: z.number().int().nonnegative(),
+            })
+            .safeParse(result);
+          if (!receipt.success) throw new Error("Unconfirmed estimate write.");
+          estimates++;
+          if (receipt.data.held) {
+            run.heldContent += receipt.data.held;
+            warnings.push(
+              `Content incident. Revised estimate for ${match}. Held ${receipt.data.held} published item(s) for review.`,
+            );
+          }
+        } catch (error) {
+          lostWrites.push(match);
+          warnings.push(`Could not confirm estimate for ${match}: ${messageOf(error)}`);
+        }
       }
-    }
-    if (rows.length) {
-      await serviceRest<null>("source_match_estimates?on_conflict=match_id,source_id", {
-        method: "POST",
-        body: rows,
-        prefer: "resolution=merge-duplicates,return=minimal",
-      });
-      estimates = rows.length;
     }
   } catch (error: unknown) {
     // A second opinion is a second opinion. Nothing a listener hears depends

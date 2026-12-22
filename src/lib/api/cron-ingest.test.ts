@@ -16,6 +16,8 @@ const rest = vi.hoisted(() => ({
   calls: [] as Array<{ path: string; init?: { method?: string; body?: unknown } }>,
   rpc: vi.fn(),
   observe: vi.fn(),
+  estimate: vi.fn(),
+  fetchEstimate: vi.fn(),
   fail: (_path: string) => false as boolean,
 }));
 
@@ -53,7 +55,11 @@ vi.mock("@/integrations/supabase/client.server", () => {
 });
 vi.mock("@/lib/pundit/service-rest.server", () => ({
   serviceRpc: (name: string, ...args: unknown[]) =>
-    name === "observe_finished_scores" ? rest.observe(name, ...args) : rest.rpc(name, ...args),
+    name === "observe_finished_scores"
+      ? rest.observe(name, ...args)
+      : name === "store_match_estimate"
+        ? rest.estimate(name, ...args)
+        : rest.rpc(name, ...args),
   serviceRest: async (path: string, init?: { method?: string; body?: unknown }) => {
     rest.calls.push({ path, init });
     if (rest.fail(path)) throw new Error(`refused ${path}`);
@@ -64,7 +70,11 @@ vi.mock("@/lib/pundit/prediction-settlement.server", () => ({
   settleOpenPredictionsForMatches: async () => ({ settled: 0, unjudgeable: 0, matches: 1 }),
 }));
 vi.mock("@/lib/sources/fotmob.server", () => ({
-  fotmobAdapter: () => ({ id: "x", rights: { basis: "x" }, fetchMatchStats: async () => null }),
+  fotmobAdapter: () => ({
+    id: "localmodel",
+    rights: { basis: "unlicensed" },
+    fetchMatchStats: rest.fetchEstimate,
+  }),
 }));
 
 const fixture = {
@@ -132,6 +142,8 @@ beforeEach(() => {
   rest.calls.length = 0;
   rest.fail = () => false;
   db.answer = () => undefined;
+  rest.fetchEstimate.mockReset().mockResolvedValue(null);
+  rest.estimate.mockReset();
   rest.observe.mockReset().mockImplementation(async (_name, args) => ({
     count: args.p_results.length,
     alerts: [],
@@ -576,6 +588,50 @@ describe("a refused database write", () => {
         });
     },
   );
+
+  it("returns a content incident for a revised estimate, including the affected releases", async () => {
+    rest.fetchEstimate.mockResolvedValue({ model: "Local", homeXg: 1.7, awayXg: 0.2 });
+    rest.estimate.mockResolvedValue({ match: "af_7", source: "localmodel", held: 2 });
+    const { status, body } = await ingest();
+    expect(status).toBe(409);
+    expect(body).toMatchObject({ ok: false, heldContent: 2, estimates: 1, enriched: 1 });
+    expect(body.warnings.join(" ")).toMatch(/revised estimate.*af_7/i);
+    expect(rest.estimate).toHaveBeenCalledWith(
+      "store_match_estimate",
+      {
+        p_estimate: {
+          match_id: "af_7",
+          source_id: "localmodel",
+          model: "Local",
+          rights_basis: "unlicensed",
+          home_xg: 1.7,
+          away_xg: 0.2,
+        },
+        p_started_at: expect.any(String),
+      },
+      expect.any(Number),
+    );
+    expect(ledger()[0].http_status).toBe(409);
+  });
+  it("reports an unconfirmed estimate write for the correct fixture", async () => {
+    rest.fetchEstimate.mockResolvedValue({ model: "Local", homeXg: 1.7, awayXg: 0.2 });
+    rest.estimate.mockResolvedValue({ match: "af_8", source: "localmodel", held: 0 });
+    const { status, body } = await ingest();
+    expect(status).toBe(500);
+    expect(body).toMatchObject({ ok: false, estimates: 0, enriched: 1, lostWrites: ["af_7"] });
+    expect(body.warnings.join(" ")).toContain("Unconfirmed estimate");
+  });
+  it("skips an empty source response instead of erasing a reviewed estimate", async () => {
+    rest.fetchEstimate.mockResolvedValue({ model: "Local", homeXg: null, awayXg: null });
+    const { body } = await ingest();
+    expect(body.estimates).toBe(0);
+    expect(rest.estimate).not.toHaveBeenCalled();
+    expect(
+      rest.calls.find(
+        (r) => r.path.startsWith("source_match_estimates") && r.init?.method === "POST",
+      ),
+    ).toBeUndefined();
+  });
 
   it("does not cache an unanswered head to head request as a pair that never met", async () => {
     provider["/fixtures/headtohead"] = REFUSED;

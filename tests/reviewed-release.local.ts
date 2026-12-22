@@ -24,7 +24,9 @@ afterEach(() => {
 });
 
 const reviewer = process.env.FT_TEST_REVIEWER;
-it.runIf(reviewer).each(["score", "minute", "scorer", "partial"] as const)(
+it
+  .runIf(reviewer)
+  .each(["score", "minute", "scorer", "partial", "basis", "model", "estimate", "removed"] as const)(
   "releases only the exact reviewed take and withdraws a corrected %s",
   async (change) => {
     const used = new Set(
@@ -463,7 +465,85 @@ it.runIf(reviewer).each(["score", "minute", "scorer", "partial"] as const)(
           status: "published",
         },
       });
-      if (change === "score") {
+      const sameScore = async (update: Record<string, unknown>, at: string) => {
+        await serviceRpc("observe_finished_scores", { p_results: [fixture], p_started_at: at });
+        return serviceRpc("store_finished_match", {
+          p_match: fixture,
+          p_players: [],
+          p_stats: null,
+          p_events: [
+            {
+              match_id: fixture.id,
+              team_id: fixture.home_team_id,
+              minute: 12,
+              type: "goal",
+              player_name: "Fixture Forward",
+              assist_player_id: change === "partial" ? fixture.id + "_assist" : null,
+              detail: "Normal Goal",
+              source: "api-football",
+              ...update,
+            },
+          ],
+          p_context: {
+            match_id: fixture.id,
+            home_gk_subbed: false,
+            away_gk_subbed: false,
+            feeds_agree: true,
+            crosscheck_src: "football-data.org",
+            updated_at: at,
+          },
+        });
+      };
+      const estimateChanged = ["basis", "model", "estimate", "removed"].includes(change);
+      if (estimateChanged) {
+        const match = "source_match_estimates?match_id=eq." + fixture.id;
+        const current = match + "&source_id=eq.localmodel";
+        await serviceRest("source_match_estimates", {
+          method: "POST",
+          body: {
+            match_id: fixture.id,
+            source_id: "othermodel",
+            model: "Other",
+            rights_basis: "unlicensed",
+            home_xg: 2,
+          },
+        });
+        await patch(match + "&source_id=eq.othermodel", { rights_basis: "licensed" });
+        await patch(current, { home_xg: 1.55, model: "Local estimate" });
+        expect(await visibility()).toEqual([true, true, true, 200, 200]);
+        if (change === "removed") await serviceRest(current, { method: "DELETE" });
+        else if (change === "basis") await patch(current, { rights_basis: "licensed" });
+        else if (change === "model") await patch(current, { model: "Replacement" });
+        else {
+          const first = new Date(Date.now() + 50).toISOString();
+          const at = new Date(Date.now() + 100).toISOString();
+          const store = (started: string, home: number) =>
+            serviceRpc("store_match_estimate", {
+              p_started_at: started,
+              p_estimate: {
+                match_id: fixture.id,
+                source_id: "localmodel",
+                model: "Local estimate",
+                rights_basis: "unlicensed",
+                home_xg: home,
+                away_xg: null,
+              },
+            });
+          await sameScore({}, first);
+          // The second side was omitted on this otherwise identical reply.
+          expect(await store(first, 1.55)).toMatchObject({ held: 0 });
+          expect(await visibility()).toEqual([true, true, true, 200, 200]);
+          await sameScore({}, at);
+          await expect(store(first, 1.2)).rejects.toThrow(/current match receipt/);
+          expect(await Promise.all([store(at, 1.61), store(at, 1.61)])).toEqual(
+            Array(2).fill({ match: fixture.id, source: "localmodel", held: 2 }),
+          );
+          await expect(store(at, 1.7)).rejects.toThrow(/Conflicting estimate/);
+          expect(await serviceRest(current + "&select=home_xg,away_xg")).toEqual([
+            { home_xg: 1.61, away_xg: 0.1 },
+          ]);
+        }
+      } else if (change === "score") {
         const correction = {
           p_results: [{ ...fixture, home_score: 2 }],
           p_started_at: new Date(Date.now() + 40).toISOString(),
@@ -479,35 +559,6 @@ it.runIf(reviewer).each(["score", "minute", "scorer", "partial"] as const)(
               "&select=id,minute,player_name&order=minute.asc",
           );
         const initial = await events();
-        const sameScore = async (update: Record<string, unknown>, at: string) => {
-          await serviceRpc("observe_finished_scores", { p_results: [fixture], p_started_at: at });
-          return serviceRpc("store_finished_match", {
-            p_match: fixture,
-            p_players: [],
-            p_stats: null,
-            p_events: [
-              {
-                match_id: fixture.id,
-                team_id: fixture.home_team_id,
-                minute: 12,
-                type: "goal",
-                player_name: "Fixture Forward",
-                assist_player_id: change === "partial" ? fixture.id + "_assist" : null,
-                detail: "Normal Goal",
-                source: "api-football",
-                ...update,
-              },
-            ],
-            p_context: {
-              match_id: fixture.id,
-              home_gk_subbed: false,
-              away_gk_subbed: false,
-              feeds_agree: true,
-              crosscheck_src: "football-data.org",
-              updated_at: at,
-            },
-          });
-        };
         // An optional null omitted from a faithful replay must not change
         // the event ID used by the sealed evidence or withdraw the edition.
         if (change === "partial")
@@ -568,7 +619,18 @@ it.runIf(reviewer).each(["score", "minute", "scorer", "partial"] as const)(
         ).toEqual([
           { held_drops: [dropId], held_episodes: [clip.id], previous_home: 1, home_score: 2 },
         ]);
-      else if (change === "partial") {
+      else if (estimateChanged) {
+        const records = await serviceRest("match_estimate_changes?match_id=eq." + fixture.id);
+        expect(records).toMatchObject([
+          {
+            source_id: "localmodel",
+            previous_values: { home_xg: 1.55, model: "Local estimate", rights_basis: "unlicensed" },
+            incoming_values: change === "removed" ? null : expect.any(Object),
+            held_drops: [dropId],
+            held_episodes: [clip.id],
+          },
+        ]);
+      } else if (change === "partial") {
         const conflicts = await serviceRest<
           Array<{
             previous_events: { type: string; player_name: string }[];

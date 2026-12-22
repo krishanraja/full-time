@@ -16,8 +16,8 @@ import { config } from "../vercel";
 vi.mock("@/lib/sources/fotmob.server", () => ({
   fotmobAdapter: () => ({
     id: "local",
-    rights: { basis: "fixture" },
-    fetchMatchStats: async () => null,
+    rights: { basis: "unlicensed" },
+    fetchMatchStats: async () => ({ model: "Local estimate", homeXg: 1.2, awayXg: 0.1 }),
   }),
 }));
 const clubs = Array.from({ length: 20 }, (_, i) => ({
@@ -433,7 +433,16 @@ it("runs the scheduled intake, a refused date, a recovery, repeated and concurre
       dispatch("GET", 200),
     ]);
     for (const replay of burst)
-      expect(replay).toMatchObject({ ok: true, enriched: 1, warnings: [] });
+      expect(replay).toMatchObject({ ok: true, enriched: 1, estimates: 1, warnings: [] });
+    expect(
+      await serviceRest(
+        "source_match_estimates?match_id=eq." +
+          mid +
+          "&source_id=eq.local&select=home_xg,away_xg,model,rights_basis",
+      ),
+    ).toEqual([
+      { home_xg: 1.2, away_xg: 0.1, model: "Local estimate", rights_basis: "unlicensed" },
+    ]);
     expect(await evidence()).toBe(goal);
     useDay(18, 810013);
     expect(await dispatch("GET", 200)).toMatchObject({ ok: true, enriched: 1, warnings: [] });

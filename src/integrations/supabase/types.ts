@@ -1197,6 +1197,42 @@ export type Database = {
         }
         Relationships: []
       }
+      match_estimate_changes: {
+        Row: {
+          changed_at: string
+          held_drops: string[]
+          held_episodes: string[]
+          id: string
+          incoming_values: Json | null
+          intake_at: string | null
+          match_id: string
+          previous_values: Json
+          source_id: string
+        }
+        Insert: {
+          changed_at?: string
+          held_drops: string[]
+          held_episodes: string[]
+          id?: string
+          incoming_values?: Json | null
+          intake_at?: string | null
+          match_id: string
+          previous_values: Json
+          source_id: string
+        }
+        Update: {
+          changed_at?: string
+          held_drops?: string[]
+          held_episodes?: string[]
+          id?: string
+          incoming_values?: Json | null
+          intake_at?: string | null
+          match_id?: string
+          previous_values?: Json
+          source_id?: string
+        }
+        Relationships: []
+      }
       match_events: {
         Row: {
           added_time: number | null
@@ -2652,6 +2688,10 @@ export type Database = {
           p_players: Json
           p_stats: Json
         }
+        Returns: Json
+      }
+      store_match_estimate: {
+        Args: { p_estimate: Json; p_started_at: string }
         Returns: Json
       }
     }
