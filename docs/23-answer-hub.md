@@ -66,7 +66,7 @@ A question with no repository source for its answer stays in the backlog until o
 
 ## Cadence
 
-`.github/workflows/answers-weekly.yml` runs every Monday at 07:13 UTC (and on demand). It opens one issue, "Answer hub brief: week of <Monday>", with the checklist and the next three open questions, and does nothing if that week's issue already exists. It runs plain Node over committed files: no model call, no API credit, no deploy. Model spend per run: $0.
+`.github/workflows/answers-weekly.yml` runs every Monday at 07:13 UTC (and on demand). It keeps one issue open, "Answer hub brief: week of <Monday>": the one next action and how long it has waited, the checklist and the next three open questions. An unanswered brief is brought up to date in place, and any older open brief is closed with a link to it. Close the brief when it is answered; the next Monday opens a new one. It runs plain Node over committed files: no model call, no API credit, no deploy. Model spend per run: $0.
 
 The weekly target is at most one or two posts, and none when nothing is worth answering. Each brief also asks for a pass over existing posts, because a post that has drifted from the product is worse than no post.
 

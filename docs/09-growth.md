@@ -120,8 +120,9 @@ Never test removal of AI disclosure, weaker evidence gates, hidden wrong receipt
 The North Star reader in Control Center counts distinct signed-in users who
 listened on two or more UTC dates in the last seven days. A daily edition
 uses a published pundit variant ID. The older episode foreign key remains
-for archive clips. To enable signed-in receipts, apply
-`20261220120000_daily_listens.sql` and check the privacy disclosure. The player checks for the column using a zero-row request and skips inserts when the schema is old. Reload the page after migrating. This
+for archive clips. Signed-in receipts need
+`20261220120000_daily_listens.sql`; the live table has had its `variant_id` column since at
+latest 22 December 2026 (zero-row public read). The player checks for the column using a zero-row request and skips inserts when the schema is old. Reload the page after migrating. This
 change cannot reconstruct prior listening. Guest activity remains outside
 the signed-in measure.
 

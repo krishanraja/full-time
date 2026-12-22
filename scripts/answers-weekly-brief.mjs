@@ -6,7 +6,8 @@
 //   node scripts/answers-weekly-brief.mjs            # body to stdout
 //   node scripts/answers-weekly-brief.mjs --title    # the issue title only
 //
-// Set BRIEF_DATE=YYYY-MM-DD to render the brief for another week.
+// Set BRIEF_DATE=YYYY-MM-DD to render the brief for another week, and
+// BRIEF_SINCE=YYYY-MM-DD for the week the first question was first asked.
 
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -39,7 +40,18 @@ const posts = readdirSync(resolve(root, "src/content/answers/posts"))
   .sort();
 
 const candidates = open.slice(0, PER_WEEK);
+const since = process.env.BRIEF_SINCE || week;
+const waited = Math.round((Date.parse(week) - Date.parse(since)) / (7 * 24 * 60 * 60 * 1000));
+if (!(waited >= 0)) throw new Error("BRIEF_SINCE must be YYYY-MM-DD, no later than the brief");
 const lines = [
+  "## Next action",
+  "",
+  candidates.length
+    ? `Answer this one question, or say it should be dropped: **${candidates[0].question}** ${waited ? `It has waited ${waited} ${waited === 1 ? "week" : "weeks"}, since ${since}.` : "New this week."}`
+    : "Add a real question to `src/content/answers/backlog.json`. Nothing is waiting.",
+  "",
+  `<!-- waiting-since: ${since} -->`,
+  "",
   `Weekly answer-hub brief for the week of ${week}. Generated from committed files by \`scripts/answers-weekly-brief.mjs\`; no model was called and nothing was spent.`,
   "",
   "The bar, the sourcing rules and how to add a post are in `docs/23-answer-hub.md`. One good post beats three thin ones; skipping a week is fine.",

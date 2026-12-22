@@ -38,7 +38,11 @@ From 2026-09-21 until at latest 2026-10-01, `PUNDIT_WRITER_MODEL` and `PUNDIT_JU
 | 04:45           | `/api/internal/daily-rehearsal`      | Run the six-variant durable workflow                         |
 | 06:30 and 16:30 | `/api/internal/predictions-register` | Register upcoming predictions before kickoff                 |
 
-GitHub workflows are manual recovery only. Every request uses `Authorization: Bearer $CRON_SECRET`. A missing secret rejects the request.
+The ingest answers `ok: false` with HTTP 502 when the provider does not answer the fixtures request, 503 when it has no event coverage, and 500 when a table a show is built from refused a write. `ok: true` with `finished: 0` is a real day without a match. Every run, whatever its answer, writes one `ingest_runs` row and one `ingest_completed` log line.
+
+`.github/workflows/show-alarm.yml` runs at 09:47 UTC and goes red when two Premier League match days have passed without a show. It reads two public pages, uses no secret, and publishes, sends and spends nothing. Green means a show is current or one day was withheld. Red starts at the last `ingest_runs` row, then the editorial run for the same date.
+
+The other GitHub workflows that reach production are manual recovery only. Every request uses `Authorization: Bearer $CRON_SECRET`. A missing secret rejects the request.
 
 ## Daily rehearsal
 

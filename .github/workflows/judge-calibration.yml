@@ -35,7 +35,7 @@ jobs:
       - name: Run calibration
         run: |
           set -euo pipefail
-          BODY=$(VARIANT="$VARIANT_IN" MODEL="$MODEL_IN" python3 -c '
+          BODY=$(VARIANT="$VARIANT_IN" MODEL="$MODEL_IN" CONCURRENCY="$CONCURRENCY_IN" python3 -c '
           import json, os
           body = {"variantId": os.environ["VARIANT"], "includeStoredVariant": True, "subjects": []}
           if os.environ.get("MODEL"):

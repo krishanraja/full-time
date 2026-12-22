@@ -48,9 +48,10 @@ export type DailyPunditWorkflowInput = {
    *  pundit would have shown just as clearly, and a week of debugging at full
    *  price is most of how a month of budget went.
    *
-   *  A run naming a subset can never publish: the six-variant promise is
-   *  checked downstream and a drop holding one variant fails it, which is the
-   *  correct outcome for a diagnostic and is why this needs no separate guard. */
+   *  A run naming a subset CAN publish. Since 2026-09-05 a drop needs only one
+   *  variant that passed every gate (promise-checks.server.ts and
+   *  publish_daily_drop), so in publication mode one good pundit publishes and
+   *  closes that day's drop. docs/06-ops.md says how to run one safely. */
   punditIds?: PunditId[];
   /** Cap the repair rounds for this run. Only ever lowers the environment's
    *  ceiling, so a diagnostic cannot quietly make the daily show cheaper. */

@@ -1,0 +1,29 @@
+# Goes red when Premier League matches are being played and no show follows.
+#
+# Two months passed without a show while every check on main was green. This
+# reads two public pages, the matches fulltime.fm has a show for and the
+# official results, and fails when two match days have passed without one. It
+# uses no secret, calls no model, and publishes and sends nothing.
+
+name: Full Time - Show Alarm
+
+on:
+  schedule:
+    # The daily run starts at 04:45 UTC and its show is due by breakfast.
+    - cron: "47 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  show:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Is there a show for the latest match days?
+        run: node scripts/check-show-is-current.mjs

@@ -1,7 +1,7 @@
 ---
 repo: krishanraja/full-time
 product: Full Time
-as_of: 2026-12-21
+as_of: 2026-12-22
 head: 4838f4f
 lifecycle: beta
 production_url: https://fulltime.fm
@@ -36,14 +36,14 @@ It is also proof, and that part survives anonymisation. The room_face buyer (`co
 Objection it answers: "AI-generated editorial cannot be held to a standard." Here is one held to twenty-five of them, every edition, with the ledger open.
 
 
-## Where it is right now (as of 2026-12-21)
+## Where it is right now (as of 2026-12-22)
 
 <!-- north-star-state {"week_of":"2026-12-21","week_target":214,"current":0,"current_as_of":"2026-12-21","current_source":"Supabase FullTime listens, read by the Control Center North Star reader, read-only","urgency":5,"urgency_reason":"under 40% of the week's target two weeks running (0% now)"} --> **North Star number: U5, stalled.** Listeners who come back within the same week: 0, against 214 this week, on the way to 10,000 by 31 May 2027. The 14 December checkpoint (169) was missed. Everything else pauses unless it moves the number.
 
 - **No new show since 19 October.** The public API lists four matches with a show (coverage dates 19 September, 20 September, 11 October and 19 October 2026), one AI Pundit of six on each; the newest item in the feed was published on 22 October. Read from fulltime.fm. (2026-12-21)
-- **Probable cause, not yet confirmed in production:** the free API-Football plan refuses this season. The daily ingest asks API-Football for its fixtures and treats a refusal as an empty day (`onError: "empty"` in `src/routes/api/public/cron.ingest.ts`), so it can answer `ok: true, finished: 0` and leave the 04:45 UTC show with no match to choose. The last recovery ingest on record, on 20 October, found one match. (2026-12-21)
+- **Probable cause, not yet confirmed in production:** the free API-Football plan refuses this season. The daily ingest asks API-Football for its fixtures, and until 22 December a refusal was recorded nowhere and answered as an empty day, leaving the 04:45 UTC show with no match to choose. The last recovery ingest on record, on 20 October, found one match. (2026-12-22)
 - **The private evidence intake works again, by hand.** Runs 50655467605 and 50655587177 on 20 December verified five fixtures and 60 measurements, both Drive hashes and the live product readback. It feeds evidence only: it does not fill match rows or publish a show. (2026-12-21)
-- **A 0 that cannot yet become a 1.** Daily plays by signed-in listeners are recorded only once migration `20261220120000_daily_listens.sql` is applied, and guests, who need no account, are never counted. Whether it is applied is unverified. (2026-12-21)
+- **The 0 can now become a 1.** The live `listens` table has the column that migration `20261220120000_daily_listens.sql` adds (zero-row public read, 22 December), so a signed-in play of a daily show is recorded. No such play has been confirmed yet. Guests, who need no account, are never counted. (2026-12-22)
 - **The December release will be missed.** The bar needs ten match days in a row with a show and thirty testers; no show has published since October, no tester is recorded as invited, and no weekly bar reading exists. The bar stays and the release waits (`docs/22-vision-and-beta.md`). (2026-12-21)
 - **Live as a free pilot beta** at fulltime.fm since 2026-09-04: three tabs, one Premier League match, six AI Pundits, no scroll, feedback to one inbox. The site, its answer hub and `llms.txt` all answered on 2026-12-21.
 - **Editorial quality is unproven.** The last paid Gaffer diagnostic (27 October) passed eleven fixed gates and was withheld on factual entailment, insight and restraint; the revised instructions have not been run on a model (`docs/26-alpha-readiness-handoff.md`).
@@ -61,14 +61,14 @@ Earlier bullets are archived verbatim in `docs/history/LOG.md`, newest first.
 
 ## What is next and what is waiting on Krish
 
-- Next (2026-12-21): a Full Time session with read access to the Vercel project reads the latest 00:15 UTC ingest log and says why no match reaches the daily show. Model spend: $0. Proof: the dated `[ingest]` line in `docs/26-alpha-readiness-handoff.md` and a pull request that fixes the cause it names. No Vercel access? Krish, or a session with their yes, can run the "Manual Daily Ingest Recovery" workflow (`daily-ingest.yml`) on a finished match date: its Actions log prints `finished` and `warnings`. It writes match rows to production.
+- Next (2026-12-21): a Full Time session with read access to the Vercel project reads the latest 00:15 UTC ingest log and says why no match reaches the daily show. Model spend: $0. Proof: the dated `[ingest]` line in `docs/26-alpha-readiness-handoff.md` and a pull request that fixes the cause it names. No Vercel access? Krish, or a session with their yes, can run the "Manual Daily Ingest Recovery" workflow (`daily-ingest.yml`) on a finished match date: its Actions log prints `finished` and `warnings`, on a failure too. It writes match rows to production.
 - Waiting on Krish, on their list since 2026-12-19: the API-Football plan, or another source of match statistics. The question is now narrow: it is the plan, not the key or the quota ("Free plans do not have access to this season"). Clears when a manual ingest of a finished match date returns `finished` of one or more.
-- Waiting on Krish, not yet filed: a yes to apply `20261220120000_daily_listens.sql` to production. Until then the North Star number cannot record a signed-in daily play. Clears when one signed-in test play appears in `listens`.
+- Open: one signed-in test play, to prove the count works. Clears when that play appears in `listens`.
 - Waiting on Krish, not yet filed: a new target date for the release, and whether guests count towards the North Star number. Each clears with one dated ruling in `docs/12-roadmap.md`.
 - Waiting on the schedule: the first scheduled evidence intake since the repair, Tuesday 22 December, 08:00 London. Clears when its receipt says `complete`; if it fails, a Full Time session fixes the step the receipt names.
 - Waiting on Krish, asked 2026-11-01, no answer recorded as of 2026-12-21, not yet filed: release the growth-full-time engine in Control Center. There is nothing new to promote until a show publishes, so this follows the Next above. The Codex lane stays shut until then.
 - Waiting on Krish, asked 2026-10-29, no answer recorded as of 2026-12-21, not yet filed: the RSS owner address, whether a one-pundit diagnostic may publish, the licence basis for standings, and whether the OpenAI judges outlast 2026-10-01 (`docs/history/LOG.md`, 2026-10-29).
-- North Star check (2026-12-21): recalibration proposed. The number counts signed-in listeners only, while the product needs no account, and nothing could record a daily play before the 20 December migration. Only Krish changes it.
+- North Star check (2026-12-22): recalibration proposed. The number counts signed-in listeners only, while the product needs no account. Only Krish changes it.
 
 ## Read next
 
@@ -88,8 +88,7 @@ Earlier bullets are archived verbatim in `docs/history/LOG.md`, newest first.
 
 ## Do not trust
 
-- The comments on `punditIds` in `src/workflows/daily-pundit.ts` and in `src/routes/api/internal/daily-rehearsal.ts`: they say a subset run cannot publish. `publish_daily_drop()` and `promise-checks.server.ts` let it.
-- An ingest answer of `ok: true` with `finished: 0`: it means either no match or a refused request. Read its `warnings`.
+- An `ingest_runs` table with no row for a date before 22 December 2026: until then a refused day left no row. A missing row is not a day without a match.
 - The environment blocks in `README.md` ("Safe defaults") and `docs/18-world-class-pundit-system.md` ("Safety switches") are the `.env.example` local defaults, not the production posture. The production baseline is `docs/06-ops.md`, "Default posture".
 - `docs/14-build-plan.md` and `docs/15-access-and-waitlist-plan.md`: Historical since 2026-08-11 by their own headers; indexed in `docs/history/LOG.md` on 2026-09-07.
 - `docs/16-ask-your-pundit.md`: a proposal, not a shipped feature.

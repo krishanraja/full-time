@@ -19,6 +19,16 @@ function periodEndIso(sub: Stripe.Subscription): string | null {
   return secs ? new Date(secs * 1000).toISOString() : null;
 }
 
+// Stripe moved the invoice's subscription under `parent` in the API version the
+// installed client pins. Reading only the old field finds nothing and drops
+// every invoice event; an endpoint pinned to an older version still sends it.
+export function invoiceSubscriptionId(invoice: Stripe.Invoice): string | null {
+  const before = invoice as Stripe.Invoice & { subscription?: string | { id: string } | null };
+  const subscription =
+    invoice.parent?.subscription_details?.subscription ?? before.subscription ?? null;
+  return typeof subscription === "string" ? subscription : (subscription?.id ?? null);
+}
+
 export async function applySubscriptionToProfile(
   admin: Admin,
   stripe: Stripe,

@@ -7,7 +7,7 @@ import { morningPushPayload } from "./push-payload";
 export async function fanoutMorningPush(count: number): Promise<void> {
   const publicKey = process.env.VAPID_PUBLIC_KEY;
   const privateKey = process.env.VAPID_PRIVATE_KEY;
-  const subject = process.env.VAPID_SUBJECT ?? "mailto:hello@fulltime.app";
+  const subject = process.env.VAPID_SUBJECT ?? "mailto:krish@fulltime.fm";
   if (!publicKey || !privateKey) {
     console.warn("[push] VAPID keys not configured; skipping fan-out");
     return;
