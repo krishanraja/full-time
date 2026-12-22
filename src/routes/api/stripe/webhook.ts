@@ -26,7 +26,7 @@ export const Route = createFileRoute("/api/stripe/webhook")({
         }
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { applySubscriptionToProfile } = await import("@/lib/billing-sync.server");
+        const { applySubscriptionToProfile, invoiceSubscriptionId } = await import("@/lib/billing-sync.server");
 
         try {
           switch (event.type) {
@@ -54,8 +54,7 @@ export const Route = createFileRoute("/api/stripe/webhook")({
             }
             case "invoice.paid":
             case "invoice.payment_failed": {
-              const inv = event.data.object as unknown as { subscription?: string | { id: string } };
-              const subId = typeof inv.subscription === "string" ? inv.subscription : inv.subscription?.id;
+              const subId = invoiceSubscriptionId(event.data.object);
               if (subId) {
                 const sub = await stripe.subscriptions.retrieve(subId);
                 await applySubscriptionToProfile(supabaseAdmin as never, stripe, sub);

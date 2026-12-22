@@ -11,7 +11,7 @@ on:
         description: "YYYY-MM-DD coverage date (default: yesterday, London time)"
         required: false
       matchId:
-        description: "Check this exact match as well"
+        description: "Check this exact match instead of the one the daily selection picks"
         required: false
 
 jobs:

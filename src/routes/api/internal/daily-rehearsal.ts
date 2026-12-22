@@ -51,9 +51,9 @@ async function handle({ request }: { request: Request }) {
     // An explicit match overrides the day's importance ranking.
     const matchId = url.searchParams.get("matchId") ?? undefined;
     // A comma-separated subset writes only those pundits. A diagnostic run of
-    // one costs about a sixth of a full show and proves a fix just as well; it
-    // cannot publish, because a drop holding fewer than six variants fails the
-    // six-variant promise downstream.
+    // one costs about a sixth of a full show and proves a fix just as well. It
+    // can publish: a drop needs only one variant that passed every gate, so in
+    // publication mode a subset run can publish and close that day's drop.
     const punditIds = (url.searchParams.get("pundits") ?? "")
       .split(",")
       .map((value) => value.trim())

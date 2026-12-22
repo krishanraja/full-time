@@ -180,14 +180,14 @@ generic message only, which is why the fault stayed undiagnosed from
 1. **Get a match into the daily run again.** Collection itself was repaired
    on 20 December, but it feeds evidence and writes no match rows. The daily
    ingest (`src/routes/api/public/cron.ingest.ts`) still depends on
-   API-Football, treats a refusal as an empty day and can answer `ok: true`
-   with `finished: 0`. Read the latest production `[ingest]` log line and
-   record it here with its date. Without Vercel access, the `daily-ingest.yml`
+   API-Football. Since 22 December 2026 a refusal is no longer an empty day:
+   the run answers 502 with `ok: false` and its `ingest_runs` row holds the
+   provider's reason. Read the newest `ingest_runs` row or `[ingest]` log line
+   and record it here with its date. Without Vercel access, the `daily-ingest.yml`
    recovery workflow prints the same answer, `warnings` included, in its
    Actions log; it writes match rows, so it needs Krish's yes. If it shows the season refusal, either Krish
    restores the plan or a pull request fills match rows from a source that
-   covers the season; in both cases a refused request must stop looking like
-   an empty day. Proof: a manual ingest of a finished match date returns
+   covers the season. Proof: a manual ingest of a finished match date returns
    `finished` of one or more, and a new coverage date appears at
    `/api/public/drops/today`. Keep partial evidence runs withheld. The old
    backup schedule is still a separate cutover decision.

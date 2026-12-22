@@ -1,3 +1,4 @@
+import { selectFeatureMatch } from "./daily-orchestrator.server";
 import { getPunditSpec } from "./specs";
 import { serviceRest } from "./service-rest.server";
 import { assessPreflight, type PreflightReadings, type PreflightReport } from "./preflight";
@@ -61,16 +62,28 @@ export async function evaluatePreflight(input: {
     snapshotBacked = runs.length > 0;
   }
 
+  // The daily run picks its match before anything else, and a day without one
+  // stops there, so the same pick is made here.
+  let matchId = input.matchId;
+  let selectionFailure: string | null = null;
+  if (!matchId) {
+    try {
+      matchId = await selectFeatureMatch(input.coverageDate);
+    } catch (error: unknown) {
+      selectionFailure = error instanceof Error ? error.message : String(error);
+    }
+  }
+
   let match: PreflightReadings["match"] = null;
-  if (input.matchId) {
-    const id = encodeURIComponent(input.matchId);
+  if (matchId) {
+    const id = encodeURIComponent(matchId);
     const [rows, events, stats] = await Promise.all([
       serviceRest<MatchRow[]>(`matches?id=eq.${id}&select=id,status&limit=1`),
       serviceRest<CountRow[]>(`match_events?match_id=eq.${id}&select=count`),
       serviceRest<{ match_id: string }[]>(`match_stats?match_id=eq.${id}&select=match_id&limit=1`),
     ]);
     match = {
-      id: input.matchId,
+      id: matchId,
       found: rows.length > 0,
       finished: rows[0]?.status === "finished",
       events: Number(events[0]?.count ?? 0),
@@ -92,6 +105,7 @@ export async function evaluatePreflight(input: {
     punditsWithConfiguredVoice,
     existingDrop: drops[0] ?? null,
     match,
+    selectionFailure,
   };
   return assessPreflight(readings, PUNDIT_IDS);
 }

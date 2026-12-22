@@ -1,7 +1,10 @@
 # Weekly answer-hub brief.
 #
-# Opens one GitHub issue a week, "Answer hub brief: week of <Monday>", with the
-# checklist and the next open questions from src/content/answers/backlog.json.
+# Keeps one open GitHub issue, "Answer hub brief: week of <Monday>", with the one
+# next action, the checklist and the next open questions from
+# src/content/answers/backlog.json. An unanswered brief is brought up to date in
+# place and says how long it has waited. Nine unanswered briefs once sat open
+# side by side with the same three questions in them.
 # It reads committed files with plain Node: no model call, no API credits, no
 # deploy, no database. Model spend per run: $0.
 #
@@ -34,21 +37,7 @@ jobs:
         with:
           node-version: 24
 
-      - name: Build the brief
-        id: brief
-        run: |
-          title="$(node scripts/answers-weekly-brief.mjs --title)"
-          node scripts/answers-weekly-brief.mjs > brief.md
-          echo "title=$title" >> "$GITHUB_OUTPUT"
-
-      - name: Open the issue once per week
+      - name: Keep one brief open, up to date for this week
         env:
           GH_TOKEN: ${{ github.token }}
-          TITLE: ${{ steps.brief.outputs.title }}
-        run: |
-          existing="$(gh issue list --repo "$GITHUB_REPOSITORY" --state all --search "\"$TITLE\" in:title" --json title --jq '.[].title')"
-          if printf '%s\n' "$existing" | grep -Fxq "$TITLE"; then
-            echo "Issue already exists: $TITLE"
-            exit 0
-          fi
-          gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file brief.md
+        run: node scripts/answers-weekly-issue.mjs

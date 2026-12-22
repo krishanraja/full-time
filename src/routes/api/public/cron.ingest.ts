@@ -87,6 +87,7 @@ type EventRow = {
   detail: string | null;
   source: string;
 };
+type SupabaseAdmin = (typeof import("@/integrations/supabase/client.server"))["supabaseAdmin"];
 type MatchStatsInsert = Database["public"]["Tables"]["match_stats"]["Insert"];
 
 type ContextRow = {
@@ -173,24 +174,140 @@ function sameTeam(a: string, b: string): boolean {
   return overlap >= 1 && (A.length === 1 || B.length === 1 || overlap >= 2);
 }
 
+/** Replaces a match's events with no moment where it has none.
+ *
+ *  The old order was delete, then insert, so a refused insert left the match
+ *  with no events at all. The table has no natural key to upsert on, so the
+ *  new rows go in first and the old ones go afterwards. If the old ones cannot
+ *  be removed the new ones are taken back out: every goal counted twice is
+ *  worse than yesterday's list. */
+async function replaceEvents(admin: SupabaseAdmin, matchId: string, events: EventRow[]) {
+  const inserted = await admin.from("match_events").insert(events).select("id");
+  assertWritten(inserted, `events for ${matchId}`);
+  const ids = (inserted.data ?? []).map((row) => row.id);
+  if (!ids.length) throw new Error(`Could not write events for ${matchId}: none were returned`);
+  const removed = await admin
+    .from("match_events")
+    .delete()
+    .eq("match_id", matchId)
+    .not("id", "in", `(${ids.join(",")})`);
+  if (!removed.error) return;
+  const undone = await admin.from("match_events").delete().in("id", ids);
+  throw new Error(
+    `Could not replace events for ${matchId}: ${removed.error.message}. ` +
+      (undone.error
+        ? `The new rows could not be taken back out either, so its events are now doubled: ${undone.error.message}`
+        : "The events already stored were kept."),
+  );
+}
+
+/** What the run ledger needs, filled in as the run goes, so that a run which
+ *  stops early still says how far it got. */
+type IngestRun = {
+  date: string;
+  season: number;
+  finished: number;
+  enriched: number;
+  calls: () => number;
+  warnings: string[];
+};
+type IngestOutcome = { status: number; body: Record<string, unknown> & { ok: boolean } };
+
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** The Supabase client reports a refused write in its return value and never
+ *  throws, so an unread `error` is a lost write that looks like a success. */
+function assertWritten(result: { error: { message: string } | null }, what: string) {
+  if (result.error) throw new Error(`Could not write ${what}: ${result.error.message}`);
+}
+
+/** Runs the ingest and records it, whatever happened.
+ *
+ *  Every exit writes the `ingest_runs` row and the completion log. A refused
+ *  fixtures request used to return before both, as `ok: true, finished: 0`,
+ *  so two months without a match looked the same as two months of rest days. */
 async function handleIngest({ request }: { request: Request }) {
   if (!isCronAuthorized(request)) return new Response("Unauthorized", { status: 401 });
   const started = Date.now();
   const requestId = request.headers.get("x-vercel-id");
   console.log(JSON.stringify({ level: "info", message: "ingest_started", requestId }));
 
-  const AF_KEY = process.env.API_FOOTBALL_KEY;
-  if (!AF_KEY) return Response.json({ error: "API_FOOTBALL_KEY missing" }, { status: 500 });
+  const url = new URL(request.url);
+  const run: IngestRun = {
+    date: url.searchParams.get("date") ?? yesterdayUK(),
+    season: Number(url.searchParams.get("season") ?? process.env.FT_SEASON ?? 2026),
+    finished: 0,
+    enriched: 0,
+    calls: () => 0,
+    warnings: [],
+  };
+
+  let outcome: IngestOutcome;
+  try {
+    outcome = await runIngest(run, url.searchParams.get("skipCoverage") === "1");
+  } catch (error: unknown) {
+    run.warnings.push(`Ingest stopped: ${messageOf(error)}`);
+    outcome = { status: 500, body: { ok: false, error: messageOf(error) } };
+  }
+
+  // Observability, not product: a ledger that cannot be written is reported
+  // and never changes the outcome of the run it describes.
+  try {
+    const { serviceRest } = await import("@/lib/pundit/service-rest.server");
+    await serviceRest<null>("ingest_runs", {
+      method: "POST",
+      body: [
+        {
+          coverage_date: run.date,
+          started_at: new Date(started).toISOString(),
+          finished: run.finished,
+          enriched: run.enriched,
+          calls: run.calls(),
+          warnings: run.warnings,
+        },
+      ],
+      prefer: "return=minimal",
+    });
+  } catch (error: unknown) {
+    run.warnings.push(`Ingest ledger unavailable: ${messageOf(error)}`);
+  }
+
+  const { ok } = outcome.body;
+  console[ok ? "log" : "error"](
+    JSON.stringify({
+      level: ok ? "info" : "error",
+      message: "ingest_completed",
+      ok,
+      requestId,
+      date: run.date,
+      finished: run.finished,
+      enriched: run.enriched,
+      calls: run.calls(),
+      warnings: run.warnings.length,
+      ...(ok ? {} : { detail: run.warnings }),
+      durationMs: Date.now() - started,
+    }),
+  );
+  return Response.json(
+    {
+      ...outcome.body,
+      date: run.date,
+      season: run.season,
+      finished: run.finished,
+      calls: run.calls(),
+      warnings: run.warnings,
+    },
+    { status: outcome.status },
+  );
+}
+
+async function runIngest(run: IngestRun, skipCoverage: boolean): Promise<IngestOutcome> {
+  if (!process.env.API_FOOTBALL_KEY) throw new Error("API_FOOTBALL_KEY missing");
   const FD_KEY = process.env.FOOTBALL_DATA_KEY ?? "";
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-  const url = new URL(request.url);
-  const SEASON = Number(url.searchParams.get("season") ?? process.env.FT_SEASON ?? 2026);
-  const DATE = url.searchParams.get("date") ?? yesterdayUK();
-  const skipCoverage = url.searchParams.get("skipCoverage") === "1";
-
-  const warnings: string[] = [];
+  const { date: DATE, season: SEASON, warnings } = run;
   // "empty" because one bad endpoint must cost one statistic, not a day of
   // fixtures. It is only safe because the warning is recorded: an endpoint
   // erroring and a day with no fixtures used to produce the same empty
@@ -204,6 +321,7 @@ async function handleIngest({ request }: { request: Request }) {
       warnings.push(message);
     },
   });
+  run.calls = provider.calls;
   const af = (path: string): Promise<Json[]> => provider.get<Json>(path);
 
   let absentStatsReported = false;
@@ -233,36 +351,31 @@ async function handleIngest({ request }: { request: Request }) {
   }
   if (!live.length) {
     console.error("[ingest] ABORT: no league has live event coverage", warnings);
-    return Response.json(
-      {
-        ok: false,
-        aborted: "no league has live event coverage",
-        date: DATE,
-        season: SEASON,
-        warnings,
-      },
-      { status: 503 },
-    );
+    return { status: 503, body: { ok: false, aborted: "no league has live event coverage" } };
   }
 
   // ---- fixtures
+  //
+  // The one request where "empty" is not good enough. No fixtures is a rest
+  // day and a refusal is an outage, and the show that follows needs to know
+  // which. Every soft failure is a warning, so a warning raised here is a
+  // request that was not answered.
   const all: Array<{ lg: (typeof LEAGUES)[number]; f: Json }> = [];
+  const warningsBefore = warnings.length;
   for (const lg of live) {
     const fixtures = await af(`/fixtures?league=${lg.afId}&season=${SEASON}&date=${DATE}`);
     for (const f of fixtures.filter((x: Json) => x.fixture?.status?.short === "FT")) {
       all.push({ lg, f });
     }
   }
-  if (!all.length) {
-    return Response.json({
-      ok: true,
-      date: DATE,
-      season: SEASON,
-      finished: 0,
-      calls: provider.calls(),
-      warnings,
-    });
+  if (warnings.length > warningsBefore) {
+    return {
+      status: 502,
+      body: { ok: false, aborted: "the match data provider did not answer the fixtures request" },
+    };
   }
+  if (!all.length) return { status: 200, body: { ok: true } };
+  run.finished = all.length;
 
   // The table the two clubs went into the match carrying.
   //
@@ -318,9 +431,15 @@ async function handleIngest({ request }: { request: Request }) {
       .toUpperCase() || "CLB";
 
   // ---- leagues, teams, matches
-  await supabaseAdmin.from("leagues").upsert(
-    live.map((l) => ({ id: l.id, name: l.name, country: l.country })),
-    { onConflict: "id" },
+  //
+  // Nothing below can be stored without these rows, so a refused write here
+  // ends the run.
+  assertWritten(
+    await supabaseAdmin.from("leagues").upsert(
+      live.map((l) => ({ id: l.id, name: l.name, country: l.country })),
+      { onConflict: "id" },
+    ),
+    "leagues",
   );
 
   const teams = new Map<string, TeamRow>();
@@ -337,20 +456,26 @@ async function handleIngest({ request }: { request: Request }) {
       }
     }
   }
-  await supabaseAdmin.from("teams").upsert([...teams.values()], { onConflict: "id" });
-  await supabaseAdmin.from("matches").upsert(
-    all.map(({ lg, f }) => ({
-      id: `af_${f.fixture.id}`,
-      league_id: lg.id,
-      home_team_id: `af_${f.teams.home.id}`,
-      away_team_id: `af_${f.teams.away.id}`,
-      home_score: f.goals.home,
-      away_score: f.goals.away,
-      kickoff_at: f.fixture.date,
-      status: "finished",
-      importance_score: importanceOf(f, lg.id),
-    })),
-    { onConflict: "id" },
+  assertWritten(
+    await supabaseAdmin.from("teams").upsert([...teams.values()], { onConflict: "id" }),
+    "teams",
+  );
+  assertWritten(
+    await supabaseAdmin.from("matches").upsert(
+      all.map(({ lg, f }) => ({
+        id: `af_${f.fixture.id}`,
+        league_id: lg.id,
+        home_team_id: `af_${f.teams.home.id}`,
+        away_team_id: `af_${f.teams.away.id}`,
+        home_score: f.goals.home,
+        away_score: f.goals.away,
+        kickoff_at: f.fixture.date,
+        status: "finished",
+        importance_score: importanceOf(f, lg.id),
+      })),
+      { onConflict: "id" },
+    ),
+    "matches",
   );
   const matchIds = all.map(({ f }) => `af_${f.fixture.id}`);
   if (matchIds.length) {
@@ -366,9 +491,24 @@ async function handleIngest({ request }: { request: Request }) {
   const ranked = [...all]
     .sort((a, b) => importanceOf(b.f, b.lg.id) - importanceOf(a.f, a.lg.id))
     .slice(0, TOP_N);
+  run.enriched = ranked.length;
   const contexts: ContextRow[] = [];
 
-  for (const { lg, f } of ranked) {
+  // From here a refused write costs its own match and not the ones after it,
+  // so the run carries on, and then answers `ok: false` because what a show is
+  // built from is incomplete.
+  const lostWrites: string[] = [];
+  const store = async (what: string, write: () => Promise<void>) => {
+    try {
+      await write();
+    } catch (error: unknown) {
+      console.error("[ingest] " + messageOf(error));
+      warnings.push(messageOf(error));
+      lostWrites.push(what);
+    }
+  };
+
+  for (const { f } of ranked) {
     const mid = `af_${f.fixture.id}`;
     const [evs, st, lineups] = [
       await af(`/fixtures/events?fixture=${f.fixture.id}`),
@@ -412,13 +552,17 @@ async function handleIngest({ request }: { request: Request }) {
       });
     }
 
-    if (players.size) {
-      await supabaseAdmin.from("players").upsert([...players.values()], { onConflict: "id" });
-    }
-    if (events.length) {
-      await supabaseAdmin.from("match_events").delete().eq("match_id", mid);
-      await supabaseAdmin.from("match_events").insert(events);
-    }
+    // Events point at players, so they are one write: without the players the
+    // events are refused, and the stored ones stay.
+    await store(`events for ${mid}`, async () => {
+      if (players.size) {
+        assertWritten(
+          await supabaseAdmin.from("players").upsert([...players.values()], { onConflict: "id" }),
+          `players for ${mid}`,
+        );
+      }
+      if (events.length) await replaceEvents(supabaseAdmin, mid, events);
+    });
 
     const byTeam = (id: number) => (st.find((x: Json) => x.team?.id === id) ?? {}).statistics ?? [];
     const h = byTeam(f.teams.home.id);
@@ -436,7 +580,12 @@ async function handleIngest({ request }: { request: Request }) {
         if (home !== null) row[`home_${column}`] = home;
         if (away !== null) row[`away_${column}`] = away;
       }
-      await supabaseAdmin.from("match_stats").upsert(row, { onConflict: "match_id" });
+      await store(`statistics for ${mid}`, async () =>
+        assertWritten(
+          await supabaseAdmin.from("match_stats").upsert(row, { onConflict: "match_id" }),
+          `statistics for ${mid}`,
+        ),
+      );
 
       // A provider that stops sending a field empties a column in silence.
       // Expected goals arrived for every match up to 31 August 2026 and for
@@ -492,17 +641,24 @@ async function handleIngest({ request }: { request: Request }) {
 
   // ---- h2h cache: one call per pairing per season, the only
   // history-bearing angle available on matchday 1.
-  const { data: cachedRows } = await supabaseAdmin
+  //
+  // A cache of an optional angle: a refused read or write is a warning.
+  const { data: cachedRows, error: cacheError } = await supabaseAdmin
     .from("h2h_cache")
     .select("league_id, team_a_id, team_b_id")
     .eq("season", SEASON);
+  if (cacheError) warnings.push(`Past meetings cache unreadable: ${cacheError.message}`);
   const cached = new Set(
     (cachedRows ?? []).map((r) => `${r.league_id}|${r.team_a_id}|${r.team_b_id}`),
   );
   for (const { lg, f } of ranked) {
     const [x, y] = [`af_${f.teams.home.id}`, `af_${f.teams.away.id}`].sort();
     if (cached.has(`${lg.id}|${x}|${y}`)) continue;
+    const asked = warnings.length;
     const res = await af(`/fixtures/headtohead?h2h=${f.teams.home.id}-${f.teams.away.id}&last=10`);
+    // An unanswered request is not a pair that never met, and the cache is
+    // never asked again this season.
+    if (warnings.length > asked) continue;
     const meetings = res
       .filter((r: Json) => r.fixture?.status?.short === "FT")
       .filter((r: Json) => r.league?.id === f.league?.id) // never mix cups in
@@ -515,12 +671,13 @@ async function handleIngest({ request }: { request: Request }) {
         home_goals: r.goals.home,
         away_goals: r.goals.away,
       }));
-    await supabaseAdmin
+    const { error: meetingsError } = await supabaseAdmin
       .from("h2h_cache")
       .upsert(
         { league_id: lg.id, season: SEASON, team_a_id: x, team_b_id: y, meetings },
         { onConflict: "league_id,season,team_a_id,team_b_id" },
       );
+    if (meetingsError) warnings.push(`Past meetings not cached: ${meetingsError.message}`);
     cached.add(`${lg.id}|${x}|${y}`);
   }
 
@@ -580,7 +737,12 @@ async function handleIngest({ request }: { request: Request }) {
   }
 
   if (contexts.length) {
-    await supabaseAdmin.from("match_context").upsert(contexts, { onConflict: "match_id" });
+    await store("match context", async () =>
+      assertWritten(
+        await supabaseAdmin.from("match_context").upsert(contexts, { onConflict: "match_id" }),
+        "match context",
+      ),
+    );
   }
 
   let predictionSettlement: { settled: number; unjudgeable: number; matches: number } | null = null;
@@ -693,7 +855,10 @@ async function handleIngest({ request }: { request: Request }) {
           : [],
       );
       if (tableTeams.length) {
-        await supabaseAdmin.from("teams").upsert(tableTeams, { onConflict: "id" });
+        assertWritten(
+          await supabaseAdmin.from("teams").upsert(tableTeams, { onConflict: "id" }),
+          "teams from the table",
+        );
       }
       const rows = groups.flat().flatMap((entry: Json) => {
         const teamId = entry?.team?.id;
@@ -731,8 +896,8 @@ async function handleIngest({ request }: { request: Request }) {
 
   // ---- provider drift ledger.
   //
-  // Observability, not product: the editorial pipeline never reads either
-  // table, and a failure to write them must never fail an ingest. That is also
+  // Observability, not product: the editorial pipeline never reads this
+  // table, and a failure to write it must never fail an ingest. That is also
   // why it is safe for this code to ship before or after its migration.
   let drift: PresenceAlarm[] = [];
   try {
@@ -775,54 +940,25 @@ async function handleIngest({ request }: { request: Request }) {
       body: today,
       prefer: "resolution=merge-duplicates,return=minimal",
     });
-    await serviceRest<null>("ingest_runs", {
-      method: "POST",
-      body: [
-        {
-          coverage_date: DATE,
-          started_at: new Date(started).toISOString(),
-          finished: all.length,
-          enriched: ranked.length,
-          calls: provider.calls(),
-          warnings,
-        },
-      ],
-      prefer: "return=minimal",
-    });
   } catch (error: unknown) {
     warnings.push(
       `Provider drift ledger unavailable: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
 
-  const response = {
-    ok: true,
-    date: DATE,
-    season: SEASON,
-    finished: all.length,
-    enriched: ranked.length,
-    crosscheck: { agreed, disagreed, unmatched },
-    standings,
-    estimates,
-    drift,
-    predictionSettlement,
-    calls: provider.calls(),
-    warnings,
-  };
-  console.log(
-    JSON.stringify({
-      level: "info",
-      message: "ingest_completed",
-      requestId,
-      date: DATE,
-      finished: all.length,
+  return {
+    status: lostWrites.length ? 500 : 200,
+    body: {
+      ok: !lostWrites.length,
+      ...(lostWrites.length ? { lostWrites } : {}),
       enriched: ranked.length,
-      calls: provider.calls(),
-      warnings: warnings.length,
-      durationMs: Date.now() - started,
-    }),
-  );
-  return Response.json(response);
+      crosscheck: { agreed, disagreed, unmatched },
+      standings,
+      estimates,
+      drift,
+      predictionSettlement,
+    },
+  };
 }
 
 export const Route = createFileRoute("/api/public/cron/ingest")({

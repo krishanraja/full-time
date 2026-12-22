@@ -30,8 +30,12 @@ export type PreflightReadings = {
    *  constraint, so a second run for the same date fails on persistence, after
    *  the writing has been paid for. */
   existingDrop: { id: string; status: string } | null;
-  /** Whether the requested match has the material a pack is built from. */
+  /** Whether the match this run would cover has the material a pack is built
+   *  from: the requested match, or the one the daily selection picks. */
   match: { id: string; found: boolean; finished: boolean; events: number; hasStats: boolean } | null;
+  /** Why the daily selection found no match, in its own words. The daily run
+   *  makes the same selection first and stops there. */
+  selectionFailure: string | null;
 };
 
 export type PreflightReport = PreflightReadings & {
@@ -108,6 +112,8 @@ export function assessPreflight(
       if (!match.events) blockers.push(`Match ${match.id} has no events to build a pack from.`);
       if (!match.hasStats) warnings.push(`Match ${match.id} has no statistics row.`);
     }
+  } else {
+    blockers.push(readings.selectionFailure ?? "No match was selected for this date.");
   }
 
   return { ...readings, ready: blockers.length === 0, blockers, warnings };

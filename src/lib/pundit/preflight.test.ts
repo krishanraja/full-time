@@ -23,6 +23,7 @@ const ready = (): PreflightReadings => ({
   punditsWithConfiguredVoice: [...PUNDIT_IDS],
   existingDrop: null,
   match: { id: "af_1557393", found: true, finished: true, events: 15, hasStats: true },
+  selectionFailure: null,
 });
 
 const assess = (changes: Partial<PreflightReadings>) =>
@@ -117,6 +118,19 @@ describe("deciding whether a run is worth paying for", () => {
     });
     expect(report.ready).toBe(true);
     expect(report.warnings.join(" ")).toContain("no statistics");
+  });
+
+  // Two months of days had no finished match in the database, and every
+  // preflight without a match id would still have said ready.
+  it("refuses a day the daily selection finds no match for", () => {
+    const selectionFailure = "No finished Premier League match is available for 2026-12-20.";
+    const report = assess({ match: null, selectionFailure });
+    expect(report.ready).toBe(false);
+    expect(report.blockers).toEqual([selectionFailure]);
+  });
+
+  it("refuses when there is no match and no reason", () => {
+    expect(assess({ match: null }).ready).toBe(false);
   });
 
   it("refuses a match that has not finished", () => {

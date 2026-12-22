@@ -24,7 +24,8 @@ jobs:
           if [ -n "${SEASON_IN:-}" ]; then
             if [ -z "$QS" ]; then QS="?season=${SEASON_IN}"; else QS="${QS}&season=${SEASON_IN}"; fi
           fi
-          curl --fail --silent --show-error --max-time 800 \
+          # The body says why a run failed, so print it before failing.
+          curl --fail-with-body --silent --show-error --max-time 800 \
             -X POST "${FULL_TIME_URL}/api/public/cron/ingest${QS}" \
             -H "Content-Type: application/json" \
             -H "Authorization: Bearer ${CRON_SECRET}" \
