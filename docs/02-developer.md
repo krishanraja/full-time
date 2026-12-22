@@ -37,6 +37,17 @@ The browser holds the initial script, checks the disabled Play button and presse
 
 To inspect the same guest journey, use a development server and open `/?fixture=today`. The dates, teams, evidence and scores are examples. The player makes a twelve-second tone. This check cannot establish the quality of a recording, the signed-in return count or the freshness of public coverage.
 
+### Rehearse a morning on a throwaway database
+
+Run `pnpm run test:operations` as a regular Linux user with `initdb`, `pg_ctl`, `psql` from PostgreSQL 17, its `pgcrypto` extension and `postgrest` 13 on `PATH`. Verified locally with 17.12 and 13.0.7. No project secrets or running database are needed. Leave `127.0.0.1:3483` available.
+
+- The command creates a private PostgreSQL cluster under `/tmp`, applies the ordered migrations, and runs the `*.local.sql` transactions. Even the visibility policy experiments stay in that disposable cluster.
+- A loopback gateway accepts the temporary test keys for this run only. PostgreSQL and PostgREST use private sockets. The runner ignores external project URLs, keys and database settings.
+- The concurrency test checks rollback, distinct reader results and stale writers. The integration tests cover detection, refusal, recovery and repeat intake, the editorial claim, spend records, late recordings, the review gate and withdrawal. A synthetic reviewer exercises the path that skips without one.
+- A failed check exits nonzero. The runner stops its own processes and removes its test directory on exit, including a normal interruption. A port conflict fails before startup. Check for an interrupted process after a machine crash or hard kill.
+
+This uses real PostgreSQL policies and PostgREST requests. The local Auth and Storage tables are stand-ins. External sources, model and narration services, review decisions and media are synthetic. Run `pnpm run test:listener` separately for browser behaviour. Neither command is scheduled.
+
 ## Stack
 
 | Layer        | Choice                                                    |
