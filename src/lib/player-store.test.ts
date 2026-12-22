@@ -113,6 +113,29 @@ describe("transactional AI Pundit switching", () => {
 
   afterAll(() => vi.unstubAllGlobals());
 
+  it("discards only the confirmed withdrawn daily edition, including buffered and queued controls", async () => {
+    const { playerStore } = await import("./player-store");
+    const current = episode("withheld");
+    playerStore.play(current, [current, episode("unrelated")]);
+    await Promise.resolve();
+    const buffered = FakeAudio.all.at(-1)!;
+    buffered.emit("playing");
+    expect(playerStore.withdrawDaily("other")).toBe(false);
+    expect(playerStore.get().isPlaying).toBe(true);
+    expect(playerStore.withdrawDaily(current.id)).toBe(true);
+    expect(buffered.paused).toBe(true);
+    buffered.emit("playing");
+    buffered.ended = true;
+    buffered.emit("ended");
+    playerStore.resume();
+    playerStore.next();
+    expect(playerStore.get()).toMatchObject({ status: "idle", episode: null, isPlaying: false });
+    expect(FakeAudio.all.at(-1)).toBe(buffered);
+    playerStore.play({ ...current, format: undefined });
+    expect(playerStore.withdrawDaily(current.id)).toBe(false);
+    playerStore.pause();
+  });
+
   it("keeps the old playable show when the candidate fails, then commits only after success", async () => {
     const { playerStore } = await import("./player-store");
     const oldShow = episode("old");

@@ -328,9 +328,10 @@ function ProofSheet({
   setOpen: (open: boolean) => void;
   disabled: boolean;
 }) {
-  const [index, setIndex] = useState(0);
+  const [page, setIndex] = useState(0);
+  const index = Math.min(page, cards.length - 1);
   const trigger = useRef<HTMLButtonElement>(null);
-  const card = cards[Math.min(index, cards.length - 1)];
+  const card = cards[index];
   const current = useRef<HTMLDivElement>(null);
   const stepping = useRef(false);
   const step = (next: number) => {
@@ -530,13 +531,16 @@ export function TodayShowPlayer({
   const player = usePlayerControls();
   type Panel = "controls" | "script" | "proof";
   const [panel, setPanel] = useState<{ name: Panel; show: TodayShow } | null>(null);
-  const preview = panel?.show;
+  const preview =
+    currentShow && panel?.show.variant.id === currentShow.variant.id ? currentShow : panel?.show;
+  const proofGone = panel?.name === "proof" && !preview?.proofCards.length;
   // A newer edition can arrive while someone is reading or choosing a cue.
   // Keep that match in view unless the edition disappears or native playback
   // resumes a different daily edition. An archive episode has its own
   // visible mini player and should not block any of these controls.
   const expanded =
     !!preview &&
+    !proofGone &&
     !!currentShow &&
     (preview.variant.id === currentShow.variant.id ||
       matches.some(
@@ -584,14 +588,24 @@ export function TodayShowPlayer({
     () => 0,
   );
   const play = useRef<HTMLButtonElement>(null);
+  const checkButton = useRef<HTMLButtonElement>(null);
+  const priorShow = useRef(show?.variant.id);
   const focusAfterCheck = useRef(false);
   useEffect(() => {
-    setNotice(null);
+    const lost = priorShow.current && !show?.variant.id;
+    priorShow.current = show?.variant.id;
+    setNotice(lost ? "That show is no longer available." : null);
+    if (lost && ready && document.activeElement === document.body) checkButton.current?.focus();
     if (show?.variant.id && ready && focusAfterCheck.current) {
       if (document.activeElement === document.body) play.current?.focus();
       focusAfterCheck.current = false;
     }
   }, [show?.variant.id, ready]);
+  useEffect(() => {
+    if (!proofGone) return;
+    setNotice("This evidence is no longer available.");
+    options.current?.focus({ preventScroll: true });
+  }, [proofGone]);
   useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => setNotice(null), 6000);
@@ -629,6 +643,7 @@ export function TodayShowPlayer({
             </Link>
           )}
           <button
+            ref={checkButton}
             type="button"
             className="min-h-11 font-semibold underline underline-offset-4 aria-disabled:opacity-70"
             onClick={async (event) => {

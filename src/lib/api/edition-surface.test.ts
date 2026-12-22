@@ -99,6 +99,16 @@ describe("edition links and podcast feed require their released parent", () => {
       .mockResolvedValueOnce(Response.json([]));
     expect(await getPublicVariant(dropId, "zen")).toBeNull();
   });
+  it("reports a failed historical league check as unavailable, never as a withdrawal", async () => {
+    request
+      .mockResolvedValueOnce(
+        Response.json([
+          { ...sample, daily_drops: { ...sample.daily_drops, coverage_date: "2026-08-18" } },
+        ]),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 503 }));
+    await expect(getPublicVariant(dropId, "zen")).rejects.toThrow();
+  });
   it("keeps a verified historical match after repairs to the same fixture", async () => {
     request
       .mockResolvedValueOnce(

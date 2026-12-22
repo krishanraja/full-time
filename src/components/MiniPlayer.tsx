@@ -1,4 +1,8 @@
 import * as Dialog from "@radix-ui/react-dialog";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { fetchShow, forgetWithdrawn } from "@/lib/fetch-show";
+import { isPreviewAudio } from "@/lib/playback-evidence";
+import type { PunditId } from "@/lib/pundit/types";
 import { Pause, Play } from "lucide-react";
 import { useEffect, useState } from "react";
 import { canPause, playerStore, usePlayer, usePlayerControls } from "../lib/player-store";
@@ -6,6 +10,34 @@ import { watchProgress } from "../lib/resume";
 import { HapticButton } from "./HapticButton";
 import { ExpandedPlayer } from "./ExpandedPlayer";
 import { PunditCover } from "./PunditCover";
+
+/** Today owns its own refresh. The mini player also needs confirmation
+ * when a listener returns to another tab after a match has been held. */
+function MiniReleaseCheck({
+  id,
+  drop,
+  pundit,
+  playing,
+}: {
+  id: string;
+  drop: string;
+  pundit: PunditId;
+  playing: boolean;
+}) {
+  const client = useQueryClient();
+  const check = useQuery({
+    queryKey: ["show", drop, pundit],
+    queryFn: ({ signal }) => fetchShow(drop, pundit, signal),
+    staleTime: 60_000,
+    refetchInterval: playing ? 60_000 : false,
+    retry: false,
+  });
+  const withdrawn = check.isFetchedAfterMount && check.isSuccess && check.data === null;
+  useEffect(() => {
+    if (withdrawn && playerStore.withdrawDaily(id)) forgetWithdrawn(client, drop, pundit);
+  }, [withdrawn, client, id, drop, pundit]);
+  return null;
+}
 
 function MiniProgress() {
   const { progress } = usePlayer();
@@ -60,6 +92,15 @@ export function MiniPlayer({ onToday = false }: { onToday?: boolean }) {
 
   return (
     <Dialog.Root open={expanded} onOpenChange={setExpanded}>
+      {daily && episode.coverSeed && episode.punditId && !isPreviewAudio(episode.audioUrl) && (
+        <MiniReleaseCheck
+          key={episode.id}
+          id={episode.id}
+          drop={episode.coverSeed}
+          pundit={episode.punditId}
+          playing={isPlaying}
+        />
+      )}
       <div className="relative z-[1] mx-auto mb-[clamp(8px,1.4dvh,12px)] mt-1 w-[calc(100%-32px)] max-w-[416px] shrink-0 [@media(max-height:440px)]:mt-0 [@media(max-height:440px)]:mb-1">
         <div className="relative flex items-center gap-3 overflow-hidden rounded-[3px] bg-card p-[7px] [@media(max-height:440px)]:py-[3px] shadow-[inset_0_0_0_1px_rgba(241,233,218,0.06)]">
           <MiniProgress />

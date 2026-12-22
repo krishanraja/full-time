@@ -51,6 +51,8 @@ The initial Today document may contain one already-public projection. The server
 
 Today refreshes on the London date change. While visible with no current edition it checks every five minutes. A failed background check keeps the last usable show and offers Retry. On the newest archived match, the date doubles as a manual refresh control. Explicit match links stay on their requested match. If it cannot be opened, the listener can check again or choose the latest show. A missing requested AI Pundit is explained on that same match. A manual check on an empty day reports the result and returns keyboard focus to Play if a recording arrives. A successful profile retry restores the account pick. Returning to a tab under the same account keeps pending club and voice choices intact.
 
+While a daily recording plays, the visible tab checks availability every minute. A successful Today refresh updates proof for that recording even in an open drawer. When the current recording no longer appears, recheck the exact match and voice. Only a direct `404` with `code=variant_unavailable` clears the matching recording and system metadata. An inconclusive check leaves the player usable. The mini player on Teams or Settings also checks on stale returns. The offline fixture skips release checks.
+
 ## Other product routes
 
 | URL              | File                | Current state                                                                                    |

@@ -693,8 +693,13 @@ export async function getPublicVariant(
   const selected = await publishedEdition(dropId, pundit, new Date());
   if (!selected) return null;
   const { variant, drop } = selected;
-  const details = await safeEditionDetails(variant, selected.reviewed);
-  if (!details || (!details.matchId && drop.coverage_date < PREMIER_LEAGUE_ONLY_SINCE)) return null;
+  // Before the single-league cutoff this lookup is required. An outage is
+  // inconclusive and must not send a withdrawal to a player that is listening.
+  const needsLeague = drop.coverage_date < PREMIER_LEAGUE_ONLY_SINCE;
+  const details = needsLeague
+    ? await editionDetails(variant, selected.reviewed)
+    : await safeEditionDetails(variant, selected.reviewed);
+  if (!details || (needsLeague && !details.matchId)) return null;
   return {
     coverageDate: drop.coverage_date,
     state: "published" as const,

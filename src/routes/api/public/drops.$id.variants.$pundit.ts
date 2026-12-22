@@ -21,7 +21,10 @@ export const Route = createFileRoute("/api/public/drops/$id/variants/$pundit")({
         }
         return variant
           ? Response.json(variant, { headers: { "Cache-Control": "public, max-age=60" } })
-          : Response.json({ error: "Published variant not found." }, { status: 404 });
+          : Response.json(
+              { code: "variant_unavailable", error: "Published variant not found." },
+              { status: 404, headers: { "Cache-Control": "no-store" } },
+            );
       },
     },
   },

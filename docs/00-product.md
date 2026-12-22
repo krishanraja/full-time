@@ -103,7 +103,7 @@ The simple public form is: **The data shows what happened, but not always why.**
 2. up to three recorded facts or derivations supporting it;
 3. a short boundary saying what the facts cannot prove.
 
-Cards come only from a sealed evidence pack and licensed claim IDs selected by the published edition. The pack is chosen deterministically: the one the licensed claims name, else the latest sealed pack. The request does not ask a model to improvise an explanation. Missing support removes the card.
+Cards come from a sealed evidence pack and licensed claim IDs selected by the published edition. The 22 December local release process fixes that edition to the reviewed pack. Historical editions use the pack identified by licensed claims or the latest eligible sealed pack. Missing support removes the card. A recording with a factual error needs a separate hold.
 
 ## Switching and fallback
 

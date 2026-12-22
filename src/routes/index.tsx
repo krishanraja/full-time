@@ -10,6 +10,7 @@ import { usePunditPreference } from "@/hooks/use-pundit-preference";
 import { isValidDropId, MATCH_LIMIT } from "@/lib/published-show";
 import { validPundit } from "@/lib/pundit-preference";
 import { editionPunditFor } from "@/lib/edition-pundit";
+import { fetchShow, forgetWithdrawn } from "@/lib/fetch-show";
 import { canPause, playerStore } from "@/lib/player-store";
 import { editionEpisode, parseToday, showFrom, type TodayShow } from "@/lib/today-show-model";
 import { pageSeo } from "@/lib/seo";
@@ -28,23 +29,13 @@ async function fetchToday(pundit: PersonalityId, drop: string | undefined) {
   return parseToday(await response.json());
 }
 
-/** One pundit's show about one match. A 404 means that pundit published
- *  nothing for it, which Today prevents by only offering pundits who did. */
-async function fetchShow(drop: string, pundit: PersonalityId) {
-  const response = await fetch(`/api/public/drops/${encodeURIComponent(drop)}/variants/${pundit}`, {
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (!response.ok) throw new Error("We could not fetch that checked show.");
-  return parseToday(await response.json());
-}
-
 /** The show the listener last committed to on Today: switched to, stepped
  *  to, or pressed play on. Module state, so it outlives the page: leaving for
  *  Teams and coming back used to reopen on the server's pick while another
  *  match kept playing, with no pause control on screen. Restored only while
  *  the player is starting or playing that exact show. Bookmarks handle
  *  paused shows without overriding a newer match or a Settings pick. */
-type Selection = { show: TodayShow; matches: PublicMatch[] };
+type Selection = { show: TodayShow; matches: PublicMatch[]; checked: number };
 let committed: Selection | null = null;
 
 function pinnedShow() {
@@ -126,7 +117,8 @@ function Home() {
   const status = useSyncExternalStore(playerStore.subscribe, playbackStatus, () => "idle");
   const matchesRef = useRef<PublicMatch[]>([]);
   const setView = useCallback((show: TodayShow) => {
-    committed = { show, matches: matchesRef.current };
+    committed = { show, matches: matchesRef.current, checked: Date.now() };
+    setCheckFailed(null);
     setSelection(committed);
   }, []);
   const [pending, setPending] = useState<{ dropId: string; pundit: PersonalityId } | null>(null);
@@ -135,6 +127,7 @@ function Home() {
     pundit: PersonalityId;
     remember: boolean;
   } | null>(null);
+  const [checkFailed, setCheckFailed] = useState<string | null>(null);
   const [switchError, setSwitchError] = useState<string | null>(null);
   const switching = useRef<AbortController | null>(null);
   useEffect(
@@ -170,11 +163,13 @@ function Home() {
     retry: false,
     staleTime: 60_000,
     refetchOnWindowFocus: true,
-    // Only a visible tab without a current match needs another look.
+    // Check an active listen while visible. An older match gets a
+    // slower refresh for new coverage even before the first play.
     refetchInterval: (query) => {
       const data = query.state.data;
-      if (!due || !data || search.drop || useFixture || query.state.status === "error")
-        return false;
+      if (!due || !data || useFixture || query.state.status === "error") return false;
+      if (selection && status === "playing") return 60_000;
+      if (search.drop) return false;
       const newest = data.matches[0]?.coverageDate;
       return !newest || newest < due ? 5 * 60_000 : false;
     },
@@ -188,7 +183,8 @@ function Home() {
     : (today.data ?? (!openingPundit ? initial?.data : undefined));
   // A different preference may need a fresh Today query. Preserve the
   // last confirmed match list if it fails while this show is still here.
-  const show = useMemo(() => view ?? (data ? showFrom(data) : null), [view, data]);
+  const incoming = useMemo(() => (data ? showFrom(data) : null), [data]);
+  const show = view ?? incoming;
   const visibleId = show?.variant.id;
   const persistPreference = preference.choose;
 
@@ -293,6 +289,71 @@ function Home() {
     setSwitchError(null);
   }, [selection, pending, status, latest, search.drop, useFixture]);
 
+  // Playback pins a recording, never an outdated proof card. After a new
+  // successful read, refresh that exact take. A changed preference, missing
+  // list row or a failed request does not mean the take was withdrawn.
+  useEffect(() => {
+    // Returning from another tab can show the latest match with a different
+    // paused take still on the lock screen. Check it without selecting it.
+    const last = playerStore.get().episode;
+    const tracked =
+      selection ?? (last && last.id === committed?.show.variant.id ? committed : null);
+    const checked = today.dataUpdatedAt;
+    if (!tracked || pending || useFixture || !today.isSuccess || checked <= tracked.checked) return;
+    const { id, drop_id: drop, pundit_id: pundit } = tracked.show.variant;
+    const key = ["show", drop, pundit];
+    const accept = (fresh: TodayShow) => {
+      if (committed !== tracked || switching.current || fresh.variant.id !== id) return;
+      setCheckFailed(null);
+      const show = { ...fresh, fixture: fresh.fixture ?? tracked.show.fixture };
+      committed = { ...tracked, show, checked };
+      if (selection) setSelection(committed);
+    };
+    if (incoming?.variant.id === id) {
+      accept(incoming);
+      queryClient.removeQueries({ queryKey: key, exact: true });
+      return;
+    }
+    // A switch and its preference refresh can finish together. A newly
+    // verified take still listed on Today doesn't need another fetch.
+    const listed = data?.matches.some((row) => row.dropId === drop && row.pundits.includes(pundit));
+    if (listed && checked - tracked.checked < 60_000) return;
+    const controller = new AbortController();
+    void fetchShow(drop, pundit, controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted || committed !== tracked || switching.current) return;
+        if (result) {
+          const fresh = showFrom(result);
+          if (!fresh || fresh.variant.id !== id) throw new Error("Unexpected recording.");
+          queryClient.removeQueries({ queryKey: key, exact: true });
+          accept(fresh);
+          return;
+        }
+        committed = null;
+        forgetWithdrawn(queryClient, drop, pundit);
+        setCheckFailed(null);
+        playerStore.withdrawDaily(id);
+        setSelection(null);
+        setFailed(null);
+        setSwitchError(null);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted && committed === tracked && !switching.current)
+          setCheckFailed(id);
+      });
+    return () => controller.abort();
+  }, [
+    selection,
+    status,
+    pending,
+    useFixture,
+    today.isSuccess,
+    today.dataUpdatedAt,
+    incoming,
+    data,
+    queryClient,
+  ]);
+
   // Only when there is nothing to show. A failed background refetch keeps
   // the last good data; replacing it with this screen took away the play
   // control while the audio kept playing.
@@ -338,6 +399,7 @@ function Home() {
   }
 
   const refreshFailed = !useFixture && today.isError;
+  const unavailableCheck = !!checkFailed && visibleId === checkFailed;
   // Also protect against an older cached API response containing a fallback.
   const missingMatch = !!search.drop && !view && show?.variant.drop_id !== search.drop;
 
@@ -366,7 +428,13 @@ function Home() {
       pending={pending}
       switchError={
         switchError ??
-        (refreshFailed ? "Couldn’t refresh matches." : useFixture ? null : preference.issue)
+        (refreshFailed
+          ? "Couldn’t refresh matches."
+          : unavailableCheck
+            ? "Couldn’t check this show."
+            : useFixture
+              ? null
+              : preference.issue)
       }
       onOpen={(dropId, pundit) => void open(dropId, pundit, true)}
       onPlay={(played) => setView(played)}
@@ -376,7 +444,7 @@ function Home() {
       }}
       onRetry={() => {
         if (failed) void open(failed.dropId, failed.pundit, failed.remember);
-        else if (refreshFailed) void today.refetch();
+        else if (refreshFailed || unavailableCheck) void today.refetch();
         else preference.retry();
       }}
     />

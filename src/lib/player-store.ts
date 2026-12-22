@@ -172,6 +172,11 @@ function pauseExpiry(ep: Episode | null) {
 function expirePaused() {
   if (state.pausedUntil === undefined || Date.now() < state.pausedUntil || canPause(state))
     return false;
+  clearTransport();
+  return true;
+}
+
+function clearTransport() {
   intent++;
   detach();
   queue = [];
@@ -185,7 +190,6 @@ function expirePaused() {
     }
   }
   emit();
-  return true;
 }
 
 function markPaused() {
@@ -392,6 +396,14 @@ function mediaDuration(audio: HTMLAudioElement, episode: Episode) {
 
 export const playerStore = {
   expirePaused,
+  withdrawDaily(id: string) {
+    // A late withdrawal for an older request must never stop a different
+    // recording. Ordinary loading failures keep the controls and position.
+    if (state.episode?.format !== "daily" || state.episode.id !== id) return false;
+    if (lastDaily?.id === id) lastDaily = undefined;
+    clearTransport();
+    return true;
+  },
   async switchEpisode(
     ep: Episode,
     options: { autoplay: boolean; signal?: AbortSignal; fromId?: string },
