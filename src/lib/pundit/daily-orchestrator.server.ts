@@ -57,7 +57,7 @@ export async function selectFeatureMatch(coverageDate: string, requireConfirmati
     .order("id")
     .limit(20)
     .abortSignal(AbortSignal.timeout(10_000));
-  if (error) throw new Error(error.message);
+  if (error) throw new Error("Could not verify the daily match list.");
   const candidates = data ?? [];
   if (!candidates.length) {
     throw new Error(`No finished ${PREMIER_LEAGUE.name} match is available for ${coverageDate}.`);

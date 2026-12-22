@@ -1,3 +1,4 @@
+import { requireWritingModels } from "./model-selection.server";
 import { buildEvidencePack } from "./evidence";
 import { generateAllPundits, generateClaimLaboratory } from "./pundit-generator.server";
 import { persistEditorialRehearsal, recordDraftOutcome } from "./editorial-repository.server";
@@ -29,7 +30,9 @@ export async function runPrivatePunditRehearsal(
   });
   if (options.includeAudio) {
     const { requireRecordingPath } = await import("./preflight.server");
-    await requireRecordingPath();
+    await requireRecordingPath({ coverageDate, matchId }, options.requireConfirmation === true);
+  } else {
+    requireWritingModels();
   }
   const pack = buildEvidencePack(input);
   const claims = await generateClaimLaboratory(pack);

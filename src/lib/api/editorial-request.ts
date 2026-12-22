@@ -42,6 +42,15 @@ export function editorialRequest(query: URLSearchParams, now = new Date()) {
   };
 }
 
+export function editorialMode(
+  request: { punditIds?: readonly string[]; maxAttempts?: number },
+  prelaunchMode: boolean,
+) {
+  return prelaunchMode || request.punditIds || request.maxAttempts !== undefined
+    ? "full_rehearsal"
+    : "publication";
+}
+
 async function boundedText(request: Request, limit: number) {
   if (!request.body) return "";
   if (Number(request.headers.get("content-length")) > limit) return null;

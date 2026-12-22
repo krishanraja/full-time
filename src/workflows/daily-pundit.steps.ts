@@ -53,7 +53,10 @@ export async function prepareEditorialStep(
     );
   }
   const { requireRecordingPath } = await import("@/lib/pundit/preflight.server");
-  await requireRecordingPath(pundits);
+  await requireRecordingPath(
+    { coverageDate: requestedCoverageDate, matchId, punditIds: pundits },
+    requireConfirmation,
+  );
   const pack = buildEvidencePack(structured.input);
   const [claims, originalityCorpus, recentLines] = await Promise.all([
     generateClaimLaboratory(pack),

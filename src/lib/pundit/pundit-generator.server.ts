@@ -2,6 +2,7 @@ import { evidenceHash } from "./evidence";
 import { z } from "zod";
 import { DIMENSION_STANDARDS, SCORE_ANCHORS, SCORING_INSTRUCTION } from "./dimensions";
 import { dedupeClaims, licenseClaims } from "./claim-lab";
+import { modelNames } from "./model-selection.server";
 import { modelJson } from "./model-json.server";
 import { BudgetExceededError, spentThisStepUsd } from "./model-cost";
 import {
@@ -227,13 +228,6 @@ export const hardJudgeSchema = z
     message: "A rejection must state what is unsupported and where.",
     path: ["failure"],
   });
-
-function modelNames() {
-  return {
-    writer: process.env.PUNDIT_WRITER_MODEL ?? process.env.WRITER_MODEL ?? "claude-opus-4-8",
-    judge: process.env.PUNDIT_JUDGE_MODEL ?? process.env.JUDGE_MODEL ?? "claude-sonnet-4-6",
-  };
-}
 
 /** How many repair rounds a single variant gets before it is quarantined.
  *

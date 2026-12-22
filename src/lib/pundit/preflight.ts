@@ -13,6 +13,10 @@ export type PreflightReadings = {
   /** Whether each required setting is present. Names only: a value never
    *  leaves the server, and presence is the whole question. */
   configured: Record<string, boolean>;
+  coverageDate: string;
+  mode: "publication" | "full_rehearsal";
+  models: { valid: boolean; keys: string[] };
+  privateRehearsalsEnabled: boolean;
   prelaunchMode: boolean;
   publicationEnabled: boolean;
   modelStub: boolean;
@@ -37,6 +41,7 @@ export type PreflightReadings = {
     finished: boolean;
     events: number;
     hasStats: boolean;
+    confirmed?: boolean;
   } | null;
   /** Why the daily selection found no match, in its own words. The daily run
    *  makes the same selection first and stops there. */
@@ -44,7 +49,11 @@ export type PreflightReadings = {
 };
 
 export type PreflightReport = PreflightReadings & {
+  /** Ready covers every requested voice. A normal daily run can still
+   * produce a reviewed subset if an individual voice is unavailable. */
   ready: boolean;
+  canStart: boolean;
+  requestedPundits: readonly string[];
   blockers: string[];
   warnings: string[];
 };
@@ -52,7 +61,6 @@ export type PreflightReport = PreflightReadings & {
 const REQUIRED_SETTINGS = [
   "SUPABASE_URL",
   "SUPABASE_SERVICE_ROLE_KEY",
-  "ANTHROPIC_API_KEY",
   "ELEVENLABS_API_KEY",
   "CRON_SECRET",
 ] as const;
@@ -64,32 +72,25 @@ export function assessPreflight(
   const blockers: string[] = [];
   const warnings: string[] = [];
 
-  for (const name of REQUIRED_SETTINGS) {
+  if (!readings.models.valid) blockers.push("Invalid writer or judge setting.");
+  for (const name of [...REQUIRED_SETTINGS, ...readings.models.keys]) {
     if (!readings.configured[name]) blockers.push(`${name} is not configured.`);
   }
 
   if (!readings.privateStorageVerified)
     blockers.push("Private review storage could not be verified.");
-  const voiced = new Set(readings.punditsWithSelectedVoice);
-  const voiceless = pundits.filter((pundit) => !voiced.has(pundit));
-  if (voiceless.length) {
-    blockers.push(
-      `No licensed and reviewed voice is selected for ${voiceless.join(", ")}. Check the rights record and full audition for each requested AI Pundit.`,
-    );
+  const publishing = readings.mode === "publication";
+  if (publishing) {
+    if (readings.prelaunchMode || !readings.publicationEnabled)
+      blockers.push(
+        "Publication requires PRELAUNCH_MODE=false and PUNDIT_PUBLICATION_ENABLED=true.",
+      );
+  } else {
+    warnings.push("This is a private rehearsal. It never publishes.");
+    if (!readings.privateRehearsalsEnabled) blockers.push("Private rehearsals are disabled.");
   }
-
-  if (readings.prelaunchMode) {
-    warnings.push("PRELAUNCH_MODE is on, so a run rehearses and never publishes.");
-  } else if (!readings.publicationEnabled) {
-    blockers.push("PRELAUNCH_MODE is off and PUNDIT_PUBLICATION_ENABLED is not true.");
-  }
-
-  const publishing = !readings.prelaunchMode && readings.publicationEnabled;
-  if (readings.modelStub && publishing) {
-    blockers.push("PUNDIT_MODEL_STUB is on in a publishing environment.");
-  } else if (readings.modelStub) {
-    warnings.push("PUNDIT_MODEL_STUB is on, so the scripts will be placeholders.");
-  }
+  if (readings.modelStub)
+    blockers.push("PUNDIT_MODEL_STUB only permits placeholder text. Recording is disabled.");
 
   if (publishing) {
     if (!readings.release.publicLaunchEnabled || !readings.release.gatesVerifiedAt) {
@@ -116,11 +117,33 @@ export function assessPreflight(
         blockers.push(readings.selectionFailure);
       if (!match.finished) blockers.push(`Match ${match.id} has not finished.`);
       if (!match.events) blockers.push(`Match ${match.id} has no events to build a pack from.`);
+      if (!publishing && match.confirmed === false && !readings.selectionFailure)
+        warnings.push("The score has no independent confirmation. Keep this rehearsal private.");
       if (!match.hasStats) warnings.push(`Match ${match.id} has no statistics row.`);
     }
   } else {
     blockers.push(readings.selectionFailure ?? "No match was selected for this date.");
   }
 
-  return { ...readings, ready: blockers.length === 0, blockers, warnings };
+  const voiced = new Set(readings.punditsWithSelectedVoice);
+  const voiceless = pundits.filter((pundit) => !voiced.has(pundit));
+  const canStart =
+    blockers.length === 0 &&
+    (voiceless.length === 0 || publishing) &&
+    voiceless.length < pundits.length;
+  if (!pundits.length) blockers.push("No AI Pundit was requested.");
+  if (voiceless.length) {
+    blockers.push(
+      `No licensed and reviewed voice is selected for ${voiceless.join(", ")}. Check the rights record and full audition for each requested AI Pundit.`,
+    );
+    if (canStart) warnings.push("Only a subset of the daily editions can reach review.");
+  }
+  return {
+    ...readings,
+    requestedPundits: pundits,
+    ready: blockers.length === 0,
+    canStart,
+    blockers,
+    warnings,
+  };
 }

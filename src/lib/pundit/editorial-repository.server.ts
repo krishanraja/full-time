@@ -1,3 +1,4 @@
+import { modelNames } from "./model-selection.server";
 import type { AnalysisClaim, EvidencePack, HarnessResult, PunditId } from "./types";
 import type { GeneratedPunditVariant } from "./pundit-generator.server";
 import { evidenceHash } from "./evidence";
@@ -116,7 +117,7 @@ function serializeVariant(generated: GeneratedPunditVariant) {
       harness_name: item.harness,
       model: item.hardGate
         ? "deterministic-code"
-        : (process.env.PUNDIT_JUDGE_MODEL ?? process.env.JUDGE_MODEL ?? "claude-sonnet-4-6"),
+        : modelNames().judge,
       hard_gate: item.hardGate,
       attempt,
       score: item.score,

@@ -1,0 +1,208 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PUNDIT_IDS, type PunditId } from "./types";
+import { evaluatePreflight } from "./preflight.server";
+import { prepareEditorialStep } from "@/workflows/daily-pundit.steps";
+
+const local = vi.hoisted(() => ({
+  voices: [] as string[],
+  spend: vi.fn(async () => ["simulated claim"]),
+  agreement: true as boolean | null,
+  live: true,
+  stamp: "2026-09-04T12:00:00Z",
+  passed: true,
+  released: false,
+}));
+vi.mock("./asset-storage.server", () => ({ assertPrivateStaging: async () => undefined }));
+vi.mock("./voice-clearance.server", () => ({
+  readClearedVoices: async () => local.voices.map((pundit_id) => ({ pundit_id })),
+}));
+vi.mock("./structured-match.server", () => ({
+  loadStructuredMatch: async () => ({ coverageDate: "2026-12-20", input: {}, entities: [] }),
+}));
+vi.mock("./evidence", () => ({ buildEvidencePack: () => ({}) }));
+vi.mock("./pundit-generator.server", () => ({ generateClaimLaboratory: local.spend }));
+vi.mock("./self-originality.server", () => ({ loadRecentlyPublishedLines: async () => [] }));
+vi.mock("./research-originality.server", () => ({
+  loadRightsClearedOriginalityCorpus: async () => [],
+}));
+vi.mock("./service-rest.server", () => ({
+  serviceRest: async (path: string) => {
+    if (path.startsWith("release_state?"))
+      return [
+        {
+          status: local.live ? "live" : "prelaunch",
+          public_launch_enabled: true,
+          gates_verified_at: local.stamp,
+          verified_revision: "test",
+          gate_snapshot_hash: "fixture",
+        },
+      ];
+    if (path.startsWith("release_gate_runs?"))
+      return [{ passed: true, snapshot: { passed: local.passed } }];
+    if (path.startsWith("matches?"))
+      return [
+        {
+          id: "af_7",
+          status: "finished",
+          league_id: "af_39",
+          kickoff_at: "2026-12-20T14:00:00Z",
+          home_team_id: "a",
+          away_team_id: "b",
+          home_score: 1,
+          away_score: 0,
+          events: [{ type: "goal", team_id: "a" }],
+          context: { feeds_agree: local.agreement },
+          stats: { match_id: "af_7" },
+        },
+      ];
+    if (path.startsWith("daily_drops?"))
+      return local.released ? [{ id: "d", status: "published" }] : [];
+    throw Error("Unexpected service read");
+  },
+}));
+
+const request = { coverageDate: "2026-12-20", matchId: "af_7" };
+const run = (publication = true, subset?: PunditId[]) =>
+  prepareEditorialStep(request.matchId, request.coverageDate, publication, subset);
+
+beforeEach(() => {
+  local.voices = [...PUNDIT_IDS];
+  local.spend.mockClear();
+  local.live = local.passed = local.agreement = true;
+  local.stamp = "2026-09-04T12:00:00Z";
+  local.released = false;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => {
+      throw Error("No provider allowed");
+    }),
+  );
+  for (const name of [
+    "SUPABASE_URL",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "ANTHROPIC_API_KEY",
+    "CRON_SECRET",
+    "ELEVENLABS_API_KEY",
+  ])
+    vi.stubEnv(name, "fake-private-sentinel");
+  for (const name of [
+    "PUNDIT_MODEL_STUB",
+    "PUNDIT_WRITER_MODEL",
+    "PUNDIT_JUDGE_MODEL",
+    "WRITER_MODEL",
+    "JUDGE_MODEL",
+    "OPENAI_API_KEY",
+    "GOOGLE_AI_API_KEY",
+  ])
+    vi.stubEnv(name, undefined);
+  vi.stubEnv("PRELAUNCH_MODE", "false");
+  vi.stubEnv("PUNDIT_PUBLICATION_ENABLED", "true");
+  vi.stubEnv("ENABLE_PRIVATE_REHEARSALS", "false");
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+describe("no model work before a viable run", () => {
+  it("finds the keys of the actual writer and judge, including the legacy fallback", async () => {
+    vi.stubEnv("PUNDIT_WRITER_MODEL", "gpt-5-mini");
+    vi.stubEnv("JUDGE_MODEL", "gemini-3.5-flash");
+    const report = await evaluatePreflight(request);
+    expect(report.ready).toBe(false);
+    expect(report.blockers).toEqual(
+      expect.arrayContaining([
+        "OPENAI_API_KEY is not configured.",
+        "GOOGLE_AI_API_KEY is not configured.",
+      ]),
+    );
+    expect(JSON.stringify(report)).not.toContain("fake-private-sentinel");
+    vi.stubEnv("ANTHROPIC_API_KEY", undefined);
+    vi.stubEnv("OPENAI_API_KEY", "local");
+    vi.stubEnv("GOOGLE_AI_API_KEY", "local");
+    expect((await evaluatePreflight(request)).ready).toBe(true);
+    await run();
+    expect(local.spend).toHaveBeenCalledOnce();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["writer missing", () => vi.stubEnv("ANTHROPIC_API_KEY", undefined)],
+    ["judge missing", () => vi.stubEnv("PUNDIT_JUDGE_MODEL", "gpt-5-mini")],
+    ["empty model", () => vi.stubEnv("PUNDIT_WRITER_MODEL", " ")],
+    ["speech missing", () => vi.stubEnv("ELEVENLABS_API_KEY", " ")],
+    [
+      "publication disabled after queueing",
+      () => vi.stubEnv("PUNDIT_PUBLICATION_ENABLED", "false"),
+    ],
+    ["private environment after queueing", () => vi.stubEnv("PRELAUNCH_MODE", "true")],
+    [
+      "release held",
+      () => {
+        local.live = false;
+      },
+    ],
+    [
+      "future snapshot",
+      () => {
+        local.stamp = "2099-01-01T00:00:00Z";
+      },
+    ],
+    [
+      "snapshot result changed",
+      () => {
+        local.passed = false;
+      },
+    ],
+    [
+      "day already released",
+      () => {
+        local.released = true;
+      },
+    ],
+    ["placeholder in publication", () => vi.stubEnv("PUNDIT_MODEL_STUB", "true")],
+  ] as const)("stops before claim generation when %s", async (_, breakPath) => {
+    breakPath();
+    await expect(run()).rejects.toThrow();
+    expect(local.spend).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it("requires private permission for both kinds of diagnostic even in live mode", async () => {
+    for (const selection of [{ maxAttempts: 1 }, { punditIds: ["zen"] as PunditId[] }]) {
+      const report = await evaluatePreflight({ ...request, ...selection });
+      expect(report.ready).toBe(false);
+      expect(report.blockers.join(" ")).toMatch(/private rehearsals/i);
+    }
+    await expect(run(false, ["zen"])).rejects.toThrow(/private rehearsals/i);
+    expect(local.spend).not.toHaveBeenCalled();
+  });
+  it("preserves individual withholding and still needs an eligible recording", async () => {
+    local.voices = ["zen"];
+    expect(await evaluatePreflight(request)).toMatchObject({
+      ready: false,
+      canStart: true,
+      mode: "publication",
+      coverageDate: request.coverageDate,
+      requestedPundits: PUNDIT_IDS,
+    });
+    await run();
+    local.voices = [];
+    await expect(run()).rejects.toThrow(/no licensed/i);
+    expect(local.spend).toHaveBeenCalledOnce();
+  });
+  it("checks only requested voices for a private test and keeps unconfirmed facts private", async () => {
+    vi.stubEnv("ENABLE_PRIVATE_REHEARSALS", "true");
+    local.agreement = null;
+    local.voices = ["zen"];
+    local.live = false;
+    const diagnostic = { ...request, punditIds: ["zen"] as PunditId[] };
+    const report = await evaluatePreflight(diagnostic);
+    expect(report.ready).toBe(true);
+    expect(report.warnings.join(" ")).toMatch(/no independent confirmation/i);
+    expect((await evaluatePreflight(request)).ready).toBe(false);
+    await run(false, ["zen"]);
+    expect(local.spend).toHaveBeenCalledOnce();
+    local.agreement = false;
+    expect((await evaluatePreflight(diagnostic)).ready).toBe(false);
+  });
+});

@@ -11,6 +11,10 @@ const ready = (): PreflightReadings => ({
     ELEVENLABS_API_KEY: true,
     CRON_SECRET: true,
   },
+  coverageDate: "2026-12-20",
+  mode: "publication",
+  privateRehearsalsEnabled: true,
+  models: { valid: true, keys: ["ANTHROPIC_API_KEY"] },
   prelaunchMode: false,
   publicationEnabled: true,
   modelStub: false,
@@ -77,6 +81,7 @@ describe("deciding whether a run is worth paying for", () => {
 
   it("ignores the release state when the run only rehearses", () => {
     const report = assess({
+      mode: "full_rehearsal",
       prelaunchMode: true,
       publicationEnabled: false,
       release: { publicLaunchEnabled: false, gatesVerifiedAt: null, snapshotBacked: false },
@@ -89,10 +94,15 @@ describe("deciding whether a run is worth paying for", () => {
     expect(assess({ modelStub: true }).blockers.join(" ")).toContain("PUNDIT_MODEL_STUB");
   });
 
-  it("allows placeholder scripts in a rehearsal", () => {
-    const report = assess({ modelStub: true, prelaunchMode: true, publicationEnabled: false });
-    expect(report.blockers).toEqual([]);
-    expect(report.warnings.join(" ")).toContain("placeholders");
+  it("does not promise audio for placeholder scripts in a private rehearsal", () => {
+    const report = assess({
+      mode: "full_rehearsal",
+      modelStub: true,
+      prelaunchMode: true,
+      publicationEnabled: false,
+    });
+    expect(report.canStart).toBe(false);
+    expect(report.blockers.join(" ")).toContain("placeholder");
   });
 
   it("refuses a missing setting", () => {

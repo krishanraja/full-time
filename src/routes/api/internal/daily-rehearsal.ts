@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { isCronAuthorized } from "@/lib/cron-auth";
-import { editorialRequest, emptyDispatchBody, publicRunOutcome } from "@/lib/api/editorial-request";
+import { editorialMode, editorialRequest, emptyDispatchBody, publicRunOutcome } from "@/lib/api/editorial-request";
 
 async function handle({ request }: { request: Request }) {
   if (!isCronAuthorized(request)) return new Response("Unauthorized", { status: 401 });
@@ -45,9 +45,7 @@ async function handle({ request }: { request: Request }) {
       { status: 400 },
     );
   const { coverageDate, matchId, punditIds, maxAttempts } = parsed;
-  const diagnostic = !!punditIds || maxAttempts !== undefined;
-  const mode =
-    diagnostic || process.env.PRELAUNCH_MODE !== "false" ? "full_rehearsal" : "publication";
+  const mode = editorialMode(parsed, process.env.PRELAUNCH_MODE !== "false");
   if (mode === "full_rehearsal" && process.env.ENABLE_PRIVATE_REHEARSALS !== "true")
     return Response.json({ error: "Private rehearsals are disabled." }, { status: 409 });
   if (mode === "publication" && process.env.PUNDIT_PUBLICATION_ENABLED !== "true")

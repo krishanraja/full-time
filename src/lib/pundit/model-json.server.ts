@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { providerFor, type Provider } from "./model-selection.server";
 import {
   assertWithinBudget,
   recordSpend,
@@ -188,20 +189,7 @@ type ProviderResult = {
   usage: CallUsage;
 };
 
-/** Which provider serves a model id.
- *
- *  Dispatching on the id rather than on a separate setting is what makes the
- *  fallback a one-variable change: PUNDIT_WRITER_MODEL and PUNDIT_JUDGE_MODEL
- *  already exist, already reach every call site, and setting one to a gpt- id
- *  moves that role to OpenAI and back again with nothing else touched. A
- *  second switch could disagree with the model name; this cannot. */
-export type Provider = "openai" | "anthropic" | "google";
-
-export function providerFor(model: string): Provider {
-  if (/^(?:gpt|o\d)/i.test(model)) return "openai";
-  if (/^(?:gemini|gemma)/i.test(model)) return "google";
-  return "anthropic";
-}
+export { providerFor, type Provider } from "./model-selection.server";
 
 /** How long one request may take before it is abandoned.
  *
