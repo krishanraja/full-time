@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import type { Episode } from "@/data/mockEpisodes";
 import { recordDailyListen } from "./daily-listen";
-import { resumeSeconds, saveProgress } from "./resume";
+import { RESUME_LIFETIME, resumeSeconds, saveProgress, watchProgress } from "./resume";
 
 const { insert, getSession, probe, select, filter } = vi.hoisted(() => ({
   select: vi.fn(),
@@ -97,6 +97,49 @@ it("keeps a single playable unfinished show and clears finished or expired progr
   expect(raw).toBeNull();
   raw = "broken";
   expect(resumeSeconds(show)).toBe(0);
+});
+
+it("forgets a saved place on time and rechecks a restored page or a change in another tab", () => {
+  vi.useFakeTimers();
+  let stored: string | null = null;
+  const tab = Object.assign(new EventTarget(), {
+    localStorage: {
+      getItem: () => stored,
+      setItem: (_: string, value: string) => {
+        stored = value;
+      },
+      removeItem: () => {
+        stored = null;
+      },
+    },
+  });
+  vi.stubGlobal("window", tab);
+  vi.stubGlobal("document", new EventTarget());
+  const onChange = vi.fn(() => resumeSeconds(show));
+  const stop = watchProgress(onChange);
+  try {
+    saveProgress(show, 45);
+    expect(onChange).toHaveLastReturnedWith(45);
+    vi.advanceTimersByTime(RESUME_LIFETIME - 1);
+    expect(resumeSeconds(show)).toBe(45);
+    vi.advanceTimersByTime(1);
+    expect(onChange).toHaveLastReturnedWith(0);
+    expect(stored).toBeNull();
+
+    stored = JSON.stringify({ id: show.id, at: Date.now(), seconds: 21 });
+    tab.dispatchEvent(Object.assign(new Event("storage"), { key: "ft-unfinished-edition" }));
+    expect(onChange).toHaveLastReturnedWith(21);
+    vi.setSystemTime(Date.now() + 2 * RESUME_LIFETIME);
+    tab.dispatchEvent(new Event("pageshow"));
+    expect(stored).toBeNull();
+    expect(onChange).toHaveLastReturnedWith(0);
+  } finally {
+    stop();
+  }
+  onChange.mockClear();
+  saveProgress(show, 30);
+  tab.dispatchEvent(new Event("pageshow"));
+  expect(onChange).not.toHaveBeenCalled();
 });
 
 it("avoids inserts into an unmigrated database and probes once per page", async () => {

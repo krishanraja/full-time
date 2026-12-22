@@ -1,5 +1,7 @@
 import { currentCoverageDate, londonDate } from "./london-date";
 
+export const MATCH_LIMIT = 8;
+
 export function isValidDropId(value: unknown): value is string {
   return (
     typeof value === "string" &&

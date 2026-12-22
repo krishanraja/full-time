@@ -1,7 +1,15 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { useHydrated } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, Gauge, Pause, Play, RefreshCw, X } from "lucide-react";
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import {
+  memo,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+} from "react";
 import type {
   PublicFixture,
   PublicMatch,
@@ -14,7 +22,7 @@ import { canPause, playerStore, usePlayer, usePlayerControls } from "@/lib/playe
 import { clubDisplayName } from "@/lib/premier-league";
 import { PUNDIT_HUES } from "@/lib/pundit-cover";
 import type { PunditId } from "@/lib/pundit/types";
-import { resumeSeconds } from "@/lib/resume";
+import { resumeSeconds, watchProgress } from "@/lib/resume";
 import { editionEpisode, matchLabel, type TodayShow } from "@/lib/today-show-model";
 import { cn } from "@/lib/utils";
 import { Backdrop } from "./Backdrop";
@@ -564,7 +572,11 @@ export function TodayShowPlayer({
   }, [pending, show?.variant.id]);
   const [notice, setNotice] = useState<string | null>(null);
   const episode = useMemo(() => (show ? editionEpisode(show, show.fixture) : null), [show]);
-  const saved = useMemo(() => (ready ? resumeSeconds(episode) : 0), [episode, ready]);
+  const saved = useSyncExternalStore(
+    watchProgress,
+    () => (ready && episode && player.episode?.id !== episode.id ? resumeSeconds(episode) : 0),
+    () => 0,
+  );
   useEffect(() => setNotice(null), [show?.variant.id]);
   useEffect(() => {
     if (!notice) return;

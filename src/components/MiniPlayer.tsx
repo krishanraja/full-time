@@ -2,6 +2,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { Pause, Play } from "lucide-react";
 import { useEffect, useState } from "react";
 import { canPause, playerStore, usePlayer, usePlayerControls } from "../lib/player-store";
+import { watchProgress } from "../lib/resume";
 import { HapticButton } from "./HapticButton";
 import { ExpandedPlayer } from "./ExpandedPlayer";
 import { PunditCover } from "./PunditCover";
@@ -29,7 +30,8 @@ function MiniProgress() {
  * printed for this match on Today.
  */
 export function MiniPlayer({ onToday = false }: { onToday?: boolean }) {
-  const { episode, isPlaying, status, started } = usePlayerControls();
+  const { episode, isPlaying, status, started, pausedUntil } = usePlayerControls();
+  useEffect(() => watchProgress(playerStore.expirePaused, pausedUntil), [pausedUntil]);
   const [expanded, setExpanded] = useState(false);
   const visible =
     episode != null &&

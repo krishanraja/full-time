@@ -394,6 +394,36 @@ describe("playback intent, media and navigation", () => {
     expect(playerStore.get().progress).toBeCloseTo(35 / 180);
   });
 
+  it("does not renew the previous bookmark by silently replacing paused audio", async () => {
+    const { playerStore } = await import("./player-store");
+    const { resumeSeconds } = await import("./resume");
+    const storage = new Map<string, string>();
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (key: string) => storage.get(key) ?? null,
+        setItem: (key: string, value: string) => storage.set(key, value),
+        removeItem: (key: string) => storage.delete(key),
+      },
+      posthog: { capture: vi.fn() },
+    });
+    vi.useFakeTimers();
+    try {
+      const old = episode("paused-for-a-week");
+      playerStore.play(old);
+      const audio = FakeAudio.all.at(-1)!;
+      audio.emit("playing");
+      audio.currentTime = 45;
+      playerStore.pause();
+      expect(resumeSeconds(old)).toBe(45);
+      vi.advanceTimersByTime(7 * 86400000);
+      await playerStore.switchEpisode(episode("other-after-week"), { autoplay: false });
+      expect(resumeSeconds(old)).toBe(0);
+      expect(storage.size).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("retains a paused seek, ignores invalid seeks and clears a completed bookmark", async () => {
     const { playerStore } = await import("./player-store");
     const { resumeSeconds } = await import("./resume");

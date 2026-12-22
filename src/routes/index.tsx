@@ -7,7 +7,7 @@ import { PERSONALITIES, type PersonalityId } from "@/components/PersonalitySelec
 import { useAuth } from "@/hooks/use-auth";
 import { useCoverageDay } from "@/hooks/use-coverage-day";
 import { usePunditPreference } from "@/hooks/use-pundit-preference";
-import { isValidDropId } from "@/lib/published-show";
+import { isValidDropId, MATCH_LIMIT } from "@/lib/published-show";
 import { validPundit } from "@/lib/pundit-preference";
 import { editionPunditFor } from "@/lib/edition-pundit";
 import { canPause, playerStore } from "@/lib/player-store";
@@ -254,7 +254,16 @@ function Home() {
     [persistPreference, queryClient, setView, useFixture, visibleId],
   );
 
-  const matches = data?.matches ?? selection?.matches ?? [];
+  const recent = data?.matches ?? selection?.matches ?? [];
+  // The server lists the last eight matches. A playing edition may
+  // outlive that window. Keep its verified choices while it is here.
+  const retained = selection?.matches.find((match) => match.dropId === view?.variant.drop_id);
+  const matches =
+    retained &&
+    recent.length >= MATCH_LIMIT &&
+    retained.coverageDate < recent[recent.length - 1].coverageDate
+      ? [...recent, retained]
+      : recent;
   matchesRef.current = matches;
   const latest = data?.matches[0]?.coverageDate;
   useEffect(() => {

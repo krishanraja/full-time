@@ -1,4 +1,5 @@
 import {
+  MATCH_LIMIT,
   completedMatchDay,
   hasReleasedAt,
   isValidDropId,
@@ -455,8 +456,6 @@ export function assemblePremierLeagueMatches(input: {
 }
 
 export { editionPunditFor };
-
-const MATCH_LIMIT = 8;
 
 const mediaColumns = "drop_id,pundit_id,published_at,audio_url,audio_bytes,audio_duration_sec";
 const dropColumns = "id,coverage_date,canonical_pundit,status,published_at";

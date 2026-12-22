@@ -6,7 +6,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import type { Episode } from "../data/mockEpisodes";
 import { haptic } from "./haptics";
 import { recordDailyListen } from "./daily-listen";
-import { resumeSeconds, saveProgress } from "./resume";
+import { RESUME_LIFETIME, resumePoint, saveProgress } from "./resume";
 import { track } from "./analytics";
 
 type State = {
@@ -20,9 +20,10 @@ type State = {
    *  switch preloads audio without playing it; the mini player waits for
    *  this, not for progress, so rewinding a paused show to 0:00 keeps it. */
   started: boolean;
+  pausedUntil?: number;
 };
 
-let state: State = {
+const emptyPlayer: State = {
   episode: null,
   isPlaying: false,
   progress: 0,
@@ -31,6 +32,7 @@ let state: State = {
   playbackRate: 1,
   started: false,
 };
+let state = emptyPlayer;
 const listeners = new Set<() => void>();
 const completedListeners = new Set<(ep: Episode) => void>();
 let audioEl: HTMLAudioElement | null = null;
@@ -104,7 +106,9 @@ function bookmark() {
 function detach() {
   clearDeadline();
   const old = audioEl;
-  bookmark();
+  // A pause and an explicit seek already saved their places. A passive
+  // replacement days later must not give an old position another week.
+  if (canPause(state)) bookmark();
   audioEl = null;
   if (old) release(old);
 }
@@ -160,12 +164,35 @@ function markPlaying(audio: HTMLAudioElement) {
   emit();
 }
 
+function pauseExpiry(ep: Episode | null) {
+  return ep?.format === "daily" ? Date.now() + RESUME_LIFETIME : undefined;
+}
+
+function expirePaused() {
+  if (state.pausedUntil === undefined || Date.now() < state.pausedUntil || canPause(state))
+    return false;
+  intent++;
+  detach();
+  queue = [];
+  queueIndex = 0;
+  state = { ...emptyPlayer, playbackRate: state.playbackRate };
+  if (typeof navigator !== "undefined" && navigator.mediaSession) {
+    try {
+      navigator.mediaSession.metadata = null;
+    } catch {
+      // The element and its handlers already have no active show.
+    }
+  }
+  emit();
+  return true;
+}
+
 function markPaused() {
   if (!canPause(state)) return;
   intent++;
   clearDeadline();
   bookmark();
-  state = { ...state, isPlaying: false, status: "paused" };
+  state = { ...state, isPlaying: false, status: "paused", pausedUntil: pauseExpiry(state.episode) };
   emit();
 }
 
@@ -177,12 +204,12 @@ function wireAudio(audio: HTMLAudioElement, autoStart = false) {
   // Ignore an old play event after cancellation, and require a real resume.
   audio.addEventListener("play", () => {
     if (audio !== audioEl || audio.paused || state.status !== "paused") return;
-    if (!state.started) {
+    if (expirePaused() || !state.started) {
       audio.pause();
       return;
     }
     intent++;
-    state = { ...state, status: "loading", isPlaying: false };
+    state = { ...state, status: "loading", isPlaying: false, pausedUntil: undefined };
     waitForSound(audio);
     emit();
   });
@@ -243,7 +270,7 @@ function wireAudio(audio: HTMLAudioElement, autoStart = false) {
 
 function start(audio: HTMLAudioElement) {
   const requested = ++intent;
-  state = { ...state, status: "loading", isPlaying: false, error: null };
+  state = { ...state, status: "loading", isPlaying: false, error: null, pausedUntil: undefined };
   waitForSound(audio);
   emit();
   const rejected = () => {
@@ -312,7 +339,13 @@ function failPlayback(message: string) {
   const id = state.episode?.id;
   intent++;
   detach();
-  state = { ...state, isPlaying: false, status: "error", error: message };
+  state = {
+    ...state,
+    isPlaying: false,
+    status: "error",
+    error: message,
+    pausedUntil: pauseExpiry(state.episode),
+  };
   if (id) track("playback_error", { id, message });
   emit();
 }
@@ -356,6 +389,7 @@ function mediaDuration(audio: HTMLAudioElement, episode: Episode) {
 }
 
 export const playerStore = {
+  expirePaused,
   async switchEpisode(
     ep: Episode,
     options: { autoplay: boolean; signal?: AbortSignal; fromId?: string },
@@ -364,6 +398,7 @@ export const playerStore = {
       throw new Error("Audio is not available for this show yet.");
     }
     options.signal?.throwIfAborted();
+    expirePaused();
     pendingSwitch?.controller.abort();
     if (state.episode?.id === ep.id && state.episode.audioUrl === ep.audioUrl) {
       if (options.autoplay) this.resume();
@@ -378,7 +413,8 @@ export const playerStore = {
     options.signal?.addEventListener("abort", cancel, { once: true });
     const initialIntent = intent;
     const wanted = () => (intent === initialIntent ? options.autoplay : canPause(state));
-    const offset = resumeSeconds(ep);
+    const point = resumePoint(ep);
+    const offset = point?.seconds ?? 0;
     const candidate = new Audio();
     candidate.preload = "auto";
     candidate.src = ep.audioUrl;
@@ -416,6 +452,7 @@ export const playerStore = {
       error: null,
       playbackRate: state.playbackRate,
       started: false,
+      pausedUntil: playNow ? undefined : (point?.expires ?? pauseExpiry(ep)),
     };
     candidate.muted = false;
     setMediaSession(ep);
@@ -428,6 +465,7 @@ export const playerStore = {
     }
   },
   play(ep: Episode, q?: Episode[], startAt = 0) {
+    expirePaused();
     // Starting the still-visible show during a switch is a transport
     // command. Preserve it across the handover, just like Pause or Resume.
     if (pendingSwitch && pendingSwitch.fromId !== ep.id) pendingSwitch.controller.abort();
@@ -496,7 +534,7 @@ export const playerStore = {
     audioEl?.pause();
   },
   resume() {
-    if (!state.episode || canPause(state)) return;
+    if (expirePaused() || !state.episode || canPause(state)) return;
     if (!audioEl || state.status === "error") {
       this.play(state.episode, queue);
       return;
@@ -536,6 +574,7 @@ export const playerStore = {
       ...state,
       progress: clamped,
       status: state.status === "ended" && clamped < 1 ? "paused" : state.status,
+      pausedUntil: canPause(state) ? undefined : pauseExpiry(state.episode),
     };
     if (!canPause(state) && state.started && state.episode)
       saveProgress(state.episode, audio.currentTime);
