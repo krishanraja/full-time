@@ -1,4 +1,4 @@
-import { emailReturn } from "./email-return";
+import { emailConfirmed, emailReturn } from "./email-return";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 
 /** A hint about when to load the client. Only the SDK and server can
@@ -28,7 +28,7 @@ type Update = (event: AuthChangeEvent, session: Session | null) => void;
 
 /** A first-time listener can play without downloading the account client.
  * A sign-in from a second tab wakes this observer. Do not wait for a reload. */
-export function watchSession(update: Update, onError?: () => void) {
+export function watchSession(update: Update, onError?: (reason?: "link") => void) {
   let disposed = false;
   let started = false;
   let unsubscribe: (() => void) | undefined;
@@ -39,7 +39,8 @@ export function watchSession(update: Update, onError?: () => void) {
     try {
       const signingIn = emailReturn();
       if (signingIn && !(await signingIn)) {
-        if (!disposed) onError?.();
+        started = false;
+        if (!disposed) onError?.("link");
         return;
       }
       const { supabase } = await import("@/integrations/supabase/client");
@@ -61,12 +62,14 @@ export function watchSession(update: Update, onError?: () => void) {
     }
   };
   const wake = () => void load();
+  window.addEventListener(emailConfirmed, wake);
   window.addEventListener("storage", wake);
   window.addEventListener("pageshow", wake);
   wake();
   if (!started) update("INITIAL_SESSION", null);
   return () => {
     disposed = true;
+    window.removeEventListener(emailConfirmed, wake);
     window.removeEventListener("storage", wake);
     window.removeEventListener("pageshow", wake);
     unsubscribe?.();

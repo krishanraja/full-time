@@ -99,6 +99,8 @@ flowchart LR
 
 The 22 December local branch can open Today and play as a guest without downloading the account client. A stored project session key, a sign-in callback or a sign-in in another tab prompts a session check. The presence of a key grants no access. The browser uses the generated Supabase client to resolve the account, and every private server function still authenticates its caller. The global function middleware delegates to the generated token attachment on demand. Recheck the storage key convention and delayed sign-in tests when updating the SDK.
 
+The browser replaces a sign-in fragment in the current history entry before loading the account client. A declined link keeps the previous account out of listener receipts and private server functions for that attempt. When navigation has already moved on, public playback continues and Settings offers a new link. A successful email return in another tab can wake that document using a same-origin `BroadcastChannel`. Only the account ID travels on that channel. The observer resumes only on a matching signed-in SDK session. For five seconds after that confirmation, storage changes can trigger a recheck in browsers that update storage later. A newer confirmation cancels the earlier check. A storage event, tab focus or an anonymous session alone cannot undo the failure. Without channel support, use the successful return tab. This handoff never sends an email.
+
 ## Publication model
 
 `daily_drops` is the current release object. `pundit_variants` is the per-persona product. A variant may be drafted, judged, quarantined, approved, or published. Published variants are protected from mutation.

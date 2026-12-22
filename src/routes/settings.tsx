@@ -344,6 +344,15 @@ function Settings() {
           {auth.loading || auth.error ? (
             <div className={cn(row, "text-sm text-ink-2")} role="status">
               {auth.error || "Checking your account…"}
+              {auth.linkFailed && (
+                <Link
+                  to="/auth"
+                  search={{ redirect: "/settings", link: "failed" }}
+                  className={cn(action, "inline-flex items-center")}
+                >
+                  Sign in again
+                </Link>
+              )}
             </div>
           ) : user ? (
             <div className={row}>
