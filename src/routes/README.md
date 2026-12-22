@@ -41,6 +41,8 @@ The app is a completely no-scroll experience (Ruling, Krish, 2026-09-27). The do
 
 A starting or playing edition keeps its controls on return from another tab. On a fresh visit, finished, paused, failed and silent selections yield to the requested match and saved AI Pundit. A paused recording keeps its place if the listener opens it again. The live screen keeps an in-progress listen during a date change. Once it finishes, a newer match can appear without starting audio. A deliberate step back through the archive survives a refresh of the same list.
 
+The initial Today document may contain one already-public projection. The server waits up to 450 ms for the database reads, cancels them on timeout, and falls back to the normal browser query. A shared link and a validated voice cookie are hints for that first view. Account preferences are fetched in the browser. Do not personalise the server query with an account, put account parameters in the loader key or cache the HTML. Simultaneous opens of the latest match can share a pending public read for one AI Pundit and London coverage day on one server. No result is kept after completion. See `src/lib/api/today-opening.server.ts`.
+
 Today refreshes on the London date change. While visible with no current edition it checks every five minutes. A failed background check keeps the last usable show and offers Retry. On the newest archived match, the date doubles as a manual refresh control. Explicit match links stay on their requested match. A successful profile retry restores the account pick. Returning to a tab under the same account keeps pending club and voice choices intact.
 
 ## Other product routes

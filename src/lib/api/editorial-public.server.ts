@@ -1,6 +1,7 @@
 import {
   completedMatchDay,
   hasReleasedAt,
+  isValidDropId,
   hasReleasedAudio,
   type PublishedMedia,
 } from "@/lib/published-show";
@@ -22,13 +23,15 @@ function publicConfig() {
 
 // Evidence is optional for the public transport. Give a slow pack lookup
 // a smaller budget than the player so a verified recording can still open.
-const evidenceRead = <T>(path: string) => serviceRest<T>(path, { timeoutMs: 2_000 });
+const evidenceRead = <T>(path: string, signal?: AbortSignal) =>
+  serviceRest<T>(path, { timeoutMs: 2_000, signal });
 
-async function publicRest<T>(path: string): Promise<T> {
+async function publicRest<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const timer = AbortSignal.timeout(5_000);
   const { url, key } = publicConfig();
   const response = await fetch(`${url}/rest/v1/${path}`, {
     headers: { apikey: key, Authorization: `Bearer ${key}` },
-    signal: AbortSignal.timeout(5_000),
+    signal: signal ? AbortSignal.any([signal, timer]) : timer,
   });
   if (!response.ok) {
     throw new Error(`Editorial API ${response.status}`);
@@ -40,11 +43,7 @@ export function parsePunditId(value: string | null | undefined): PunditId | null
   return PUNDIT_IDS.includes(value as PunditId) ? (value as PunditId) : null;
 }
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-export function isValidDropId(value: string): boolean {
-  return UUID_PATTERN.test(value);
-}
+export { isValidDropId };
 
 export type PublicDrop = {
   id: string;
@@ -290,15 +289,17 @@ export function editionPack<T extends { id: string }>(
   );
 }
 
-async function editionDetails(variant: PublicVariant) {
+async function editionDetails(variant: PublicVariant, signal?: AbortSignal) {
   const ids = selectedClaimIds(variant);
   const [packs, claims] = await Promise.all([
     evidenceRead<EvidencePackRow[]>(
       `evidence_packs?drop_id=eq.${encodeURIComponent(variant.drop_id)}&sealed_at=not.is.null&select=id,match_id,facts,derivations,unavailable_evidence,sealed_at&order=sealed_at.desc,id.desc&limit=8`,
+      signal,
     ),
     ids.length
       ? evidenceRead<Array<LicensedClaimRow & { evidence_pack_id: string }>>(
           `analysis_claims?id=in.(${ids.join(",")})&status=eq.licensed&select=id,evidence_pack_id,thesis,type,evidence_refs,alternative_explanation,missing_evidence`,
+          signal,
         )
       : Promise.resolve([]),
   ]);
@@ -307,6 +308,7 @@ async function editionDetails(variant: PublicVariant) {
 
   const matches = await evidenceRead<MatchIdentityRow[]>(
     `matches?id=eq.${encodeURIComponent(pack.match_id)}&select=id,league_id,home_team_id,away_team_id,home:home_team_id(crest_url),away:away_team_id(crest_url)&limit=1`,
+    signal,
   );
   const match = matches[0] ?? null;
   const order = new Map(ids.map((id, index) => [id, index]));
@@ -368,10 +370,11 @@ function withCrests(
   };
 }
 
-async function safeEditionDetails(variant: PublicVariant) {
+async function safeEditionDetails(variant: PublicVariant, signal?: AbortSignal) {
   try {
-    return await editionDetails(variant);
+    return await editionDetails(variant, signal);
   } catch (error) {
+    signal?.throwIfAborted();
     console.error(
       JSON.stringify({
         level: "error",
@@ -446,10 +449,11 @@ function releasedDropFilter(through: string, now: Date, prefix = "") {
   return `${prefix}status=eq.published&${prefix}coverage_date=lte.${through}&${prefix}published_at=lte.${now.toISOString()}`;
 }
 
-async function releasedVoices(drops: DropSummaryRow[], now: Date) {
+async function releasedVoices(drops: DropSummaryRow[], now: Date, signal?: AbortSignal) {
   const ids = drops.map((drop) => drop.id).join(",");
   const rows = await publicRest<(VariantPresenceRow & PublishedMedia)[]>(
     `pundit_variants?drop_id=in.(${ids})&status=eq.published&select=${mediaColumns}`,
+    signal,
   );
   const releases = new Map(drops.map((drop) => [drop.id, drop]));
   return rows.filter((row) => {
@@ -464,11 +468,12 @@ async function releasedVoices(drops: DropSummaryRow[], now: Date) {
 
 // Read both publication states in a single database snapshot. A published
 // variant alone is insufficient if its parent was held or was an off day.
-async function publishedEdition(dropId: string, pundit: PunditId, now: Date) {
+async function publishedEdition(dropId: string, pundit: PunditId, now: Date, signal?: AbortSignal) {
   if (!isValidDropId(dropId)) return null;
   const filter = releasedDropFilter(currentCoverageDate(now), now, "daily_drops.");
   const rows = await publicRest<Array<PublicVariant & { daily_drops: PublicDrop | null }>>(
     `pundit_variants?drop_id=eq.${dropId}&pundit_id=eq.${pundit}&status=eq.published&${filter}&select=${VARIANT_SELECT},daily_drops!inner(${dropColumns})&limit=1`,
+    signal,
   );
   if (!rows[0]) return null;
   const { daily_drops: drop, ...variant } = rows[0];
@@ -485,30 +490,38 @@ async function publishedEdition(dropId: string, pundit: PunditId, now: Date) {
   return { drop, variant };
 }
 
-async function premierLeagueMatches(now: Date, include?: string): Promise<PublicMatch[]> {
+async function premierLeagueMatches(
+  now: Date,
+  include?: string,
+  signal?: AbortSignal,
+): Promise<PublicMatch[]> {
   const eligible = releasedDropFilter(currentCoverageDate(now), now);
   const drops = await publicRest<DropSummaryRow[]>(
     `daily_drops?${eligible}&select=id,coverage_date,canonical_pundit,published_at&order=coverage_date.desc&limit=${MATCH_LIMIT + 4}`,
+    signal,
   );
   if (include && isValidDropId(include) && !drops.some((drop) => drop.id === include)) {
     drops.push(
       ...(await publicRest<DropSummaryRow[]>(
         `daily_drops?id=eq.${encodeURIComponent(include)}&${eligible}&select=id,coverage_date,canonical_pundit,published_at&limit=1`,
+        signal,
       )),
     );
   }
   if (!drops.length) return [];
   const dropIds = drops.map((drop) => drop.id).join(",");
   const [variants, packs] = await Promise.all([
-    releasedVoices(drops, now),
+    releasedVoices(drops, now, signal),
     evidenceRead<PackMatchRow[]>(
       `evidence_packs?drop_id=in.(${dropIds})&sealed_at=not.is.null&select=drop_id,match_id,sealed_at&order=sealed_at.desc,id.desc`,
+      signal,
     ),
   ]);
   const matchIds = [...new Set(packs.map((pack) => pack.match_id))];
   const matches = matchIds.length
     ? await publicRest<MatchSummaryRow[]>(
         `matches?id=in.(${matchIds.map(encodeURIComponent).join(",")})&select=id,league_id,home_score,away_score,home:home_team_id(name,crest_url),away:away_team_id(name,crest_url),league:league_id(name)`,
+        signal,
       )
     : [];
   const assembled = assemblePremierLeagueMatches({ drops, variants, packs, matches });
@@ -530,12 +543,13 @@ const PREMIER_LEAGUE_ONLY_SINCE = "2026-09-01";
  *  match is not. Without this, a service-role outage turned Today into a 503
  *  although every show was still playable. The league is taken on trust from
  *  the date, the scoreboard waits for the pack, and the show still plays. */
-async function unverifiedMatches(now: Date): Promise<PublicMatch[]> {
+async function unverifiedMatches(now: Date, signal?: AbortSignal): Promise<PublicMatch[]> {
   const drops = await publicRest<DropSummaryRow[]>(
     `daily_drops?${releasedDropFilter(currentCoverageDate(now), now)}&coverage_date=gte.${PREMIER_LEAGUE_ONLY_SINCE}&select=id,coverage_date,canonical_pundit,published_at&order=coverage_date.desc&limit=${MATCH_LIMIT}`,
+    signal,
   );
   if (!drops.length) return [];
-  const variants = await releasedVoices(drops, now);
+  const variants = await releasedVoices(drops, now, signal);
   return drops.flatMap((drop): PublicMatch[] => {
     const published = new Set(
       variants.filter((row) => row.drop_id === drop.id).map((row) => row.pundit_id),
@@ -555,14 +569,20 @@ async function unverifiedMatches(now: Date): Promise<PublicMatch[]> {
   });
 }
 
-export async function getPublicToday(pundit: PunditId, dropId?: string): Promise<PublicToday> {
+export async function getPublicToday(
+  pundit: PunditId,
+  dropId?: string,
+  signal?: AbortSignal,
+): Promise<PublicToday> {
   const now = new Date();
   const coverageDate = currentCoverageDate(now);
   const [drops, matches] = await Promise.all([
     publicRest<PublicDrop[]>(
       `daily_drops?coverage_date=eq.${encodeURIComponent(coverageDate)}&select=id,coverage_date,canonical_pundit,status,published_at&limit=1`,
+      signal,
     ),
-    premierLeagueMatches(now, dropId).catch((error: unknown) => {
+    premierLeagueMatches(now, dropId, signal).catch((error: unknown) => {
+      signal?.throwIfAborted();
       console.error(
         JSON.stringify({
           level: "error",
@@ -570,7 +590,7 @@ export async function getPublicToday(pundit: PunditId, dropId?: string): Promise
           error: error instanceof Error ? error.name : "Unknown",
         }),
       );
-      return unverifiedMatches(now);
+      return unverifiedMatches(now, signal);
     }),
   ]);
   const daily = drops[0];
@@ -584,11 +604,11 @@ export async function getPublicToday(pundit: PunditId, dropId?: string): Promise
   const editionPundit = featured ? editionPunditFor(featured, pundit) : null;
   let edition: PublicEdition | null = null;
   if (featured && editionPundit) {
-    const selected = await publishedEdition(featured.dropId, editionPundit, now);
+    const selected = await publishedEdition(featured.dropId, editionPundit, now, signal);
     if (selected && featured.coverageDate === selected.drop.coverage_date)
       edition = { coverageDate: selected.drop.coverage_date, variant: selected.variant };
   }
-  const details = edition ? await safeEditionDetails(edition.variant) : NO_DETAILS;
+  const details = edition ? await safeEditionDetails(edition.variant, signal) : NO_DETAILS;
   const isToday =
     edition != null &&
     drop?.status === "published" &&

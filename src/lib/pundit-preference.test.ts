@@ -34,6 +34,18 @@ describe("an explicit AI Pundit preference", () => {
     cache.clear();
     vi.unstubAllGlobals();
   });
+  it("uses a checked opening cookie only for a guest without a newer local pick", async () => {
+    expect(await loadPreference(null, null)).toEqual({ pundit: "zen" });
+    expect(await loadPreference(null, "romantic")).toEqual({ pundit: "romantic" });
+    storage.set(key, "gaffer");
+    expect(await loadPreference(null, "romantic")).toEqual({ pundit: "gaffer" });
+    expect(request).not.toHaveBeenCalled();
+    request.mockResolvedValue(Response.json({ pundit: "stats", source: "account" }));
+    expect(await loadPreference(listener, "romantic")).toEqual({ pundit: "stats" });
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(storage.get(key)).toBe("gaffer");
+  });
+
   it("uses a valid local choice offline and never promotes the default", async () => {
     storage.set(key, "stats");
     expect(await loadPreference(null)).toEqual({ pundit: "stats" });

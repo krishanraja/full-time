@@ -11,13 +11,16 @@ import {
 
 // Reuse just the current account's choice across Today and Settings. A
 // stalled optional preference or sign-in check must never block public audio.
-export function usePunditPreference({
-  session,
-  loading,
-}: {
-  session: Session | null;
-  loading: boolean;
-}) {
+export function usePunditPreference(
+  {
+    session,
+    loading,
+  }: {
+    session: Session | null;
+    loading: boolean;
+  },
+  openingDevice?: PersonalityId | null,
+) {
   const account =
     session && !session.user.is_anonymous
       ? { id: session.user.id, token: session.access_token }
@@ -25,7 +28,7 @@ export function usePunditPreference({
   const cache = useQueryClient();
   const preference = useQuery({
     queryKey: preferenceKey(account),
-    queryFn: () => loadPreference(account),
+    queryFn: () => loadPreference(account, openingDevice),
     staleTime: 60_000,
     retry: false,
     enabled: !loading,

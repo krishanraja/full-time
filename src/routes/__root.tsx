@@ -227,7 +227,6 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  const router = useRouter();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const wideLayout = pathname === "/receipts";
   // The answer hub is reading copy, so it gets a comfortable measure.
@@ -245,7 +244,9 @@ function RootComponent() {
       // Supabase replays SIGNED_IN on foregrounding. Refreshing the entire
       // cache can replace an optimistic follow or voice while its save is in flight.
       if (event === "INITIAL_SESSION" || (!changed && event !== "USER_UPDATED")) return;
-      void router.invalidate();
+      // Every route loader is public. An auth event can arrive while the
+      // browser is still hydrating the server-rendered match. Re-running
+      // those loaders would discard it before the controls attach.
       if (!owner) return;
       const refresh = changed
         ? ["entitlement", "waitlist", "pundit-preference", "follows"]
@@ -254,7 +255,7 @@ function RootComponent() {
         void queryClient.invalidateQueries({ queryKey: [key, owner], exact: true });
     });
     return () => sub.subscription.unsubscribe();
-  }, [router, queryClient]);
+  }, [queryClient]);
 
   return (
     <QueryClientProvider client={queryClient}>

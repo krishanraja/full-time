@@ -8,7 +8,7 @@ import type { Episode } from "@/data/mockEpisodes";
 import { PERSONALITIES } from "@/components/PersonalitySelector";
 import { clubDisplayName } from "@/lib/premier-league";
 import { PUNDIT_IDS } from "@/lib/pundit/types";
-import { completedMatchDay, hasReleasedAudio } from "./published-show";
+import { completedMatchDay, hasReleasedAudio, isValidDropId } from "./published-show";
 
 /** One AI Pundit's show about one match: what Today plays and names. */
 export type TodayShow = PublicEdition & {
@@ -28,7 +28,6 @@ export function showFrom(
   return { ...edition, fixture: response.fixture, proofCards: response.proofCards };
 }
 
-const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const nonempty = (text: unknown) => typeof text === "string" && text.trim().length > 0;
 const score = (value: number | null) =>
   value === null || (Number.isSafeInteger(value) && value >= 0);
@@ -61,7 +60,7 @@ export function parseToday(value: unknown, now = new Date()): PublicToday {
     !payload.matches.every(
       (match) =>
         match &&
-        idPattern.test(match.dropId) &&
+        isValidDropId(match.dropId) &&
         completedMatchDay(match.coverageDate, now) &&
         validFixture(match.fixture) &&
         Array.isArray(match.pundits) &&
@@ -99,8 +98,8 @@ export function parseToday(value: unknown, now = new Date()): PublicToday {
   if (
     !variant ||
     !completedMatchDay(show.coverageDate, now) ||
-    !idPattern.test(variant.id) ||
-    !idPattern.test(variant.drop_id) ||
+    !isValidDropId(variant.id) ||
+    !isValidDropId(variant.drop_id) ||
     !PUNDIT_IDS.includes(variant.pundit_id) ||
     !nonempty(variant.title) ||
     !hasReleasedAudio(variant, now, show.coverageDate)

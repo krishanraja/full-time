@@ -29,9 +29,11 @@ export async function serviceRest<T>(
     prefer?: string;
     range?: { from: number; to: number };
     timeoutMs?: number;
+    signal?: AbortSignal;
   } = {},
 ): Promise<T> {
   const { url, key } = serviceConfig();
+  const timer = AbortSignal.timeout(init.timeoutMs ?? 30_000);
   const response = await fetch(`${url}/rest/v1/${path}`, {
     method: init.method ?? "GET",
     headers: {
@@ -42,7 +44,7 @@ export async function serviceRest<T>(
       ...(init.range ? { Range: `${init.range.from}-${init.range.to}` } : {}),
     },
     body: init.body === undefined ? undefined : JSON.stringify(uniformRows(init.body)),
-    signal: AbortSignal.timeout(init.timeoutMs ?? 30_000),
+    signal: init.signal ? AbortSignal.any([init.signal, timer]) : timer,
   });
   if (!response.ok) {
     throw new Error(

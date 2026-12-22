@@ -38,9 +38,14 @@ const credentials = (account: Account): Record<string, string> =>
 
 // A shared link is handled by the route. Opening Today or Settings never
 // writes a device value or default over a choice made on another device.
-export async function loadPreference(account: Account): Promise<PunditPreference> {
+export async function loadPreference(
+  account: Account,
+  openingDevice?: PersonalityId | null,
+): Promise<PunditPreference> {
   const stored = devicePundit();
-  if (stored && !account) return { pundit: stored };
+  if (!account && (stored || openingDevice !== undefined)) {
+    return { pundit: stored ?? openingDevice ?? "zen" };
+  }
   try {
     const response = await fetch(path, {
       method: "GET",

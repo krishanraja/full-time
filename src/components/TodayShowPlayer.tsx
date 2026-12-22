@@ -402,6 +402,7 @@ function MatchDate({
 
 export function TodayShowPlayer({
   show: currentShow,
+  opening = false,
   matches,
   state,
   due,
@@ -417,6 +418,7 @@ export function TodayShowPlayer({
   onRetry,
 }: {
   show: TodayShow | null;
+  opening?: boolean;
   matches: PublicMatch[];
   state: PublicToday["state"];
   due: string | null;
@@ -453,7 +455,7 @@ export function TodayShowPlayer({
     if (!expanded) setPreview(null);
   }, [expanded]);
   const show = expanded ? preview : currentShow;
-  const ready = useHydrated();
+  const ready = useHydrated() && !opening;
   const navigation = useRef<HTMLDivElement>(null);
   const focusStep = useRef<"earlier" | "later" | null>(null);
   const step = (target: PublicMatch) => {

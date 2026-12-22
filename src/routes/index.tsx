@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useHydrated } from "@tanstack/react-router";
+import { createIsomorphicFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { TodayShowPlayer } from "@/components/TodayShowPlayer";
@@ -6,6 +7,7 @@ import { PERSONALITIES, type PersonalityId } from "@/components/PersonalitySelec
 import { useAuth } from "@/hooks/use-auth";
 import { useCoverageDay } from "@/hooks/use-coverage-day";
 import { usePunditPreference } from "@/hooks/use-pundit-preference";
+import { isValidDropId } from "@/lib/published-show";
 import { validPundit } from "@/lib/pundit-preference";
 import { editionPunditFor } from "@/lib/edition-pundit";
 import { canPause, playerStore } from "@/lib/player-store";
@@ -57,13 +59,29 @@ function playbackStatus() {
   return playerStore.get().status;
 }
 
+// Carry the first public match with the document only when it is quick.
+// Subsequent navigation, a timeout or an unconfigured server use the
+// ordinary Today request. Never carry a server-only client into the browser.
+const firstMatch = createIsomorphicFn()
+  .client((_search: HomeSearch) => null)
+  .server(async (search: HomeSearch) => {
+    if (search.fixture) return null;
+    try {
+      const { todayOpening } = await import("@/lib/api/today-opening.server");
+      return await todayOpening(search.pundit, search.drop);
+    } catch {
+      return null;
+    }
+  });
+
 export const Route = createFileRoute("/")({
+  // The router serializes this key in HTML. Never include the full search
+  // object, which can carry an email sign-in code or other private values.
+  loaderDeps: ({ search: { pundit, drop, fixture } }) => ({ pundit, drop, fixture }),
+  loader: ({ deps }) => firstMatch(deps),
   validateSearch: (search: Record<string, unknown>): HomeSearch => ({
     pundit: validPundit(search.pundit),
-    drop:
-      typeof search.drop === "string" && /^[0-9a-f-]{36}$/i.test(search.drop)
-        ? search.drop
-        : undefined,
+    drop: isValidDropId(search.drop) ? search.drop : undefined,
     fixture: import.meta.env.DEV && search.fixture === "today" ? "today" : undefined,
   }),
   head: () =>
@@ -78,6 +96,15 @@ export const Route = createFileRoute("/")({
 
 function Home() {
   const search = Route.useSearch();
+  const hydrated = useHydrated();
+  const first = Route.useLoaderData();
+  // A loader result from a previous mount or a different shared link must
+  // never replace the listener's deliberate selection.
+  const [opening, setOpening] = useState(() => (hydrated ? null : first));
+  const initial =
+    opening?.drop === search.drop && (!search.pundit || opening?.requested === search.pundit)
+      ? opening
+      : null;
   const queryClient = useQueryClient();
   const auth = useAuth();
   const useFixture = search.fixture === "today";
@@ -89,7 +116,7 @@ function Home() {
     }
     lastDay.current = due;
   }, [due, queryClient, useFixture]);
-  const preference = usePunditPreference(auth);
+  const preference = usePunditPreference(auth, initial?.device);
   const [explicitChoice, setExplicitChoice] = useState<PersonalityId>();
   const preferred = explicitChoice ?? search.pundit ?? preference.choice;
   // What is on screen once the listener has moved: another pundit or another
@@ -121,9 +148,25 @@ function Home() {
   // An explicit match or voice stays in view throughout that refresh.
   const openingPundit = search.pundit || preference.ready || explicitChoice ? preferred : null;
 
+  const sameOpening = initial && initial.requested === openingPundit;
+  useEffect(() => {
+    // Only the first selection can use this document. Renew if midnight
+    // fell during loading even if the server response is seconds old.
+    if (!opening || !openingPundit || !due) return;
+    if (sameOpening && opening.data.coverageDate !== due && !search.drop) {
+      void queryClient.invalidateQueries({
+        queryKey: ["today", "latest", openingPundit],
+        exact: true,
+      });
+    }
+    setOpening(null);
+  }, [opening, openingPundit, due, sameOpening, search.drop, queryClient]);
+
   const today = useQuery<PublicToday>({
     queryKey: ["today", search.drop ?? "latest", openingPundit],
     queryFn: () => fetchToday(openingPundit!, search.drop),
+    initialData: sameOpening ? initial.data : undefined,
+    initialDataUpdatedAt: initial?.at,
     retry: false,
     staleTime: 60_000,
     refetchOnWindowFocus: true,
@@ -203,7 +246,9 @@ function Home() {
     [persistPreference, queryClient, setView, useFixture],
   );
 
-  const data = useFixture ? todayFixture(preferred, search.drop) : today.data;
+  const data = useFixture
+    ? todayFixture(preferred, search.drop)
+    : (today.data ?? (!openingPundit ? initial?.data : undefined));
   // A different preference may need a fresh Today query. Preserve the
   // last confirmed match list if it fails while this show is still here.
   const matches = data?.matches ?? selection?.matches ?? [];
@@ -286,6 +331,7 @@ function Home() {
   return (
     <TodayShowPlayer
       show={show}
+      opening={!useFixture && !view && !openingPundit}
       matches={matches}
       due={due}
       coverageDate={data?.coverageDate ?? show!.coverageDate}
