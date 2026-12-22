@@ -35,7 +35,7 @@ function AuthPage() {
       <p className="mt-3 max-w-[38ch] text-[15px] leading-relaxed text-ink-2">
         {destination === "/archive"
           ? "Sign in to browse archive recordings."
-          : "Sign in to use your saved teams and AI Pundit on other devices."}{" "}
+          : "Guest picks stay on this device. After signing in, save your AI Pundit in Settings and choose teams for your account separately."}{" "}
         All six AI Pundits are free to listen to without an account.
       </p>
       <EmailLinkForm destination={destination} />

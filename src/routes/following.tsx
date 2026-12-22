@@ -57,9 +57,13 @@ function Following() {
           ? "Saving your teams…"
           : follows.data?.tabOnly
             ? "This tab only. Storage unavailable."
-            : follows.signedIn
-              ? "Saved to your account. Same match for everyone."
-              : "Saved on this device. Same match for everyone.";
+            : !count
+              ? follows.signedIn
+                ? "Choose teams for your account. Same match for everyone."
+                : "Choose teams on this device. Same match for everyone."
+              : follows.signedIn
+                ? "Saved to your account. Same match for everyone."
+                : "Saved on this device. Same match for everyone.";
 
   // The first two followed clubs light the top corners, as the match does on Today.
   const lit = clubs.filter((club) => followed.has(`team:${club.id}`)).slice(0, 2);

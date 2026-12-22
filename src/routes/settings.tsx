@@ -17,6 +17,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useEntitlement } from "@/hooks/use-entitlement";
 import { supabase } from "@/integrations/supabase/client";
 import { usePunditPreference } from "@/hooks/use-pundit-preference";
+import type { PunditPreference } from "@/lib/pundit-preference";
 import { FEEDBACK_MAILTO } from "@/lib/feedback";
 import { pageSeo } from "@/lib/seo";
 import { cn } from "@/lib/utils";
@@ -44,14 +45,24 @@ const rowLabel = "text-[11.5px] font-semibold tracking-[0.06em] text-ink-2";
 function PunditRow({
   ready,
   active,
+  sync,
   onChoose,
 }: {
   ready: boolean;
   active: PersonalityId;
+  sync?: PunditPreference["sync"];
   onChoose: (id: PersonalityId) => void;
 }) {
   const [open, setOpen] = useState(false);
   const selected = PERSONALITIES.find((item) => item.id === active)!;
+  const canSave = sync === "unset";
+  const label = canSave
+    ? "AI Pundit · Save to account"
+    : sync === "saving"
+      ? "AI Pundit · Saving…"
+      : sync === "saved"
+        ? "AI Pundit · Saved"
+        : "Your AI Pundit";
   return (
     <Drawer open={open} onOpenChange={setOpen} shouldScaleBackground={false}>
       <DrawerTrigger asChild>
@@ -60,7 +71,9 @@ function PunditRow({
           className={row}
           disabled={!ready}
           aria-label={
-            ready ? `Change AI Pundit. ${selected.name} is selected.` : "Loading your AI Pundit"
+            ready
+              ? `Change AI Pundit. ${selected.name} is selected. ${label}`
+              : "Loading your AI Pundit"
           }
         >
           <span className="flex min-w-0 items-center gap-3">
@@ -68,7 +81,9 @@ function PunditRow({
               {ready && <PunditCover punditId={active} seed={SETTINGS_SEED} />}
             </span>
             <span className="min-w-0">
-              <span className={cn(rowLabel, "block")}>Your AI Pundit</span>
+              <span className={cn(rowLabel, "block")} role="status">
+                {label}
+              </span>
               <span className="serif mt-0.5 block text-[19px] leading-tight">
                 {ready ? selected.name : "Loading…"}
               </span>
@@ -77,20 +92,22 @@ function PunditRow({
           <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
         </HapticButton>
       </DrawerTrigger>
-      <DrawerContent className="mx-auto max-h-[88dvh] max-w-[560px] rounded-t-[10px] border-[var(--pitch-line)] bg-card px-4 pb-[max(18px,env(safe-area-inset-bottom))]">
-        <DrawerHeader className="grid grid-cols-[1fr_44px] items-start gap-3 px-0 pb-3 pt-4 text-left">
+      <DrawerContent className="mx-auto max-h-[88dvh] max-w-[560px] rounded-t-[10px] border-[var(--pitch-line)] bg-card px-[16px] pb-[max(18px,env(safe-area-inset-bottom))]">
+        <DrawerHeader className="grid shrink-0 grid-cols-[minmax(0,1fr)_44px] items-start gap-[12px] px-0 pb-[12px] pt-[16px] text-left [@media(max-height:440px)]:py-[6px]">
           <div>
             <DrawerTitle className="serif text-[28px] font-normal leading-tight">
               Pick your AI Pundit
             </DrawerTitle>
             <DrawerDescription className="mt-1 text-[13px]">
-              Each AI Pundit takes a different angle on the same match.
+              {canSave
+                ? "Choose a name to save it to your account. You can keep the current pick."
+                : "Each AI Pundit takes a different angle on the same match."}
             </DrawerDescription>
           </div>
           <button
             type="button"
             onClick={() => setOpen(false)}
-            className="grid h-11 w-11 place-items-center rounded-full border border-[var(--pitch-line)]"
+            className="grid h-[44px] w-[44px] place-items-center rounded-full border border-[var(--pitch-line)]"
             aria-label="Close AI Pundit picker"
           >
             <X className="h-4 w-4" />
@@ -99,7 +116,8 @@ function PunditRow({
         {/* Scrolls inside the sheet when six rows do not fit (a short phone
             or zoom), so the last AI Pundits stay reachable. */}
         <div
-          className="grid min-h-0 gap-1.5 overflow-y-auto overscroll-contain"
+          data-vaul-no-drag=""
+          className="grid min-h-0 auto-rows-max gap-[6px] overflow-y-auto overscroll-contain"
           role="group"
           aria-label="AI Pundits"
         >
@@ -112,21 +130,25 @@ function PunditRow({
                 aria-pressed={checked}
                 onClick={() => {
                   setOpen(false);
-                  if (!checked) onChoose(item.id);
+                  if (!checked || canSave) onChoose(item.id);
                 }}
                 className={cn(
-                  "grid min-h-[58px] w-full grid-cols-[40px_minmax(0,1fr)_22px] items-center gap-x-3 rounded-[3px] border px-3 py-1.5 text-left",
+                  "grid min-h-[58px] w-full grid-cols-[40px_minmax(0,1fr)_22px] items-center gap-x-[12px] rounded-[3px] border px-[12px] py-[6px] text-left [overflow-wrap:anywhere]",
                   checked
                     ? "border-foreground bg-[var(--ground-2)]"
                     : "border-[var(--pitch-line)] bg-[var(--ground)]",
                 )}
               >
-                <span className="relative h-12 w-10">
+                <span className="relative h-[48px] w-[40px]">
                   <PunditCover punditId={item.id} seed={SETTINGS_SEED} />
                 </span>
                 <span className="min-w-0">
-                  <strong className="serif block text-[18px] font-normal">{item.name}</strong>
-                  <small className="mt-0.5 block text-xs text-muted-foreground">{item.tag}</small>
+                  <strong className="serif block text-[1.125rem] font-normal leading-tight">
+                    {item.name}
+                  </strong>
+                  <small className="mt-0.5 block text-xs text-muted-foreground">
+                    {checked && canSave ? "Save to your account" : item.tag}
+                  </small>
                 </span>
                 <span
                   className={cn(
@@ -137,7 +159,7 @@ function PunditRow({
                   )}
                   aria-hidden
                 >
-                  {checked && <Check className="h-3 w-3" strokeWidth={3} />}
+                  {checked && <Check className="h-[12px] w-[12px]" strokeWidth={3} />}
                 </span>
               </HapticButton>
             );
@@ -214,7 +236,7 @@ function RecapRow({ owner }: { owner?: string }) {
         : !state?.key
           ? on
             ? "Paused · saved on this device"
-            : "Paused"
+            : "Currently unavailable"
           : on
             ? "On for this device"
             : "Off for this device");
@@ -308,6 +330,7 @@ function Settings() {
           <PunditRow
             ready={preference.ready}
             active={preference.choice}
+            sync={preference.sync}
             onChoose={preference.choose}
           />
           {preference.issue && (
@@ -344,7 +367,7 @@ function Settings() {
               <span>
                 <span className={cn(rowLabel, "block")}>Account</span>
                 <span className="serif mt-0.5 block text-[19px] leading-tight">
-                  Sync across devices
+                  Sign in by email
                 </span>
               </span>
               <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />

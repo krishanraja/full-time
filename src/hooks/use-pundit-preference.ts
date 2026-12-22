@@ -46,6 +46,7 @@ export function usePunditPreference(
   const warning = preference.data?.warning;
   return {
     choice,
+    sync: ready && account ? preference.data?.sync : undefined,
     ready: ready || !!fallback,
     issue:
       warning === "device"

@@ -41,7 +41,7 @@ describe("an explicit AI Pundit preference", () => {
     expect(await loadPreference(null, "romantic")).toEqual({ pundit: "gaffer" });
     expect(request).not.toHaveBeenCalled();
     request.mockResolvedValue(Response.json({ pundit: "stats", source: "account" }));
-    expect(await loadPreference(listener, "romantic")).toEqual({ pundit: "stats" });
+    expect(await loadPreference(listener, "romantic")).toEqual({ pundit: "stats", sync: "saved" });
     expect(request).toHaveBeenCalledTimes(1);
     expect(storage.get(key)).toBe("gaffer");
   });
@@ -59,7 +59,7 @@ describe("an explicit AI Pundit preference", () => {
   it("restores the signed-in voice without writing back the device choice", async () => {
     storage.set(key, "gaffer");
     request.mockResolvedValue(Response.json({ pundit: "romantic", source: "account" }));
-    expect(await loadPreference(listener)).toEqual({ pundit: "romantic" });
+    expect(await loadPreference(listener)).toEqual({ pundit: "romantic", sync: "saved" });
     expect(request).toHaveBeenCalledExactlyOnceWith(
       "/api/profile/pundit",
       expect.objectContaining({
@@ -72,9 +72,39 @@ describe("an explicit AI Pundit preference", () => {
   it("keeps the local choice if there is no account selection or the read fails", async () => {
     storage.set(key, "stats");
     request.mockResolvedValueOnce(Response.json({ pundit: "zen", source: "device" }));
-    expect(await loadPreference(listener)).toEqual({ pundit: "stats" });
+    expect(await loadPreference(listener)).toEqual({ pundit: "stats", sync: "unset" });
     request.mockRejectedValueOnce(new Error("unreachable"));
     expect(await loadPreference(listener)).toMatchObject({ pundit: "stats", warning: "read" });
+  });
+  it("distinguishes a profile without a pick from an unconfirmed lookup", async () => {
+    request.mockResolvedValueOnce(Response.json({ pundit: null, source: null }));
+    expect(await loadPreference(listener)).toEqual({ pundit: "zen", sync: "unset" });
+    request.mockResolvedValueOnce(Response.json({ pundit: "unknown", source: "account" }));
+    expect(await loadPreference(listener)).toEqual({ pundit: "zen", warning: "read" });
+    expect(request.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
+    expect(storage.size).toBe(0);
+  });
+  it("waits for confirmation and keeps two accounts' pending writes separate", async () => {
+    const second = { id: "other", token: "other-session" };
+    let release!: (response: Response) => void;
+    request
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            release = resolve;
+          }),
+      )
+      .mockResolvedValueOnce(Response.json({ ok: true, pundit: "gaffer", synced: true }));
+    const first = persistChoice(cache, listener, "zen");
+    const next = persistChoice(cache, second, "gaffer");
+    await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+    expect(choice()).toEqual({ pundit: "zen", sync: "saving" });
+    expect(cache.getQueryData(preferenceKey(second))).toEqual({ pundit: "gaffer", sync: "saving" });
+    release(new Response(null, { status: 503 }));
+    await Promise.all([first, next]);
+    expect(choice()).toEqual({ pundit: "zen", warning: "tab" });
+    expect(cache.getQueryData(preferenceKey(second))).toEqual({ pundit: "gaffer", sync: "saved" });
+    expect(storage.get(key)).toBe("gaffer");
   });
   it("keeps working in a storage-restricted browser with the device cookie", async () => {
     vi.stubGlobal("window", {
@@ -128,7 +158,7 @@ describe("an explicit AI Pundit preference", () => {
     expect(request).toHaveBeenCalledTimes(1);
     release(new Response(null, { status: 503 }));
     await Promise.all([first, second]);
-    expect(choice()).toEqual({ pundit: "gaffer" });
+    expect(choice()).toEqual({ pundit: "gaffer", sync: "saved" });
     expect(request).toHaveBeenCalledTimes(2);
     expect(request.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).pundit)).toEqual([
       "doomer",

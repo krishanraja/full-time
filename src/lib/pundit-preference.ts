@@ -6,6 +6,7 @@ export type Account = { id: string; token: string } | null;
 export type PunditPreference = {
   pundit: PersonalityId;
   warning?: "device" | "tab" | "read";
+  sync?: "unset" | "saving" | "saved";
 };
 
 export function validPundit(value: unknown): PersonalityId | undefined {
@@ -56,7 +57,12 @@ export async function loadPreference(
     if (!response.ok) throw new Error("Preference unavailable.");
     const { pundit, source } = await response.json();
     const saved = validPundit(pundit);
-    if (account && source === "account" && saved) return { pundit: saved };
+    if (account) {
+      if (source === "account" && saved) return { pundit: saved, sync: "saved" };
+      if ((source === "device" && saved) || (source === null && pundit === null))
+        return { pundit: stored ?? saved ?? "zen", sync: "unset" };
+      throw new Error("Unknown account preference.");
+    }
     return { pundit: stored ?? saved ?? "zen" };
   } catch {
     return { pundit: stored ?? "zen", ...(account ? { warning: "read" } : {}) };
@@ -65,12 +71,21 @@ export async function loadPreference(
 
 // Mutations from both routes share the same cookie, so preserve user order
 // even when a previous request is slow or its initiating page unmounted.
-const saves = new WeakMap<QueryClient, Promise<void>>();
+type SaveQueue = {
+  tail: Promise<void>;
+  byOwner: Map<string, Promise<void>>;
+};
+const saves = new WeakMap<QueryClient, SaveQueue>();
 export function persistChoice(cache: QueryClient, account: Account, pundit: PersonalityId) {
   const key = preferenceKey(account);
   void cache.cancelQueries({ queryKey: key, exact: true });
   const local = saveHere(pundit);
-  cache.setQueryData<PunditPreference>(key, { pundit });
+  cache.setQueryData<PunditPreference>(key, account ? { pundit, sync: "saving" } : { pundit });
+  const queue = saves.get(cache) ?? {
+    tail: Promise.resolve(),
+    byOwner: new Map<string, Promise<void>>(),
+  };
+  const owner = key[1];
   const save = async () => {
     let warning: PunditPreference["warning"];
     try {
@@ -85,14 +100,23 @@ export function persistChoice(cache: QueryClient, account: Account, pundit: Pers
       if (result.ok !== true || result.pundit !== pundit || (account && result.synced !== true))
         throw new Error("Save unconfirmed.");
     } catch {
-      if (!local) warning = "tab";
+      if (!local || devicePundit() !== pundit) warning = "tab";
       else if (account) warning = "device";
     }
-    if (saves.get(cache) !== task) return;
-    saves.delete(cache);
-    if (warning) cache.setQueryData<PunditPreference>(key, { pundit, warning });
+    // A late reply for this account must not strand it in "saving"
+    // just because another account has since changed the device pick.
+    if (queue.byOwner.get(owner) !== task) return;
+    queue.byOwner.delete(owner);
+    if (!queue.byOwner.size) saves.delete(cache);
+    if (account || warning)
+      cache.setQueryData<PunditPreference>(key, (current) => {
+        if (current?.pundit !== pundit) return current;
+        return warning ? { pundit, warning } : { pundit, sync: "saved" };
+      });
   };
-  const task = (saves.get(cache) ?? Promise.resolve()).then(save);
-  saves.set(cache, task);
+  const task = queue.tail.then(save);
+  queue.tail = task;
+  queue.byOwner.set(owner, task);
+  saves.set(cache, queue);
   return task;
 }

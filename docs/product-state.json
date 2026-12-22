@@ -91,7 +91,7 @@
     ],
     "teams": [
       "The 2026-12-22 local Teams route (/following) reads the current season’s twenty distinct clubs from the latest standings or falls back to stored matches. Earlier seasons and partial lists are labelled.",
-      "The featured match stays the same for everyone. Guests save clubs on this device or just this tab when storage is unavailable. Account follows are separate and a lost reply offers an explicit retry.",
+      "The featured match stays the same for everyone. Guests save clubs on this device or just this tab when storage is unavailable. Guest clubs stay separate when signing in. A lost reply on an account save offers an explicit retry.",
       "Follows saved before 2026-09-27 (other leagues' clubs, league: ids, legacy ids) stay in storage and are excluded from the followed count."
     ],
     "settings": [
@@ -107,7 +107,7 @@
     ],
     "personalization": [
       "All six AI Pundits are free and selectable without an account.",
-      "The 2026-12-22 local branch reads the signed-in preference first. Only an explicit choice writes to the profile. Today and Settings share the result and offer retry on an unconfirmed sync. An incoming link can choose an opening show without changing saved preferences.",
+      "The 2026-12-22 local branch reads the signed-in preference first. Only an explicit choice writes to the profile. With no saved account pick, choose the current voice again in Settings to save it across browsers. Today and Settings share the result and offer retry on an unconfirmed sync. An incoming link can choose an opening show without changing saved preferences.",
       "A shared pundit or drop query can preview an edition without silently replacing a saved choice."
     ],
     "distribution": [
