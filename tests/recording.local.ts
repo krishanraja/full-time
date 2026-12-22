@@ -8,8 +8,13 @@ import { producePunditVariant } from "@/lib/pundit/variant-production.server";
 import { rehydrateVariantForProduction } from "@/lib/pundit/variant-rehydrate.server";
 import { syntheticDraft, useLocalDatabase } from "./editorial-fixture";
 
-const fake = vi.hoisted(() => ({ calls: 0, during: async () => {} }));
+const fake = vi.hoisted(() => ({
+  calls: 0,
+  transcript: (script: string) => script,
+  during: async () => {},
+}));
 vi.mock("@/lib/api/narration.server", () => ({
+  fidelityNumbers: () => true,
   spokenIdentity: (a: string, b: string) => a === b,
   narrate: async (script: string) => {
     fake.calls++;
@@ -17,7 +22,7 @@ vi.mock("@/lib/api/narration.server", () => ({
     return {
       audio: new Uint8Array([1]),
       spokenScript: script,
-      fidelity: { wer: 0, numbers: true, transcript: script },
+      fidelity: { wer: 0, numbers: true, transcript: fake.transcript(script) },
       ttsModel: "test",
       ttsVoiceId: "local-reviewed-voice",
       ttsSeed: 21,
@@ -55,6 +60,7 @@ vi.mock("@/lib/pundit/asset-storage.server", () => ({
 beforeEach(async () => {
   useLocalDatabase();
   fake.calls = 0;
+  fake.transcript = (script) => script;
   fake.during = async () => {};
   const then = "2026-01-01T00:00:00Z";
   await serviceRest("voice_candidates?on_conflict=pundit_id,candidate_label,provider", {
@@ -183,4 +189,38 @@ it("declines a changed fact or an incomplete latest attempt before any voice cal
   });
   expect(await producePunditVariant(candidate)).toMatchObject({ passed: false });
   expect(fake.calls).toBe(0);
+});
+
+it.each([
+  ["2026-12-12", "Ada Steele supplied it.", "Ada Steele"],
+  ["2026-12-13", "Imani Vale went off.", "Imani Vale"],
+  ["2026-12-14", "Ellis Ray made the save.", "Ellis Ray"],
+])("checks the names beyond the scorer on %s", async (day, script, name) => {
+  const { base, variant } = await syntheticDraft(day, true);
+  const saved = await persistEditorialRehearsal({ ...base, variants: [await variant(script)] });
+  const input = await rehydrateVariantForProduction(saved.variantIds[0].variantId);
+  fake.transcript = (line) => line.replace(name, "Someone Else");
+  const result = await producePunditVariant(input);
+  expect(fake.calls).toBe(1);
+  expect(result.passed).toBe(false);
+  if (!result.passed) expect(result.failures.join(" ")).toMatch(/proper.name/i);
+});
+
+it("counts repeated mentions and refuses an altered transcript without buying another take", async () => {
+  const { base, variant } = await syntheticDraft("2026-12-15", true);
+  const script = "Ada Steele crossed for Fixture Forward. Steele supplied it.";
+  const saved = await persistEditorialRehearsal({ ...base, variants: [await variant(script)] });
+  const id = saved.variantIds[0].variantId;
+  const request = async () => producePunditVariant(await rehydrateVariantForProduction(id));
+  expect(await request()).toMatchObject({
+    passed: true,
+    metrics: { properNamesTotal: 3, properNamesVerified: 3 },
+  });
+  expect(await request()).toMatchObject({ passed: true, reused: true });
+  await serviceRest("pundit_variants?id=eq." + id, {
+    method: "PATCH",
+    body: { transcript: "Ada Steele crossed for Fixture Forward. Someone else supplied it." },
+  });
+  expect(await request()).toMatchObject({ passed: false });
+  expect(fake.calls).toBe(1);
 });

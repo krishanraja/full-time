@@ -256,7 +256,7 @@ The local draft writer clears previous recordings and checks with a replacement 
 
 
 - Read the selected `voice_candidates` row for the exact AI Pundit. In the local revision a configured voice ID grants nothing. Check the commercial basis, dated rights and founder review, full sample, five performance decisions and distinct provider identity. A missing, shared, ambiguous or September override record cannot stand in for review of a new performance. No automated approval is created. Retain historical rows and escalate to the rights and editorial owners before any new recording. A voice audition does not approve a take.
-- Use human-verified pronunciation dictionary entries when they exist. Proper-name accuracy is measured against the verified transcript and must reach 99 percent.
+- Use human-verified pronunciation dictionary entries when they exist. Proper-name accuracy must reach 99 percent of scripted mentions in order. Check the names of assisters, players going off and goalkeepers as well as scorers. Recount names and check all numbers on reuse and before handoff and release. The transcript can tolerate a one-character spelling slip on a longer token. Krish still verifies the pronunciation by ear.
 - Keep each sentence-safe TTS request at or below 4,500 characters.
 - Use no more than three pronunciation dictionaries per request.
 - Require transcription, number identity, duration, speaking rate, loudness, true peak, dynamic range and artifact checks. Compare the entire numeric sequence, including added time, signs and decimal places. Nil and zero are equivalent. An extra number blocks the take even if overall word error is low. Repeat the comparison with the stored transcript before release.

@@ -34,7 +34,7 @@ export function normalize(value: string) {
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 }
 
@@ -57,26 +57,87 @@ function editDistance(a: string, b: string) {
   return previous[b.length];
 }
 
-/** Counts entities whose every significant token is present in the verified
- *  transcript. Tokens of four or more characters tolerate one edit because
- *  speech-to-text spells unfamiliar names imperfectly; shorter tokens must
- *  match exactly. This is the measured input to the 99 percent proper-name
- *  floor enforced by audio-quality.ts and publish_reviewed_drop(). */
-export function countVerifiedProperNames(entities: readonly string[], transcript: string) {
+/** Follow the script in reading order. A surname alone needs a capital,
+ * otherwise an ordinary word like "white" could become Ben White. Prefer
+ * the full name over a fragment, even if another player shares that word. */
+export function usedProperNames(entities: readonly string[], script: string) {
+  const candidates = new Map<string, { name: string; words: string[]; short: boolean }[]>();
+  function add(name: string, short = false) {
+    const key = normalize(name);
+    if (!key) return;
+    const words = key.split(" ");
+    const list = candidates.get(words[0]) ?? [];
+    list.push({ name, words, short });
+    candidates.set(words[0], list);
+  }
+  for (const entity of new Set(entities.map((name) => name.trim()).filter(Boolean))) {
+    add(entity);
+    // The same fixed speech alias as the factual script gate.
+    if (/^(?:Tottenham|Tottenham Hotspur)$/i.test(entity)) add("Spurs");
+    const parts = entity.split(/\s+/);
+    if (parts.length > 1)
+      for (const part of parts)
+        if (part.length >= 3 && !/^(?:the|and|league)$/i.test(part)) add(part, true);
+  }
+  for (const list of candidates.values()) list.sort((a, b) => b.words.length - a.words.length);
+
+  const tokens = (script.match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).map((raw) => ({
+    key: normalize(raw),
+    capital: /^\p{Lu}/u.test(raw),
+  }));
+  const mentions: string[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const name = candidates
+      .get(tokens[i].key)
+      ?.find(
+        ({ words, short }) =>
+          (!short || tokens[i].capital) && words.every((word, j) => word === tokens[i + j]?.key),
+      );
+    if (!name) continue;
+    mentions.push(name.name);
+    i += name.words.length - 1;
+  }
+  return mentions;
+}
+
+/** Verify each mention against adjacent words, once, in script order.
+ * Allow one transcription edit on longer tokens. A human still checks
+ * pronunciation by ear before release. */
+export function countVerifiedProperNames(mentions: readonly string[], transcript: string) {
   const spoken = normalize(transcript).split(" ").filter(Boolean);
-  const spokenSet = new Set(spoken);
-  const tokenHeard = (token: string) => {
-    if (spokenSet.has(token)) return true;
-    if (token.length < 4) return false;
-    return spoken.some(
-      (candidate) =>
-        Math.abs(candidate.length - token.length) <= 1 && editDistance(candidate, token) <= 1,
-    );
-  };
-  return entities.filter((entity) => {
-    const tokens = normalize(entity).split(" ").filter(Boolean);
-    return tokens.length > 0 && tokens.every(tokenHeard);
-  }).length;
+  let cursor = 0;
+  let verified = 0;
+  for (const name of mentions) {
+    const words = normalize(name).split(" ").filter(Boolean);
+    if (!words.length) continue;
+    for (let i = cursor; i + words.length <= spoken.length; i++) {
+      const heard = words.every((word, j) => {
+        const token = spoken[i + j];
+        return (
+          word === token ||
+          (word.length >= 4 &&
+            Math.abs(token.length - word.length) <= 1 &&
+            editDistance(word, token) <= 1)
+        );
+      });
+      if (!heard) continue;
+      cursor = i + words.length;
+      verified++;
+      break;
+    }
+  }
+  return verified;
+}
+
+export function matchesPronunciation(
+  mentions: readonly string[],
+  transcript: string,
+  metrics: { properNamesTotal: number; properNamesVerified: number },
+) {
+  return (
+    metrics.properNamesTotal === mentions.length &&
+    metrics.properNamesVerified === countVerifiedProperNames(mentions, transcript)
+  );
 }
 
 export async function loadPronunciationPlan(input: {
@@ -84,9 +145,8 @@ export async function loadPronunciationPlan(input: {
   displayScript: string;
   entities: readonly string[];
 }) {
-  const usedEntities = [
-    ...new Set(input.entities.map((entity) => entity.trim()).filter(Boolean)),
-  ].filter((entity) => normalize(input.displayScript).includes(normalize(entity)));
+  const mentions = usedProperNames(input.entities, input.displayScript);
+  const usedEntities = [...new Set(mentions)];
   const [rows, voices] = await Promise.all([
     serviceRest<LexiconRow[]>(
       "pronunciation_lexicon?verification_state=eq.human_verified&select=display_text,verification_state,provider_dictionary_id,provider_dictionary_version_id",
@@ -125,7 +185,8 @@ export async function loadPronunciationPlan(input: {
     providerVoiceRef: voice.provider_voice_ref,
     usedEntities,
     lexiconMisses,
-    properNamesTotal: usedEntities.length,
+    mentions,
+    properNamesTotal: mentions.length,
     locators: locators.slice(0, MAX_DICTIONARIES),
     performanceProfileVerified,
     performanceChecks,

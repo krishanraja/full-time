@@ -4,6 +4,7 @@ import { fidelityNumbers, spokenIdentity, tagsAllowlisted } from "@/lib/api/narr
 import { evaluateAudioQuality } from "./audio-quality";
 import { assertNarrationPersonality } from "./personality/registry";
 import { runDropPromiseChecks } from "./promise-checks.server";
+import { matchesPronunciation, usedProperNames } from "./pronunciation.server";
 import { serviceRest, serviceRpc } from "./service-rest.server";
 import { getPunditSpec } from "./specs";
 import { checkSealedMatch, readProductionRecord } from "./variant-rehydrate.server";
@@ -51,7 +52,7 @@ export async function verifyStagedEditions(
 ) {
   if (!ids.length || ids.length > 6 || new Set(ids).size !== ids.length)
     throw new Error("Expected distinct staged editions.");
-  const [, voices, editions] = await Promise.all([
+  const [entities, voices, editions] = await Promise.all([
     checkSealedMatch(dropId, parent.review_pack_id, parent.coverage_date, true),
     readClearedVoices(),
     Promise.all(ids.map(readProductionRecord)),
@@ -68,6 +69,11 @@ export async function verifyStagedEditions(
       !evaluateAudioQuality(metrics, candidate.punditId).passed ||
       !stored.transcript?.trim() ||
       !fidelityNumbers(stored.transcript, stored.display_script) ||
+      !matchesPronunciation(
+        usedProperNames(entities, stored.display_script),
+        stored.transcript,
+        metrics,
+      ) ||
       !spokenIdentity(stored.spoken_script, stored.display_script) ||
       !tagsAllowlisted(stored.spoken_script) ||
       !voices.some(

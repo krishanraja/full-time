@@ -5,11 +5,15 @@ import {
 } from "./audio-quality";
 import { masterNarrationAudio } from "./audio-mastering.server";
 import { assertPrivateStaging, storeVariantAssets } from "./asset-storage.server";
-import { countVerifiedProperNames, loadPronunciationPlan } from "./pronunciation.server";
+import {
+  countVerifiedProperNames,
+  loadPronunciationPlan,
+  matchesPronunciation,
+} from "./pronunciation.server";
 import { renderPunditShareCard } from "./share-card.server";
 import { serviceRest } from "./service-rest.server";
 import type { GeneratedPunditVariant } from "./pundit-generator.server";
-import { spokenIdentity } from "@/lib/api/narration.server";
+import { fidelityNumbers, spokenIdentity } from "@/lib/api/narration.server";
 import { assertNarrationPersonality, canonicalPersonalityJson } from "./personality/registry";
 import { checkSealedMatch, readProductionRecord } from "./variant-rehydrate.server";
 import { getPunditSpec } from "./specs";
@@ -152,6 +156,15 @@ export async function producePunditVariant(input: {
       return prior.audio_quality?.revision === input.revision &&
         prior.voice_candidate_id === pronunciation.voiceCandidateId &&
         prior.tts_voice_id === pronunciation.providerVoiceRef &&
+        prior.transcript?.trim() &&
+        prior.audio_quality.metrics &&
+        evaluateAudioQuality(prior.audio_quality.metrics, candidate.punditId).passed &&
+        fidelityNumbers(prior.transcript, prior.display_script) &&
+        matchesPronunciation(
+          pronunciation.mentions,
+          prior.transcript,
+          prior.audio_quality.metrics,
+        ) &&
         spokenIdentity(prior.spoken_script, prior.display_script)
         ? existing
         : refuse("The saved recording needs fresh review.");
@@ -182,7 +195,7 @@ export async function producePunditVariant(input: {
       script: candidate.displayScript,
     });
     const properNamesVerified = countVerifiedProperNames(
-      pronunciation.usedEntities,
+      pronunciation.mentions,
       narration.fidelity.transcript,
     );
     const metrics: AudioQualityMetrics = {

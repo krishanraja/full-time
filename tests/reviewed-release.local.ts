@@ -289,6 +289,9 @@ it.runIf(reviewer)(
     expect(calls).toBe(0);
     changedFile = false;
     // An earlier software verdict alone cannot vouch for extra spoken facts.
+    await patch(child, { transcript: "North City beat South Town with the only goal." });
+    await expect(release()).rejects.toThrow(/production requirements/);
+    expect(calls).toBe(0);
     await patch(child, { transcript: scripts[0].candidate.displayScript + " Twenty shots." });
     await expect(release()).rejects.toThrow(/production requirements/);
     expect(calls).toBe(0);

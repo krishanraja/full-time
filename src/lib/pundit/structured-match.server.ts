@@ -1,6 +1,11 @@
 import { addCalendarDays, londonLocalTime, londonDate } from "@/lib/london-date";
 import { EditorialInputError, showBlocker } from "./show-eligibility";
-import type { PriorMatch, PriorMeeting, StructuredMatchInput } from "./evidence";
+import {
+  outgoingPlayer,
+  type PriorMatch,
+  type PriorMeeting,
+  type StructuredMatchInput,
+} from "./evidence";
 import { loadIntakeEvidence } from "./evidence-intake.server";
 
 function nullableNumber(value: number | string | null | undefined): number | null {
@@ -376,7 +381,13 @@ export async function loadStructuredMatch(
     row.home?.name,
     row.away?.name,
     row.leagues?.name,
-    ...(events ?? []).map((event) => event.player_name),
+    ...input.events.flatMap((event) => [
+      event.player,
+      event.assist,
+      event.type === "sub" ? outgoingPlayer(event.detail) : null,
+    ]),
+    input.goalkeepers?.home?.name,
+    input.goalkeepers?.away?.name,
     // Opponents from the form and head-to-head facts. A name the pack licences
     // is a name the script may speak, and every spoken name is measured for
     // pronunciation, so the two lists have to agree.

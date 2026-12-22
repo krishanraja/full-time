@@ -28,7 +28,7 @@ export function useLocalDatabase() {
   });
 }
 
-export async function syntheticDraft(coverageDate: string) {
+export async function syntheticDraft(coverageDate: string, withPeople = false) {
   const matchId = "test_edition_" + coverageDate;
   const [home, away] = [matchId + "_home", matchId + "_away"];
   const kickoffAt = coverageDate + "T15:00:00Z";
@@ -56,7 +56,7 @@ export async function syntheticDraft(coverageDate: string) {
       kickoff_at: kickoffAt,
       importance_score: 3,
     },
-    p_players: [],
+    p_players: withPeople ? [{ id: matchId + "_assist", name: "Ada Steele", team_id: home }] : [],
     p_events: [
       {
         match_id: matchId,
@@ -64,13 +64,28 @@ export async function syntheticDraft(coverageDate: string) {
         type: "goal",
         team_id: home,
         player_name: "Fixture Forward",
+        assist_player_id: withPeople ? matchId + "_assist" : null,
         detail: "Normal Goal",
         source: "api-football",
       },
+      ...(withPeople
+        ? [
+            {
+              match_id: matchId,
+              minute: 61,
+              type: "sub",
+              team_id: home,
+              player_name: "Taylor Brook",
+              detail: "off:Imani Vale",
+              source: "api-football",
+            },
+          ]
+        : []),
     ],
-    p_stats: null,
+    p_stats: withPeople ? { match_id: matchId, source: "api-football", home_saves: 3 } : null,
     p_context: {
       match_id: matchId,
+      home_gk_name: withPeople ? "Ellis Ray" : null,
       home_gk_subbed: false,
       away_gk_subbed: false,
       feeds_agree: true,
@@ -79,7 +94,7 @@ export async function syntheticDraft(coverageDate: string) {
     },
   });
   const [event] = await serviceRest<{ id: string }[]>(
-    `match_events?match_id=eq.${matchId}&select=id`,
+    `match_events?match_id=eq.${matchId}&type=eq.goal&select=id`,
   );
   const { loadStructuredMatch } = await import("@/lib/pundit/structured-match.server");
   const pack = buildEvidencePack(
