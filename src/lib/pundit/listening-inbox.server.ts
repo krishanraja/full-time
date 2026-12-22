@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { currentCoverageDate } from "@/lib/london-date";
-import { checkSealedMatch } from "./variant-rehydrate.server";
+import { compareSealedMatch } from "./variant-rehydrate.server";
 import { mediaAddress } from "./asset-storage.server";
 import { verifyStagedEditions } from "./reviewed-publication.server";
 import { serviceRest, serviceRpc } from "./service-rest.server";
@@ -14,7 +14,12 @@ type Run = {
   status: string;
   started_at: string | null;
   draft_revision: string | null;
-  promise_checks: { publishing?: string[]; revision?: string; recovery?: { action: string } };
+  draft_source_hash: string | null;
+  promise_checks: {
+    publishing?: string[];
+    revision?: string;
+    recovery?: { action: string; nextHash?: string };
+  };
 };
 
 type Drop = {
@@ -36,7 +41,11 @@ type Drop = {
 };
 
 const date = z.iso.date().refine((day) => day <= currentCoverageDate());
-const resolution = z.tuple([z.enum(["listen", "retire"]), date, z.uuid(), z.uuid(), z.uuid()]);
+const hash = z.string().regex(/^[a-f0-9]{64}$/);
+const resolution = z.union([
+  z.tuple([z.enum(["listen", "retire"]), date, z.uuid(), z.uuid(), z.uuid()]),
+  z.tuple([z.literal("supersede"), date, z.uuid(), z.uuid(), z.uuid(), hash]),
+]);
 
 async function load(day: string) {
   const [drops, runs] = await Promise.all([
@@ -44,7 +53,7 @@ async function load(day: string) {
       `daily_drops?coverage_date=eq.${day}&select=id,status,coverage_date,published_at,review_pack_id,editorial_revision,publication_requested,pundit_variants(id,status,editorial_revision,pundit_id,audio_duration_sec,audio_storage_path)`,
     ),
     serviceRest<Run[]>(
-      `editorial_runs?mode=eq.publication&coverage_date=eq.${day}&select=id,status,started_at,draft_revision,promise_checks&order=created_at.desc`,
+      `editorial_runs?mode=eq.publication&coverage_date=eq.${day}&select=id,status,started_at,draft_revision,draft_source_hash,promise_checks&order=created_at.desc`,
     ),
   ]);
   const drop = drops[0];
@@ -107,13 +116,29 @@ function nextStep(status: string) {
   }
 }
 
+async function sourceHash(drop: Drop) {
+  return hash.parse(
+    await serviceRpc("listening_source_hash", { target_pack_id: drop.review_pack_id }),
+  );
+}
+
 export async function listeningInbox(day = currentCoverageDate()) {
   const state = await load(date.parse(day));
   let status = reviewState(state);
   const { owner, drop, staged, last } = state;
+  let replacementHash: string | undefined;
   if (owner && status === "awaiting_review") {
     try {
-      await checkSealedMatch(drop.id, drop.review_pack_id, day, true);
+      const check = await compareSealedMatch(drop.id, drop.review_pack_id, day, true);
+      if (check.previousHash !== check.nextHash) {
+        status = "check_evidence";
+        if (
+          check.intakeAvailable &&
+          owner.draft_source_hash &&
+          owner.draft_source_hash !== (await sourceHash(drop))
+        )
+          replacementHash = check.nextHash;
+      }
     } catch {
       // Neither an unavailable source nor a changed one should send the
       // reviewer off to listen to a recording we cannot currently release.
@@ -154,6 +179,7 @@ export async function listeningInbox(day = currentCoverageDate()) {
     day,
     status,
     estimateSources,
+    replacementHash,
     runId: owner?.id ?? last?.id ?? null,
     dropId: owner ? drop.id : null,
     revision: owner?.draft_revision ?? null,
@@ -165,15 +191,47 @@ export async function listeningInbox(day = currentCoverageDate()) {
 // A reconciled interruption can become a private listening hold or be
 // explicitly retired. Never record a human decision or buy another take.
 export async function resolveRecordingHold(args: readonly string[]) {
-  const [action, day, runId, dropId, revision] = resolution.parse(args);
+  const [action, day, runId, dropId, revision, nextHash] = resolution.parse(args);
   const state = await load(day);
   const { owner, drop, staged } = state;
   if (!owner || owner.id !== runId || drop?.id !== dropId || drop.editorial_revision !== revision)
     throw new Error("The operator reference does not match this day.");
   const expected = action === "listen" ? "awaiting_review" : "quarantined";
   const status = reviewState(state);
-  if (status === expected && owner.promise_checks.recovery?.action === action)
+  if (status === expected && owner.promise_checks.recovery?.action === action) {
+    if (action === "supersede" && owner.promise_checks.recovery.nextHash !== nextHash)
+      throw new Error("This revision was closed against different evidence.");
     return listeningInbox(day);
+  }
+  if (action === "supersede") {
+    if (status !== "awaiting_review" || !owner.draft_source_hash)
+      throw new Error("No active private review with a recorded source.");
+    // Sample before rebuilding. SQL reads the source again under lock,
+    // so a correction during the comparison requires a fresh inspection.
+    const stamp = await sourceHash(drop);
+    if (stamp === owner.draft_source_hash) throw new Error("The recorded source has not changed.");
+    const check = await compareSealedMatch(dropId, drop.review_pack_id, day, true);
+    if (!check.intakeAvailable || check.nextHash !== nextHash || check.previousHash === nextHash)
+      throw new Error("The inspected replacement cannot be verified.");
+    const saved = await serviceRpc("supersede_listening_review", {
+      target_run_id: runId,
+      target_drop_id: dropId,
+      target_revision: revision,
+      previous_hash: check.previousHash,
+      next_hash: nextHash,
+      next_source: stamp,
+    });
+    const receipt = await listeningInbox(day);
+    if (
+      saved !== revision ||
+      receipt.status !== expected ||
+      receipt.runId !== runId ||
+      receipt.revision !== revision ||
+      receipt.dropId !== dropId
+    )
+      throw new Error("Could not confirm the superseded review.");
+    return receipt;
+  }
   if (status !== "reconcile") throw new Error("No interrupted recording to reconcile.");
   let checks = {};
   if (action === "listen") {
@@ -185,10 +243,7 @@ export async function resolveRecordingHold(args: readonly string[]) {
         async (id) =>
           [
             id,
-            z
-              .string()
-              .regex(/^[a-f0-9]{64}$/)
-              .parse(await serviceRpc("edition_review_digest", { target_variant_id: id })),
+            hash.parse(await serviceRpc("edition_review_digest", { target_variant_id: id })),
           ] as const,
       ),
     );

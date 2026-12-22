@@ -83,7 +83,7 @@ export async function readProductionRecord(variantId: string) {
 
 /** Compare the facts about to be used for a new narration or publication
  * with the sealed pack. A corrected result needs fresh editorial review. */
-export async function checkSealedMatch(
+export async function compareSealedMatch(
   dropId: string,
   packId: string,
   coverageDate: string,
@@ -94,13 +94,31 @@ export async function checkSealedMatch(
   );
   if (!pack) throw new Error("No sealed evidence for this edition.");
   const { loadStructuredMatch } = await import("./structured-match.server");
-  const current = await loadStructuredMatch(pack.match_id, { forShow: true, requireConfirmation });
-  if (
-    current.coverageDate !== coverageDate ||
-    (await evidenceHash(buildEvidencePack(current.input))) !== pack.content_hash
-  )
+  const current = await loadStructuredMatch(pack.match_id, {
+    forShow: true,
+    requireConfirmation,
+    verifyReads: true,
+  });
+  if (current.coverageDate !== coverageDate)
     throw new Error("Match evidence changed. A new editorial review is required.");
-  return current.entities;
+  return {
+    entities: current.entities,
+    previousHash: pack.content_hash,
+    nextHash: await evidenceHash(buildEvidencePack(current.input)),
+    intakeAvailable: !current.input.intakeEvidence?.unavailable.length,
+  };
+}
+
+export async function checkSealedMatch(
+  dropId: string,
+  packId: string,
+  coverageDate: string,
+  requireConfirmation: boolean,
+) {
+  const check = await compareSealedMatch(dropId, packId, coverageDate, requireConfirmation);
+  if (check.previousHash !== check.nextHash)
+    throw new Error("Match evidence changed. A new editorial review is required.");
+  return check.entities;
 }
 
 export async function rehydrateVariantForProduction(variantId: string) {

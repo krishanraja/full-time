@@ -326,6 +326,7 @@ export type Database = {
           coverage_date: string
           created_at: string
           draft_revision: string | null
+          draft_source_hash: string | null
           failure: string | null
           finished_at: string | null
           harness_version: string
@@ -345,6 +346,7 @@ export type Database = {
           coverage_date: string
           created_at?: string
           draft_revision?: string | null
+          draft_source_hash?: string | null
           failure?: string | null
           finished_at?: string | null
           harness_version: string
@@ -364,6 +366,7 @@ export type Database = {
           coverage_date?: string
           created_at?: string
           draft_revision?: string | null
+          draft_source_hash?: string | null
           failure?: string | null
           finished_at?: string | null
           harness_version?: string
@@ -2328,6 +2331,73 @@ export type Database = {
           },
         ]
       }
+      superseded_reviews: {
+        Row: {
+          drop_id: string
+          editions: Json
+          next_hash: string
+          next_source: string
+          pack_id: string
+          previous_hash: string
+          previous_source: string
+          recorded_at: string
+          report: Json
+          reviews: Json
+          revision: string
+          run_id: string
+        }
+        Insert: {
+          drop_id: string
+          editions: Json
+          next_hash: string
+          next_source: string
+          pack_id: string
+          previous_hash: string
+          previous_source: string
+          recorded_at?: string
+          report: Json
+          reviews: Json
+          revision: string
+          run_id: string
+        }
+        Update: {
+          drop_id?: string
+          editions?: Json
+          next_hash?: string
+          next_source?: string
+          pack_id?: string
+          previous_hash?: string
+          previous_source?: string
+          recorded_at?: string
+          report?: Json
+          reviews?: Json
+          revision?: string
+          run_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "superseded_reviews_drop_id_fkey"
+            columns: ["drop_id"]
+            isOneToOne: false
+            referencedRelation: "daily_drops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "superseded_reviews_pack_id_fkey"
+            columns: ["pack_id"]
+            isOneToOne: false
+            referencedRelation: "evidence_packs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "superseded_reviews_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "editorial_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       synthesis_insights: {
         Row: {
           audio_url: string | null
@@ -2594,6 +2664,7 @@ export type Database = {
           coverage_date: string
           created_at: string
           draft_revision: string | null
+          draft_source_hash: string | null
           failure: string | null
           finished_at: string | null
           harness_version: string
@@ -2630,6 +2701,10 @@ export type Database = {
           target_drop: string
           target_run_id: string
         }
+        Returns: string
+      }
+      listening_source_hash: {
+        Args: { target_pack_id: string }
         Returns: string
       }
       observe_finished_scores: {
@@ -2693,6 +2768,17 @@ export type Database = {
       store_match_estimate: {
         Args: { p_estimate: Json; p_started_at: string }
         Returns: Json
+      }
+      supersede_listening_review: {
+        Args: {
+          next_hash: string
+          next_source: string
+          previous_hash: string
+          target_drop_id: string
+          target_revision: string
+          target_run_id: string
+        }
+        Returns: string
       }
     }
     Enums: {

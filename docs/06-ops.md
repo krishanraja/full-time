@@ -229,11 +229,25 @@ tsx scripts/listening-inbox.ts listen "$DAY" "$RUN_ID" "$DROP_ID" "$REVISION"
 tsx scripts/listening-inbox.ts retire "$DAY" "$RUN_ID" "$DROP_ID" "$REVISION"
 ```
 
+### Retire a review after a correction
+
+For an **unpublished** day in `check_evidence`, first rule out a temporary read failure. Restore source access and confirm agreement, then compare the sealed pack with the corrected facts. If the original evidence returns, recheck the inbox and leave the review in place. A passed or previously published day stays closed.
+
+If the correction stands, have the release operator, editorial lead and rights owner verify the exact day, run, drop, revision, change and private recording. The protected inbox offers `replacementHash` only when a rebuilt pack differs and there is a corresponding database change. If it is missing, stop and investigate. An old job with no recorded source, a change confined to an external snapshot, an incomplete read or a disputed result needs separate investigation.
+
+After explicit operator authorisation to retire that revision, copy the inspected hash into `REPLACEMENT_HASH`. Never derive the value from an unattended follow-up query.
+
+```sh
+tsx scripts/listening-inbox.ts supersede "$DAY" "$RUN_ID" "$DROP_ID" "$REVISION" "$REPLACEMENT_HASH"
+```
+
+Expect `quarantined`, exit 2, the same identifiers and an empty listening list. Verify the original spend, private objects, review IDs and both hashes in `superseded_reviews`. A repeat of the same decision is safe until the day has a new owner. After a lost response, inspect the receipts before retrying. A mismatch or another correction requires a fresh inspection. This action preserves the earlier listening records. It orders no new work. Any subsequent production requires a fresh request ID, separate spending authority and full new review.
+
 ## Review and release
 
 These steps apply only to the proposed local revision. Release authority, provider spending and any migration require separate approval. A private rehearsal stays private. A recovered production must complete the same listening and release checks as any other production.
 
-1. Engineering drains old workers with the flags off. Apply the schema before changing the public reader. It needs `daily_drops.review_pack_id` even for older releases where the value is null. Check the full migration chain through `20261222121500_reconcile_recording_hold.sql`, private bucket policies, reviewed domains, release snapshot and denied listener access on a disposable target. The 4 September waiver remains a historical launch decision. It supplies no new listening result.
+1. Engineering drains old workers with the flags off. Apply the schema before changing the public reader. It needs `daily_drops.review_pack_id` even for older releases where the value is null. Check the full migration chain through `20261222124500_supersede_listening_review.sql`, private bucket policies, reviewed domains, release snapshot and denied listener access on a disposable target. The 4 September waiver remains a historical launch decision. It supplies no new listening result.
 2. After a normal publication run, look up the day's `editorial_runs` row in `narration_review`. Match its `promise_checks.revision` to `daily_drops.editorial_revision` and its approved machine report. Confirm the match, six editorial verdicts, every withheld reason and the spend record. An approved parent still has no public media. On a missing or failed handoff reconcile the existing run and staged objects before attempting recovery.
 3. The editorial and rights owners verify the sealed match, each claim, chronology, verdicts, persona baseline, licence and voice permissions against the exact script, recording and artwork. Read `edition_review_digest(variant_id)` privately. Krish hears the whole take, checks pronunciation, fidelity, editorial judgment and listening quality, and explicitly accepts or declines this recording. A sample, an audition and machine metrics cannot stand in for that decision.
 4. Only an authorised operator may record that actual decision in the protected `audio_reviews` ledger. Retain the reviewer identity, founder panel, full seconds heard, defects, notes, exact revision and digest. The three factual, editorial and rights confirmations must come from the responsible humans. Record `publication_authorized_at` only on explicit permission for this take. Never use fixture values. A later founder decision supersedes the earlier one. Changed facts, text, permissions, voice, audio or artwork require fresh review.

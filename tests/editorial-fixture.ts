@@ -112,6 +112,10 @@ export async function syntheticDraft(
         away_xg: 0.1,
       },
     });
+  return draftForMatch(coverageDate, matchId);
+}
+
+export async function draftForMatch(coverageDate: string, matchId: string) {
   const [event] = await serviceRest<{ id: string }[]>(
     `match_events?match_id=eq.${matchId}&type=eq.goal&select=id`,
   );
