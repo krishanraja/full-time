@@ -3,7 +3,9 @@ import type { Episode } from "@/data/mockEpisodes";
 import { recordDailyListen } from "./daily-listen";
 import { resumeSeconds, saveProgress } from "./resume";
 
-const { insert, getSession, probe } = vi.hoisted(() => ({
+const { insert, getSession, probe, select, filter } = vi.hoisted(() => ({
+  select: vi.fn(),
+  filter: vi.fn(),
   insert: vi.fn(),
   getSession: vi.fn(),
   probe: vi.fn().mockResolvedValue({ error: null }),
@@ -14,9 +16,16 @@ vi.mock("@/integrations/supabase/client", () => ({
     auth: { getSession },
     from: () => ({
       insert: (body: unknown) => ({ abortSignal: (signal: AbortSignal) => insert(body, signal) }),
-      select: () => ({
-        limit: (n: number) => ({ abortSignal: (signal: AbortSignal) => probe(n, signal) }),
-      }),
+      select: (...args: unknown[]) => {
+        select(...args);
+        return {
+          eq(column: string, value: unknown) {
+            filter(column, value);
+            return this;
+          },
+          limit: (n: number) => ({ abortSignal: (signal: AbortSignal) => probe(n, signal) }),
+        };
+      },
     }),
   },
 }));
@@ -192,4 +201,43 @@ it.each(["session", "probe", "insert"])("allows a retry after a stalled %s", asy
   await fresh.recordDailyListen(show);
   await fresh.recordDailyListen(show);
   expect(insert).toHaveBeenCalledTimes(stage === "insert" ? 2 : 1);
+});
+
+it("uses the zero-row probe to skip the same account's existing UTC start", async () => {
+  vi.resetModules();
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-12-21T09:30:00Z"));
+  const fresh = await import("./daily-listen");
+  getSession.mockResolvedValue({ data: { session: { user: { id: "returning" } } } });
+  insert.mockResolvedValue({ error: null });
+  probe.mockResolvedValueOnce({ count: 1, data: [], error: null });
+  await fresh.recordDailyListen(show);
+  await fresh.recordDailyListen(show);
+  expect(insert).not.toHaveBeenCalled();
+  expect(select).toHaveBeenCalledExactlyOnceWith("variant_id,started_on", { count: "exact" });
+  expect(probe).toHaveBeenCalledExactlyOnceWith(0, expect.any(AbortSignal));
+  expect(filter.mock.calls).toEqual([
+    ["variant_id", "edition"],
+    ["started_on", "2026-12-21"],
+  ]);
+  await fresh.recordDailyListen({ ...show, id: "another" });
+  vi.setSystemTime(new Date("2026-12-22T09:30:00Z"));
+  await fresh.recordDailyListen(show);
+  getSession.mockResolvedValue({ data: { session: { user: { id: "switch" } } } });
+  await fresh.recordDailyListen(show);
+  expect(insert.mock.calls.map(([row]) => row)).toEqual([
+    { user_id: "returning", variant_id: "another", started_on: "2026-12-21" },
+    { user_id: "returning", variant_id: "edition", started_on: "2026-12-22" },
+    { user_id: "switch", variant_id: "edition", started_on: "2026-12-22" },
+  ]);
+});
+
+it.each([null, 0])("keeps the insert when the first probe has no match (%s)", async (count) => {
+  vi.resetModules();
+  const fresh = await import("./daily-listen");
+  getSession.mockResolvedValue({ data: { session: { user: { id: "first" } } } });
+  insert.mockResolvedValue({ error: null });
+  probe.mockResolvedValueOnce({ count, data: [], error: null });
+  await fresh.recordDailyListen(show);
+  expect(insert).toHaveBeenCalledOnce();
 });

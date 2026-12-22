@@ -25,22 +25,29 @@ async function bounded<T>(request: PromiseLike<T>, signal: AbortSignal): Promise
   }
 }
 
-// Releases can reach the player before the database migration. Probe only
-// metadata, once per page, and leave the legacy table completely untouched.
-async function canRecordEdition(signal: AbortSignal) {
-  if (variantColumn !== undefined) return variantColumn;
-  const { error } = await bounded(
-    supabase.from("listens").select("variant_id,started_on").limit(0).abortSignal(signal),
+// The first play checks the schema and the signed-in account's existing
+// start in one request. Self-read RLS scopes the count, so the URL needs
+// no user ID. Return zero rows even when a receipt already exists.
+async function probeEdition(variantId: string, day: string, signal: AbortSignal) {
+  if (variantColumn !== undefined) return variantColumn ? "write" : "missing";
+  const { error, count } = await bounded(
+    supabase
+      .from("listens")
+      .select("variant_id,started_on", { count: "exact" })
+      .eq("variant_id", variantId)
+      .eq("started_on", day)
+      .limit(0)
+      .abortSignal(signal),
     signal,
   );
   if (!error) {
     variantColumn = true;
-    return true;
+    return count === 1 ? "recorded" : "write";
   }
   if (error.code === "42703" || error.code === "PGRST204") {
     console.warn("[listens] Daily edition storage is not available yet.");
     variantColumn = false;
-    return false;
+    return "missing";
   }
   throw error;
 }
@@ -71,7 +78,9 @@ export async function recordDailyListen(ep: Episode) {
     if (receipts.has(receipt)) return;
     receipts.add(receipt);
     try {
-      if (!(await canRecordEdition(signal)) || utcDay() !== day) {
+      const result = await probeEdition(ep.id, day, signal);
+      if (result === "recorded") return;
+      if (result === "missing" || utcDay() !== day) {
         receipts.delete(receipt);
         return;
       }
