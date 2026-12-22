@@ -1,5 +1,6 @@
 import { addCalendarDays, londonDayBounds, londonLocalTime } from "@/lib/london-date";
 import { PREMIER_LEAGUE, PREMIER_LEAGUE_ID } from "@/lib/premier-league";
+import { showBlocker } from "./show-eligibility";
 import { serviceRest, serviceRpc } from "./service-rest.server";
 
 export type RunMode = "full_rehearsal" | "publication";
@@ -30,12 +31,14 @@ export async function claimRun(input: {
   return rows[0] ?? null;
 }
 
-export async function selectFeatureMatch(coverageDate: string) {
+export async function selectFeatureMatch(coverageDate: string, requireConfirmation = true) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const bounds = londonDayBounds(coverageDate);
   const { data, error } = await supabaseAdmin
     .from("matches")
-    .select("id, importance_score, kickoff_at, match_context(feeds_agree)")
+    .select(
+      "id,status,league_id,kickoff_at,home_team_id,away_team_id,home_score,away_score,importance_score,context:match_context(feeds_agree),events:match_events(type,team_id)",
+    )
     // The Premier League only. Without this the day's most important match
     // anywhere won, and the 2026-08-31 show was Barcelona v Rayo Vallecano on
     // a day a Premier League match was also played. A day without a finished
@@ -49,19 +52,19 @@ export async function selectFeatureMatch(coverageDate: string) {
     .order("importance_score", { ascending: false, nullsFirst: false })
     .order("kickoff_at")
     .order("id")
-    .limit(20);
+    .limit(20)
+    .abortSignal(AbortSignal.timeout(10_000));
   if (error) throw new Error(error.message);
   const candidates = data ?? [];
   if (!candidates.length) {
     throw new Error(`No finished ${PREMIER_LEAGUE.name} match is available for ${coverageDate}.`);
   }
-  // The join is a single database snapshot. A missing context row can
-  // mean a pre-migration partial write. A populated row with unknown
-  // agreement is still distinct from an explicit score disagreement.
+  // One database snapshot, in rank order. A blank timeline or disputed
+  // result must not suppress another match that is ready for this morning.
   const selected = candidates.find(
-    (match) => match.match_context && match.match_context.feeds_agree !== false,
+    (match) => !showBlocker(match, coverageDate, requireConfirmation),
   );
-  if (!selected) throw new Error("No candidate has match context and a clear score cross-check.");
+  if (!selected) throw new Error("No candidate has an eligible timeline and score cross-check.");
   return selected.id;
 }
 
@@ -121,11 +124,14 @@ export async function runDailyPunditPipeline(input: {
 
   let matchId: string | undefined;
   try {
-    matchId = await selectFeatureMatch(coverageDate);
+    matchId = await selectFeatureMatch(coverageDate, input.mode === "publication");
     // Loaded lazily: the rehearsal module pulls in sharp and ffmpeg, which the
     // Workflow step bundle must never import at module scope.
     const { runPrivatePunditRehearsal } = await import("./pundit-rehearsal.server");
-    const result = await runPrivatePunditRehearsal(matchId, { includeAudio: true });
+    const result = await runPrivatePunditRehearsal(matchId, {
+      includeAudio: true,
+      requireConfirmation: input.mode === "publication",
+    });
     const successfulVariants = result.variants.filter(
       (variant) => variant.production?.passed === true,
     ).length;

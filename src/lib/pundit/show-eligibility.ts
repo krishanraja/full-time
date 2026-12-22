@@ -16,11 +16,16 @@ export type ShowMatch = {
 
 // A manually named match needs the same checks as the scheduled pick.
 // Run again on the snapshot the writer will actually use.
-export function showBlocker(match: ShowMatch, coverageDate?: string): string | null {
+export function showBlocker(
+  match: ShowMatch,
+  coverageDate?: string,
+  requireConfirmation = false,
+): string | null {
   if (
     match.league_id !== PREMIER_LEAGUE_ID ||
     !match.context ||
-    match.context.feeds_agree === false
+    match.context.feeds_agree === false ||
+    (requireConfirmation && match.context.feeds_agree !== true)
   )
     return "Match is ineligible for a Premier League show. Check league, context and score agreement.";
   if (
@@ -30,7 +35,18 @@ export function showBlocker(match: ShowMatch, coverageDate?: string): string | n
     return "The selected match does not belong to the requested coverage date.";
   if (match.status !== "finished" || match.home_score == null || match.away_score == null)
     return "A show needs a finished match with a final score.";
-  if (!match.events.length) return "The match has no recorded timeline.";
+  if (
+    !match.home_team_id ||
+    !match.away_team_id ||
+    match.home_team_id === match.away_team_id ||
+    !Number.isSafeInteger(match.home_score) ||
+    !Number.isSafeInteger(match.away_score) ||
+    match.home_score < 0 ||
+    match.away_score < 0
+  )
+    return "Invalid result or club identity.";
+  if (!Array.isArray(match.events) || !match.events.length)
+    return "The match has no recorded timeline.";
   if (
     match.events.some((e) => e.team_id !== match.home_team_id && e.team_id !== match.away_team_id)
   )

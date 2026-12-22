@@ -12,6 +12,8 @@ import {
   checkedStats,
   checkedStandings,
   startingKeeper,
+  keeperMinutes,
+  scoreAgreement,
   finishedFixtures,
   type FinishedFixture,
 } from "@/lib/api/ingest-validation";
@@ -96,53 +98,6 @@ type ContextRow = {
   source: string;
   updated_at: string;
 };
-
-// Cross-feed team matching. Conservative by design: an unmatched fixture leaves
-// feeds_agree NULL (unknown), never false, because false BLOCKS generation.
-const STOP = new Set([
-  "fc",
-  "cf",
-  "afc",
-  "ac",
-  "as",
-  "ss",
-  "ssc",
-  "sc",
-  "sv",
-  "sd",
-  "ud",
-  "cd",
-  "rcd",
-  "rc",
-  "club",
-  "calcio",
-  "de",
-  "di",
-  "the",
-  "and",
-  "1899",
-  "1900",
-  "04",
-  "05",
-  "96",
-  "1846",
-]);
-const tokens = (s: string) =>
-  (s || "")
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9 ]/g, " ")
-    .split(/\s+/)
-    .filter((t) => t && !STOP.has(t));
-function sameTeam(a: string, b: string): boolean {
-  const A = tokens(a);
-  const B = tokens(b);
-  if (!A.length || !B.length) return false;
-  const overlap = A.filter((t) => B.includes(t)).length;
-  if (overlap >= Math.min(A.length, B.length)) return true;
-  return overlap >= 1 && (A.length === 1 || B.length === 1 || overlap >= 2);
-}
 
 /** What the run ledger needs, filled in as the run goes, so that a run which
  *  stops early still says how far it got. */
@@ -520,19 +475,18 @@ async function runIngest(run: IngestRun): Promise<IngestOutcome> {
 
     // Starting keepers, for the KEEPER angle, which is only safe when the
     // keeper played the whole match.
-    const hGk = startingKeeper(lineups, f, f.teams.home.id);
-    const aGk = startingKeeper(lineups, f, f.teams.away.id);
-    if (!hGk || !aGk) warnings.push(`Starting keeper unavailable for ${mid}.`);
-    const subbed = (gk: { id: string } | null) =>
-      !!gk && events.some((e) => e.type === "sub" && e.assist_player_id === gk.id);
+    const forSide = (id: number) => keeperMinutes(startingKeeper(lineups, f, id), id, events);
+    const hGk = forSide(f.teams.home.id);
+    const aGk = forSide(f.teams.away.id);
+    if (!hGk.name || !aGk.name) warnings.push(`Starting keeper unavailable for ${mid}.`);
 
     const context: ContextRow = {
       match_id: mid,
       matchday: Number(String(f.league?.round ?? "").match(/(\d+)\s*$/)?.[1]) || null,
-      home_gk_name: hGk?.name ?? null,
-      away_gk_name: aGk?.name ?? null,
-      home_gk_subbed: subbed(hGk),
-      away_gk_subbed: subbed(aGk),
+      home_gk_name: hGk.name,
+      away_gk_name: aGk.name,
+      home_gk_subbed: hGk.subbed,
+      away_gk_subbed: aGk.subbed,
       feeds_agree: null,
       crosscheck_src: null,
       source: "api-football",
@@ -561,16 +515,7 @@ async function runIngest(run: IngestRun): Promise<IngestOutcome> {
         );
         if (r.ok) {
           const matches = ((await r.json()) as Json)?.matches;
-          if (Array.isArray(matches))
-            fdList = matches.filter(
-              (m: Json) =>
-                m?.status === "FINISHED" &&
-                typeof (m.homeTeam?.name ?? m.homeTeam?.shortName) === "string" &&
-                typeof (m.awayTeam?.name ?? m.awayTeam?.shortName) === "string" &&
-                [m.score?.fullTime?.home, m.score?.fullTime?.away].every(
-                  (n) => Number.isSafeInteger(n) && n >= 0,
-                ),
-            );
+          if (Array.isArray(matches)) fdList = matches;
         }
       } catch {
         fdList = null;
@@ -580,24 +525,17 @@ async function runIngest(run: IngestRun): Promise<IngestOutcome> {
         continue;
       }
       for (const { fixture: f, context: ctx } of mine) {
-        const hits = fdList.filter(
-          (x) =>
-            sameTeam(x.homeTeam?.name ?? x.homeTeam?.shortName, f.teams.home.name) &&
-            sameTeam(x.awayTeam?.name ?? x.awayTeam?.shortName, f.teams.away.name),
-        );
-        if (hits.length !== 1) {
+        const ok = scoreAgreement(fdList, f);
+        if (ok === null) {
           unmatched++;
           continue;
         }
-        const hit = hits[0];
         ctx.crosscheck_src = "football-data.org";
-        const ok =
-          hit.score?.fullTime?.home === f.goals.home && hit.score?.fullTime?.away === f.goals.away;
         ctx.feeds_agree = ok;
         if (ok) agreed++;
         else {
           disagreed++;
-          const msg = `CROSS-CHECK DISAGREEMENT ${f.teams.home.name} v ${f.teams.away.name}: api-football ${f.goals.home}-${f.goals.away}, football-data ${hit.score?.fullTime?.home}-${hit.score?.fullTime?.away}. This match will NOT be generated.`;
+          const msg = `CROSS-CHECK DISAGREEMENT ${f.teams.home.name} v ${f.teams.away.name}: api-football ${f.goals.home}-${f.goals.away}, football-data reports a different result. This match will NOT be generated.`;
           console.error("[ingest] " + msg);
           warnings.push(msg);
         }
@@ -684,7 +622,7 @@ async function runIngest(run: IngestRun): Promise<IngestOutcome> {
       await import("@/lib/pundit/prediction-settlement.server");
     predictionSettlement = await settleOpenPredictionsForMatches(
       accepted
-        .filter(({ f }) => snapshots.find((s) => s.fixture === f)?.context.feeds_agree !== false)
+        .filter(({ f }) => snapshots.find((s) => s.fixture === f)?.context.feeds_agree === true)
         .map(({ f }) => `af_${f.fixture.id}`),
     );
   } catch (error: unknown) {

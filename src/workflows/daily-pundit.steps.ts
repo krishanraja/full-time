@@ -20,13 +20,17 @@ export async function claimEditorialRunStep(input: { coverageDate: string; mode:
   });
 }
 
-export async function selectFeatureMatchStep(coverageDate: string) {
+export async function selectFeatureMatchStep(coverageDate: string, requireConfirmation = true) {
   "use step";
   const { selectFeatureMatch } = await import("@/lib/pundit/daily-orchestrator.server");
-  return selectFeatureMatch(assertCoverageDate(coverageDate));
+  return selectFeatureMatch(assertCoverageDate(coverageDate), requireConfirmation);
 }
 
-export async function prepareEditorialStep(matchId: string, requestedCoverageDate: string) {
+export async function prepareEditorialStep(
+  matchId: string,
+  requestedCoverageDate: string,
+  requireConfirmation = true,
+) {
   "use step";
   const [
     { loadStructuredMatch },
@@ -41,7 +45,7 @@ export async function prepareEditorialStep(matchId: string, requestedCoverageDat
     import("@/lib/pundit/research-originality.server"),
     import("@/lib/pundit/self-originality.server"),
   ]);
-  const structured = await loadStructuredMatch(matchId, { forShow: true });
+  const structured = await loadStructuredMatch(matchId, { forShow: true, requireConfirmation });
   if (structured.coverageDate !== requestedCoverageDate) {
     throw new Error(
       `Selected match belongs to ${structured.coverageDate}, not ${requestedCoverageDate}.`,

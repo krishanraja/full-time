@@ -17,6 +17,7 @@ type EstimateRow = {
 };
 
 type PriorRow = {
+  context: { feeds_agree: boolean | null } | null;
   kickoff_at: string;
   home_team_id: string;
   away_team_id: string;
@@ -32,16 +33,30 @@ type PriorRow = {
  *  call, so the pack stays closed-world and reproducible. A side with two
  *  matches behind it gets two; the pundit is told how many it is looking at. */
 function priorMatches(rows: PriorRow[], teamId: string): PriorMatch[] {
-  return rows.map((row) => {
+  const form: PriorMatch[] = [];
+  // Stop at the first gap or dispute. Filtering it out before taking
+  // three would turn non-consecutive results into an apparent streak.
+  for (const row of rows) {
     const atHome = row.home_team_id === teamId;
-    return {
+    const opponent = atHome ? row.away?.name : row.home?.name;
+    if (
+      row.context?.feeds_agree !== true ||
+      !opponent ||
+      row.home_score == null ||
+      row.away_score == null ||
+      row.home_score < 0 ||
+      row.away_score < 0
+    )
+      break;
+    form.push({
       date: row.kickoff_at,
-      opponent: (atHome ? row.away?.name : row.home?.name) ?? "their opponent",
-      venue: atHome ? ("home" as const) : ("away" as const),
-      goalsFor: (atHome ? row.home_score : row.away_score) ?? 0,
-      goalsAgainst: (atHome ? row.away_score : row.home_score) ?? 0,
-    };
-  });
+      opponent,
+      venue: atHome ? "home" : "away",
+      goalsFor: atHome ? row.home_score : row.away_score,
+      goalsAgainst: atHome ? row.away_score : row.home_score,
+    });
+  }
+  return form;
 }
 
 /** Three, not five.
@@ -71,7 +86,7 @@ const FORM_WINDOW_DAYS = 60;
 
 export async function loadStructuredMatch(
   matchId: string,
-  options: { evidenceEnd?: string; forShow?: boolean } = {},
+  options: { evidenceEnd?: string; forShow?: boolean; requireConfirmation?: boolean } = {},
 ) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   // The result and the evidence for it must be the same revision, even if
@@ -107,7 +122,7 @@ export async function loadStructuredMatch(
     throw new Error("Missing final score or fixture identity.");
   }
   if (options.forShow) {
-    const blocker = showBlocker(match);
+    const blocker = showBlocker(match, undefined, options.requireConfirmation);
     if (blocker) throw new Error(blocker);
   }
   const row = match;
@@ -119,14 +134,15 @@ export async function loadStructuredMatch(
   const teamIds = [row.home_team_id, row.away_team_id].filter(Boolean);
   const [{ data: priorRows }, { data: h2hRows }, { data: standingsRows }, { data: estimateRows }] =
     await Promise.all([
-      teamIds.length
+      teamIds.length && row.season !== null
         ? supabaseAdmin
             .from("matches")
             .select(
-              "kickoff_at, home_team_id, away_team_id, home_score, away_score, home:home_team_id(name), away:away_team_id(name)",
+              "kickoff_at, home_team_id, away_team_id, home_score, away_score, context:match_context(feeds_agree), home:home_team_id(name), away:away_team_id(name)",
             )
             .eq("status", "finished")
             .eq("league_id", row.league_id)
+            .eq("season", row.season)
             .not("home_score", "is", null)
             .not("away_score", "is", null)
             .lt("kickoff_at", row.kickoff_at)
@@ -320,11 +336,11 @@ export async function loadStructuredMatch(
     goalkeepers: {
       home: {
         name: context?.home_gk_name ?? null,
-        subbed: context?.home_gk_subbed ?? null,
+        subbed: context?.home_gk_name ? context.home_gk_subbed : null,
       },
       away: {
         name: context?.away_gk_name ?? null,
-        subbed: context?.away_gk_subbed ?? null,
+        subbed: context?.away_gk_name ? context.away_gk_subbed : null,
       },
     },
     form: {

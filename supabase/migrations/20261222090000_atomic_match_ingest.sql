@@ -76,6 +76,26 @@ begin
   ) then
     raise exception 'Empty replay would erase the timeline for %', m.id;
   end if;
+  -- Even a non-empty replay can be incomplete. Losing an earlier substitution
+  -- would credit all saves to the starting keeper. Compare each side and kind,
+  -- allowing old duplicates to collapse. A reduced goal count needs an
+  -- independently confirmed correction. Resolve other reductions by review.
+  if exists (
+    with recorded as (
+      select team_id, type, count(distinct (to_jsonb(e) - 'id' - 'created_at')) as n
+      from public.match_events e where match_id = m.id
+      group by team_id, type
+    ), replacement as (
+      select team_id, type, count(*) as n
+      from jsonb_populate_recordset(null::public.match_events, p_events)
+      group by team_id, type
+    )
+    select from recorded r left join replacement i using(team_id, type)
+    where r.n > coalesce(i.n, 0) and
+      (r.type not in ('goal', 'penalty_goal', 'own_goal') or c.feeds_agree is not true)
+  ) then
+    raise exception 'Incomplete replay would shorten the timeline for %', m.id;
+  end if;
   -- A missing second feed cannot clear an earlier disagreement.
   if previous.feeds_agree is false and c.feeds_agree is null then
     raise exception 'Unresolved score disagreement for %', m.id;

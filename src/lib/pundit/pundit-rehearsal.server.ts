@@ -22,9 +22,12 @@ async function mapLimit<T, R>(items: T[], limit: number, run: (item: T) => Promi
 
 export async function runPrivatePunditRehearsal(
   matchId: string,
-  options: { includeAudio?: boolean } = {},
+  options: { includeAudio?: boolean; requireConfirmation?: boolean } = {},
 ) {
-  const { input, entities, coverageDate } = await loadStructuredMatch(matchId, { forShow: true });
+  const { input, entities, coverageDate } = await loadStructuredMatch(matchId, {
+    forShow: true,
+    requireConfirmation: options.requireConfirmation,
+  });
   const pack = buildEvidencePack(input);
   const claims = await generateClaimLaboratory(pack);
   const variants = await generateAllPundits({ pack, claims });

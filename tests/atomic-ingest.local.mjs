@@ -179,6 +179,31 @@ test("atomic recovery, concurrent replay, row identity and rollback", async () =
   await Promise.all(rounds);
   await store(corrected);
   await readRevision();
+  // A provider returning just the goals must not make the original keeper
+  // look as if he played all ninety minutes.
+  const complete = structuredClone(corrected);
+  complete.p_context.home_gk_subbed = true;
+  complete.p_events.push({
+    ...complete.p_events[0],
+    minute: 86,
+    type: "sub",
+    detail: "off:Starter",
+    assist_player_id: who,
+    player_name: "New keeper",
+    player_id: null,
+  });
+  assert.equal(await store(complete), 3);
+  const replay = structuredClone(corrected);
+  await assert.rejects(store(replay), /erase|incomplete|shorten/i);
+  const swapped = structuredClone(complete);
+  swapped.p_events[2].type = "yellow";
+  await assert.rejects(store(swapped), /erase|incomplete|shorten/i);
+  const retained = await call(
+    `matches?id=eq.${match}&select=events:match_events(type),context:match_context(home_gk_subbed)`,
+  );
+  assert.equal(retained[0].context.home_gk_subbed, true);
+  assert.equal(retained[0].events.filter((e) => e.type === "sub").length, 1);
+  console.log("A reduced replay and a lost substitution at equal length left the original intact.");
   console.log("24 alternating score corrections and joined readers saw consistent rows.");
   console.log(
     "24 concurrent replays, 12 readers, 1 stable goal. Late failure rolled back. Correction kept xG and existing event ID.",

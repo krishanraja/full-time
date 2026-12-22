@@ -299,3 +299,84 @@ export function checkedStandings(input: unknown, season: number) {
     return null;
   return rows;
 }
+
+// Match identity is the competition, London date and both named sides.
+// Do not use partial token overlap. "Manchester" is not a club identity.
+const clubAliases = new Map([
+  ["brighton", "brighton and hove albion"],
+  ["coventry", "coventry city"],
+  ["hull", "hull city"],
+  ["ipswich", "ipswich town"],
+  ["leeds", "leeds united"],
+  ["man city", "manchester city"],
+  ["man united", "manchester united"],
+  ["man utd", "manchester united"],
+  ["newcastle", "newcastle united"],
+  ["nottm forest", "nottingham forest"],
+  ["nott m forest", "nottingham forest"],
+  ["nottingham", "nottingham forest"],
+  ["spurs", "tottenham hotspur"],
+  ["tottenham", "tottenham hotspur"],
+  ["west ham", "west ham united"],
+  ["wolves", "wolverhampton wanderers"],
+  ["wolverhampton", "wolverhampton wanderers"],
+]);
+
+function clubKey(value: string) {
+  const key = value
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/^(?:afc|fc) /, "")
+    .replace(/ (?:afc|fc)$/, "");
+  return clubAliases.get(key) ?? key;
+}
+
+const confirmedScore = z.object({
+  status: z.literal("FINISHED"),
+  competition: z.object({ code: z.literal(PREMIER_LEAGUE.footballDataCode) }),
+  utcDate: z.iso.datetime({ offset: true }),
+  homeTeam: z.object({ name }),
+  awayTeam: z.object({ name }),
+  score: z.object({ fullTime: z.object({ home: score, away: score }) }),
+});
+
+export function scoreAgreement(rows: unknown[], f: FinishedFixture): boolean | null {
+  const day = londonDate(new Date(f.fixture.date));
+  const home = clubKey(f.teams.home.name);
+  const away = clubKey(f.teams.away.name);
+  if (!home || !away || home === away) return null;
+  const results = rows.flatMap((row) => {
+    const { data } = confirmedScore.safeParse(row);
+    if (
+      !data ||
+      londonDate(new Date(data.utcDate)) !== day ||
+      clubKey(data.homeTeam.name) !== home ||
+      clubKey(data.awayTeam.name) !== away
+    )
+      return [];
+    return [data.score.fullTime];
+  });
+  if (results.length !== 1) return null;
+  return results[0].home === f.goals.home && results[0].away === f.goals.away;
+}
+
+export function keeperMinutes(
+  gk: { id: string; name: string } | null,
+  teamId: number,
+  events: NonNullable<ReturnType<typeof checkedEvents>>["events"],
+) {
+  if (!gk) return { name: null, subbed: false };
+  const side = `af_${teamId}`;
+  for (const e of events) {
+    if (e.team_id !== side) continue;
+    if (e.type === "sub") {
+      if (!e.assist_player_id) return { name: null, subbed: false };
+      if (e.assist_player_id === gk.id) return { name: gk.name, subbed: true };
+    }
+    if ((e.type === "red" || e.type === "second_yellow") && (!e.player_id || e.player_id === gk.id))
+      return { name: null, subbed: false };
+  }
+  return { name: gk.name, subbed: false };
+}

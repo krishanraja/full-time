@@ -64,7 +64,10 @@ it.each([
 );
 it("checks goals by side and preserves an unconfirmed score as unknown", () => {
   expect(showBlocker(match, "2026-12-20")).toBeNull();
-  expect(showBlocker({ ...match, context: { feeds_agree: null } })).toBeNull();
+  const singleSource = { ...match, context: { feeds_agree: null } };
+  expect(showBlocker(singleSource)).toBeNull();
+  expect(showBlocker(singleSource, "2026-12-20", true)).toMatch(/agreement/);
+  expect(showBlocker(match, "2026-12-20", true)).toBeNull();
 });
 
 const start = vi.hoisted(() => vi.fn(async () => ({ runId: "fixture-only" })));

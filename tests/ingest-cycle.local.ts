@@ -46,7 +46,7 @@ const handlers = (
     };
   }
 ).server.handlers;
-type Mode = "refused" | "empty" | "disagree" | "complete" | "incomplete";
+type Mode = "refused" | "empty" | "disagree" | "complete" | "incomplete" | "stale" | "cup";
 type Cycle = { date: string; fixture: number; mode: Mode; sequence: number };
 function provider(url: URL, { date, fixture: id, mode }: Cycle) {
   const fixture = {
@@ -62,9 +62,10 @@ function provider(url: URL, { date, fixture: id, mode }: Cycle) {
       matches: [
         {
           status: "FINISHED",
+          competition: { code: mode === "cup" ? "FAC" : "PL" },
           homeTeam: home,
           awayTeam: away,
-          utcDate: fixture.fixture.date,
+          utcDate: mode === "stale" ? "2025-09-08T12:00:00Z" : fixture.fixture.date,
           score: { fullTime: { home: mode === "disagree" ? 2 : 1, away: 0 } },
         },
       ],
@@ -208,6 +209,17 @@ it("runs the scheduled intake, a refused date, a recovery, repeated and concurre
     const refused = await evaluatePreflight({ coverageDate: cycle.date, matchId: "af_810012" });
     expect(refused.ready).toBe(false);
     expect(refused.selectionFailure).toContain("ineligible");
+    for (const uncertain of ["stale", "cup"] as const) {
+      cycle.mode = uncertain;
+      expect(await dispatch("POST", 500)).toMatchObject({
+        ok: false,
+        enriched: 0,
+        lostWrites: ["af_810012"],
+      });
+      await expect(selectFeatureMatch(cycle.date)).rejects.toThrow(/cross-check/);
+      const previous = await serviceRest("match_context?select=feeds_agree&match_id=eq.af_810012");
+      expect(previous).toEqual([{ feeds_agree: false }]);
+    }
     cycle.mode = "complete";
     expect(await dispatch("POST", 200)).toMatchObject({
       ok: true,
@@ -256,6 +268,46 @@ it("runs the scheduled intake, a refused date, a recovery, repeated and concurre
     expect(await selectFeatureMatch(cycle.date)).toBe("af_810013");
     const latest = await loadStructuredMatch("af_810013", { forShow: true });
     expect(latest.input.form?.home).toHaveLength(1);
+    // Store deliberately incompatible alternatives under unique test IDs.
+    // Rank only an actual playable match. Never skip over a gap in form.
+    const emptyId = "empty_" + trace;
+    const disputedId = "held_" + trace;
+    const candidate = {
+      status: "finished",
+      season: 2026,
+      home_team_id: "af_800000",
+      away_team_id: "af_800001",
+      league_id: "af_39",
+      away_score: 0,
+      home_score: 0,
+      importance_score: 95,
+    };
+    try {
+      await serviceRest("matches", {
+        method: "POST",
+        body: [
+          { ...candidate, id: emptyId, kickoff_at: "2026-12-18T19:00:00Z" },
+          { ...candidate, id: disputedId, kickoff_at: "2026-12-17T19:00:00Z", home_score: 8 },
+        ],
+      });
+      await serviceRest("match_context", {
+        method: "POST",
+        body: [
+          { match_id: emptyId, feeds_agree: true, source: "api-football" },
+          { match_id: disputedId, feeds_agree: false, source: "api-football" },
+        ],
+      });
+      expect.soft(await selectFeatureMatch(cycle.date)).toBe("af_810013");
+      const clean = await loadStructuredMatch("af_810013", { forShow: true });
+      expect.soft(clean.input.form?.home).toHaveLength(0);
+      await serviceRest("match_context?match_id=eq." + disputedId, { method: "DELETE" });
+      const missing = await loadStructuredMatch("af_810013", { forShow: true });
+      expect.soft(missing.input.form?.home).toHaveLength(0);
+    } finally {
+      const ids = "in.(" + emptyId + "," + disputedId + ")";
+      await serviceRest("match_context?match_id=" + ids, { method: "DELETE" });
+      await serviceRest("matches?id=" + ids, { method: "DELETE" });
+    }
     expect(unexpected).toEqual([]);
     console.log("Local intake cycle passed", { attempts: cycle.sequence, trace, goal });
   } finally {

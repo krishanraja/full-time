@@ -80,7 +80,7 @@ export async function evaluatePreflight(input: {
     const [row] = await serviceRest<MatchRow[]>(
       `matches?id=eq.${id}&select=id,status,league_id,kickoff_at,home_team_id,away_team_id,home_score,away_score,context:match_context(feeds_agree),events:match_events(type,team_id),stats:match_stats(match_id)&limit=1`,
     );
-    if (row) selectionFailure = showBlocker(row, input.coverageDate);
+    if (row) selectionFailure = showBlocker(row, input.coverageDate, true);
     match = {
       id: matchId,
       found: Boolean(row),

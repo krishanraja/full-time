@@ -409,6 +409,8 @@ describe("a refused database write", () => {
       matches: [
         {
           status: "FINISHED",
+          competition: { code: "PL" },
+          utcDate: fixture.fixture.date,
           homeTeam: fixture.teams.home,
           awayTeam: fixture.teams.away,
           score: { fullTime: { home: 0, away: 2 } },
@@ -481,6 +483,8 @@ describe("optional evidence and receipts", () => {
     provider["/v4/competitions/PL/matches"] = {
       matches: [1, 2].map((home) => ({
         status: "FINISHED",
+        competition: { code: "PL" },
+        utcDate: fixture.fixture.date,
         homeTeam: fixture.teams.home,
         awayTeam: fixture.teams.away,
         score: { fullTime: { home, away: 0 } },
@@ -515,4 +519,57 @@ it("never writes a partial or cross-season table", async () => {
       (call) => call.path.startsWith("standings_snapshots") && call.init?.method === "POST",
     ),
   ).toBe(false);
+});
+
+describe("which result was independently confirmed", () => {
+  const second = {
+    status: "FINISHED",
+    competition: { code: "PL" },
+    utcDate: fixture.fixture.date,
+    homeTeam: fixture.teams.home,
+    awayTeam: fixture.teams.away,
+    score: { fullTime: { home: 1, away: 0 } },
+  };
+  it.each([
+    { utcDate: "2025-09-20T15:00:00Z" },
+    { utcDate: "2026-12-20" },
+    { utcDate: undefined },
+    { competition: { code: "EL" } },
+    { competition: undefined },
+    { homeTeam: { name: "Home" } },
+    { awayTeam: { name: "Away City Reserves" } },
+  ])("keeps the second score unknown for a different or uncertain fixture %j", async (patch) => {
+    vi.stubEnv("FOOTBALL_DATA_KEY", "fixture");
+    provider["/v4/competitions/PL/matches"] = { matches: [{ ...second, ...patch }] };
+    const { body } = await ingest();
+    expect(body.crosscheck).toEqual({ agreed: 0, disagreed: 0, unmatched: 1 });
+    expect(rest.rpc.mock.calls[0][1].p_context.feeds_agree).toBeNull();
+  });
+  it("matches only the unambiguous competition and date after normalising club suffixes", async () => {
+    vi.stubEnv("FOOTBALL_DATA_KEY", "fixture");
+    provider["/v4/competitions/PL/matches"] = {
+      matches: [
+        { ...second, utcDate: "2025-12-20T15:00:00Z" },
+        { ...second, homeTeam: { name: "Home Town FC" } },
+      ],
+    };
+    expect((await ingest()).body.crosscheck).toEqual({ agreed: 1, disagreed: 0, unmatched: 0 });
+    expect(rest.rpc.mock.calls[0][1].p_context.feeds_agree).toBe(true);
+  });
+  it.each([
+    { type: "subst", player: null, assist: { id: 14, name: "Entrant" } },
+    { type: "subst", player: { name: "Unnamed" }, assist: { id: 14, name: "Entrant" } },
+    { type: "Card", detail: "Red Card", player: { id: 12, name: "Starter" } },
+    { type: "Card", detail: "Second Yellow card", player: { id: 12, name: "Starter" } },
+  ])("withholds individual keeper credit for uncertain or incomplete minutes %j", async (event) => {
+    provider["/fixtures/events"] = {
+      response: [goal, { ...goal, time: { elapsed: 72 }, ...event }],
+    };
+    provider["/fixtures/lineups"] = {
+      response: [{ team: { id: 1 }, startXI: [{ player: { id: 12, name: "Starter", pos: "G" } }] }],
+    };
+    await ingest();
+    const ctx = rest.rpc.mock.calls[0][1].p_context;
+    expect(ctx.home_gk_name && ctx.home_gk_subbed === false).toBeFalsy();
+  });
 });
