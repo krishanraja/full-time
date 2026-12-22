@@ -1,7 +1,8 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useLocation } from "@tanstack/react-router";
 import { londonDate } from "@/lib/london-date";
 import { pageSeo } from "@/lib/seo";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { readArchiveVisit, rememberArchiveVisit } from "@/lib/archive-visit";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Lock, Play, Pause, Sparkle } from "lucide-react";
@@ -41,6 +42,7 @@ function dateLabel(iso: string) {
 
 function ArchivePage() {
   const { user, loading: authLoading } = useAuth();
+  const entry = useLocation({ select: (location) => location.state.__TSR_key });
   if (authLoading)
     return (
       <div role="status" className="pb-6 pt-4">
@@ -48,7 +50,11 @@ function ArchivePage() {
         <div className="h-4 w-32 animate-pulse rounded bg-white/5" />
       </div>
     );
-  return user ? <ArchiveSignedIn key={user.id} account={user.id} /> : <ArchiveLocked />;
+  return user ? (
+    <ArchiveSignedIn key={`${user.id}:${entry}`} account={user.id} entry={entry} />
+  ) : (
+    <ArchiveLocked />
+  );
 }
 
 // Signed out: honest teaser, one ask. No dead end.
@@ -117,7 +123,7 @@ function ArchiveLocked() {
   );
 }
 
-function ArchiveSignedIn({ account }: { account: string }) {
+function ArchiveSignedIn({ account, entry }: { account: string; entry?: string }) {
   const queryClient = useQueryClient();
   const fetchArchive = useServerFn(getArchive);
   const generate = useServerFn(requestEpisode);
@@ -133,7 +139,26 @@ function ArchiveSignedIn({ account }: { account: string }) {
   const [err, setErr] = useState<string | null>(null);
 
   const matches = archive.data?.matches ?? [];
-  const [filter, setFilter] = useState("");
+  const [visit] = useState(() => readArchiveVisit(account, entry));
+  const [filter, setFilter] = useState(visit.filter);
+  const returnTo = useRef(visit.episode);
+  const searchBox = useRef<HTMLInputElement>(null);
+
+  // The router can restore scroll before the signed-in list has arrived.
+  // Find the actual recording, even if its position has changed since then.
+  useEffect(() => {
+    const id = returnTo.current;
+    if (!id || !archive.isSuccess || archive.isFetching) return;
+    const frame = requestAnimationFrame(() => {
+      returnTo.current = undefined;
+      if (document.activeElement !== document.body) return;
+      const link = document.getElementById(`recap-${id}`);
+      const target = link ?? searchBox.current;
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: "center", behavior: "instant" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [archive.isSuccess, archive.isFetching]);
   const search = filter.trim().toLowerCase();
   const shown = search
     ? matches.filter((item) =>
@@ -217,8 +242,14 @@ function ArchiveSignedIn({ account }: { account: string }) {
           Find a team or date
           <input
             type="search"
+            ref={searchBox}
             value={filter}
-            onChange={(event) => setFilter(event.target.value)}
+            onChange={(event) => {
+              const value = event.target.value;
+              returnTo.current = undefined;
+              setFilter(value);
+              rememberArchiveVisit(account, entry, { filter: value });
+            }}
             className="mt-2 block min-h-11 w-full rounded-sm border border-[var(--pitch-line)] bg-card px-3 text-base text-foreground"
           />
         </label>
@@ -263,6 +294,7 @@ function ArchiveSignedIn({ account }: { account: string }) {
               generateDisabled={!!generating || remaining <= 0}
               generationEnabled={generationEnabled}
               onGenerate={() => handleGenerate(m)}
+              onOpen={(episode) => rememberArchiveVisit(account, entry, { filter, episode })}
             />
           ))}
         </div>
@@ -277,12 +309,14 @@ function ArchiveRow({
   generateDisabled,
   generationEnabled,
   onGenerate,
+  onOpen,
 }: {
   match: ArchiveMatch;
   generating: boolean;
   generateDisabled: boolean;
   generationEnabled: boolean;
   onGenerate: () => void;
+  onOpen: (episode: string) => void;
 }) {
   const ep = match.episode;
   // Only the active row needs playback state. Progress ticks must not
@@ -297,6 +331,11 @@ function ArchiveRow({
   );
   const active = status !== null;
   const playing = active && canPause({ status });
+  const date = (
+    <time dateTime={match.kickoffAt} className="block text-xs text-ink-2">
+      {dateLabel(match.kickoffAt)}
+    </time>
+  );
 
   return (
     <div
@@ -306,19 +345,32 @@ function ArchiveRow({
       )}
     >
       <div className="min-w-24 flex-1">
-        <time dateTime={match.kickoffAt} className="block text-xs text-ink-2">
-          {dateLabel(match.kickoffAt)}
-        </time>
         {ep ? (
           <Link
             to="/episode/$id"
             params={{ id: ep.id }}
-            className="flex min-h-11 items-center text-sm font-semibold underline decoration-[var(--pitch-line)] underline-offset-4 [overflow-wrap:anywhere]"
+            id={`recap-${ep.id}`}
+            onClick={(event) => {
+              if (
+                !event.defaultPrevented &&
+                !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+              )
+                onOpen(ep.id);
+            }}
+            className="flex min-h-11 flex-col justify-center gap-1"
           >
-            {match.matchLabel}
+            {date}
+            <span className="text-sm font-semibold underline decoration-[var(--pitch-line)] underline-offset-4 [overflow-wrap:anywhere]">
+              {match.matchLabel}
+            </span>
           </Link>
         ) : (
-          <p className="mt-1 text-sm font-semibold [overflow-wrap:anywhere]">{match.matchLabel}</p>
+          <>
+            {date}
+            <p className="mt-1 text-sm font-semibold [overflow-wrap:anywhere]">
+              {match.matchLabel}
+            </p>
+          </>
         )}
         {!match.scoreKnown && <p className="mt-1 text-xs text-ink-2">Score unavailable</p>}
       </div>

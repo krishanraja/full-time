@@ -29,7 +29,9 @@ export const Route = createFileRoute("/legal/privacy")({
         This browser can remember your guest team choices and AI Pundit. We use local storage and a
         preference cookie. If you sign in, we keep your email, account team choices and AI Pundit
         preference so you can use them on other devices. Signing out may leave choices on this
-        device. You can clear them in your browser’s site settings.
+        device. You can clear them in your browser’s site settings. This tab can remember your
+        archive search and the recording you opened so you can return to the same result. Signing
+        out clears that search.
       </p>
       <p className="mt-3 text-muted-foreground">
         If you opted into the morning recap, we store your device endpoint and notification keys.

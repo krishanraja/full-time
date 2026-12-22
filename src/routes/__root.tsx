@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { forgetArchiveVisit } from "../lib/archive-visit";
 import { BottomNav } from "../components/BottomNav";
 import { AppHeader } from "../components/AppHeader";
 import { SiteFooter } from "../components/CompanyNote";
@@ -242,6 +243,7 @@ function RootComponent() {
     let previous: string | null | undefined;
     return watchSession((event, session) => {
       const owner = session && !session.user.is_anonymous ? session.user.id : null;
+      if (event === "SIGNED_OUT" || (previous && previous !== owner)) forgetArchiveVisit();
       const initial = previous === undefined && event === "INITIAL_SESSION";
       const changed = previous !== owner;
       previous = owner;

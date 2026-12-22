@@ -34,6 +34,7 @@ The account link restores sign-in. A separate button records consent to the laun
 | Optional display name          | Profile                                | Until deletion                                                          |
 | AI Pundit preference           | Personalization                        | Local device; synced profile when signed in                             |
 | Follows                        | Remember selected clubs               | Until deletion                                                          |
+| Last archive filter, recording ID, account ID and history key | Return to the selected recording | A single tab session. Clear on sign-out, owner change or clearing the search. |
 | Push endpoint and keys         | Opt-in notification delivery           | Until unsubscribe or deletion                                           |
 | Waitlist/launch-note record    | Launch communication and attribution   | Until fulfilled, withdrawn, or deleted                                  |
 | Listen and completion events   | Product reliability and usage analysis | Define and publish a bounded retention period before launch             |
