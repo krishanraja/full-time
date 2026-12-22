@@ -34,6 +34,7 @@ const ready = (): PreflightReadings => ({
 const slot = {
   id: "d1",
   status: "quarantined",
+  publishedAt: null,
   publicationRequested: false,
   matchIds: ["af_1557393"],
 };
@@ -123,7 +124,16 @@ describe("deciding whether a run is worth paying for", () => {
     );
   });
 
-  it("warns rather than refuses on a quarantined date", () => {
+  it("keeps a day closed after its published recording is withdrawn", () => {
+    const report = assess({
+      existingDrop: { ...slot, publishedAt: "2026-12-19T11:00:00Z" },
+      mode: "full_rehearsal",
+    });
+    expect(report.canStart).toBe(false);
+    expect(report.blockers.join(" ")).toContain("already covers this date");
+  });
+
+  it("warns on an unpublished quarantined date", () => {
     const report = assess({ existingDrop: slot });
     expect(report.ready).toBe(true);
     expect(report.warnings.join(" ")).toContain("quarantined");

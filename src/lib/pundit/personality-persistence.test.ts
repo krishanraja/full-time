@@ -17,7 +17,7 @@ vi.mock("./service-rest.server", () => ({
   serviceRest: vi.fn(async (path: string, options?: { body?: unknown }) => {
     state.requests.push({ path, options });
     if (path.startsWith("daily_drops?coverage_date"))
-      return [{ id: "drop-fixture", status: "building" }];
+      return [{ id: "drop-fixture", status: "building", published_at: null }];
     if (path.startsWith("evidence_packs?drop_id")) return [{ match_id: "fixture-match" }];
     if (
       path.startsWith("evidence_packs?content_hash") ||

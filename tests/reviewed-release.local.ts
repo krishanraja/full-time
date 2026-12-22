@@ -6,6 +6,11 @@ import { serviceRest, serviceRpc } from "@/lib/pundit/service-rest.server";
 import { persistEditorialRehearsal } from "@/lib/pundit/editorial-repository.server";
 import { syntheticDraft, useLocalDatabase } from "./editorial-fixture";
 import { PUNDIT_IDS } from "@/lib/pundit/types";
+import { evaluatePreflight, requireWritingSlot } from "@/lib/pundit/preflight.server";
+import { runScriptRehearsal } from "@/lib/pundit/pundit-rehearsal.server";
+import { buildEvidencePack } from "@/lib/pundit/evidence";
+import { loadStructuredMatch } from "@/lib/pundit/structured-match.server";
+import * as model from "@/lib/pundit/model-stub.server";
 import { mediaAddress } from "@/lib/pundit/asset-storage.server";
 import { publishReviewedDrop } from "@/lib/pundit/reviewed-publication.server";
 import { listeningInbox, resolveRecordingHold } from "@/lib/pundit/listening-inbox.server";
@@ -19,6 +24,7 @@ import { releasedMedia } from "@/lib/api/released-media.server";
 
 beforeEach(useLocalDatabase);
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -609,6 +615,44 @@ it
       expect(await serviceRest(child + "&select=status,audio_url")).toEqual([
         { status: "published", audio_url: audio.url },
       ]);
+      if (change === "minute") {
+        // A withdrawn publication keeps its date even when a corrected
+        // fixture is fully eligible for a new private rehearsal in isolation.
+        vi.stubEnv("PUNDIT_MODEL_STUB", "true");
+        vi.stubEnv("PRELAUNCH_MODE", "true");
+        vi.stubEnv("PUNDIT_MAX_ATTEMPTS", "1");
+        vi.stubEnv("PUNDIT_MAX_STEP_COST_USD", "1.5");
+        const writes = vi.spyOn(model, "stubResponse");
+        const packs = () => serviceRest("evidence_packs?drop_id=eq." + dropId + "&select=id");
+        const before = await packs();
+        const matchId = base.pack.matchId;
+        const preflight = await evaluatePreflight(
+          { coverageDate: date, matchId },
+          "full_rehearsal",
+        );
+        expect.soft(preflight.blockers.join(" ")).toMatch(/already covers this date/);
+        await expect.soft(requireWritingSlot(date, matchId)).rejects.toThrow(/already covers/);
+        const attempt = await runScriptRehearsal(matchId, randomUUID()).catch(String);
+        expect.soft(attempt).toBeNull();
+        expect.soft(writes.mock.calls.length).toBe(0);
+        const current = await loadStructuredMatch(matchId, { forShow: true });
+        await expect
+          .soft(
+            persistEditorialRehearsal({
+              ...base,
+              pack: buildEvidencePack(current.input),
+              variants: scripts,
+              claims: [],
+            }),
+          )
+          .rejects.toThrow(/immutable/);
+        expect.soft(await packs()).toEqual(before);
+        expect
+          .soft(
+            await claimRun({ coverageDate: date, mode: "full_rehearsal", requestId: randomUUID() }),
+          )
+          .toBeNull();
+      }
       if (change === "score")
         expect(
           await serviceRest(

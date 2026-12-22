@@ -33,6 +33,7 @@ export type PreflightReadings = {
   existingDrop: {
     id: string;
     status: string;
+    publishedAt: string | null;
     publicationRequested: boolean;
     matchIds: string[];
   } | null;
@@ -70,7 +71,7 @@ const REQUIRED_SETTINGS = [
 
 export function draftBlocker(drop: PreflightReadings["existingDrop"], matchId?: string) {
   if (!drop) return null;
-  if (drop.status === "published")
+  if (drop.status === "published" || drop.publishedAt !== null)
     return "A published drop already covers this date and cannot be replaced.";
   if (drop.publicationRequested && ["approved", "narration_review"].includes(drop.status))
     return "A production is in recording or listening review. Check its existing receipt.";

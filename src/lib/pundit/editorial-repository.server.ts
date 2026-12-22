@@ -7,10 +7,10 @@ import { serviceRest, serviceRpc } from "./service-rest.server";
 type IdRow = { id: string };
 
 async function createDrop(coverageDate: string) {
-  const existing = await serviceRest<Array<IdRow & { status: string }>>(
-    `daily_drops?coverage_date=eq.${coverageDate}&select=id,status&limit=1`,
-  );
-  if (existing[0]?.status === "published") {
+  const existing = await serviceRest<
+    Array<IdRow & { status: string; published_at: string | null }>
+  >(`daily_drops?coverage_date=eq.${coverageDate}&select=id,status,published_at&limit=1`);
+  if (existing[0] && (existing[0].status === "published" || existing[0].published_at !== null)) {
     throw new Error(`Published daily drop ${existing[0].id} is immutable.`);
   }
   if (existing[0]) return existing[0].id;

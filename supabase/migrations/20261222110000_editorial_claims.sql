@@ -29,7 +29,8 @@ begin
   perform from public.editorial_runs where coverage_date=target_coverage_date order by id for update;
   if exists (
     select from public.daily_drops where coverage_date=target_coverage_date
-      and (status='published' or (publication_requested and status in ('approved','narration_review')))
+      and (published_at is not null or status='published'
+        or (publication_requested and status in ('approved','narration_review')))
   ) or exists (
     select from public.editorial_runs where coverage_date=target_coverage_date
       and (status='narration_review' or

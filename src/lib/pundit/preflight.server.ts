@@ -27,16 +27,18 @@ async function readDraft(day: string): Promise<PreflightReadings["existingDrop"]
     {
       id: string;
       status: string;
+      published_at: string | null;
       publication_requested: boolean;
       packs: { match_id: string }[];
     }[]
   >(
-    `daily_drops?coverage_date=eq.${encodeURIComponent(day)}&select=id,status,publication_requested,packs:evidence_packs!evidence_packs_drop_id_fkey(match_id)&limit=1`,
+    `daily_drops?coverage_date=eq.${encodeURIComponent(day)}&select=id,status,published_at,publication_requested,packs:evidence_packs!evidence_packs_drop_id_fkey(match_id)&limit=1`,
   );
   if (!row) return null;
   return {
     id: row.id,
     status: row.status,
+    publishedAt: row.published_at,
     publicationRequested: row.publication_requested,
     matchIds: [...new Set(row.packs.map((pack) => pack.match_id))],
   };
