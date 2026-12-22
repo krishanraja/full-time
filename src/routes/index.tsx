@@ -151,12 +151,14 @@ function Home() {
   // What is on screen once the listener has moved: another pundit or another
   // match. Null means "whatever the Today response opened on".
   const [selection, setSelection] = useState(pinnedShow);
+  const [replacement, setReplacement] = useState<string>();
   const view = selection?.show;
   const status = useSyncExternalStore(playerStore.subscribe, playbackStatus, () => "idle");
   const matchesRef = useRef<PublicMatch[]>([]);
   const setView = useCallback((show: TodayShow) => {
     committed = { show, matches: matchesRef.current, checked: Date.now() };
     setCheckFailed(null);
+    setReplacement(undefined);
     setSelection(committed);
   }, []);
   const [pending, setPending] = useState<{ dropId: string; pundit: PersonalityId } | null>(null);
@@ -197,10 +199,11 @@ function Home() {
     queryKey: ["today", search.drop ?? "latest", openingPundit],
     queryFn: () => fetchToday(openingPundit!, search.drop),
     initialData: sameOpening ? initial.data : undefined,
-    initialDataUpdatedAt: initial?.at,
+    // A fast server clock must not postpone the listener's first check.
+    initialDataUpdatedAt: initial ? () => Math.min(initial.at, Date.now()) : undefined,
     retry: false,
     staleTime: 60_000,
-    refetchOnWindowFocus: true,
+    refetchOnWindowFocus: (query) => (query.state.dataUpdatedAt > Date.now() ? "always" : true),
     // Check an active listen while visible. An older match gets a
     // slower refresh for new coverage even before the first play.
     refetchInterval: (query) => {
@@ -341,7 +344,11 @@ function Home() {
     const tracked =
       selection ?? (last && last.id === committed?.show.variant.id ? committed : null);
     const checked = today.isError ? today.errorUpdatedAt : today.dataUpdatedAt;
-    if (!tracked || pending || useFixture || checked <= tracked.checked) return;
+    if (!tracked || pending || useFixture || !checked || checked === tracked.checked) return;
+    // A device may set its clock back while playing. In that case a fresh
+    // response can precede our previous check. Verify it again.
+    const clockReset = tracked.checked > Date.now();
+    if (!clockReset && checked < tracked.checked) return;
     const { id, drop_id: drop, pundit_id: pundit } = tracked.show.variant;
     const key = ["show", drop, pundit];
     const accept = (fresh: TodayShow) => {
@@ -359,7 +366,7 @@ function Home() {
     // A switch and its preference refresh can finish together. A newly
     // verified take still listed on Today doesn't need another fetch.
     const listed = data?.matches.some((row) => row.dropId === drop && row.pundits.includes(pundit));
-    if (today.isSuccess && listed && checked - tracked.checked < 60_000) return;
+    if (today.isSuccess && listed && !clockReset && checked - tracked.checked < 60_000) return;
     const controller = new AbortController();
     void fetchShow(drop, pundit, controller.signal)
       .then((result) => {
@@ -373,6 +380,9 @@ function Home() {
         }
         committed = null;
         forgetWithdrawn(queryClient, drop, pundit);
+        // Keep the explanation with this exact alternative until the
+        // listener makes a choice. A paused take off screen is unrelated.
+        setReplacement(selection && incoming?.variant.id !== id ? incoming?.variant.id : undefined);
         setCheckFailed(null);
         playerStore.withdrawDaily(id);
         setSelection(null);
@@ -455,6 +465,7 @@ function Home() {
       <TodayShowPlayer
         show={missingMatch ? null : show}
         missingMatch={missingMatch}
+        replacement={!!replacement && replacement === visibleId}
         requested={explicitChoice ?? search.pundit}
         refreshFailed={refreshFailed}
         opening={!useFixture && !view && !openingPundit}

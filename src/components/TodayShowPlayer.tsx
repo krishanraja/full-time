@@ -491,6 +491,7 @@ export function TodayShowPlayer({
   show: currentShow,
   opening = false,
   missingMatch = false,
+  replacement = false,
   requested,
   refreshFailed = false,
   matches,
@@ -510,6 +511,7 @@ export function TodayShowPlayer({
   show: TodayShow | null;
   opening?: boolean;
   missingMatch?: boolean;
+  replacement?: boolean;
   requested?: PunditId;
   refreshFailed?: boolean;
   matches: PublicMatch[];
@@ -737,9 +739,11 @@ export function TodayShowPlayer({
     `Loading ${personality(pending.pundit).name}...`
   ) : (
     (notice ??
-    (requested && !match.pundits.includes(requested)
-      ? `No show from ${personality(requested).name} for this match.`
-      : shown.tag))
+    (replacement
+      ? "The previous show is no longer available."
+      : requested && !match.pundits.includes(requested)
+        ? `No show from ${personality(requested).name} for this match.`
+        : shown.tag))
   );
 
   const partial = match.pundits.length < PERSONALITIES.length;

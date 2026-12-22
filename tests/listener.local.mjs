@@ -246,7 +246,7 @@ async function replayAfterMidnight(context) {
   });
   await button(page, /^Replay The Reporter/).waitFor();
   current = next;
-  await page.clock.fastForward(125000);
+  await page.clock.fastForward(15 * 60_000);
   const latest = button(page, /^Play The Reporter on Man City/);
   await latest.waitFor();
   await page.getByRole("link", { name: "Teams", exact: true }).press("Enter");
@@ -260,8 +260,14 @@ async function replayAfterMidnight(context) {
   await page.waitForFunction(audible);
   withdrawn = true;
   current.matches = current.matches.slice(0, 1);
+  // A corrected device clock must not keep the old release green.
+  await page.clock.setSystemTime(new Date("2026-09-20T23:02:00.000Z"));
   await page.clock.fastForward(62000);
   await latest.waitFor({ timeout: 5000 });
+  await page
+    .locator('[aria-live="polite"]')
+    .getByText(/previous show is no longer available/i)
+    .waitFor({ timeout: 5000 });
   assert(await page.evaluate(() => window.sounds.every((a) => a.paused)));
   assert.deepEqual(errors, []);
   await page.close();
