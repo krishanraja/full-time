@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type RefObject } from "react";
+import { useLayoutEffect, useMemo, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { clubInks } from "@/lib/club-colours";
 import { atmosphere } from "@/lib/match-atmosphere";
@@ -31,7 +31,7 @@ export function MatchAtmosphere({
 }) {
   const [layout, setLayout] = useState<Layout | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const container = document.getElementById(BACKDROP_ID);
     const seal = sealRef.current;
     if (!container || !seal || typeof ResizeObserver === "undefined") return;

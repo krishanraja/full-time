@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useHydrated } from "@tanstack/react-router";
+import { useMemo } from "react";
 import { clubInks } from "@/lib/club-colours";
 import { sealPlate, sealTrack, sealWeave } from "@/lib/match-seal";
 import { cn } from "@/lib/utils";
@@ -23,8 +24,7 @@ export function MatchSeal({
   awayScore: number | null;
   className?: string;
 }) {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useHydrated();
   const known = homeScore != null && awayScore != null;
   const weave = useMemo(
     () =>

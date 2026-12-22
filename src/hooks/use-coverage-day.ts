@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { currentCoverageDate, londonDayBounds, londonDate } from "@/lib/london-date";
 
 // No "current" label until the device has checked the London day. A
 // visibility change also covers suspended tabs and long phone sleeps.
 export function useCoverageDay() {
   const [due, setDue] = useState<string | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     const refresh = () => {
       clearTimeout(timer);

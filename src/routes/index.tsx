@@ -1,7 +1,7 @@
 import { createFileRoute, useHydrated } from "@tanstack/react-router";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { TodayShowPlayer } from "@/components/TodayShowPlayer";
 import { PERSONALITIES, type PersonalityId } from "@/components/PersonalitySelector";
 import { useAuth } from "@/hooks/use-auth";
@@ -251,6 +251,7 @@ function Home() {
     : (today.data ?? (!openingPundit ? initial?.data : undefined));
   // A different preference may need a fresh Today query. Preserve the
   // last confirmed match list if it fails while this show is still here.
+  const show = useMemo(() => view ?? (data ? showFrom(data) : null), [view, data]);
   const matches = data?.matches ?? selection?.matches ?? [];
   matchesRef.current = matches;
   const latest = data?.matches[0]?.coverageDate;
@@ -325,7 +326,6 @@ function Home() {
     );
   }
 
-  const show = view ?? (data ? showFrom(data) : null);
   const refreshFailed = !useFixture && today.isError;
 
   return (

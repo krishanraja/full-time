@@ -167,16 +167,6 @@ const Board = memo(function Board({ fixture, seed }: { fixture: PublicFixture; s
           ? `${fixture.homeTeam} ${home}, ${fixture.awayTeam} ${away}`
           : `${fixture.homeTeam} against ${fixture.awayTeam}`}
       </h1>
-      {!compact && (
-        <MatchAtmosphere
-          seed={seed}
-          homeTeam={fixture.homeTeam}
-          awayTeam={fixture.awayTeam}
-          homeScore={home}
-          awayScore={away}
-          sealRef={seal}
-        />
-      )}
       {/* The seal takes the height the board section was left (cqh), capped
           by the width, so it is as large as the screen allows and never
           pushes the player off a short one. */}
@@ -203,6 +193,17 @@ const Board = memo(function Board({ fixture, seed }: { fixture: PublicFixture; s
           <Side name={fixture.awayTeam} crest={fixture.awayCrest} lost={known && away! < home!} />
         </div>
       </div>
+      {/* Measure the lighting after React attaches the seal ref above. */}
+      {!compact && (
+        <MatchAtmosphere
+          seed={seed}
+          homeTeam={fixture.homeTeam}
+          awayTeam={fixture.awayTeam}
+          homeScore={home}
+          awayScore={away}
+          sealRef={seal}
+        />
+      )}
       <p
         className={cn(
           "serif flex w-full flex-wrap items-center justify-center gap-x-[0.4em] py-1 text-center text-[clamp(18px,4.4vw,26px)] leading-tight [overflow-wrap:anywhere]",
