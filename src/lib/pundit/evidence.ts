@@ -290,64 +290,60 @@ function eventLabel(
  *  numeric licence covers a writer who says "four-three" about the 59th
  *  minute. Own goals count for the team the provider records them against,
  *  which is the team they benefit - the same convention `eventLabel` uses. */
-function scoreProgression(
-  events: ReadonlyArray<{
-    id: string;
-    type: string;
-    team: string | null;
-    minute: number | null;
-    source: string;
-  }>,
-  homeTeam: string,
-  awayTeam: string,
-  finalHome: number | null | undefined,
-  finalAway: number | null | undefined,
-): EvidenceItem[] {
-  // "penalty_miss" is not a goal and must not match on the substring, so the
-  // test is against the whole type rather than against /goal/.
-  const scoring = new Set(["goal", "penalty_goal", "own_goal"]);
-  const goals = events.filter((event) => scoring.has(event.type) && event.team);
+type TimedGoal = StructuredMatchInput["events"][number] & { minute: number };
 
-  // Two ways this would state a scoreline nobody can stand behind, and both
-  // end the same way: say nothing. A progression is only worth having if it is
-  // right every time, because a writer cites it instead of counting and a
-  // judge checks prose against it.
-  //
-  // An unordered goal cannot be placed, and guessing its position would invent
-  // a state of the game that never existed.
-  if (goals.some((goal) => goal.minute === null)) return [];
-
-  // And if the running total does not land on the score the match row states,
-  // the event list is incomplete - which is exactly the condition under which
-  // a confident progression does the most damage.
-  const homeGoals = goals.filter((goal) => goal.team === homeTeam).length;
-  const awayGoals = goals.length - homeGoals;
-  if (
-    typeof finalHome !== "number" ||
-    typeof finalAway !== "number" ||
-    homeGoals !== finalHome ||
-    awayGoals !== finalAway
-  ) {
-    return [];
-  }
-
+function orderedGoals({ match, events }: StructuredMatchInput): TimedGoal[] {
+  const goals: TimedGoal[] = [];
   let home = 0;
   let away = 0;
-  return goals
-    .slice()
-    .sort((a, b) => (a.minute ?? 0) - (b.minute ?? 0))
-    .map((goal) => {
-      if (goal.team === homeTeam) home += 1;
-      else away += 1;
-      return derived(
-        `derived.score_after_${goal.minute}`,
-        `Score after the goal on ${goal.minute} minutes: ${homeTeam} ${home}-${away} ${awayTeam}`,
+  for (const event of events) {
+    if (!["goal", "penalty_goal", "own_goal"].includes(event.type)) continue;
+    const { minute } = event;
+    const added = event.addedTime ?? 0;
+    if (
+      minute == null ||
+      !Number.isSafeInteger(minute) ||
+      minute < 0 ||
+      !Number.isSafeInteger(added) ||
+      added < 0
+    )
+      return [];
+    if (event.team === match.homeTeam) home++;
+    else if (event.team === match.awayTeam) away++;
+    else return [];
+    goals.push({ ...event, minute });
+  }
+  if (home !== match.homeScore || away !== match.awayScore) return [];
+  // The second half starts at minute 46 even after 45+5.
+  return goals.sort((a, b) => a.minute - b.minute || (a.addedTime ?? 0) - (b.addedTime ?? 0));
+}
+
+function scoreProgression(goals: TimedGoal[], homeTeam: string, awayTeam: string): EvidenceItem[] {
+  let home = 0;
+  let away = 0;
+  const scores: EvidenceItem[] = [];
+  for (const [index, goal] of goals.entries()) {
+    if (goal.team === homeTeam) home++;
+    else away++;
+    const added = goal.addedTime ?? 0;
+    // The feed gives us no ordering within a minute. Count both for the
+    // next known score but attribute no intermediate state to either goal.
+    const tied = (other?: TimedGoal) =>
+      other?.minute === goal.minute && (other.addedTime ?? 0) === added;
+    if (tied(goals[index - 1]) || tied(goals[index + 1])) continue;
+    const time = added ? `${goal.minute}+${added}` : String(goal.minute);
+    scores.push(
+      derived(
+        `derived.score_after_${time.replace("+", "_plus_")}`,
+        `Score after the goal on ${time} minutes: ${homeTeam} ${home}-${away} ${awayTeam}`,
         [home, away],
         goal.source,
         `match_events.id=${goal.id}`,
-        "goals for each side among events up to and including this minute",
-      );
-    });
+        "goals for each side through this minute including added time",
+      ),
+    );
+  }
+  return scores;
 }
 
 const intakeStatKeys: Record<string, keyof NonNullable<StructuredMatchInput["stats"]>> = {
@@ -477,15 +473,8 @@ export function buildEvidencePack(input: StructuredMatchInput, version = 1): Evi
     if (finite(value)) facts.push(fact(id, label, value, stats?.source ?? "unknown", id));
   }
 
-  const derivations: EvidenceItem[] = [
-    ...scoreProgression(
-      input.events,
-      match.homeTeam,
-      match.awayTeam,
-      match.homeScore,
-      match.awayScore,
-    ),
-  ];
+  const goals = orderedGoals(input);
+  const derivations = scoreProgression(goals, match.homeTeam, match.awayTeam);
 
   // What each side arrived carrying, and what these two have done to each other.
   //
@@ -664,12 +653,8 @@ export function buildEvidencePack(input: StructuredMatchInput, version = 1): Evi
   // lasts, but the numeric licence sees only an eighty-one that appears
   // nowhere and refuses the script. Writers reach for this constantly, because
   // it is how anyone describes an early goal, so the pack states it.
-  const goalMinutes = input.events
-    .filter((event) => event.type === "goal" || event.type === "own_goal")
-    .map((event) => event.minute)
-    .filter((minute): minute is number => finite(minute) && minute > 0 && minute <= 90)
-    .sort((left, right) => left - right);
-  if (goalMinutes.length) {
+  const goalMinutes = goals.map((goal) => goal.minute);
+  if (goalMinutes.length && goalMinutes.every((minute) => minute > 0 && minute <= 90)) {
     const first = goalMinutes[0];
     const last = goalMinutes[goalMinutes.length - 1];
     derivations.push(
@@ -888,7 +873,7 @@ export function buildEvidencePack(input: StructuredMatchInput, version = 1): Evi
       throw new Error(`Independent evidence conflicts with product fact: ${item.id}`);
     if (!existing) facts.push(item);
   }
-  return {
+  const pack = {
     id: `${match.id}:evidence:v${version}`,
     matchId: match.id,
     version,
@@ -904,8 +889,15 @@ export function buildEvidencePack(input: StructuredMatchInput, version = 1): Evi
       ),
     ],
   };
+  evidenceById(pack);
+  return pack;
 }
 
 export function evidenceById(pack: EvidencePack): ReadonlyMap<string, EvidenceItem> {
-  return new Map([...pack.facts, ...pack.derivations].map((item) => [item.id, item]));
+  const index = new Map<string, EvidenceItem>();
+  for (const item of [...pack.facts, ...pack.derivations]) {
+    if (index.has(item.id)) throw new Error(`Duplicate evidence reference: ${item.id}`);
+    index.set(item.id, item);
+  }
+  return index;
 }

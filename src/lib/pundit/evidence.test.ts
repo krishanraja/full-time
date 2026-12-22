@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildEvidencePack, type StructuredMatchInput } from "./evidence";
+import { buildEvidencePack, evidenceById, type StructuredMatchInput } from "./evidence";
 import { licenseClaim, unsupportedTacticsSpans } from "./claim-lab";
 import { runHardGates } from "./harness";
 import type { AnalysisClaim, BeatName, PunditVariantCandidate } from "./types";
@@ -585,7 +585,7 @@ describe("time a side had to respond to a goal", () => {
         homeTeam: "Ipswich",
         awayTeam: "Liverpool",
         homeScore: 0,
-        awayScore: 2,
+        awayScore: minutes.length,
         kickoffAt: "2026-09-04T19:00:00Z",
         competition: "Premier League",
         source: "p",
@@ -853,9 +853,75 @@ describe("score progression", () => {
 
   it("says nothing when the goals do not add up to the stated final score", () => {
     expect(
-      progression(
-        buildEvidencePack({ ...timeline, match: { ...timeline.match, homeScore: 4 } }),
-      ),
+      progression(buildEvidencePack({ ...timeline, match: { ...timeline.match, homeScore: 4 } })),
     ).toHaveLength(0);
+  });
+});
+
+describe("stoppage time and incomplete score histories", () => {
+  const finish: StructuredMatchInput["events"] = [
+    { ...input.events[0], minute: 45, addedTime: 5 },
+    { ...input.events[1], minute: 90, addedTime: 2, type: "penalty_goal" },
+    { ...input.events[2], minute: 90, addedTime: 6 },
+  ];
+  const progress = (events: typeof finish) =>
+    buildEvidencePack({ ...input, events }).derivations.filter((item) =>
+      item.id.startsWith("derived.score_after_"),
+    );
+
+  it("gives every stoppage-time goal its own citable state in either input order", () => {
+    const forward = progress(finish);
+    const reversed = progress([...finish].reverse());
+    expect(reversed).toEqual(forward);
+    expect(new Set(forward.map((item) => item.id)).size).toBe(3);
+    expect(forward.map((item) => item.label)).toEqual([
+      "Score after the goal on 45+5 minutes: North FC 1-0 South FC",
+      "Score after the goal on 90+2 minutes: North FC 1-1 South FC",
+      "Score after the goal on 90+6 minutes: North FC 1-2 South FC",
+    ]);
+    expect(forward.map((item) => item.provenance)).toEqual(
+      finish.map((event) => "match_events.id=" + event.id),
+    );
+  });
+
+  it("keeps the next known score without guessing the order of goals at the same recorded time", () => {
+    const tied = [{ ...finish[0], minute: 90, addedTime: 2 }, finish[1], finish[2]];
+    expect(progress(tied)).toEqual([
+      expect.objectContaining({ value: [1, 2], provenance: "match_events.id=goal-3" }),
+    ]);
+    expect(progress([...tied].reverse())).toEqual(progress(tied));
+  });
+
+  it("puts 45+5 before 46 and includes penalties in response time", () => {
+    const events: typeof finish = [
+      { ...finish[0] },
+      { ...finish[1], minute: 46, addedTime: null },
+      { ...finish[2], type: "penalty_goal" },
+    ];
+    const pack = buildEvidencePack({ ...input, events: events.reverse() });
+    expect(
+      pack.derivations.find((item) => item.id === "derived.minutes_after_last_goal")?.value,
+    ).toBe(0);
+    expect(progress(events)[0].provenance).toBe("match_events.id=goal-1");
+  });
+
+  it.each([{ minute: null }, { team: "Other FC" }, { addedTime: -2 }, { minute: 5.8 }])(
+    "withholds score timing for invalid events %j",
+    (bad) => {
+      const events = [finish[0], { ...finish[1], ...bad }, finish[2]];
+      const pack = buildEvidencePack({ ...input, events });
+      expect(
+        pack.derivations.filter((item) => /^derived\.(score|minutes)_after_/.test(item.id)),
+      ).toEqual([]);
+    },
+  );
+
+  it("refuses duplicate event references before a claim can silently pick the last one", () => {
+    const events = [finish[0], { ...finish[1], id: finish[0].id }, finish[2]];
+    expect(() => buildEvidencePack({ ...input, events })).toThrow(/duplicate evidence/i);
+    const pack = buildEvidencePack(input);
+    expect(() =>
+      evidenceById({ ...pack, derivations: [...pack.derivations, pack.facts[0]] }),
+    ).toThrow(/duplicate evidence/i);
   });
 });
