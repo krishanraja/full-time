@@ -3,11 +3,11 @@
 - **Status:** Current implementation map
 - **Owner:** Product and engineering
 - **Purpose:** Describe what the repository implements, how Today reaches the production pipeline, and where its safety controls live.
-- **Last reviewed:** 2026-10-02
+- **Last reviewed:** 2026-12-22
 
 ## Implementation state
 
-The repository implements an AI-native six-pundit production system and a player-first public Today surface. Production at [fulltime.fm](https://fulltime.fm) serves the three-tab shell and AI Pundit metadata as a live beta under the 2026-09-04 founder override. Automated publication runs daily and publishes each edition that passes its checks; new billing and public forecast scores remain disabled.
+Full Time has six solo AI Pundits and a player-first Today surface. Production was recorded as a live beta under the [September override](./19-release-state.md). The local branch adds a private listening hold for the exact recording and an [independent release decision](./06-ops.md#review-and-release). Deployment, founder listening and public recovery remain unverified.
 
 The current product includes:
 
@@ -112,7 +112,7 @@ flowchart LR
 | Daily orchestration               | `daily-orchestrator.server.ts`, `variant-production.server.ts`                 |
 | Release evaluation                | `release-readiness.server.ts`                                                  |
 | Durable workflow                  | `src/workflows/daily-pundit.ts`, `daily-pundit.steps.ts`                       |
-| Publication decision              | `promise-checks.server.ts`, `publish_daily_drop()` in migration `20260905060000` |
+| Publication decision | `promise-checks.server.ts`, `reviewed-publication.server.ts` and `20261222112000_reviewed_publication.sql` |
 | Cost, stub, preflight, calibration | `model-cost.ts`, `model-stub.server.ts`, `preflight.ts`, `judge-calibration.server.ts` |
 
 Selection and ingest are Premier League only (Ruling, Krish, 2026-09-27). `selectFeatureMatch` in `daily-orchestrator.server.ts` filters to `league_id = af_39` (`PREMIER_LEAGUE_ID` in `src/lib/premier-league.ts`), so a day without a finished Premier League match fails selection before any paid step, at zero spend. The operator `?matchId=` override still bypasses selection. The ingest (`src/routes/api/public/cron.ingest.ts`) and prediction sync (`prediction-orchestrator.server.ts`) pull the Premier League only, because enrichment takes the top twelve fixtures across every ingested league and left three of four Premier League matches unenriched on 2026-08-29. Before this, the 2026-08-31 published show was Barcelona v Rayo Vallecano (La Liga) and 2026-09-03 picked Toulouse v Lille.

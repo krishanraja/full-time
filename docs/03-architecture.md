@@ -3,7 +3,7 @@
 - **Status:** Current
 - **Owner:** Engineering and operations
 - **Purpose:** Explain system boundaries, data flow, trust, orchestration, and failure behavior.
-- **Last reviewed:** 2026-09-27
+- **Last reviewed:** 2026-12-22
 
 ## System view
 
@@ -18,7 +18,8 @@ flowchart TD
     H --> N["Performance and narration"]
     N --> Q["Transcript, pronunciation, number and audio gates"]
     Q --> A["Content-addressed audio and share assets"]
-    A --> P["Promise checks and atomic publication"]
+    A --> L["Machine checks and private listening review"]
+    L --> P["Explicit release decision and atomic publication"]
     P --> W["Player-first Today and Reporter RSS"]
     D --> M["Forecast model"]
     M --> R["Pre-kickoff predictions"]
@@ -58,9 +59,9 @@ The rehearsal route returns `202` with a run ID. Acceptance does not mean succes
 5. renders and verifies narration, in parallel, only for the variants that passed their harnesses;
 6. uploads content-addressed assets;
 7. runs the complete publication promise set;
-8. records a rehearsal result or, in publication mode, publishes every variant that passed and withholds the rest.
+8. records a private rehearsal result or atomically queues the exact revision for listening review.
 
-Stale claims can be recovered. Completed steps are idempotent. A retry must not create duplicate public content or mutate an immutable prediction.
+Only a running claim can expire. A waiting review survives retries. The production token prevents a retry from commissioning the same narration twice. A lost response must be reconciled against the source ledger.
 
 ## Editorial trust boundary
 
@@ -90,7 +91,7 @@ flowchart LR
 ```
 
 - Browser code never receives service-role, model, TTS, cron, or payment secrets.
-- Public reads expose only published or explicitly public rows.
+- The public app requires released parent and child records. Direct database visibility is a separate [policy review](./04-data-model.md#rls-and-grants).
 - User rows are owner-scoped with RLS.
 - Internal editorial, research, evaluation, voice, and release tables are service-role only.
 - Public storage contains approved media; write access remains privileged.
@@ -100,7 +101,7 @@ flowchart LR
 
 `daily_drops` is the current release object. `pundit_variants` is the per-persona product. A variant may be drafted, judged, quarantined, approved, or published. Published variants are protected from mutation.
 
-The database function `publish_daily_drop` is the publication boundary. Since migration `20260905060000` it publishes, in one transaction, every variant that carries its assets, passed all twenty-five required harnesses, has a selected licensed voice, and has verified audio; it quarantines the variants that did not qualify, refuses the drop when no variant qualifies, when a pundit appears twice, or when two variants share one audio file, and always requires a passing release gate snapshot. A withheld edition stays internal.
+The proposed 22 December release path leaves every machine pass private until the exact edition is heard and authorised. The service rechecks the current sealed match, editorial judgment, personality baseline, voice and stored bytes. The `publish_reviewed_drop` transaction validates the release snapshot and named listening decisions, releases the chosen editions together and withholds all others. The service reads the actual children back before reporting success. The earlier one-argument command is closed. See [Review and release](./06-ops.md#review-and-release).
 
 Legacy `drops` and `episodes` support archive behavior. They are not the current six-pundit publication contract.
 
@@ -126,7 +127,7 @@ Settlement compares the original structured rule to recorded data. Public receip
 | Unsupported analysis     | Claim rejected before prose                                       |
 | Weak qualitative score   | Failed beats repaired or variant quarantined                      |
 | Provider outage          | Run remains failed/retryable; nothing silently approves           |
-| One persona fails        | That edition is withheld with its reason recorded; the others publish |
+| One persona fails | Hold that edition with its reason. Review the other eligible editions independently. |
 | Asset promise fails      | Atomic publication denied                                         |
 | Forecast underperforms   | Model stays inactive and public scores remain hidden              |
 | Release evidence missing | Readiness remains blocked                                         |

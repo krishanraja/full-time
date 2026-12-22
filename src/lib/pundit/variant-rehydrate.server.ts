@@ -1,3 +1,4 @@
+import type { AudioQualityMetrics } from "./audio-quality";
 import type { GeneratedPunditVariant } from "./pundit-generator.server";
 import { serviceRest } from "./service-rest.server";
 import type {
@@ -40,14 +41,14 @@ export type StoredVariant = {
   share_storage_path: string | null;
   script_identity_verified: boolean;
   pronunciation_rate: number | null;
-  audio_quality: { passed?: boolean; revision?: string } | null;
+  audio_quality: { passed?: boolean; revision?: string; metrics?: AudioQualityMetrics } | null;
 };
 
 /** Fetch the script and its verdicts in one read. A historical publication can
  * still be played without conferring permission for a new performance. */
 export async function readProductionRecord(variantId: string) {
   const [stored] = await serviceRest<StoredVariant[]>(
-    `pundit_variants?id=eq.${encodeURIComponent(variantId)}&select=*,daily_drops(coverage_date,status,editorial_revision,review_pack_id,publication_requested),harness_runs(variant_id,harness_name,attempt,passed,evidence_span,created_at)&limit=1`,
+    `pundit_variants?id=eq.${encodeURIComponent(variantId)}&select=*,daily_drops(coverage_date,status,editorial_revision,review_pack_id,publication_requested),harness_runs(variant_id,harness_name,attempt,passed,failure,evidence_span,created_at)&limit=1`,
   );
   if (!stored?.daily_drops?.coverage_date)
     throw new Error("No matching edition with a coverage date.");

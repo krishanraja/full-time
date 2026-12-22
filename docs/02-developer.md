@@ -3,7 +3,7 @@
 - **Status:** Current
 - **Owner:** Engineering
 - **Purpose:** Provide a reliable setup path, repository map, invariants, and change checklist.
-- **Last reviewed:** 2026-10-02
+- **Last reviewed:** 2026-12-22
 
 ## Quick start
 
@@ -84,7 +84,7 @@ These rules protect the product contract:
 4. **Repair is targeted and bounded.** Passed beats stay frozen; failed beats receive at most `PUNDIT_MAX_ATTEMPTS` rounds (default two, ceiling ten), a run may only lower that, and the loop stops early when a round leaves the failed set unchanged.
 5. **Scripts and performance plans are separate.** Code renders only allowlisted delivery directions.
 6. **Audio verification fails closed.** Transcription or pronunciation outages cannot approve a take.
-7. **Publication is per edition.** An AI Pundit edition publishes only when it has passed every gate and carries every promised asset; the drop publishes the editions that passed, withholds the rest, and fails when none passed (`publish_daily_drop()`).
+7. **Publication is per edition.** The local workflow stops at listening review. Release requires distinct decisions for the exact approved revision, full private media verification and matching readback. See [the release runbook](./06-ops.md#review-and-release).
 8. **Predictions are immutable after kickoff.** Settlement uses the original rule.
 9. **Player analytics come from real media events.** Never restore timer-based progress or simulated completion.
 10. **AI Pundit switching is transactional.** Load the requested media before committing UI state or saved preference.
@@ -107,7 +107,7 @@ These rules protect the product contract:
 | Forecasts and receipts | `forecast-training.server.ts`, `prediction-orchestrator.server.ts`                       |
 | Orchestration          | `src/workflows/daily-pundit.ts`, `daily-pundit.steps.ts`, `daily-orchestrator.server.ts` |
 | Release gate           | `release-readiness.server.ts`                                                            |
-| Publication decision   | `promise-checks.server.ts`, `supabase/migrations/20260905060000_publish_the_variants_that_passed.sql` |
+| Publication decision | `promise-checks.server.ts`, `reviewed-publication.server.ts` and `20261222112000_reviewed_publication.sql` |
 | Cost and stub          | `model-cost.ts`, `model-stub.server.ts`                                                  |
 | Preflight and calibration | `preflight.ts`, `preflight.server.ts`, `judge-calibration.server.ts`, `calibration.ts` |
 

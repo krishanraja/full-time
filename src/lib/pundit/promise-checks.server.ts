@@ -34,6 +34,7 @@ export type HarnessRow = {
   variant_id: string;
   harness_name: string;
   attempt: number;
+  failure?: string | null;
   passed: boolean;
   created_at: string;
 };
@@ -107,7 +108,14 @@ export function currentAttempt<T extends HarnessRow>(rows: readonly T[]) {
   const attempts = new Map<string, number>();
   for (const row of rows)
     attempts.set(row.variant_id, Math.max(attempts.get(row.variant_id) ?? 0, row.attempt));
-  return rows.filter((row) => row.attempt === attempts.get(row.variant_id));
+  return rows.filter(
+    (row) =>
+      row.attempt === attempts.get(row.variant_id) &&
+      !(
+        row.harness_name === "factual_entailment" &&
+        /^ADVISORY on this bench/i.test(row.failure ?? "")
+      ),
+  );
 }
 
 function latestHarnesses<T extends HarnessRow>(rows: T[]) {
@@ -126,12 +134,8 @@ function latestHarnesses<T extends HarnessRow>(rows: T[]) {
   return [...latest.values()];
 }
 
-/** Which pundits publish, which are withheld, and why.
- *
- *  This is the decision `publish_daily_drop` makes in SQL, made again here so
- *  the drop records it in words. Both sides read the same per-variant
- *  conditions: nothing published here would be refused there, and nothing
- *  refused there is reported here as publishing.
+/** Which pundits clear the machine checks and can go to listening review.
+ *  The final release additionally needs explicit, current listening decisions.
  *
  *  Pure, because it decides what a listener hears. It takes rows and returns a
  *  verdict, so every case that matters can be tested without a database: one
@@ -200,7 +204,9 @@ export function decidePublication(input: {
       true,
       withheld.length
         ? `withheld ${withheld.join(" | ")}${missing.length ? ` | never generated: ${missing.join(", ")}` : ""}`
-        : "every pundit passed",
+        : missing.length
+          ? "only the requested editions were checked"
+          : "every pundit passed",
     ),
     check(
       "pundit_identity",
@@ -226,8 +232,9 @@ export async function runDropPromiseChecks(input: {
   dropId: string;
   coverageDate: string;
   fetcher?: typeof fetch;
+  reviewedIds?: readonly string[];
 }) {
-  const [variants, invalidReceipts] = await Promise.all([
+  const [allVariants, invalidReceipts] = await Promise.all([
     serviceRest<VariantRow[]>(
       `pundit_variants?drop_id=eq.${encodeURIComponent(input.dropId)}&editorial_revision=eq.${encodeURIComponent(input.revision)}&select=id,drop_id,pundit_id,spec_version,thesis,title,description,display_script,performance_plan,audio_url,audio_bytes,audio_duration_sec,audio_storage_path,share_image_url,share_storage_path,transcript,published_at,status,script_identity_verified,audio_quality,pronunciation_rate,voice_candidate_id&order=pundit_id`,
     ),
@@ -235,10 +242,15 @@ export async function runDropPromiseChecks(input: {
       "prediction_ledger?status=in.(correct,partly_correct,wrong)&receipt=is.null&select=id&limit=1",
     ),
   ]);
+  const variants = input.reviewedIds
+    ? allVariants.filter((v) => input.reviewedIds!.includes(v.id))
+    : allVariants;
+  if (input.reviewedIds && variants.length !== input.reviewedIds.length)
+    throw new Error("A reviewed edition is missing.");
   const variantIds = variants.map((variant) => variant.id).join(",");
   const harnesses = variantIds
     ? await serviceRest<HarnessRow[]>(
-        `harness_runs?variant_id=in.(${variantIds})&select=variant_id,harness_name,attempt,passed,created_at`,
+        `harness_runs?variant_id=in.(${variantIds})&select=variant_id,harness_name,attempt,passed,failure,created_at`,
       )
     : [];
   const decision = decidePublication({ variants, harnesses: currentAttempt(harnesses) });

@@ -42,11 +42,9 @@ export function editorialRequest(query: URLSearchParams, now = new Date()) {
   };
 }
 
-// The manual wrapper historically posts {}. No input is read from a body.
-// Reject a caller's misplaced options rather than running with defaults.
-export async function emptyDispatchBody(request: Request) {
-  if (!request.body) return true;
-  if (Number(request.headers.get("content-length")) > 128) return false;
+async function boundedText(request: Request, limit: number) {
+  if (!request.body) return "";
+  if (Number(request.headers.get("content-length")) > limit) return null;
   const reader = request.body.getReader();
   const decoder = new TextDecoder();
   let text = "";
@@ -56,18 +54,54 @@ export async function emptyDispatchBody(request: Request) {
       const { done, value } = await reader.read();
       if (done) break;
       length += value.length;
-      if (length > 128) {
+      if (length > limit) {
         void reader.cancel().catch(() => {});
-        return false;
+        return null;
       }
       text += decoder.decode(value, { stream: true });
     }
     text += decoder.decode();
-    return /^\s*(\{\s*\})?\s*$/.test(text);
+    return text;
   } catch {
-    return false;
+    return null;
   } finally {
     reader.releaseLock();
+  }
+}
+
+// The manual wrapper historically posts {}. No input is read from a body.
+// Reject a caller's misplaced options rather than running with defaults.
+export async function emptyDispatchBody(request: Request) {
+  const text = await boundedText(request, 128);
+  return text !== null && /^\s*(\{\s*\})?\s*$/.test(text);
+}
+
+const uuid = z.uuid().transform((id) => id.toLowerCase());
+export const publicationRequest = z.strictObject({
+  dropId: uuid,
+  revision: uuid,
+  reviewIds: z
+    .array(uuid)
+    .min(1)
+    .max(PUNDIT_IDS.length)
+    .refine((ids) => new Set(ids).size === ids.length),
+});
+
+// Keep the exact decisions out of URLs, access logs and status responses.
+export async function readPublicationRequest(request: Request) {
+  if (
+    request.method !== "POST" ||
+    new URL(request.url).search ||
+    request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json"
+  )
+    return null;
+  const text = await boundedText(request, 1024);
+  if (!text) return null;
+  try {
+    const result = publicationRequest.safeParse(JSON.parse(text));
+    return result.success ? result.data : null;
+  } catch {
+    return null;
   }
 }
 
@@ -78,11 +112,14 @@ export function publicRunOutcome(value: unknown) {
   const result = value as {
     skipped?: boolean;
     published?: boolean;
+    awaitingReview?: boolean;
     promise?: { passed?: boolean };
   };
   if (result.skipped === true) return "skipped";
   if (result.promise?.passed === false && result.published === false) return "withheld";
   if (result.promise?.passed !== true) return "unknown";
+  if (result.awaitingReview === true)
+    return result.published === false ? "awaiting_review" : "unknown";
   if (result.published === true) return "published";
   return result.published === false ? "private_pass" : "unknown";
 }

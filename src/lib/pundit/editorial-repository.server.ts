@@ -231,7 +231,7 @@ export async function recordDraftOutcome(
 ) {
   const checkedAt = new Date().toISOString();
   const rows = await serviceRest<IdRow[]>(
-    `daily_drops?id=eq.${encodeURIComponent(dropId)}&editorial_revision=eq.${encodeURIComponent(revision)}&status=in.(narration_review,quarantined)&published_at=is.null&select=id`,
+    `daily_drops?id=eq.${encodeURIComponent(dropId)}&editorial_revision=eq.${encodeURIComponent(revision)}&status=${report.passed ? "eq.narration_review&publication_requested=is.false" : "in.(narration_review,quarantined)"}&published_at=is.null&select=id`,
     {
       method: "PATCH",
       prefer: "return=representation",

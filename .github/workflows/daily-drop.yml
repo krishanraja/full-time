@@ -106,6 +106,10 @@ jobs:
               pending|running) sleep 20 ;;
               completed)
                 jq -c '{runId,status,outcome}' status.json
+                if jq -e '.outcome == "awaiting_review"' status.json >/dev/null; then
+                  echo "::error::Held for full listening review. Check the private receipt before any release. Do not rerun generation."
+                  exit 1
+                fi
                 jq -e --arg mode "$mode" '
                   ($mode == "publication" and .outcome == "published") or
                   ($mode == "full_rehearsal" and .outcome == "private_pass")

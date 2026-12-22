@@ -1,0 +1,307 @@
+// Disposable DB only. The optional actor is a synthetic auth.users row.
+import { randomUUID } from "node:crypto";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { claimRun, queueListeningReview } from "@/lib/pundit/daily-orchestrator.server";
+import { serviceRest, serviceRpc } from "@/lib/pundit/service-rest.server";
+import { persistEditorialRehearsal } from "@/lib/pundit/editorial-repository.server";
+import { syntheticDraft, useLocalDatabase } from "./editorial-fixture";
+import { PUNDIT_IDS } from "@/lib/pundit/types";
+import { mediaAddress } from "@/lib/pundit/asset-storage.server";
+import { publishReviewedDrop } from "@/lib/pundit/reviewed-publication.server";
+import { sha256Hex } from "@/lib/pundit/hash";
+
+beforeEach(useLocalDatabase);
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+const reviewer = process.env.FT_TEST_REVIEWER;
+it.runIf(reviewer)(
+  "publishes only the exact reviewed take and rejects changes after listening",
+  async () => {
+    const used = new Set(
+      (await serviceRest<{ coverage_date: string }[]>("daily_drops?select=coverage_date")).map(
+        (row) => row.coverage_date,
+      ),
+    );
+    for (const run of await serviceRest<{ coverage_date: string }[]>(
+      "editorial_runs?select=coverage_date",
+    ))
+      used.add(run.coverage_date);
+    const date = Array.from({ length: 45 }, (_, i) =>
+      new Date(Date.UTC(2026, 7, 15 + i)).toISOString().slice(0, 10),
+    ).find((day) => !used.has(day))!;
+    const { base, variant } = await syntheticDraft(date);
+    const run = await claimRun({
+      coverageDate: date,
+      mode: "publication",
+      requestId: randomUUID(),
+    });
+    const scripts = await Promise.all(
+      PUNDIT_IDS.map((p) => variant("North Town scored the only goal.", p)),
+    );
+    const { dropId, revision, variantIds } = await persistEditorialRehearsal({
+      ...base,
+      variants: scripts,
+      publicationRequested: true,
+      claimToken: run!.claim_token,
+    });
+    const find = (name: string) => variantIds.find((item) => item.punditId === name)!.variantId;
+    const variantId = find("zen");
+    const now = new Date().toISOString();
+    const then = "2026-01-10T00:00:00Z";
+    const audioBytes = new Uint8Array([73, 68, 51, 12, 44]);
+    const artBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 98]);
+    const audio = mediaAddress(dropId, "zen", (await sha256Hex(audioBytes)) + ".mp3");
+    const art = mediaAddress(dropId, "zen", (await sha256Hex(artBytes)) + ".png");
+    const [voice] = await serviceRest<{ id: string }[]>(
+      "voice_candidates?on_conflict=pundit_id,candidate_label,provider",
+      {
+        method: "POST",
+        prefer: "resolution=merge-duplicates,return=representation",
+        body: {
+          pundit_id: "zen",
+          candidate_label: "selected",
+          status: "selected",
+          provider: "elevenlabs",
+          provider_voice_ref: "local-reviewed-voice",
+          rights_basis: "Simulated local record only",
+          commercial_use_approved: true,
+          rights_confirmed_at: then,
+          founder_approved: true,
+          approved_at: then,
+          full_length_sample_url: "https://example.invalid/sample",
+          blind_metrics: {
+            performanceProfileVerified: true,
+            clippingVerified: true,
+            emphasisVerified: true,
+            punchlineTimingVerified: true,
+            synthesisArtifactsVerified: true,
+          },
+        },
+      },
+    );
+    const column = (table: string, id: string) => table + "?id=eq." + id;
+    const patch = (path: string, body: unknown) => serviceRest(path, { method: "PATCH", body });
+    const child = column("pundit_variants", variantId);
+    const parent = column("daily_drops", dropId);
+    const metrics = {
+      properNamesTotal: 1,
+      properNamesVerified: 1,
+      integratedLufs: -16,
+      truePeakDb: -1.5,
+      pauseVariationMs: 130,
+      dynamicRangeDb: 4,
+      speakingRateWpm: 190,
+      durationSec: 125,
+      transcriptVerified: true,
+      numbersVerified: true,
+      performanceProfileVerified: true,
+      clippedWords: false,
+      repeatedPhrases: false,
+      misplacedEmphasis: false,
+      monotone: false,
+      overactedPunchlines: false,
+      synthesisArtifacts: false,
+    };
+    await patch(child, {
+      production_token: randomUUID(),
+      audio_url: audio.url,
+      audio_storage_path: audio.path,
+      audio_bytes: audioBytes.length,
+      audio_duration_sec: 125,
+      transcript: scripts[0].candidate.displayScript,
+      tts_model: "fixture",
+      tts_voice_id: "local-reviewed-voice",
+      voice_candidate_id: voice.id,
+      script_identity_verified: true,
+      pronunciation_rate: 1,
+      audio_quality_verified_at: now,
+      share_image_url: art.url,
+      share_storage_path: art.path,
+      audio_quality: { passed: true, revision, shareBytes: artBytes.length, metrics },
+    });
+    const promise = { passed: true, checks: [], publishing: ["zen"], revision };
+    const hold = {
+      dropId,
+      revision,
+      runId: run!.id,
+      claimToken: run!.claim_token,
+      report: promise,
+    };
+    await expect(queueListeningReview({ ...hold, claimToken: randomUUID() })).rejects.toThrow();
+    await expect(
+      queueListeningReview({ ...hold, report: { ...promise, publishing: ["banter"] } }),
+    ).rejects.toThrow();
+    await Promise.all([queueListeningReview(hold), queueListeningReview(hold)]);
+    await expect(
+      queueListeningReview({ ...hold, report: { ...promise, changed: true } }),
+    ).rejects.toThrow();
+    const digest = () =>
+      serviceRpc<string>("edition_review_digest", { target_variant_id: variantId });
+    const reviewed = await digest();
+    expect(reviewed).toMatch(/^[a-f0-9]{64}$/);
+    const reviewId = randomUUID();
+    const review = column("audio_reviews", reviewId);
+    const publish = (reviews = [reviewId], rev = revision) =>
+      serviceRpc<{ variantIds: string[] }>("publish_reviewed_drop", {
+        target_drop_id: dropId,
+        target_revision: rev,
+        target_review_ids: reviews,
+      });
+    await expect(publish()).rejects.toThrow();
+    await serviceRest("audio_reviews", {
+      method: "POST",
+      body: {
+        id: reviewId,
+        variant_id: variantId,
+        reviewer_id: reviewer,
+        reviewer_panel: "founder",
+        sample_seconds: 125,
+        approved: true,
+        reviewed_revision: revision,
+        reviewed_edition_sha256: reviewed,
+        publication_authorized_at: new Date().toISOString(),
+        facts_confirmed: true,
+        editorial_confirmed: true,
+        rights_confirmed: true,
+        notes: "Synthetic rollback and identity test. No real approval.",
+      },
+    });
+    const verdict =
+      "harness_runs?variant_id=eq." + variantId + "&harness_name=eq.factual_entailment";
+    await patch(verdict, { failure: "ADVISORY on this bench, not blocking: factual uncertainty" });
+    await patch(review, { reviewed_edition_sha256: await digest() });
+    await expect(publish()).rejects.toThrow(/Incomplete final editorial attempt/);
+    await patch(verdict, { failure: null });
+    await patch(review, { reviewed_edition_sha256: reviewed });
+    expect(await digest()).toBe(reviewed);
+    for (const [path, changed, restore] of [
+      [parent, { status: "quarantined" }, { status: "approved" }],
+      [parent, { publication_requested: false }, { publication_requested: true }],
+      [review, { sample_seconds: 30 }, { sample_seconds: 125 }],
+      [review, { approved: false }, { approved: true }],
+      [
+        review,
+        { publication_authorized_at: null },
+        { publication_authorized_at: new Date().toISOString() },
+      ],
+      [review, { rights_confirmed: false }, { rights_confirmed: true }],
+      [review, { editorial_confirmed: false }, { editorial_confirmed: true }],
+      [review, { facts_confirmed: false }, { facts_confirmed: true }],
+      [review, { pronunciation_errors: ["Test"] }, { pronunciation_errors: [] }],
+      [review, { reviewed_revision: randomUUID() }, { reviewed_revision: revision }],
+      [child, { audio_duration_sec: 3 }, { audio_duration_sec: 125 }],
+      [child, { transcript: "Other words" }, { transcript: scripts[0].candidate.displayScript }],
+      [
+        child,
+        {
+          audio_url: audio.url.replace(audio.digest, "c".repeat(64)),
+          audio_storage_path: audio.path.replace(audio.digest, "c".repeat(64)),
+        },
+        { audio_url: audio.url, audio_storage_path: audio.path },
+      ],
+      [
+        child,
+        {
+          share_image_url: art.url.replace(art.digest, "d".repeat(64)),
+          share_storage_path: art.path.replace(art.digest, "d".repeat(64)),
+        },
+        { share_image_url: art.url, share_storage_path: art.path },
+      ],
+      [
+        column("voice_candidates", voice.id),
+        { rights_basis: "Changed licence" },
+        { rights_basis: "Simulated local record only" },
+      ],
+      ["match_events?match_id=eq." + base.pack.matchId, { minute: 13 }, { minute: 12 }],
+      [
+        "match_context?match_id=eq." + base.pack.matchId,
+        { feeds_agree: false },
+        { feeds_agree: true },
+      ],
+      [
+        "harness_runs?variant_id=eq." + variantId + "&harness_name=eq.clarity",
+        { passed: false },
+        { passed: true },
+      ],
+      [
+        column("analysis_claims", base.claims[0].id),
+        { thesis: "Changed claim" },
+        { thesis: base.claims[0].thesis },
+      ],
+    ] as const) {
+      await patch(path, changed);
+      await expect(publish(), JSON.stringify(changed)).rejects.toThrow();
+      await patch(path, restore);
+      expect(await digest()).toBe(reviewed);
+    }
+    await expect(publish([], revision)).rejects.toThrow();
+    await expect(publish([reviewId, reviewId])).rejects.toThrow();
+    await expect(publish([reviewId], randomUUID())).rejects.toThrow();
+    const input = { dropId, revision, reviewIds: [reviewId] };
+    const release = () => publishReviewedDrop(input);
+    vi.stubEnv("PUNDIT_PUBLICATION_ENABLED", "false");
+    await expect(release()).rejects.toThrow(/disabled/);
+    vi.stubEnv("PUNDIT_PUBLICATION_ENABLED", "true");
+    vi.stubEnv("PRELAUNCH_MODE", "false");
+    vi.stubEnv("PUNDIT_MODEL_STUB", "false");
+    vi.stubEnv("FT_REVIEW_BUCKET", "ft-review");
+    const local = globalThis.fetch;
+    let changedFile = true;
+    let lostReadback = false;
+    let calls = 0;
+    vi.stubGlobal("fetch", async (request: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(request instanceof Request ? request.url : String(request));
+      if (url.origin === process.env.FT_TEST_URL && url.pathname.startsWith("/storage/v1/")) {
+        if (url.pathname === "/storage/v1/bucket/ft-review")
+          return Response.json({ name: "ft-review", id: "ft-review", public: false });
+        const file = url.pathname.replace("/storage/v1/object/ft-review/", "");
+        if (file !== audio.path && file !== art.path) throw Error("Unexpected file request.");
+        const bytes = file === audio.path ? audioBytes.slice() : artBytes.slice();
+        if (changedFile && file === audio.path) bytes[4]++;
+        return new Response(bytes, {
+          headers: {
+            "content-type": file === audio.path ? audio.type : art.type,
+            "content-length": String(bytes.length),
+          },
+        });
+      }
+      if (url.pathname.endsWith("/rpc/publish_reviewed_drop")) calls++;
+      if (lostReadback && url.searchParams.has("pundit_variants.status")) return Response.json([]);
+      return local(request, init);
+    });
+    await expect(release()).rejects.toThrow(/Staged editions/);
+    expect(calls).toBe(0);
+    changedFile = false;
+    lostReadback = true;
+    await expect(release()).rejects.toThrow(/readback incomplete/);
+    expect(calls).toBe(1);
+    lostReadback = false;
+    await expect(release()).resolves.toEqual({
+      published: true,
+      dropId,
+      revision,
+      variantCount: 1,
+    });
+    const [decision, replayed] = await Promise.all([publish(), publish()]);
+    expect(decision).toEqual(replayed);
+    expect(decision.variantIds).toEqual([variantId]);
+    await expect(publish([randomUUID()])).rejects.toThrow();
+    const rows = await serviceRest<{ id: string; status: string }[]>(
+      `pundit_variants?drop_id=eq.${dropId}&select=status,id`,
+    );
+    expect(rows.filter((row) => row.status === "published")).toEqual([
+      { id: variantId, status: "published" },
+    ]);
+    expect(rows.filter((row) => row.status === "quarantined")).toHaveLength(5);
+    await expect(patch(child, { transcript: "Cannot replace" })).rejects.toThrow(/immutable/);
+    const [completed] = await serviceRest<
+      { status: string; promise_checks: { publication: unknown } }[]
+    >(column("editorial_runs", run!.id) + "&select=status,promise_checks");
+    expect(completed.status).toBe("passed");
+    expect(completed.promise_checks.publication).toEqual(decision);
+    expect(JSON.stringify(decision)).not.toContain(reviewId);
+  },
+);

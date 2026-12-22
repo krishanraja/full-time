@@ -3,7 +3,7 @@
 - **Status:** Current
 - **Owner:** Engineering and product
 - **Purpose:** Let a new technical or commercial agent find current truth, act safely, and leave an auditable handoff.
-- **Last reviewed:** 2026-10-02
+- **Last reviewed:** 2026-12-22
 
 ## Start here
 
@@ -28,7 +28,7 @@ Full Time is an AI-native football audio product in live beta by founder overrid
 - Public navigation: Today, Teams, Settings
 - AI Pundits: six, free, selectable, and named in `product-state.json`
 - Public mode: live beta by founder override, 2026-09-04; the waived gates are listed in [`19-release-state.md`](./19-release-state.md)
-- Automated publication: enabled, per edition, from the 04:45 UTC workflow (`publish_daily_drop()`, migration `20260905060000`). Nothing has published since the show covering 2026-10-19 (read 2026-12-21); [`../NOW.md`](../NOW.md) names the step that restores it
+- The 04:45 UTC workflow historically published automatically. The 22 December local revision queues a private listening review. Follow [Review and release](./06-ops.md#review-and-release). The last recorded public match covered 19 October. Recheck logs, configuration and public readback only within an authorised investigation.
 - New checkout, prediction registration, and public forecast scores: disabled
 - `/feed`: redirects to Today
 - Reporter RSS: retained
@@ -73,7 +73,7 @@ Full Time is an AI-native football audio product in live beta by founder overrid
 | Narration or pronunciation        | `performance.ts`, `narration.server.ts`, `pronunciation.server.ts`                       |
 | Rehearsal or publication          | `src/workflows/daily-pundit.ts`, `daily-pundit.steps.ts`, `daily-orchestrator.server.ts` |
 | Release gates                     | `release-readiness.server.ts`                                                            |
-| Publication decision              | `promise-checks.server.ts`, `supabase/migrations/20260905060000_publish_the_variants_that_passed.sql` |
+| Publication decision | `promise-checks.server.ts`, `reviewed-publication.server.ts` and `20261222112000_reviewed_publication.sql` |
 | Cost, preflight, calibration      | `model-cost.ts`, `model-stub.server.ts`, `preflight.ts`, `judge-calibration.server.ts`  |
 | Marketing or sales                | `21-go-to-market-agent.md`, then `07-marketing.md` or `08-sales.md`                      |
 | Schema or RLS                     | `supabase/migrations`, `04-data-model.md`                                                |

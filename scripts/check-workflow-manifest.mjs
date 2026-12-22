@@ -20,7 +20,7 @@ const expectedSteps = [
   "persistEditorialStep",
   "prepareEditorialStep",
   "producePunditStep",
-  "publishDropStep",
+  "queueListeningReviewStep",
   "quarantineEditorialDropStep",
   "selectFeatureMatchStep",
 ];

@@ -7,7 +7,7 @@
 
 ## Default posture
 
-Production is a live beta under the founder launch override recorded in [`19-release-state.md`](./19-release-state.md). These values are the production baseline:
+The last recorded live beta posture follows the founder launch override in [release state](./19-release-state.md). The values below describe that record. Recheck the running revision and environment before relying on them. Keep execution and publication disabled in a local checkout.
 
 ```text
 VITE_PRELAUNCH_MODE=false
@@ -24,9 +24,9 @@ ENABLE_EVALUATION_RUNS=false
 ENABLE_RELEASE_SNAPSHOT_WRITE=false
 ```
 
-Publication is automatic: the 04:45 UTC workflow runs in `publication` mode and `publish_daily_drop()` publishes every edition that passed every automated check, withholds the ones that did not, and refuses the drop when none passed (migration `20260905060000`). Keep new checkout, legacy generation, prediction registration, and public forecast scores disabled.
+The historical 04:45 UTC workflow could release editions after automated checks alone. The proposed 22 December migration replaces that path with an explicit listening hold. See [Review and release](#review-and-release). Keep new checkout, legacy generation, prediction registration and public forecast scores disabled.
 
-From 2026-09-21 until at latest 2026-10-01, `PUNDIT_WRITER_MODEL` and `PUNDIT_JUDGE_MODEL` point at OpenAI (`gpt-5.6-sol` writer, `gpt-5.6-terra` judges) because the Anthropic account reached its monthly usage cap; nothing else in this section changes while that holds. While the judge model points off Anthropic, `factual_entailment` is recorded as an advisory verdict rather than an enforced gate and judge floors are translated downward only (`judgeFloors`, never raised), because this bench scores the one published script well under the floors the Anthropic bench cleared it on (Ruling, Krish, 2026-09-21; see the judge calibration section below). Both measures expire the moment `PUNDIT_JUDGE_MODEL` points back at Anthropic. Revert the two model variables and re-run the calibration below before treating this as the standing posture. **The 2026-10-01 limit has passed.** Whether production was switched back is unverified on 2026-12-21, and whether the OpenAI judges may outlast it is an open question for Krish ([`../NOW.md`](../NOW.md)). Read both variables before the next paid run.
+On 21 September, during a provider usage cap, Krish allowed the OpenAI bench to treat factual judgments as advisory for a listening test. The model review deadline was 1 October. Production model settings remain unconfirmed. Record the writer, judge, budget owner and calibration decision before any separately authorised run. The local branch requires a positive factual verdict on every bench, including after a timeout. It leaves historical rows and qualitative threshold settings intact.
 
 ## Schedules
 
@@ -100,7 +100,7 @@ The other GitHub workflows that reach production are manual recovery only. Every
 5. Record the `runId` returned with HTTP `202`. Accepted is not passed.
 6. Follow the authenticated status or Workflow observability to a terminal state.
 7. Inspect the editorial run, six variants, harness evidence, audio results, assets, predictions, and promise checks.
-8. Record the rehearsal result. In publication mode the editions that passed publish and the withheld ones are named, with reasons, in `daily_drops.promise_checks`.
+8. Record the rehearsal result. For a publication request, reconcile the waiting revision and its withheld editions against `editorial_runs.promise_checks`. A machine pass leaves the audio private.
 9. Return temporary execution flags to false.
 
 ## What a run costs, and how to spend less
@@ -139,9 +139,22 @@ POST /api/internal/daily-rehearsal?date=2026-09-04&matchId=af_1557393&pundits=ze
 
 The production schedule remains an authenticated GET without parameters at 04:45 UTC. Manual work uses POST with an empty body or `{}`. Use query fields only. Dates must be completed London days. Reject misspellings, duplicates, malformed dates and out-of-range repair counts. Only a single GET parameter `runId` can poll existing work. Polling stays available with both start flags off.
 
-Engineering owns the queue and status lookup. The release operator checks the run ID against the editorial receipt. The manual workflow validates a single action, sends one request and polls up to 40 times, 20 seconds apart. A successful dispatch is provisional. The operator must see a completed workflow and its matching `private_pass` or `published` result. A skipped, withheld, failed, unknown or timed-out run calls for inspection. Never resubmit on a missing reply. Look up the original run and compare the actual database rows, provider spend and the playable public edition before deciding on another attempt. A private pass never authorises publication.
+Engineering owns the queue and status lookup. The release operator checks the run ID against the editorial receipt. The manual workflow validates a single action, sends one request and polls up to 40 times, 20 seconds apart. A successful dispatch is provisional. Expect `private_pass` for a successful rehearsal. The `awaiting_review` result raises an operator alert. The original workflow receipt stays at that handoff even after a separate release. A skipped, withheld, failed, unknown or timed-out run calls for inspection. Never resubmit generation on a missing reply. Look up the original run, database rows, provider spend and public edition first.
 
 The recording branch accepts only `inspect` with no manifest or `stage` with a frozen manifest. The previous `publish` wording misdescribed staging. Do not combine recovery, voice production, listening review or recording inputs with one another or with daily options. Roll back this workflow with its route, keep the dispatch and publication flags off during rollback and inspect active durable runs first. All execution, spending and publication authority remain separate.
+
+## Review and release
+
+These steps apply only to the proposed local revision. Release authority, provider spending and any migration require separate approval. A private rehearsal or a recovered recording cannot be promoted through this path.
+
+1. Engineering drains old workers with the flags off. Check the full migration chain through `20261222112000_reviewed_publication.sql`, private bucket policies, reviewed domains, release snapshot and denied listener access on a disposable target. The 4 September waiver remains a historical launch decision. It supplies no new listening result.
+2. After a normal publication run, look up the day's `editorial_runs` row in `narration_review`. Match its `promise_checks.revision` to `daily_drops.editorial_revision` and its approved machine report. Confirm the match, six editorial verdicts, every withheld reason and the spend record. An approved parent still has no public media. On a missing or failed handoff reconcile the existing run and staged objects before attempting recovery.
+3. The editorial and rights owners verify the sealed match, each claim, chronology, verdicts, persona baseline, licence and voice permissions against the exact script, recording and artwork. Read `edition_review_digest(variant_id)` privately. Krish hears the whole take, checks pronunciation, fidelity, editorial judgment and listening quality, and explicitly accepts or declines this recording. A sample, an audition and machine metrics cannot stand in for that decision.
+4. Only an authorised operator may record that actual decision in the protected `audio_reviews` ledger. Retain the reviewer identity, founder panel, full seconds heard, defects, notes, exact revision and digest. The three factual, editorial and rights confirmations must come from the responsible humans. Record `publication_authorized_at` only on explicit permission for this take. Never use fixture values. A later founder decision supersedes the earlier one. Changed facts, text, permissions, voice, audio or artwork require fresh review.
+5. With a separately approved release window, live snapshot, `PRELAUNCH_MODE=false`, `PUNDIT_PUBLICATION_ENABLED=true` and no stub, use the **Publish Reviewed Editions** workflow. Supply the drop UUID, revision UUID and one distinct decision UUID per authorised edition. Its authenticated POST uses a JSON body with `dropId`, `revision` and `reviewIds`. Keep decision IDs out of URLs, logs and public reports. The service verifies private bytes again. The database locks the day and releases exactly those takes together. Other candidates stay private.
+6. Check the matching drop, revision, count, publication timestamp and children in the service readback. Verify Today, seekable audio, proof, direct page and Reporter RSS when applicable. Check that a withheld take and its private source remain inaccessible. The release operator checks the 09:47 UTC alarm independently. A missing response may mean the transaction already committed. Inspect the private ledger, then retry only the identical decisions if still authorised. Never rerun writing or narration to recover a response.
+
+For a dispute, disable publication, preserve all decision records and escalate to Krish. Use the incident process for already released content. For code rollback, drain workers and roll back the application and workflows together with both execution paths disabled. Keep the ledger and the refusal of the old one-argument command. Verify held editions stay inaccessible before resuming.
 
 ## Judge calibration
 

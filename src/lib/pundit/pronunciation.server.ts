@@ -61,7 +61,7 @@ function editDistance(a: string, b: string) {
  *  transcript. Tokens of four or more characters tolerate one edit because
  *  speech-to-text spells unfamiliar names imperfectly; shorter tokens must
  *  match exactly. This is the measured input to the 99 percent proper-name
- *  floor enforced by audio-quality.ts and publish_daily_drop(). */
+ *  floor enforced by audio-quality.ts and publish_reviewed_drop(). */
 export function countVerifiedProperNames(entities: readonly string[], transcript: string) {
   const spoken = normalize(transcript).split(" ").filter(Boolean);
   const spokenSet = new Set(spoken);

@@ -210,6 +210,7 @@ export async function quarantineEditorialDropStep(
 }
 
 export async function finalizeProducedDropStep(input: {
+  publicationRequested: boolean;
   revision: string;
   dropId: string;
   coverageDate: string;
@@ -242,14 +243,17 @@ export async function finalizeProducedDropStep(input: {
       })
     : { passed: false, checks: [] };
   promise.checks = [...promise.checks, ...failures];
-  await recordDraftOutcome(input.dropId, input.revision, promise);
+  if (!input.publicationRequested || !promise.passed)
+    await recordDraftOutcome(input.dropId, input.revision, promise);
   return promise;
 }
 
-export async function publishDropStep(dropId: string) {
+export async function queueListeningReviewStep(
+  input: import("@/lib/pundit/daily-orchestrator.server").ListeningReviewInput,
+) {
   "use step";
-  const { serviceRpc } = await import("@/lib/pundit/service-rest.server");
-  return serviceRpc("publish_daily_drop", { target_drop_id: dropId });
+  const { queueListeningReview } = await import("@/lib/pundit/daily-orchestrator.server");
+  return queueListeningReview(input);
 }
 
 export async function completeRunStep(input: {

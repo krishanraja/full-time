@@ -116,7 +116,7 @@ Key functions and triggers:
 - `protect_prediction_registration`: prevents late or retroactive prediction changes;
 - `protect_published_variant`: protects published scripts and assets;
 - `claim_editorial_run`: atomically claims an idempotent run and supports stale recovery;
-- `publish_daily_drop`: publishes every variant that passed its gates in one transaction, quarantines the rest, and fails the drop when none qualifies (per edition since migration `20260905060000`);
+- The proposed `20261222112000_reviewed_publication.sql` closes `publish_daily_drop`. Service-only `queue_listening_review` binds the approved machine report and waiting editorial run in one transaction. `edition_review_digest` binds the exact inputs to an `audio_reviews` record. `publish_reviewed_drop` locks and verifies a completed day, the live snapshot, confirmed score, licensed claims, current checks, measurements, voice clearance and named founder decisions. Replaying identical IDs returns the original receipt. No decision or rights assertion is backfilled. See [Review and release](./06-ops.md#review-and-release).
 - `enforce_profile_billing_guard`: prevents `anon` and `authenticated` callers from self-granting billing state;
 - `waitlist_guard`: protects join order and operator fields;
 - fixed-search-path migrations harden privileged functions;

@@ -19,7 +19,7 @@ type MatchRow = ShowMatch & { stats: { match_id: string } | null };
 
 const isSet = (name: string) => Boolean(process.env[name]?.trim());
 
-/** Reads the same conditions publish_daily_drop and the workflow will read,
+/** Checks the release snapshot, configuration and available evidence
  *  before a run spends anything. */
 export async function evaluatePreflight(input: {
   coverageDate: string;

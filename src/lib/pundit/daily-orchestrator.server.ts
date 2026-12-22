@@ -71,6 +71,25 @@ export async function selectFeatureMatch(coverageDate: string, requireConfirmati
   return selected.id;
 }
 
+export type ListeningReviewInput = {
+  dropId: string;
+  revision: string;
+  runId: string;
+  claimToken: string;
+  report: unknown;
+};
+
+export async function queueListeningReview(input: ListeningReviewInput) {
+  const saved = await serviceRpc<string>("queue_listening_review", {
+    target_drop_id: input.dropId,
+    target_revision: input.revision,
+    target_run_id: input.runId,
+    target_claim: input.claimToken,
+    report: input.report,
+  });
+  if (saved !== input.dropId) throw new Error("Listening review hold could not be confirmed.");
+}
+
 export async function finishRun(input: {
   claimToken: string;
   runId: string;
@@ -153,7 +172,7 @@ export async function runDailyPunditPipeline(input: {
         status: "quarantined",
         matchId,
         promiseChecks: result.promise,
-        failure: "Six-variant promise checks failed.",
+        failure: "No recording cleared the production checks.",
       });
       if (input.mode === "full_rehearsal") {
         await recordRehearsal({
@@ -168,9 +187,15 @@ export async function runDailyPunditPipeline(input: {
       return { ...result, published: false };
     }
 
-    let publication: unknown = null;
     if (input.mode === "publication") {
-      publication = await serviceRpc("publish_daily_drop", { target_drop_id: result.dropId });
+      await queueListeningReview({
+        dropId: result.dropId,
+        revision: result.revision,
+        claimToken: run.claim_token,
+        runId: run.id,
+        report: { ...result.promise, revision: result.revision },
+      });
+      return { ...result, published: false, awaitingReview: true };
     }
     await finishRun({
       claimToken: run.claim_token,
@@ -189,7 +214,7 @@ export async function runDailyPunditPipeline(input: {
         passed: true,
       });
     }
-    return { ...result, published: input.mode === "publication", publication };
+    return { ...result, published: false };
   } catch (error) {
     const failure = error instanceof Error ? error.message : String(error);
     await finishRun({

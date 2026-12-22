@@ -7,7 +7,7 @@ import {
   persistEditorialStep,
   prepareEditorialStep,
   producePunditStep,
-  publishDropStep,
+  queueListeningReviewStep,
   quarantineEditorialDropStep,
   selectFeatureMatchStep,
 } from "./daily-pundit.steps";
@@ -183,6 +183,7 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
     };
 
     const promise = await finalizeProducedDropStep({
+      publicationRequested: input.mode === "publication",
       revision: persisted.revision,
       dropId: persisted.dropId,
       coverageDate,
@@ -205,7 +206,18 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
       return { dropId, matchId, published: false, promise };
     }
 
-    const publication = input.mode === "publication" ? await publishDropStep(dropId) : null;
+    // The automated run is complete. A human decision can only name a take
+    // after these exact bytes exist and have been heard in full.
+    if (input.mode === "publication") {
+      await queueListeningReviewStep({
+        claimToken: run.claim_token,
+        runId: run.id,
+        dropId,
+        revision: persisted.revision,
+        report: { ...promise, spend, revision: persisted.revision },
+      });
+      return { dropId, matchId, published: false, awaitingReview: true, promise };
+    }
     await completeRunStep({
       claimToken: run.claim_token,
       runId: run.id,
@@ -220,8 +232,7 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
     return {
       dropId,
       matchId,
-      published: input.mode === "publication",
-      publication,
+      published: false,
       promise,
     };
   } catch (error) {

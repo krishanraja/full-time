@@ -70,7 +70,7 @@ export async function runPrivatePunditRehearsal(
       entities,
     }),
   );
-  const promise = production.every((item) => item.passed)
+  const promise = production.some((item) => item.passed)
     ? await runDropPromiseChecks({
         dropId: persisted.dropId,
         revision: persisted.revision,
@@ -90,7 +90,8 @@ export async function runPrivatePunditRehearsal(
               ],
         ),
       };
-  await recordDraftOutcome(persisted.dropId, persisted.revision, promise);
+  if (!options.requireConfirmation || !promise.passed)
+    await recordDraftOutcome(persisted.dropId, persisted.revision, promise);
   return {
     ...persisted,
     matchId,
