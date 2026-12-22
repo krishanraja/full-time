@@ -85,6 +85,8 @@ On the 2026-12-22 local branch, `getPremierLeagueClubs` first reads the current 
 | `concept_cards`         | Original analytical concepts linked to sources                 | Approval and source-language comparison retained |
 | `pronunciation_lexicon` | Entity pronunciation and verification                          | Launch names need human verification             |
 
+A database built from the historic migrations has only version 1 for all six AI Pundits. The pinned Reporter, Romantic, Doomer and Wind-Up profiles require version 2. The local migration `20261222103000_draft_spec_references.sql` adds missing draft foreign keys with pointers into the pinned personality registry. It leaves existing and active rows alone. Keep those reference rows private. The registry and each recorded baseline govern the script. No release or voice approval follows from a matching number. Verify a clean database with `tests/spec-versions.local.ts` and compare any differing existing rows before rollout.
+
 ### Operational release gates
 
 | Table                | Responsibility                                                |
