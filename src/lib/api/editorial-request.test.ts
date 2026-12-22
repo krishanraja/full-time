@@ -1,10 +1,19 @@
 import { expect, it, vi } from "vitest";
-import { editorialRequest } from "./editorial-request";
+import { editorialRequest, publicRunOutcome } from "./editorial-request";
 import { showBlocker } from "../pundit/show-eligibility";
 
 const input = (query: string) =>
   editorialRequest(new URLSearchParams(query), new Date("2026-12-21T04:45:00Z"));
 it.each([
+  "runId=",
+  "runId=run-1",
+  "pundit=zen",
+  "attempt=1",
+  "pundits=zen&unexpected=yes",
+  "pundits=zen&attempts=1&attempts=1",
+  "token=",
+  "token=contains%0Anewline",
+  "date=2026-12-21",
   "date=2026-11-31",
   "date=2026-12-22",
   "date=2026-12-17&date=2026-12-20",
@@ -59,7 +68,15 @@ it("checks goals by side and preserves an unconfirmed score as unknown", () => {
 });
 
 const start = vi.hoisted(() => vi.fn(async () => ({ runId: "fixture-only" })));
-vi.mock("workflow/api", () => ({ start }));
+const getRun = vi.hoisted(() =>
+  vi.fn(() => ({
+    exists: true,
+    status: "running",
+    workflowName: "daily",
+    createdAt: new Date("2026-12-21T04:45:00Z"),
+  })),
+);
+vi.mock("workflow/api", () => ({ start, getRun }));
 vi.mock("@/workflows/daily-pundit", () => ({ dailyPunditWorkflow: vi.fn() }));
 it("dispatches only a validated subset and keeps the scheduled default", async () => {
   const { Route } = await import("@/routes/api/internal/daily-rehearsal");
@@ -103,4 +120,111 @@ it("dispatches only a validated subset and keeps the scheduled default", async (
     vi.useRealTimers();
     vi.unstubAllEnvs();
   }
+});
+
+const invoke = async (method: "GET" | "POST", query: string, body?: string) => {
+  const { Route } = await import("@/routes/api/internal/daily-rehearsal");
+  const handlers = (
+    Route.options as unknown as {
+      server: { handlers: Record<typeof method, (arg: { request: Request }) => Promise<Response>> };
+    }
+  ).server.handlers;
+  return handlers[method]({
+    request: new Request("http://127.0.0.1/api/internal/daily-rehearsal?" + query, {
+      method,
+      headers: { Authorization: "Bearer synthetic" },
+      body,
+    }),
+  });
+};
+
+async function livePosture(check: () => Promise<void>) {
+  start.mockClear();
+  getRun.mockClear();
+  vi.stubEnv("CRON_SECRET", "synthetic");
+  vi.stubEnv("PRELAUNCH_MODE", "false");
+  vi.stubEnv("PUNDIT_PUBLICATION_ENABLED", "true");
+  vi.stubEnv("ENABLE_PRIVATE_REHEARSALS", "true");
+  try {
+    await check();
+  } finally {
+    vi.unstubAllEnvs();
+  }
+}
+
+it.each([
+  ["GET", "runId="],
+  ["GET", "runId=x&runId=y"],
+  ["GET", "runId=invalid%20id"],
+  ["GET", "runId=run_test&date=2026-01-01"],
+  ["POST", "runId=run_test"],
+  ["GET", "pundits=zen"],
+  ["POST", "pundit=zen"],
+  ["POST", "attempt=1"],
+  ["POST", "", '{"pundits":["zen"]}'],
+  ["POST", "pundits=zen", "unexpected"],
+  ["POST", "", " ".repeat(512)],
+] as const)("cannot widen %s %s into work", (method, query, body?: string) =>
+  livePosture(async () => {
+    expect((await invoke(method, query, body)).status).toBe(400);
+    expect(start).not.toHaveBeenCalled();
+    expect(getRun).not.toHaveBeenCalled();
+  }),
+);
+
+it("can observe an existing run even when new work is paused", () =>
+  livePosture(async () => {
+    vi.stubEnv("PUNDIT_PUBLICATION_ENABLED", "false");
+    vi.stubEnv("ENABLE_PRIVATE_REHEARSALS", "false");
+    const status = await invoke("GET", "runId=wrun_demo-1");
+    expect(status.status).toBe(200);
+    expect((await status.json()).status).toBe("running");
+    expect(status.headers.get("cache-control")).toMatch(/no-store/);
+    expect(getRun).toHaveBeenCalledWith("wrun_demo-1");
+    expect(start).not.toHaveBeenCalled();
+  }));
+
+it("keeps an explicit diagnostic private, even on an enabled publisher", () =>
+  livePosture(async () => {
+    const result = await invoke("POST", "pundits=stats&attempts=1", "{}");
+    expect(result.status).toBe(202);
+    expect(start).toHaveBeenCalledWith(expect.any(Function), [
+      expect.objectContaining({
+        mode: "full_rehearsal",
+        punditIds: ["stats"],
+        maxAttempts: 1,
+      }),
+    ]);
+  }));
+
+it("refuses diagnostics when the private path is paused", () =>
+  livePosture(async () => {
+    vi.stubEnv("ENABLE_PRIVATE_REHEARSALS", "false");
+    expect((await invoke("POST", "attempts=1", "{}")).status).toBe(409);
+    expect((await invoke("POST", "pundits=gaffer")).status).toBe(409);
+    expect(start).not.toHaveBeenCalled();
+  }));
+
+it("keeps ordinary scheduled publication separate from diagnostics", () =>
+  livePosture(async () => {
+    expect((await invoke("GET", "")).status).toBe(202);
+    expect(start).toHaveBeenCalledWith(expect.any(Function), [
+      expect.objectContaining({
+        mode: "publication",
+        punditIds: undefined,
+        maxAttempts: undefined,
+      }),
+    ]);
+  }));
+
+it.each([
+  [{ skipped: true }, "skipped"],
+  [{ published: false, promise: { passed: false } }, "withheld"],
+  [{ published: false, promise: { passed: true } }, "private_pass"],
+  [{ published: true, promise: { passed: true } }, "published"],
+  [{ published: true, promise: { passed: false } }, "unknown"],
+  [{}, "unknown"],
+  [null, "unknown"],
+] as const)("keeps workflow completion distinct from the editorial result %#", (payload, want) => {
+  expect(publicRunOutcome(payload)).toBe(want);
 });

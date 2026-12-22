@@ -48,10 +48,8 @@ export type DailyPunditWorkflowInput = {
    *  pundit would have shown just as clearly, and a week of debugging at full
    *  price is most of how a month of budget went.
    *
-   *  A run naming a subset CAN publish. Since 2026-09-05 a drop needs only one
-   *  variant that passed every gate (promise-checks.server.ts and
-   *  publish_daily_drop), so in publication mode one good pundit publishes and
-   *  closes that day's drop. docs/06-ops.md says how to run one safely. */
+   *  A named set or an explicit repair cap marks a private diagnostic.
+   *  This is independent of how many editions clear a normal daily run. */
   punditIds?: PunditId[];
   /** Cap the repair rounds for this run. Only ever lowers the environment's
    *  ceiling, so a diagnostic cannot quietly make the daily show cheaper. */
@@ -67,6 +65,8 @@ function assertCoverageDate(value: string) {
 
 export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
   "use workflow";
+  if (input.mode === "publication" && (input.punditIds || input.maxAttempts !== undefined))
+    throw new Error("An explicit diagnostic cannot publish.");
   const coverageDate = assertCoverageDate(input.coverageDate);
   const run = await claimEditorialRunStep({ ...input, coverageDate });
   if (!run) return { skipped: true, reason: "An idempotent run is already active or passed." };

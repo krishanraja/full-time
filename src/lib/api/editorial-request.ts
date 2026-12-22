@@ -1,20 +1,22 @@
 import { z } from "zod";
-import { currentCoverageDate, londonDate } from "@/lib/london-date";
+import { currentCoverageDate } from "@/lib/london-date";
 import { PUNDIT_IDS } from "@/lib/pundit/types";
 
 // Validate before allocating a durable run. An empty or misspelled subset
 // must never turn a one-voice diagnostic into six writing attempts.
 export function editorialRequest(query: URLSearchParams, now = new Date()) {
-  if (
-    ["date", "matchId", "pundits", "attempts", "token"].some((key) => query.getAll(key).length > 1)
-  )
-    return null;
+  const allowed = new Set(["date", "matchId", "pundits", "attempts", "token"]);
+  for (const key of query.keys()) {
+    if (!allowed.has(key) || query.getAll(key).length !== 1) return null;
+  }
+  const token = query.get("token");
+  if (token !== null && !/^[a-zA-Z0-9_.:-]{1,120}$/.test(token)) return null;
   const coverageDate = query.get("date") ?? currentCoverageDate(now);
   const matchId = query.get("matchId") ?? undefined;
   const attempts = query.get("attempts");
   if (
     !z.iso.date().safeParse(coverageDate).success ||
-    coverageDate > londonDate(now) ||
+    coverageDate > currentCoverageDate(now) ||
     (matchId !== undefined && !/^[a-zA-Z0-9_-]{1,100}$/.test(matchId)) ||
     (attempts !== null && !/^([1-9]|10)$/.test(attempts))
   )
@@ -38,4 +40,49 @@ export function editorialRequest(query: URLSearchParams, now = new Date()) {
     punditIds: subset.data,
     maxAttempts: attempts ? Number(attempts) : undefined,
   };
+}
+
+// The manual wrapper historically posts {}. No input is read from a body.
+// Reject a caller's misplaced options rather than running with defaults.
+export async function emptyDispatchBody(request: Request) {
+  if (!request.body) return true;
+  if (Number(request.headers.get("content-length")) > 128) return false;
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let length = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      length += value.length;
+      if (length > 128) {
+        void reader.cancel().catch(() => {});
+        return false;
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+    return /^\s*(\{\s*\})?\s*$/.test(text);
+  } catch {
+    return false;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+// A completed Workflow may still have withheld an edition. Only the
+// outcome belongs in a status response, never a draft, gate text or asset.
+export function publicRunOutcome(value: unknown) {
+  if (typeof value !== "object" || !value) return "unknown";
+  const result = value as {
+    skipped?: boolean;
+    published?: boolean;
+    promise?: { passed?: boolean };
+  };
+  if (result.skipped === true) return "skipped";
+  if (result.promise?.passed === false && result.published === false) return "withheld";
+  if (result.promise?.passed !== true) return "unknown";
+  if (result.published === true) return "published";
+  return result.published === false ? "private_pass" : "unknown";
 }

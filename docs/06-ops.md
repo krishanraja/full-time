@@ -118,8 +118,8 @@ Since 2026-09-22 a run no longer needs to be reconstructed from log lines that a
 
 Levers in order of size:
 
-1. **Write one pundit, not six.** `POST /api/internal/daily-rehearsal?pundits=zen` costs about a sixth of a run and proves a fix just as well. Note that the code does not stop a subset publishing: `publish_daily_drop()` and `promise-checks.server.ts` accept a drop with one clean variant, so a one-pundit run in the production posture publishes a one-pundit drop if it passes every gate (checked against the code 2026-09-07 by the docs steward; whether that is wanted is an open decision in `NOW.md`). Until it is decided, treat a subset run in production as one that can publish, and use `PUNDIT_MODEL_STUB=true` when publishing is not the intent. Use the subset for every debugging run.
-2. **Ask for one repair round.** Add `&attempts=1`. A one-pundit, one-attempt run is roughly $0.20, a tenth of a full run. The parameter can only lower `PUNDIT_MAX_ATTEMPTS`, never raise it, so a diagnostic cannot quietly cheapen the daily show.
+1. **Use one pundit for a private diagnostic.** The local route accepts a single explicit pundit or a comma-separated set. A named set or a repair cap requires private rehearsals to be enabled, even where the scheduled daily workflow can publish. A diagnostic cannot publish. This does not change the rule that ordinary daily production may withhold individual editions.
+2. **Ask for one repair round.** Add `&attempts=1` on an approved diagnostic. That caps the rounds at one. It cannot increase the configured ceiling. The cost depends on the selected provider and prompts. Quote it before any actual dispatch.
 3. **On Anthropic, the judge is Haiku 4.5** (`PUNDIT_JUDGE_MODEL=claude-haiku-4-5`, set 2026-09-06; replaced by OpenAI from 2026-09-21, see "Default posture"). A third of Sonnet's price for the same output volume, so roughly 30% off a full run. Judging a written rubric is more mechanical than writing to one, but this is a quality bet and it is unverified: run the judge calibration below against the published Barcelona script before trusting it in publication mode, and set the variable back to `claude-sonnet-4-6` if the scores move.
 4. **A passing judge writes nothing but its score.** Explanations are only ever read for a dimension that fell short, so the output contract asks for the span, reason and repair note only at three or below. The bill is what the judge writes.
 5. **`PUNDIT_MODEL_STUB=true`** runs the whole path for nothing. It proves the path holds, not that the writing is good, and it refuses to run in a publishing posture, so it can never put placeholder narration in front of a listener.
@@ -131,6 +131,14 @@ A full diagnostic invocation, for copying:
 ```
 POST /api/internal/daily-rehearsal?date=2026-09-04&matchId=af_1557393&pundits=zen&attempts=1
 ```
+
+### Manual dispatch and receipt · 22 December local revision
+
+The production schedule remains an authenticated GET without parameters at 04:45 UTC. Manual work uses POST with an empty body or `{}`. Use query fields only. Dates must be completed London days. Reject misspellings, duplicates, malformed dates and out-of-range repair counts. Only a single GET parameter `runId` can poll existing work. Polling stays available with both start flags off.
+
+Engineering owns the queue and status lookup. The release operator checks the run ID against the editorial receipt. The manual workflow validates a single action, sends one request and polls up to 40 times, 20 seconds apart. A successful dispatch is provisional. The operator must see a completed workflow and its matching `private_pass` or `published` result. A skipped, withheld, failed, unknown or timed-out run calls for inspection. Never resubmit on a missing reply. Look up the original run and compare the actual database rows, provider spend and the playable public edition before deciding on another attempt. A private pass never authorises publication.
+
+The recording branch accepts only `inspect` with no manifest or `stage` with a frozen manifest. The previous `publish` wording misdescribed staging. Do not combine recovery, voice production, listening review or recording inputs with one another or with daily options. Roll back this workflow with its route, keep the dispatch and publication flags off during rollback and inspect active durable runs first. All execution, spending and publication authority remain separate.
 
 ## Judge calibration
 
