@@ -255,8 +255,10 @@ function PlayerControls({ preview }: { preview?: Preview }) {
             </p>
           )}
         </div>
-        <div className="player-credit mt-[clamp(12px,3dvh,32px)] text-center text-[12px] text-ink-3">
-          AI-narrated · Full Time
+        <div className="player-credit mt-[clamp(12px,3dvh,32px)] text-center text-[12px] text-ink-2">
+          {episode.format === "daily"
+            ? "AI Pundits write from checked match data. Synthetic voice. No broadcast audio."
+            : "Archive recording. Synthetic voice. No broadcast audio."}
         </div>
       </div>
     </>

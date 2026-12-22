@@ -507,6 +507,7 @@
   }
   .player-credit {
     grid-area: credit;
+    margin-top: 0;
   }
 }
 

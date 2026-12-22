@@ -64,6 +64,7 @@
   ],
   "implemented": {
     "today": [
+      "On the 2026-12-22 local branch Read show opens the released display script with the match, date, AI Pundit and synthetic audio disclosure. Reading and checking proof are silent and keep the selected edition while a new match arrives. With no written version, About this show explains the omission.",
       "Today shows one Premier League match at a time and says plainly which game it is: the competition and a short date, then a scoreboard with both club crests, the clubs' short names, and the score, the score in a seal in both clubs’ colours and the losing side muted.",
       "Chevrons beside the date step to an earlier or later match. GET /api/public/drops/today?pundit=<id>[&drop=<uuid>] returns matches: up to eight Premier League matches with at least one published show, newest first by coverage date, each with its fixture, crests, the AI Pundits who published for it in the fixed six-pundit order, and its canonical AI Pundit. The recent field is gone.",
       "The six printed AI Pundit covers form a rail under the scoreboard. It is the one novelty element: one match, six AI Pundits. An AI Pundit without a show for this match is dimmed, and a tap on it says \"No show from X for this match.\" The rail always names who made the show on screen.",

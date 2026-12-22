@@ -173,7 +173,9 @@ export function editionEpisode(
     id: edition.variant.id,
     title: edition.variant.title,
     hook: edition.variant.description,
-    script: edition.variant.display_script,
+    script: nonempty(edition.variant.display_script)
+      ? edition.variant.display_script.trim()
+      : undefined,
     homeTeam: fixture ? clubDisplayName(fixture.homeTeam) : "",
     awayTeam: fixture ? clubDisplayName(fixture.awayTeam) : "",
     scoreKnown: fixture?.homeScore != null && fixture?.awayScore != null,

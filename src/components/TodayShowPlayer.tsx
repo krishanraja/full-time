@@ -23,6 +23,7 @@ import { HapticButton } from "./HapticButton";
 import { MatchAtmosphere } from "./MatchAtmosphere";
 import { MatchSeal } from "./MatchSeal";
 import { PERSONALITIES } from "./PersonalitySelector";
+import { ShowScript } from "./ShowScript";
 import { PunditCover } from "./PunditCover";
 import {
   Drawer,
@@ -248,10 +249,23 @@ function StepButton({
   );
 }
 
-function ProofSheet({ cards, punditName }: { cards: PublicProofCard[]; punditName: string }) {
-  const ready = useHydrated();
-  const [open, setOpen] = useState(false);
+function ProofSheet({
+  cards,
+  punditName,
+  open,
+  setOpen,
+  disabled,
+  onMissingTrigger,
+}: {
+  onMissingTrigger: () => void;
+  cards: PublicProofCard[];
+  punditName: string;
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  disabled: boolean;
+}) {
   const [index, setIndex] = useState(0);
+  const trigger = useRef<HTMLButtonElement>(null);
   const card = cards[Math.min(index, cards.length - 1)];
   const current = useRef<HTMLDivElement>(null);
   const stepping = useRef(false);
@@ -278,23 +292,27 @@ function ProofSheet({ cards, punditName }: { cards: PublicProofCard[]; punditNam
     >
       <DrawerTrigger asChild>
         <button
+          ref={trigger}
           type="button"
-          disabled={!ready}
+          disabled={disabled}
           className="serif col-start-2 row-start-1 inline-flex min-h-11 items-center justify-center px-1 text-[clamp(17px,2.5dvh,19px)] italic text-ink-2 hover:text-foreground"
         >
           <span className="border-b border-[rgb(241_233_218/28%)] pb-px">Show me why</span>
         </button>
       </DrawerTrigger>
-      <DrawerContent className="mx-auto max-h-[86dvh] max-w-[560px] rounded-t-[10px] border-[var(--pitch-line)] bg-card px-4 pb-[max(20px,env(safe-area-inset-bottom))]">
+      <DrawerContent
+        onCloseAutoFocus={(event) => {
+          // A newly arrived edition might have no licensed proof of its own.
+          if (trigger.current?.isConnected) return;
+          event.preventDefault();
+          onMissingTrigger();
+        }}
+        className="mx-auto max-h-[86dvh] max-w-[560px] [@media(max-height:420px)]:max-h-[96dvh] rounded-t-[10px] border-[var(--pitch-line)] bg-card px-4 pb-[max(20px,env(safe-area-inset-bottom))]"
+      >
         <DrawerHeader className="grid shrink-0 grid-cols-[1fr_44px] items-start gap-3 px-0 pb-3 pt-4 text-left">
-          <div>
-            <DrawerTitle className="serif text-[28px] font-normal leading-tight">
-              Show me why
-            </DrawerTitle>
-            <DrawerDescription className="mt-1 text-[13px]">
-              What {punditName} said, and the match facts behind it.
-            </DrawerDescription>
-          </div>
+          <DrawerTitle className="serif text-[28px] font-normal leading-tight">
+            Show me why
+          </DrawerTitle>
           <button
             type="button"
             onClick={() => setOpen(false)}
@@ -304,7 +322,7 @@ function ProofSheet({ cards, punditName }: { cards: PublicProofCard[]; punditNam
             <X className="h-4 w-4" />
           </button>
         </DrawerHeader>
-        {/* The sheet is capped at 86dvh. On a short phone or at high zoom a
+        {/* On a short phone or at high zoom a
             long card scrolls inside it, so Back and Next stay reachable. */}
         {card && (
           <div
@@ -316,6 +334,9 @@ function ProofSheet({ cards, punditName }: { cards: PublicProofCard[]; punditNam
             aria-label={`Evidence ${index + 1} of ${cards.length}`}
             className="min-h-0 overflow-y-auto overscroll-contain [overflow-wrap:anywhere]"
           >
+            <DrawerDescription className="mb-3 text-[13px] text-ink-2 [@media(max-height:420px)]:sr-only">
+              What {punditName} said, and the match facts behind it.
+            </DrawerDescription>
             <article className="rounded-[3px] border border-[var(--pitch-line)] bg-[var(--ground-2)] p-4 text-[14px] leading-[1.45]">
               <p className="text-[12px] font-semibold tracking-[0.06em] text-ink-2">THE CLAIM</p>
               <p className="serif mt-1 text-[19px] leading-snug">{card.claim}</p>
@@ -437,10 +458,12 @@ export function TodayShowPlayer({
   onRetry: () => void;
 }) {
   const player = usePlayer();
-  const [preview, setPreview] = useState<TodayShow | null>(null);
-  // A newer edition can arrive while the listener is choosing a position.
-  // Keep the dial on their match until they close or press Play. Give way if
-  // the edition disappears or a native control resumes something else.
+  type Panel = "controls" | "script" | "proof";
+  const [panel, setPanel] = useState<{ name: Panel; show: TodayShow } | null>(null);
+  const preview = panel?.show;
+  // A newer edition can arrive while someone is reading or choosing a cue.
+  // Keep that match in view unless the edition disappears or native playback
+  // resumes something else.
   const expanded =
     !!preview &&
     !!currentShow &&
@@ -452,10 +475,11 @@ export function TodayShowPlayer({
       )) &&
     (!canPause(player) || preview.variant.id === player.episode?.id);
   useEffect(() => {
-    if (!expanded) setPreview(null);
+    if (!expanded) setPanel(null);
   }, [expanded]);
   const show = expanded ? preview : currentShow;
   const ready = useHydrated() && !opening;
+  const options = useRef<HTMLButtonElement>(null);
   const navigation = useRef<HTMLDivElement>(null);
   const focusStep = useRef<"earlier" | "later" | null>(null);
   const step = (target: PublicMatch) => {
@@ -559,6 +583,23 @@ export function TodayShowPlayer({
         ? "RESUME"
         : "READY";
   const shown = personality(madeBy);
+  const setVisible = (name: Panel) => (open: boolean) => {
+    setPanel((current) => (open ? { name, show } : current?.name === name ? null : current));
+  };
+  const action = pause
+    ? "Pause"
+    : active && player.status === "error"
+      ? "Retry"
+      : active && player.status === "ended"
+        ? "Replay"
+        : resume > 0 || (active && player.status === "paused" && player.started)
+          ? "Resume"
+          : "Play";
+  const toggle = () => {
+    if (!pause) onPlay(show);
+    if (active) playerStore.toggle();
+    else playerStore.play(episode, [episode], resume);
+  };
   const status = switchError ? (
     <span className="text-[#ff8877]">
       {switchError}{" "}
@@ -727,29 +768,15 @@ export function TodayShowPlayer({
       >
         <HapticButton
           hapticPattern="success"
-          onClick={() => {
-            if (active) {
-              if (!pause) onPlay(show);
-              playerStore.toggle();
-              return;
-            }
-            onPlay(show);
-            playerStore.play(episode, [episode], resume);
-          }}
+          onClick={toggle}
           disabled={!ready}
           className="grid h-[clamp(52px,7.6dvh,58px)] w-[clamp(52px,7.6dvh,58px)] shrink-0 place-items-center rounded-full border-0 bg-[var(--lime)] text-[var(--primary-foreground)] disabled:opacity-60"
           aria-label={
             !ready
               ? "Loading player"
-              : pause
-                ? `Pause ${shown.name} on ${matchLabel(fixture) ?? "this match"}`
-                : active && player.status === "error"
-                  ? `Retry ${shown.name} on ${matchLabel(fixture) ?? "this match"}`
-                  : active && player.status === "ended"
-                    ? `Replay ${shown.name} on ${matchLabel(fixture) ?? "this match"}`
-                    : resume > 0
-                      ? `Resume ${shown.name} from ${fmt(resume)}`
-                      : `Play ${shown.name} on ${matchLabel(fixture) ?? "this match"}`
+              : resume > 0
+                ? `Resume ${shown.name} from ${fmt(resume)}`
+                : `${action} ${shown.name} on ${matchLabel(fixture) ?? "this match"}`
           }
         >
           {pause ? (
@@ -792,16 +819,32 @@ export function TodayShowPlayer({
           {player.error}
         </p>
       )}
-      <div className="today-options mt-[clamp(2px,1.2dvh,10px)] grid min-h-11 shrink-0 grid-cols-[1fr_auto_1fr] items-center [@media(max-height:600px)]:mt-0">
+      <div className="today-options mt-[clamp(2px,1.2dvh,10px)] grid min-h-11 shrink-0 grid-cols-[minmax(min-content,1fr)_minmax(min-content,max-content)_minmax(min-content,1fr)] items-center gap-x-2 [@media(max-height:600px)]:mt-0">
+        <ShowScript
+          episode={episode}
+          open={expanded && panel?.name === "script"}
+          onOpenChange={setVisible("script")}
+          disabled={busy}
+          action={action}
+          onToggle={toggle}
+          error={active && player.status === "error" ? player.error : null}
+        />
         {show.proofCards.length > 0 && (
           <ProofSheet
-            key={show.variant.id}
+            onMissingTrigger={() => options.current?.focus()}
             cards={show.proofCards}
-            punditName={personality(madeBy).name}
+            punditName={shown.name}
+            open={expanded && panel?.name === "proof"}
+            setOpen={setVisible("proof")}
+            disabled={busy}
           />
         )}
-        <Dialog.Root open={expanded} onOpenChange={(open) => setPreview(open ? show : null)}>
+        <Dialog.Root
+          open={expanded && panel?.name === "controls"}
+          onOpenChange={setVisible("controls")}
+        >
           <Dialog.Trigger
+            ref={options}
             type="button"
             disabled={busy}
             className="col-start-3 row-start-1 inline-flex min-h-11 min-w-11 items-center justify-center gap-1 justify-self-end whitespace-nowrap rounded-sm text-[13px] font-semibold tabular-nums text-ink-2 hover:text-foreground disabled:opacity-50"

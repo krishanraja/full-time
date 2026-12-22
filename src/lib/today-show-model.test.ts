@@ -17,6 +17,33 @@ describe("Today delivery", () => {
     expect(showFrom(validated)?.coverageDate).toBe("2026-09-20");
     expect(showFrom(validated)?.proofCards).toHaveLength(2);
   });
+  it("offers the reading script with its match and voice, never a performance plan or transcription", () => {
+    const data = sample();
+    Object.assign(data.latest!.variant, {
+      display_script: "  First line.\n\nSecond line.  ",
+      performance_plan: [{ instruction: "Slow down" }],
+      transcript: "Inaccurate transcription",
+    });
+    const show = showFrom(parseToday(data, now))!;
+    const episode = editionEpisode(show, show.fixture);
+    expect(episode).toMatchObject({
+      script: "First line.\n\nSecond line.",
+      punditId: "zen",
+      coverageDate: show.coverageDate,
+      matchLabel: matchLabel(show.fixture),
+    });
+    expect(episode).not.toHaveProperty("transcript");
+    expect(episode).not.toHaveProperty("performance_plan");
+  });
+  it.each(["  ", null, { content: "invalid" }])(
+    "does not substitute raw transcription for %j",
+    (display_script) => {
+      const data = sample();
+      Object.assign(data.latest!.variant, { display_script, transcript: "Unverified speech" });
+      const show = showFrom(parseToday(data, now))!;
+      expect(editionEpisode(show, show.fixture).script).toBeUndefined();
+    },
+  );
   it("permits an explicitly empty response", () => {
     const data = {
       ...sample(),
