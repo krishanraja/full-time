@@ -1,6 +1,7 @@
 import { createStart, createMiddleware } from "@tanstack/react-start";
 
 import { renderErrorPage } from "./lib/error-page";
+import { emailReturn } from "./lib/email-return";
 import { hasClientSupabaseConfig } from "@/lib/supabase-availability";
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
@@ -23,6 +24,8 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
 // entire Supabase client, even on a fresh device without a session.
 const attachBrowserSession = createMiddleware({ type: "function" }).client(async (options) => {
   if (!hasClientSupabaseConfig()) return options.next();
+  const signingIn = emailReturn();
+  if (signingIn && !(await signingIn)) return options.next();
   const { attachSupabaseAuth } = await import("@/integrations/supabase/auth-attacher");
   const attach = attachSupabaseAuth.options.client;
   if (!attach) throw new Error("Session middleware is unavailable.");
