@@ -183,6 +183,13 @@ function Home() {
     enabled: !useFixture && openingPundit !== null,
   });
 
+  const data = useFixture
+    ? todayFixture(preferred, search.drop)
+    : (today.data ?? (!openingPundit ? initial?.data : undefined));
+  // A different preference may need a fresh Today query. Preserve the
+  // last confirmed match list if it fails while this show is still here.
+  const show = useMemo(() => view ?? (data ? showFrom(data) : null), [view, data]);
+  const visibleId = show?.variant.id;
   const persistPreference = preference.choose;
 
   /** Load the requested show before committing to it: the show on screen
@@ -223,6 +230,7 @@ function Home() {
         if (playerStore.get().episode?.id !== next.variant.id) {
           await playerStore.switchEpisode(editionEpisode(next, next.fixture), {
             autoplay: canPause(playerStore.get()),
+            fromId: visibleId,
             signal: controller.signal,
           });
         }
@@ -243,15 +251,9 @@ function Home() {
         }
       }
     },
-    [persistPreference, queryClient, setView, useFixture],
+    [persistPreference, queryClient, setView, useFixture, visibleId],
   );
 
-  const data = useFixture
-    ? todayFixture(preferred, search.drop)
-    : (today.data ?? (!openingPundit ? initial?.data : undefined));
-  // A different preference may need a fresh Today query. Preserve the
-  // last confirmed match list if it fails while this show is still here.
-  const show = useMemo(() => view ?? (data ? showFrom(data) : null), [view, data]);
   const matches = data?.matches ?? selection?.matches ?? [];
   matchesRef.current = matches;
   const latest = data?.matches[0]?.coverageDate;

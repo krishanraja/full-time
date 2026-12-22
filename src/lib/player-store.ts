@@ -62,7 +62,7 @@ let intent = 0;
 let lastAudibleIntent = -1;
 let automaticIntent = -1;
 let lastDaily: { dropId: string; punditId: string; id: string } | undefined;
-let pendingSwitch: AbortController | undefined;
+let pendingSwitch: { controller: AbortController; fromId?: string } | undefined;
 
 // This is the action offered by each transport. A requested start can be
 // paused while the network is still silent. Only "playing" means it started.
@@ -356,12 +356,15 @@ function mediaDuration(audio: HTMLAudioElement, episode: Episode) {
 }
 
 export const playerStore = {
-  async switchEpisode(ep: Episode, options: { autoplay: boolean; signal?: AbortSignal }) {
+  async switchEpisode(
+    ep: Episode,
+    options: { autoplay: boolean; signal?: AbortSignal; fromId?: string },
+  ) {
     if (typeof window === "undefined" || !ep.audioUrl) {
       throw new Error("Audio is not available for this show yet.");
     }
     options.signal?.throwIfAborted();
-    pendingSwitch?.abort();
+    pendingSwitch?.controller.abort();
     if (state.episode?.id === ep.id && state.episode.audioUrl === ep.audioUrl) {
       if (options.autoplay) this.resume();
       else this.pause();
@@ -370,7 +373,7 @@ export const playerStore = {
     // Keep the current element audible and controllable while preparing a
     // replacement. Navigation or a newer selection invalidates the candidate.
     const controller = new AbortController();
-    pendingSwitch = controller;
+    pendingSwitch = { controller, fromId: options.fromId };
     const cancel = () => controller.abort();
     options.signal?.addEventListener("abort", cancel, { once: true });
     const initialIntent = intent;
@@ -392,7 +395,7 @@ export const playerStore = {
       throw error;
     } finally {
       options.signal?.removeEventListener("abort", cancel);
-      if (pendingSwitch === controller) pendingSwitch = undefined;
+      if (pendingSwitch?.controller === controller) pendingSwitch = undefined;
     }
 
     const playNow = wanted();
@@ -425,7 +428,9 @@ export const playerStore = {
     }
   },
   play(ep: Episode, q?: Episode[], startAt = 0) {
-    pendingSwitch?.abort();
+    // Starting the still-visible show during a switch is a transport
+    // command. Preserve it across the handover, just like Pause or Resume.
+    if (pendingSwitch && pendingSwitch.fromId !== ep.id) pendingSwitch.controller.abort();
     if (q?.length) queue = q;
     if (!queue.some((item) => item.id === ep.id)) queue = [ep];
     queueIndex = Math.max(

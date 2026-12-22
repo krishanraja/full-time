@@ -238,6 +238,41 @@ describe("playback intent, media and navigation", () => {
     fresh.emit("playing");
     expect(playerStore.get().status).toBe("playing");
   });
+  it.each([false, true])(
+    "accepts the visible first Play during a silent preload (pause %s)",
+    async (pause) => {
+      const { playerStore } = await import("./player-store");
+      const visible = episode(`visible-before-first-play-${pause}`);
+      const requested = episode(`requested-before-first-play-${pause}`);
+      const change = playerStore.switchEpisode(requested, { autoplay: false, fromId: visible.id });
+      const candidate = FakeAudio.all.at(-1)!;
+      playerStore.play(visible, [visible]);
+      const current = FakeAudio.all.at(-1)!;
+      current.emit("playing");
+      expect(playerStore.get().episode?.id).toBe(visible.id);
+      if (pause) playerStore.pause();
+      await change;
+      expect(current.paused).toBe(true);
+      expect(candidate.paused).toBe(pause);
+      expect(playerStore.get().episode?.id).toBe(requested.id);
+      if (!pause) {
+        candidate.emit("playing");
+        expect(playerStore.get().isPlaying).toBe(true);
+      }
+    },
+  );
+
+  it("still cancels the preload for an unrelated player request", async () => {
+    const { playerStore } = await import("./player-store");
+    const change = playerStore.switchEpisode(episode("pending"), {
+      autoplay: false,
+      fromId: "visible",
+    });
+    playerStore.play(episode("unrelated"));
+    await expect(change).rejects.toMatchObject({ name: "AbortError" });
+    expect(playerStore.get().episode?.id).toBe("unrelated");
+  });
+
   it("keeps pause authoritative while a muted candidate loads", async () => {
     const { playerStore } = await import("./player-store");
     const prior = episode("previous");
