@@ -70,7 +70,7 @@ export async function assertPrivateStaging(transport: typeof fetch = fetch) {
     throw new Error("Review bucket must be private.");
 }
 
-export function readReviewObject(
+function readReviewObject(
   address: Address,
   init: RequestInit = {},
   transport: typeof fetch = fetch,
@@ -133,8 +133,9 @@ export async function verifyReviewObject(
   address: Address,
   expectedBytes?: number,
   transport: typeof fetch = fetch,
+  signal?: AbortSignal,
 ) {
-  const response = await readReviewObject(address, {}, transport);
+  const response = await readReviewObject(address, { signal }, transport);
   const size = Number(response.headers.get("content-length"));
   if (
     response.status !== 200 ||
@@ -150,7 +151,7 @@ export async function verifyReviewObject(
   const bytes = await readMediaBytes(response, address.type);
   if (bytes.byteLength !== size || (await sha256Hex(bytes)) !== address.digest)
     throw new Error("Private media changed on readback.");
-  return size;
+  return bytes;
 }
 
 async function stage(address: Address, bytes: Uint8Array) {

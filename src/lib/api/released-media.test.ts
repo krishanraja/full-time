@@ -41,14 +41,12 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-01-03T06:00:00Z"));
   vi.stubGlobal("fetch", store);
   read.mockReset().mockResolvedValue([record]);
-  store
-    .mockReset()
-    .mockImplementation(
-      async () =>
-        new Response(bytes, {
-          headers: { "content-length": "10", "content-type": "audio/mpeg", "x-private": "secret" },
-        }),
-    );
+  store.mockReset().mockImplementation(
+    async () =>
+      new Response(bytes, {
+        headers: { "content-length": "10", "content-type": "audio/mpeg", "x-private": "secret" },
+      }),
+  );
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -102,11 +100,12 @@ it.each(["1-2,5-9", "10-", "-0", "4-1", "--", "-", "0-9007199254740992"])(
     expect(store).not.toHaveBeenCalled();
   },
 );
-it("answers HEAD without an object request and rejects wrong bytes or a wrong partial response", async () => {
+it("checks the object for HEAD and rejects wrong bytes or a wrong partial response", async () => {
   const head = await request(undefined, "HEAD");
   expect(head.status).toBe(200);
   expect(head.headers.get("content-length")).toBe("10");
-  expect(store).not.toHaveBeenCalled();
+  expect(head.body).toBeNull();
+  expect(store).toHaveBeenCalledOnce();
   store.mockResolvedValueOnce(
     new Response(new Uint8Array(10), {
       headers: { "content-length": "10", "content-type": "audio/mpeg" },
@@ -125,4 +124,103 @@ it("answers HEAD without an object request and rejects wrong bytes or a wrong pa
   );
   expect((await request("bytes=0-3")).status).toBe(502);
   expect((await request()).status).toBe(200);
+});
+
+it.each(["0-", "0-1", "3-5", "-2"])(
+  "never forwards a substitute file under a reviewed range %s",
+  async (raw) => {
+    const substitute = bytes.slice();
+    substitute[4] ^= 1;
+    store.mockImplementationOnce(async (_url, init) => {
+      const incoming = new Headers(init.headers).get("range");
+      if (!incoming)
+        return new Response(substitute, {
+          headers: { "content-length": "10", "content-type": "audio/mpeg" },
+        });
+      const [start, end] = incoming.slice(6).split("-").map(Number);
+      const slice = substitute.slice(start, end + 1);
+      return new Response(slice, {
+        status: 206,
+        headers: {
+          "content-range": `bytes ${start}-${end}/10`,
+          "content-length": String(slice.length),
+          "content-type": "audio/mpeg",
+        },
+      });
+    });
+    const reply = await request("bytes=" + raw);
+    expect(reply.status).toBe(502);
+    expect(reply.body).toBeNull();
+    expect(reply.headers.get("cache-control")).toBe("no-store");
+    expect(reply.headers.has("etag")).toBe(false);
+    expect((await request("bytes=" + raw)).status).toBe(206);
+  },
+);
+
+it.each(["HEAD", "GET"])(
+  "does not validate a missing object for conditional %s",
+  async (method) => {
+    store.mockResolvedValueOnce(new Response(null, { status: 404 }));
+    const result = await releasedMedia(
+      new Request(address.url, { method, headers: { "If-None-Match": `"${address.digest}"` } }),
+      { id, pundit: "zen", file },
+    );
+    expect(result.status).toBe(502);
+    expect(result.headers.get("cache-control")).toBe("no-store");
+  },
+);
+
+it("shares only an active read after each request independently proves release", async () => {
+  let release!: (r: Response) => void;
+  const gate = new Promise<Response>((resolve) => {
+    release = resolve;
+  });
+  store.mockImplementation(() => gate);
+  const group = Array.from({ length: 12 }, (_, i) => request("bytes=" + (i % 10) + "-"));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(read).toHaveBeenCalledTimes(12);
+  expect(store).toHaveBeenCalledTimes(1);
+
+  // Revocation during the read still refuses a new listener.
+  read.mockResolvedValueOnce([]);
+  expect((await request("bytes=2-")).status).toBe(404);
+  release(
+    new Response(bytes, {
+      headers: { "content-length": String(bytes.length), "content-type": "audio/mpeg" },
+    }),
+  );
+  const replies = await Promise.all(group);
+  for (const [index, result] of replies.entries()) {
+    expect(result.status).toBe(206);
+    expect(new Uint8Array(await result.arrayBuffer())).toEqual(bytes.slice(index % 10));
+  }
+  store.mockResolvedValueOnce(new Response(null, { status: 404 }));
+  expect((await request("bytes=2-")).status).toBe(502);
+  expect(store).toHaveBeenCalledTimes(2);
+});
+
+it("cancels private storage only after the last reader leaves", async () => {
+  const [a, b] = [new AbortController(), new AbortController()];
+  store.mockImplementation(
+    async (_url, init) =>
+      new Promise((_, reject) => {
+        init.signal.addEventListener("abort", () => reject(new Error("cancelled")));
+      }),
+  );
+  const active = [a, b].map((control) =>
+    releasedMedia(new Request(address.url, { signal: control.signal }), {
+      id,
+      pundit: "zen",
+      file,
+    }),
+  );
+  await vi.advanceTimersByTimeAsync(0);
+  expect(store).toHaveBeenCalledTimes(1);
+  const signal = store.mock.calls[0][1].signal;
+  a.abort();
+  expect((await active[0]).status).toBe(502);
+  expect(signal.aborted).toBe(false);
+  b.abort();
+  expect((await active[1]).status).toBe(502);
+  expect(signal.aborted).toBe(true);
 });

@@ -1,7 +1,6 @@
 import { hasReleasedAt, hasReleasedAudio, type PublishedMedia } from "@/lib/published-show";
-import { mediaAddress, readReviewObject } from "@/lib/pundit/asset-storage.server";
+import { mediaAddress, verifyReviewObject } from "@/lib/pundit/asset-storage.server";
 import { serviceRest } from "@/lib/pundit/service-rest.server";
-import { sha256Hex } from "@/lib/pundit/hash";
 import { parsePunditId, isValidDropId } from "./editorial-public.server";
 
 type ReleasedAsset = PublishedMedia & {
@@ -30,6 +29,47 @@ function requestedBytes(header: string, size: number): ByteRange | null {
 
 const unavailable = (status: number, extra: Record<string, string> = {}) =>
   new Response(null, { status, headers: { "Cache-Control": "no-store", ...extra } });
+
+// Only overlap reads for the same immutable object in this worker. Each
+// caller must independently pass the current release gate. No result is
+// cached after the last reader, including failures and cancelled requests.
+type PendingRead = {
+  bytes: ReturnType<typeof verifyReviewObject>;
+  controller: AbortController;
+  readers: number;
+};
+const pending = new Map<string, PendingRead>();
+
+async function readReleasedBytes(
+  address: ReturnType<typeof mediaAddress>,
+  size: number,
+  signal: AbortSignal,
+) {
+  signal.throwIfAborted();
+  const key = `${address.path}:${size}`;
+  let active = pending.get(key);
+  if (!active) {
+    const controller = new AbortController();
+    const bound = AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]);
+    active = { bytes: verifyReviewObject(address, size, fetch, bound), controller, readers: 0 };
+    pending.set(key, active);
+  }
+  active.readers++;
+  let cancel!: () => void;
+  const cancelled = new Promise<never>((_, reject) => {
+    cancel = () => reject(signal.reason);
+    signal.addEventListener("abort", cancel, { once: true });
+  });
+  try {
+    return await Promise.race([active.bytes, cancelled]);
+  } finally {
+    signal.removeEventListener("abort", cancel);
+    if (--active.readers === 0) {
+      pending.delete(key);
+      active.controller.abort();
+    }
+  }
+}
 
 /** Only respond to an exact released file. Never forward a caller URL,
  * credentials, storage redirects or response headers to the other side. */
@@ -79,44 +119,23 @@ export async function releasedMedia(
       "Cache-Control": "private, no-cache",
       ETag: etag,
     });
-    if (request.headers.get("if-none-match") === etag)
-      return new Response(null, { status: 304, headers });
+    const unchanged = request.headers.get("if-none-match") === etag;
     const ifRange = request.headers.get("if-range");
     const raw =
-      request.method === "GET" && (!ifRange || ifRange === etag)
+      !unchanged && request.method === "GET" && (!ifRange || ifRange === etag)
         ? request.headers.get("range")
         : null;
     const range = raw !== null ? requestedBytes(raw, size) : null;
     if (raw !== null && !range) return unavailable(416, { "Content-Range": `bytes */${size}` });
-    const count = range ? range.end - range.start + 1 : size;
-    headers.set("Content-Length", String(count));
+    // A matching Content-Range authenticates no bytes. Never forward an
+    // origin slice under the reviewed digest, even for an open-ended seek.
+    // HEAD and conditional requests also need a currently verifiable object.
+    const bytes = await readReleasedBytes(address, size, request.signal).catch(() => null);
+    if (!bytes) return unavailable(502);
+    if (unchanged) return new Response(null, { status: 304, headers });
+    headers.set("Content-Length", String(range ? range.end - range.start + 1 : size));
     if (request.method === "HEAD") return new Response(null, { headers });
-
-    const segment = range ? `${range.start}-${range.end}` : null;
-    if (segment) headers.set("Content-Range", `bytes ${segment}/${size}`);
-    const source = await readReviewObject(address, {
-      headers: segment ? { Range: `bytes=${segment}` } : {},
-      signal: AbortSignal.any([request.signal, AbortSignal.timeout(15_000)]),
-    });
-    const length = Number(source.headers.get("content-length"));
-    const partial =
-      source.status === 206 &&
-      segment &&
-      length === count &&
-      source.headers.get("content-range") === headers.get("Content-Range");
-    if (
-      !source.body ||
-      source.headers.get("content-type")?.split(";")[0] !== address.type ||
-      (!partial && !(source.status === 200 && length === size))
-    ) {
-      await source.body?.cancel();
-      return unavailable(502);
-    }
-    if (partial) return new Response(source.body, { status: 206, headers });
-    // Some origins ignore Range. Check the full immutable file before slicing.
-    const bytes = new Uint8Array(await source.arrayBuffer());
-    if (bytes.length !== size || (await sha256Hex(bytes)) !== address.digest)
-      return unavailable(502);
+    if (range) headers.set("Content-Range", `bytes ${range.start}-${range.end}/${size}`);
     return new Response(range ? bytes.slice(range.start, range.end + 1) : bytes, {
       status: range ? 206 : 200,
       headers,
