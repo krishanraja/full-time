@@ -10,7 +10,15 @@ const { insert, getSession, probe } = vi.hoisted(() => ({
 }));
 vi.mock("./supabase-availability", () => ({ hasClientSupabaseConfig: () => true }));
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { auth: { getSession }, from: () => ({ insert, select: () => ({ limit: probe }) }) },
+  supabase: {
+    auth: { getSession },
+    from: () => ({
+      insert: (body: unknown) => ({ abortSignal: (signal: AbortSignal) => insert(body, signal) }),
+      select: () => ({
+        limit: (n: number) => ({ abortSignal: (signal: AbortSignal) => probe(n, signal) }),
+      }),
+    }),
+  },
 }));
 
 const show = {
@@ -46,7 +54,10 @@ it("retries transient failures, deduplicates playback, and counts the next UTC d
   await recordDailyListen(show);
   await recordDailyListen(show);
   expect(insert).toHaveBeenCalledTimes(2);
-  expect(insert).toHaveBeenCalledWith({ variant_id: "edition", user_id: "fan" });
+  expect(insert).toHaveBeenCalledWith(
+    { variant_id: "edition", user_id: "fan", started_on: "2026-12-18" },
+    expect.any(AbortSignal),
+  );
   vi.setSystemTime(new Date("2026-12-19T10:00:00Z"));
   await recordDailyListen(show);
   expect(insert).toHaveBeenCalledTimes(3);
@@ -88,7 +99,7 @@ it("avoids inserts into an unmigrated database and probes once per page", async 
   await fresh.recordDailyListen(show);
   await fresh.recordDailyListen(show);
   expect(insert).not.toHaveBeenCalled();
-  expect(probe).toHaveBeenCalledExactlyOnceWith(0);
+  expect(probe).toHaveBeenCalledExactlyOnceWith(0, expect.any(AbortSignal));
   expect(warn).toHaveBeenCalledOnce();
 });
 
@@ -129,4 +140,56 @@ it("retries a failed probe without saving a duplicate from another tab", async (
   expect(warn).toHaveBeenCalledOnce();
   expect(probe).toHaveBeenCalledTimes(2);
   expect(insert).toHaveBeenCalledOnce();
+});
+it.each(["session", "probe"])(
+  "does not move a listen past UTC midnight during the %s read",
+  async (stage) => {
+    vi.resetModules();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-21T23:59:59.900Z"));
+    const tomorrow = () => vi.setSystemTime(new Date("2026-12-22T00:00:00.150Z"));
+    const fresh = await import("./daily-listen");
+    getSession.mockImplementationOnce(async () => {
+      if (stage === "session") tomorrow();
+      return { data: { session: { user: { id: "crossing" } } } };
+    });
+    if (stage === "probe")
+      probe.mockImplementationOnce(async () => {
+        if (stage === "probe") tomorrow();
+        return { error: null };
+      });
+    insert.mockResolvedValue({ error: null });
+    await fresh.recordDailyListen(show);
+    expect(insert).not.toHaveBeenCalled();
+  },
+);
+
+it.each(["session", "probe", "insert"])("allows a retry after a stalled %s", async (stage) => {
+  vi.resetModules();
+  const fresh = await import("./daily-listen");
+  const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const abort = new AbortController();
+  const initial = vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(abort.signal);
+  getSession.mockResolvedValue({ data: { session: { user: { id: "late" } } } });
+  insert.mockResolvedValue({ error: null });
+  probe.mockResolvedValue({ error: null });
+  let blocked!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    blocked = resolve;
+  });
+  const stalled = stage === "session" ? getSession : stage === "probe" ? probe : insert;
+  stalled.mockImplementationOnce(() => {
+    blocked();
+    return new Promise(() => {});
+  });
+  const first = fresh.recordDailyListen(show);
+  await waiting;
+  expect(initial).toHaveBeenCalledWith(8000);
+  if (stage !== "session") expect(stalled.mock.calls[0][1]).toBe(abort.signal);
+  abort.abort();
+  await first;
+  expect(warning).toHaveBeenCalledOnce();
+  await fresh.recordDailyListen(show);
+  await fresh.recordDailyListen(show);
+  expect(insert).toHaveBeenCalledTimes(stage === "insert" ? 2 : 1);
 });

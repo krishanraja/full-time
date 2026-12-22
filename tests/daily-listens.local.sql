@@ -38,6 +38,16 @@ declare
   live constant uuid := '93200000-0000-4000-8000-100000000011';
   draft constant uuid := '93200000-0000-4000-8000-100000000012';
 begin
+  begin
+    insert into public.listens(user_id,variant_id,started_on)
+      values(user_two,live,(now() at time zone 'UTC')::date-1);
+    raise exception 'Late receipt counted as a second day';
+  exception when check_violation then null; end;
+  begin
+    insert into public.listens(user_id,variant_id,started_on)
+      values(user_two,live,(now() at time zone 'UTC')::date+1);
+    raise exception 'Future receipt accepted';
+  exception when check_violation then null; end;
   if exists(select 1 from public.listens where user_id=other_user) then raise exception 'Other listens readable'; end if;
   begin
     insert into public.listens (user_id, variant_id) values(other_user,live);
@@ -51,7 +61,8 @@ begin
     insert into public.listens(user_id,variant_id) values(user_two,draft);
     raise exception 'Draft accepted';
   exception when insufficient_privilege then null; end;
-  insert into public.listens(user_id,variant_id) values(user_two,live);
+  insert into public.listens(user_id,variant_id,started_on)
+    values(user_two,live,(now() at time zone 'UTC')::date);
   if not exists(select 1 from public.listens where user_id=user_two and variant_id=live) then raise exception 'Cannot read own listen'; end if;
   begin
     insert into public.listens(user_id,variant_id) values(user_two,live);
@@ -75,4 +86,4 @@ begin
 end;
 $test$;
 rollback;
-select 'PASS' as result, 'self read/write, other user, draft, backdate, duplicate, anonymous session, signed-out' as tested;
+select 'PASS' as result, 'self read/write, other user, draft, backdate, day mismatch, duplicate, anonymous session, signed-out' as tested;
