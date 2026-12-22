@@ -3,7 +3,7 @@
 - **Status:** Current and binding
 - **Owner:** Editorial, product, engineering, and legal
 - **Purpose:** Define what Full Time may claim, how humour works, what blocks publication, and how incidents are handled.
-- **Last reviewed:** 2026-12-04
+- **Last reviewed:** 2026-12-22
 
 ## Core rule
 
@@ -41,6 +41,8 @@ Ruling (Krish, 2026-09-21): licence it, do not open it.
 ## Public proof cards
 
 `Show me why` is a deterministic projection from licensed claims and sealed evidence. A public card contains a plain claim, one to three supporting fact lines, and an evidence boundary. It never exposes raw provider payloads, private research, internal prompts, or a request-time model explanation. A claim with no supporting referenced evidence produces no card.
+
+The local 22 December change formats the existing sealed rows for supporters. An event names the minute including any added time, the club and the players whose roles the row supports. A substitution and an own goal preserve direction. A running score must match the linked goal's time and both scores in the label. An ambiguous identifier, inconsistent event or impossible date contributes no line. Earlier results carry a date and keep the named side's score first for form. The display cannot amend a pack, supply missing evidence or clear a review.
 
 ## Claim and script sequence
 

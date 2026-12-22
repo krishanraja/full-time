@@ -13,6 +13,7 @@ import { resultFields } from "@/lib/pundit/match-result";
 import { checkedReceipt } from "@/lib/pundit/settled-receipt.server";
 import { RECEIPT_PAGE_SIZE } from "@/lib/public-receipt";
 import { PUNDIT_IDS, type EvidenceItem, type PunditId } from "@/lib/pundit/types";
+import { evidenceLine } from "./proof-evidence";
 
 function publicConfig() {
   const url = process.env.SUPABASE_URL;
@@ -218,30 +219,15 @@ function selectedClaimIds(variant: PublicVariant): string[] {
   return value.filter((item): item is string => typeof item === "string" && isValidDropId(item));
 }
 
-function evidenceLine(item: EvidenceItem): string | null {
-  const values = Array.isArray(item.value) ? item.value : [item.value];
-  const recorded = values.filter((v) =>
-    typeof v === "string"
-      ? v.trim() !== ""
-      : typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v)),
-  );
-  if (!recorded.length || !item.label?.trim()) return null;
-  const line = `${item.label}: ${recorded.join(", ")}`;
-  if (item.kind !== "estimate") return line;
-  const model = item.model?.trim();
-  if (!model) return null;
-  // Current packs already name the model in the label. Keep older labels
-  // unambiguous when they carry the attribution in the model field only.
-  return item.label.includes(model) && /estimat/i.test(item.label)
-    ? line
-    : `${line} (estimate from ${model})`;
-}
-
 export function projectProofCards(
   claims: LicensedClaimRow[],
   evidence: EvidenceItem[],
 ): PublicProofCard[] {
-  const byId = new Map(evidence.map((item) => [item.id, item]));
+  const byId = new Map<string, EvidenceItem | null>();
+  for (const item of evidence) {
+    // A repeated id cannot unambiguously support a public statement.
+    byId.set(item.id, byId.has(item.id) ? null : item);
+  }
   return claims
     .flatMap((claim): PublicProofCard[] => {
       if (!claim.thesis?.trim()) return [];
@@ -249,7 +235,7 @@ export function projectProofCards(
         ...new Set(
           claim.evidence_refs.flatMap((id) => {
             const item = byId.get(id);
-            const line = item && evidenceLine(item);
+            const line = item && evidenceLine(item, byId);
             return line ? [line] : [];
           }),
         ),
