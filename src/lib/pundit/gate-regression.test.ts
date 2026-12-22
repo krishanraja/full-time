@@ -608,3 +608,25 @@ describe("role and table timing from the sealed-run failure", () => {
     expect(accepted.find((item) => item.harness === "evidence_to_claim_entailment")?.passed).toBe(true);
   });
 });
+
+describe("expected goals in the recorded script", () => {
+  const estimateProblems = (text: string) =>
+    gateFailures(text, barcelonaRayo).filter((x) => x.startsWith("evidence_to_claim_entailment:"));
+  it.each([
+    "Expected goals cannot tell you who deserved to win.",
+    "Expected goals do not prove that they deserved the win.",
+    "The expected goals were 2.83. Their striker should have scored from there.",
+    "It was two point eight three expected goals.",
+  ])("keeps caveats and distinct judgments in %s", (text) => {
+    expect(estimateProblems(text)).toEqual([]);
+  });
+  it.each([
+    "Barcelona recorded 2.83 shots.",
+    "Barcelona hit two point eight three shots on target.",
+    "The expected goals prove they deserved the win.",
+    "On xG they should have scored two point eight three goals.",
+    "They deserved to win on expected goals.",
+  ])("bars a count or an outcome invented in %s", (text) => {
+    expect(estimateProblems(text)).not.toEqual([]);
+  });
+});

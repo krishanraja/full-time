@@ -28,7 +28,11 @@ export function useLocalDatabase() {
   });
 }
 
-export async function syntheticDraft(coverageDate: string, withPeople = false) {
+export async function syntheticDraft(
+  coverageDate: string,
+  withPeople = false,
+  withEstimate = false,
+) {
   const matchId = "test_edition_" + coverageDate;
   const [home, away] = [matchId + "_home", matchId + "_away"];
   const kickoffAt = coverageDate + "T15:00:00Z";
@@ -96,6 +100,18 @@ export async function syntheticDraft(coverageDate: string, withPeople = false) {
       updated_at: observedAt,
     },
   });
+  if (withEstimate)
+    await serviceRest("source_match_estimates", {
+      ...seed,
+      body: {
+        match_id: matchId,
+        source_id: "localmodel",
+        model: "Local estimate",
+        rights_basis: "unlicensed",
+        home_xg: 1.55,
+        away_xg: 0.1,
+      },
+    });
   const [event] = await serviceRest<{ id: string }[]>(
     `match_events?match_id=eq.${matchId}&type=eq.goal&select=id`,
   );

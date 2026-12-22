@@ -1,4 +1,5 @@
 import { sha256Hex } from "./hash";
+import { estimateProvider, isXg } from "./expected-goals";
 import { inconsistentMeasurements } from "./measurement-integrity";
 import type { EvidenceItem, EvidencePack } from "./types";
 
@@ -115,6 +116,7 @@ export type StructuredMatchInput = {
   estimates?: Array<{
     sourceId: string;
     model: string;
+    rightsBasis?: string;
     homeXg?: number | null;
     awayXg?: number | null;
   }>;
@@ -475,8 +477,6 @@ export function buildEvidencePack(input: StructuredMatchInput, version = 1): Evi
   }
 
   const statEntries: Array<[string, string, number | null | undefined]> = [
-    ["stats.home_xg", "Home xG", stats?.homeXg],
-    ["stats.away_xg", "Away xG", stats?.awayXg],
     ["stats.home_shots", "Home shots", stats?.homeShots],
     ["stats.away_shots", "Away shots", stats?.awayShots],
     ["stats.home_shots_inside_box", "Home shots from inside the box", stats?.homeShotsInsideBox],
@@ -623,20 +623,33 @@ export function buildEvidencePack(input: StructuredMatchInput, version = 1): Evi
     );
   }
 
-  if (finite(stats?.homeXg) && finite(stats?.awayXg)) {
-    derivations.push(
-      derived(
-        "derived.xg_difference",
-        "Home xG minus away xG",
-        Number((stats.homeXg - stats.awayXg).toFixed(2)),
-        stats.source,
-        "stats.home_xg,stats.away_xg",
-        "round(home_xg - away_xg, 2)",
-      ),
-    );
+  const provider = estimateProvider(stats?.source);
+  if (stats && provider) {
+    for (const [id, team, value] of [
+      ["stats.home_xg", match.homeTeam, stats.homeXg],
+      ["stats.away_xg", match.awayTeam, stats.awayXg],
+    ] as const) {
+      if (isXg(value))
+        derivations.push({
+          ...estimate(id, `${team} expected goals`, value, provider, id),
+          source: stats.source,
+        });
+    }
+    if (isXg(stats.homeXg) && isXg(stats.awayXg)) {
+      derivations.push({
+        ...estimate(
+          "derived.xg_difference",
+          "Home expected goals minus away expected goals",
+          Number((stats.homeXg - stats.awayXg).toFixed(2)),
+          provider,
+          "stats.home_xg,stats.away_xg",
+        ),
+        source: stats.source,
+        formula: "round(home_xg - away_xg, 2)",
+      });
+    }
   }
-  // Where a side shot from, as a share of its shots.
-  //
+
   // Not expected goals, and it must never be called that. It is the closest
   // honest measure of chance quality the feed still carries, and chance quality
   // is exactly what the judges keep rejecting scripts for failing to establish:
@@ -711,65 +724,59 @@ export function buildEvidencePack(input: StructuredMatchInput, version = 1): Evi
     }
   }
 
-  // Second and third opinions on the same ninety minutes.
-  //
-  // These sit in the derivations array rather than the facts array, and the
-  // reason is not tidiness: facts is where counted things live, and a claim
-  // that cites one of these is citing a model. The kind carries the meaning;
-  // the array is only storage, and evidence ids are a stored contract so a
-  // third array would be a migration and a rename of nothing.
-  for (const source of input.estimates ?? []) {
-    for (const [side, team, value] of [
-      ["home", match.homeTeam, source.homeXg],
-      ["away", match.awayTeam, source.awayXg],
-    ] as const) {
-      if (!finite(value)) continue;
-      derivations.push(
-        estimate(
-          `estimate.${source.sourceId}_${side}_xg`,
-          `${team} expected goals`,
-          value,
-          source.model,
-          `${source.sourceId}:${match.homeTeam} v ${match.awayTeam}`,
-        ),
-      );
-    }
-  }
-
-  // Where the models disagree.
-  //
-  // The pipeline already trusts this shape: two independent feeds are compared
-  // on the scoreline and a disagreement blocks generation. Nothing that
-  // careful was ever done with the numbers, which are the part where models
-  // actually differ. A scoreline disagreement means somebody is wrong; an
-  // expected-goals disagreement means the chance was genuinely arguable, and
-  // that is a better thing for a pundit to have than either figure on its own.
-  const xgBySide = (side: "home" | "away") =>
-    (input.estimates ?? [])
-      .map((source) => ({
-        model: source.model,
-        value: side === "home" ? source.homeXg : source.awayXg,
-      }))
-      .filter((entry): entry is { model: string; value: number } => finite(entry.value));
+  // Preserve the source and rights basis privately in the sealed pack.
+  // A source can have a number for one side only. Compare distinct models
+  // on the same side, in a stable order independent of database row order.
+  const sources = [...(input.estimates ?? [])].sort((a, b) =>
+    a.sourceId < b.sourceId ? -1 : a.sourceId > b.sourceId ? 1 : 0,
+  );
   for (const [side, team] of [
     ["home", match.homeTeam],
     ["away", match.awayTeam],
   ] as const) {
-    const values = xgBySide(side);
-    if (values.length < 2) continue;
+    const values: { model: string; value: number; id: string }[] = [];
+    for (const source of sources) {
+      const value = side === "home" ? source.homeXg : source.awayXg;
+      const model = estimateProvider(source.model);
+      const basis = source.rightsBasis;
+      if (
+        !isXg(value) ||
+        !model ||
+        !/^[a-z0-9_-]{1,64}$/i.test(source.sourceId) ||
+        (basis !== "licensed" && basis !== "public-domain" && basis !== "unlicensed")
+      )
+        continue;
+      const id = `estimate.${source.sourceId}_${side}_xg`;
+      derivations.push({
+        ...estimate(
+          id,
+          `${team} expected goals`,
+          value,
+          model,
+          `${source.sourceId}:${match.homeTeam} v ${match.awayTeam}`,
+        ),
+        estimateSource: { id: source.sourceId, basis },
+      });
+      values.push({ model, value, id });
+    }
+    if (
+      values.length < 2 ||
+      new Set(values.map((x) => x.model.toLowerCase())).size !== values.length
+    )
+      continue;
     const numbers = values.map((entry) => entry.value);
     const spread = Number((Math.max(...numbers) - Math.min(...numbers)).toFixed(2));
     if (spread < 0.3) continue;
-    derivations.push(
-      derived(
+    derivations.push({
+      ...estimate(
         `derived.${side}_xg_disagreement`,
         `How far the models are apart on ${team} expected goals`,
         spread,
         values.map((entry) => entry.model).join(", "),
-        values.map((entry) => `estimate.${side}_xg`).join(","),
-        "highest model estimate minus lowest",
+        values.map((entry) => entry.id).join(","),
       ),
-    );
+      formula: "highest model estimate minus lowest",
+    });
   }
 
   // The league table, for these two clubs alone.

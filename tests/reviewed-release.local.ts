@@ -39,7 +39,10 @@ it.runIf(reviewer)(
     const date = Array.from({ length: 45 }, (_, i) =>
       new Date(Date.UTC(2026, 7, 15 + i)).toISOString().slice(0, 10),
     ).find((day) => !used.has(day))!;
-    const { base, variant } = await syntheticDraft(date);
+    const { base, variant } = await syntheticDraft(date, false, true);
+    expect(base.pack.derivations.find((x) => x.id === "estimate.localmodel_home_xg")).toMatchObject(
+      { kind: "estimate", value: 1.55, estimateSource: { id: "localmodel", basis: "unlicensed" } },
+    );
     const run = await claimRun({
       coverageDate: date,
       mode: "publication",
@@ -151,6 +154,9 @@ it.runIf(reviewer)(
       editions: [{ pundit: "zen", variantId, privateObject: audio.path }],
     });
     expect(JSON.stringify(handoff)).not.toContain(run!.claim_token);
+    expect(handoff).toMatchObject({
+      estimateSources: [{ id: "localmodel", model: "Local estimate", basis: "unlicensed" }],
+    });
     await expect(resolveRecordingHold(["retire", date, run!.id, dropId, revision])).rejects.toThrow(
       /No interrupted recording/,
     );
@@ -206,6 +212,21 @@ it.runIf(reviewer)(
         { publication_authorized_at: null },
         { publication_authorized_at: new Date().toISOString() },
       ],
+      [
+        "source_match_estimates?match_id=eq." + base.pack.matchId,
+        { rights_basis: "licensed" },
+        { rights_basis: "unlicensed" },
+      ],
+      [
+        "source_match_estimates?match_id=eq." + base.pack.matchId,
+        { home_xg: 1.44 },
+        { home_xg: 1.55 },
+      ],
+      [
+        "source_match_estimates?match_id=eq." + base.pack.matchId,
+        { model: "New estimate" },
+        { model: "Local estimate" },
+      ],
       [review, { rights_confirmed: false }, { rights_confirmed: true }],
       [review, { editorial_confirmed: false }, { editorial_confirmed: true }],
       [review, { facts_confirmed: false }, { facts_confirmed: true }],
@@ -252,6 +273,13 @@ it.runIf(reviewer)(
       ],
     ] as const) {
       await patch(path, changed);
+      if (path.startsWith("source_match_estimates?")) {
+        const altered = await digest();
+        expect(altered).not.toBe(reviewed);
+        await patch(review, { reviewed_edition_sha256: altered });
+        await expect(publish()).rejects.toThrow(/sealed estimate/);
+        await patch(review, { reviewed_edition_sha256: reviewed });
+      }
       await expect(publish(), JSON.stringify(changed)).rejects.toThrow();
       await patch(path, restore);
       expect(await digest()).toBe(reviewed);
@@ -358,6 +386,8 @@ it.runIf(reviewer)(
         ];
       };
       expect(await visibility()).toEqual([true, true, true, 200, 200]);
+      const publicData = JSON.stringify(await getPublicVariant(dropId, "zen"));
+      expect(publicData).not.toMatch(/estimateSource|rights_basis|unlicensed/);
       const [fixture] = await serviceRest<Record<string, unknown>[]>(
         "matches?id=eq." +
           base.pack.matchId +

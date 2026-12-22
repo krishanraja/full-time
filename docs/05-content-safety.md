@@ -34,6 +34,12 @@ Structured match data may support recorded events, statistics, game state, varia
 
 Check related counts together before calculating a rate or attaching a proof line. A location split must add up to the shot total when all three are available. Shots on target and blocked shots are separate parts of that total. Possession can differ from a combined 100 by one point for rounding. A conflicting group removes the affected inputs and dependent calculations from a new pack. Check the combined primary and supplementary evidence. Never use an additional source to bypass a known disagreement. A historical proof card that relies on inconsistent figures is withheld in full. Sealed records stay intact.
 
+### Expected goals
+
+A recorded goal is a fact. Expected goals and differences between estimates need an identified provider or model. Preserve zero, omit negative or unattributed figures and compare the same side across distinct models. The private pack records a supplemental source’s declared rights basis. Keep that field out of model prompts and public proof.
+
+Check the team, figure and attribution while listening. A model cannot prove who deserved to win. A decimal estimate cannot stand in for a shot count. The automated checks catch common phrasings and leave judgment to the reviewer. Public proof keeps attributed lines in view, recomputes differences from the cited figures and drops an unsupported comparison, including on older editions.
+
 ### League position
 
 From 2026-09-21 the evidence pack may carry a league table for the two clubs in the match, taken from a standings snapshot captured at or after kickoff. It licenses exactly what the snapshot states: a position, a points total, matches played, and the gap between the two. A positional statement is licensed the same way a number is, by citing the evidence that carries it, and is refused when the pack carries no table. That is a tightening as well as an unlock: the score-derived number licence makes small integers available, so "fourth in the table" was sayable before with no table in the evidence at all.

@@ -81,6 +81,7 @@ On the 2026-12-22 local branch, `getPremierLeagueClubs` first reads the current 
 | Table                   | Responsibility                                                 | Key invariant                                    |
 | ----------------------- | -------------------------------------------------------------- | ------------------------------------------------ |
 | `daily_drops`           | Coverage date, publication state, promise checks, model spend  | One release object per date                      |
+| `source_match_estimates` | Supplemental expected goals by fixture, provider and side      | Service only. Retain the stated rights basis     |
 | `evidence_packs`        | Facts, derivations, provenance, missing evidence               | Sealed packs cannot mutate                       |
 | `analysis_claims`       | Evidence-linked facts, judgments, counterfactuals, predictions | Evidence refs and status required                |
 | `pundit_specs`          | Versioned persona doctrine                                     | Only active public specs are readable            |
@@ -92,6 +93,8 @@ On the 2026-12-22 local branch, `getPremierLeagueClubs` first reads the current 
 | `pronunciation_lexicon` | Entity pronunciation and verification                          | Launch names need human verification             |
 
 A database built from the historic migrations has only version 1 for all six AI Pundits. The pinned Reporter, Romantic, Doomer and Wind-Up profiles require version 2. The local migration `20261222103000_draft_spec_references.sql` adds missing draft foreign keys with pointers into the pinned personality registry. It leaves existing and active rows alone. Keep those reference rows private. The registry and each recorded baseline govern the script. No release or voice approval follows from a matching number. Verify a clean database with `tests/spec-versions.local.ts` and compare any differing existing rows before rollout.
+
+In the 22 December proposal, primary expected goals retain their existing `stats.*_xg` IDs in the sealed derivations. Supplemental estimates bind the model, source key, value and rights basis to the pack. The review digest includes the linked source rows except for collection time. The proposed release function locks the rows and checks them against the immutable pack. Changing a cited figure, model or basis invalidates release even after a fresh digest.
 
 The proposed `20261222104500_editorial_revision.sql` binds a draft to one sealed pack and a single editorial revision. Its service-only writer checks the coverage date and licensed claim IDs, replaces scripts and their attempt histories in one transaction, clears old production fields and resets the parent verdict. Claim IDs for new runs incorporate the evidence hash and complete claim. Each new performance reserves the current script once. A delayed save must match both revision and production token. A prior recording cannot license new speech. A review of a voice remains separate from approval of the actual edition.
 

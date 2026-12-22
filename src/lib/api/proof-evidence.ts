@@ -1,5 +1,6 @@
 import { coverageDateShortLabel } from "@/lib/london-date";
 import { calendarDay } from "@/lib/published-show";
+import { estimateProvider, expectedGoalsId, isXg } from "@/lib/pundit/expected-goals";
 import type { EvidenceItem } from "@/lib/pundit/types";
 
 function whole(value: unknown): value is number {
@@ -134,8 +135,56 @@ function previousMatch({ id, label, value, kind }: EvidenceItem) {
   return `${date}${outcome[1]} ${result} ${scored}–${conceded} ${outcome[3]} ${outcome[4]}`;
 }
 
+// Older sealed packs stored the primary feed's xG as a fact. Read the
+// original source and recompute differences without altering the archive.
+function expectedGoalsLine(item: EvidenceItem, index: EvidenceIndex) {
+  const direct = /^(?:stats\.|estimate\..+_)(home|away)_xg$/.exec(item.id);
+  if (direct) {
+    const team = side(index, direct[1] as "home" | "away");
+    const primary = item.id.startsWith("stats.");
+    const provider = estimateProvider(primary ? item.source : item.model);
+    if (!name(team) || !provider || !isXg(item.value)) return null;
+    return primary
+      ? `${team} · ${item.value} expected goals (${provider} estimate)`
+      : `${team} · ${item.value} expected goals (estimate from ${provider})`;
+  }
+  if (item.id === "derived.xg_difference") {
+    const home = index.get("stats.home_xg");
+    const away = index.get("stats.away_xg");
+    const provider = estimateProvider(home?.source);
+    if (
+      !provider ||
+      provider !== estimateProvider(away?.source) ||
+      provider !== estimateProvider(item.source) ||
+      !isXg(home?.value) ||
+      !isXg(away?.value) ||
+      Number((home.value - away.value).toFixed(2)) !== item.value
+    )
+      return null;
+    const club = side(index, item.value >= 0 ? "home" : "away");
+    if (!name(club)) return null;
+    return item.value === 0
+      ? `Expected goals were level (${provider} estimate)`
+      : `${club} ahead by ${Math.abs(item.value)} expected goals (${provider} estimate)`;
+  }
+  const which = item.id === "derived.home_xg_disagreement" ? "home" : "away";
+  const team = side(index, which);
+  if (!name(team)) return null;
+  const models = new Map<string, number>();
+  for (const [id, source] of index) {
+    if (!id.startsWith("estimate.") || !id.endsWith(`_${which}_xg`)) continue;
+    const model = estimateProvider(source?.model);
+    if (!model || models.has(model) || !isXg(source?.value)) return null;
+    models.set(model, source.value);
+  }
+  const spread = Number((Math.max(...models.values()) - Math.min(...models.values())).toFixed(2));
+  if (models.size < 2 || spread !== item.value) return null;
+  return `${team} · Expected goals estimates differ by ${spread} (${[...models.keys()].join(", ")})`;
+}
+
 export function evidenceLine(item: EvidenceItem, index: EvidenceIndex): string | null {
   if (typeof item.label !== "string" || !item.label.trim()) return null;
+  if (expectedGoalsId(item.id)) return expectedGoalsLine(item, index);
   if (item.id.startsWith("event.")) {
     const event = matchEvent(item, index);
     if (!event) return null;
@@ -152,7 +201,7 @@ export function evidenceLine(item: EvidenceItem, index: EvidenceIndex): string |
   if (!recorded.length) return null;
   const line = `${item.label}: ${recorded.join(", ")}`;
   if (item.kind !== "estimate") return line;
-  const model = item.model?.trim();
+  const model = estimateProvider(item.model);
   if (!model) return null;
   // Current packs already name the model in the label. Keep older labels
   // unambiguous when they carry the attribution in the model field only.

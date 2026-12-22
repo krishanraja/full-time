@@ -76,6 +76,8 @@ Two consequences follow in the code rather than only here:
 - a number from one of these sources enters the evidence pack as an estimate with its model named, never as a counted fact, because who may use a number and what the number is are separate questions;
 - every such source is fail-soft, so nothing a listener hears depends on one being reachable, and every line derived from one is individually identifiable for removal if the posture changes.
 
+The 22 December local branch preserves the scope and risk of that decision. The listening inbox shows the model and declared basis for each supplemental expected goals source in the pack. A change of basis stops release against the old evidence. Verify the current terms and scope with legal before any broader use. An attribution or an internal database label grants no additional rights.
+
 The product:
 
 - uses structured match facts and original prose;

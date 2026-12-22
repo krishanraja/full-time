@@ -10,6 +10,7 @@ import { currentCoverageDate } from "@/lib/london-date";
 import { editionPunditFor } from "@/lib/edition-pundit";
 import { crestUrl, isPremierLeague } from "@/lib/premier-league";
 import { serviceRest } from "@/lib/pundit/service-rest.server";
+import { expectedGoalsFailure, expectedGoalsId } from "@/lib/pundit/expected-goals";
 import { inconsistentMeasurements } from "@/lib/pundit/measurement-integrity";
 import { resultFields } from "@/lib/pundit/match-result";
 import { checkedReceipt } from "@/lib/pundit/settled-receipt.server";
@@ -236,15 +237,20 @@ export function projectProofCards(
   return claims
     .flatMap((claim): PublicProofCard[] => {
       if (!claim.thesis?.trim() || claim.evidence_refs.some((id) => unsafe.has(id))) return [];
-      const supporting = [
-        ...new Set(
-          claim.evidence_refs.flatMap((id) => {
-            const item = byId.get(id);
-            const line = item && evidenceLine(item, byId);
-            return line ? [line] : [];
-          }),
-        ),
-      ];
+      const estimates = new Set<string>();
+      const facts = new Set<string>();
+      for (const id of claim.evidence_refs) {
+        const item = byId.get(id);
+        const line = item && evidenceLine(item, byId);
+        if (expectedGoalsId(id)) {
+          if (!line) return [];
+          estimates.add(line);
+        } else if (line) facts.add(line);
+      }
+      // Keep the attributed lines in view. Truncating a source can turn a
+      // model comparison into a statement apparently backed by the score.
+      if (estimates.size > 3 || expectedGoalsFailure(claim.thesis, estimates.size > 0)) return [];
+      const supporting = [...estimates, ...facts];
       if (!supporting.length) return [];
       const boundary = claim.missing_evidence.length
         ? "This leaves out some facts we could not check."

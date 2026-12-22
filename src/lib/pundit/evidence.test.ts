@@ -512,8 +512,20 @@ describe("numbers a model produced", () => {
   const withEstimates = {
     ...input,
     estimates: [
-      { sourceId: "fotmob", model: "FotMob expected goals", homeXg: 0.79, awayXg: 1.65 },
-      { sourceId: "other", model: "Another model", homeXg: 1.4, awayXg: 1.6 },
+      {
+        sourceId: "fotmob",
+        rightsBasis: "unlicensed",
+        model: "FotMob expected goals",
+        homeXg: 0.79,
+        awayXg: 1.65,
+      },
+      {
+        sourceId: "other",
+        rightsBasis: "licensed",
+        model: "Another model",
+        homeXg: 1.4,
+        awayXg: 1.6,
+      },
     ],
   };
 
@@ -571,9 +583,10 @@ describe("numbers a model produced", () => {
     expect(pack.derivations.find((item) => item.id === "estimate.fotmob_home_xg")).toBeDefined();
   });
 
-  it("carries nothing at all when no source answered", () => {
-    const pack = buildEvidencePack(input);
+  it("carries no estimates when neither the primary nor extra sources supply any", () => {
+    const pack = buildEvidencePack({ ...input, stats: undefined });
     expect(pack.derivations.some((item) => item.kind === "estimate")).toBe(false);
+    expect(buildEvidencePack(input).derivations.some((item) => item.estimateSource)).toBe(false);
   });
 });
 

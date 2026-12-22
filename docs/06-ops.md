@@ -189,6 +189,7 @@ tsx scripts/listening-inbox.ts
 tsx scripts/listening-inbox.ts "$DAY"
 ```
 
+- Check `estimateSources` against the source register and [the founder’s recorded decision](11-legal.md#free-to-access-sources-from-2026-09-21). The list covers supplemental expected goals in the private pack. Check the primary feed separately. An empty list gives no legal clearance. Escalate changed terms or missing attribution to the founder and legal. Hold the edition if the basis changed, even if the new record says licensed.
 - For `awaiting_review`, use the listed object in the private bucket with the existing authorised session. Confirm each take's identity, full duration and evidence. Continue with the review below. For `published`, check the delivery surfaces.
 - Exit 2 means another state, including a confirmed retirement. For `no_run` consult the fixture calendar and ingest receipt. For a refusal, stale calendar, owner conflict, overdue run or unexpected gap, engineering investigates before another dispatch. Exit 1 means the requested result could not be verified.
 - For `reconcile`, stop new work and check the actual provider receipts, workflow owner, original checks and interrupted writes first. The command accepts only the exact production day, run, drop and revision in the inbox. Private rehearsals and already reviewed takes cannot use this path. A running owner must be stale for over three hours and the operator must confirm it is inactive.

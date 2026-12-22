@@ -3,7 +3,8 @@ import { currentCoverageDate } from "@/lib/london-date";
 import { mediaAddress } from "./asset-storage.server";
 import { verifyStagedEditions } from "./reviewed-publication.server";
 import { serviceRest, serviceRpc } from "./service-rest.server";
-import type { PunditId } from "./types";
+import type { EvidenceItem, PunditId } from "./types";
+import { sourceRegister } from "./expected-goals";
 
 // Operator terminal only. No stored URLs, claim tokens, raw service errors,
 // personal identifiers, or full scripts in the handoff.
@@ -102,9 +103,18 @@ export async function listeningInbox(day = currentCoverageDate()) {
     (!editions.length || editions.length !== owner.promise_checks.publishing?.length)
   )
     throw new Error("No consistent listening set.");
+  let estimateSources: ReturnType<typeof sourceRegister> = [];
+  if (revisionsMatch) {
+    const [pack] = await serviceRest<{ derivations: EvidenceItem[] }[]>(
+      `evidence_packs?id=eq.${drop.review_pack_id}&drop_id=eq.${drop.id}&sealed_at=not.is.null&select=derivations&limit=1`,
+    );
+    if (!pack) throw new Error("No sealed evidence for this listening review.");
+    estimateSources = sourceRegister(pack.derivations);
+  }
   return {
     day,
     status,
+    estimateSources,
     runId: owner?.id ?? last?.id ?? null,
     dropId: owner ? drop.id : null,
     revision: owner?.draft_revision ?? null,

@@ -16,6 +16,7 @@ function nullableNumber(value: number | string | null | undefined): number | nul
 
 type EstimateRow = {
   source_id: string;
+  rights_basis: string;
   model: string;
   home_xg: number | string | null;
   away_xg: number | string | null;
@@ -214,7 +215,7 @@ export async function loadStructuredMatch(
           return {
             data: await serviceRest<EstimateRow[]>(
               `source_match_estimates?match_id=eq.${encodeURIComponent(matchId)}` +
-                "&select=source_id,model,home_xg,away_xg",
+                "&select=source_id,model,rights_basis,home_xg,away_xg&order=source_id.asc",
             ),
           };
         } catch {
@@ -372,6 +373,7 @@ export async function loadStructuredMatch(
     estimates: (estimateRows ?? []).map((estimate) => ({
       sourceId: estimate.source_id,
       model: estimate.model,
+      rightsBasis: estimate.rights_basis,
       homeXg: nullableNumber(estimate.home_xg),
       awayXg: nullableNumber(estimate.away_xg),
     })),

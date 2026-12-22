@@ -28,6 +28,11 @@ returns text language sql stable security invoker set search_path = '' set timez
     'match', to_jsonb(m) - 'importance_score',
     'context', to_jsonb(mc) - 'updated_at',
     'stats', to_jsonb(ms) - 'updated_at',
+    'estimateSources', (select jsonb_agg(to_jsonb(src) - 'collected_at' order by src.source_id)
+      from public.source_match_estimates src where src.match_id=m.id and exists (
+        select from jsonb_array_elements(p.derivations) item
+        where item->'estimateSource'->>'id'=src.source_id
+      )),
     'events', (select jsonb_agg(to_jsonb(e) order by e.id) from public.match_events e where e.match_id=m.id),
     'claims', (select jsonb_agg(to_jsonb(c) order by c.id) from public.analysis_claims c
       where c.evidence_pack_id=p.id and (v.thesis->'selectedClaimIds') ? c.id::text),
@@ -161,6 +166,22 @@ begin
     or fixture.away_score is distinct from (select count(*) from public.match_events
       where match_id=fixture.id and team_id=fixture.away_team_id and type in ('goal','penalty_goal','own_goal'))
   then raise exception 'Result is incomplete or unconfirmed'; end if;
+  -- A new service digest cannot bless an old recording after a source
+  -- changes. Only the immutable, reviewed estimate and basis may be used.
+  perform from public.source_match_estimates where match_id=fixture.id order by source_id for share;
+  if exists (
+    select from jsonb_array_elements(pack.derivations) item
+    where item->>'id' ~ '^estimate\..+_(home|away)_xg$'
+      and not exists (
+        select from public.source_match_estimates src
+        where src.match_id=fixture.id and src.source_id=item->'estimateSource'->>'id'
+          and src.rights_basis=item->'estimateSource'->>'basis'
+          and btrim(src.model)=item->>'model' and item->>'kind'='estimate'
+          and jsonb_typeof(item->'value')='number' and (item->>'value')::numeric>=0
+          and ((item->>'id'='estimate.'||src.source_id||'_home_xg' and src.home_xg=(item->>'value')::numeric)
+            or (item->>'id'='estimate.'||src.source_id||'_away_xg' and src.away_xg=(item->>'value')::numeric))
+      )
+  ) then raise exception 'A sealed estimate or its rights basis changed'; end if;
   if exists (select from public.prediction_ledger where status in ('correct','partly_correct','wrong') and receipt is null)
     then raise exception 'Missing prediction receipt'; end if;
 
