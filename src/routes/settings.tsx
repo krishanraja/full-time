@@ -15,7 +15,6 @@ import {
 } from "@/components/ui/drawer";
 import { useAuth } from "@/hooks/use-auth";
 import { useEntitlement } from "@/hooks/use-entitlement";
-import { supabase } from "@/integrations/supabase/client";
 import { usePunditPreference } from "@/hooks/use-pundit-preference";
 import type { PunditPreference } from "@/lib/pundit-preference";
 import { FEEDBACK_MAILTO } from "@/lib/feedback";
@@ -305,6 +304,7 @@ function Settings() {
     setLeaving(true);
     setMessage("");
     try {
+      const { supabase } = await import("@/integrations/supabase/client");
       const { error } = await supabase.auth.signOut();
       if (error) {
         const current = await supabase.auth.getSession();

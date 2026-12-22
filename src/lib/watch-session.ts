@@ -1,9 +1,10 @@
+import { emailReturn } from "./email-return";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 
 /** A hint about when to load the client. Only the SDK and server can
  * establish account identity. Never parse a stored session here. */
 export function mightHaveSession() {
-  if (typeof window === "undefined") return true;
+  if (typeof window === "undefined" || emailReturn()) return true;
   try {
     const url = new URL(window.location.href);
     const param = /^(code|token_hash|access_token|error|error_code)$/;
@@ -36,6 +37,11 @@ export function watchSession(update: Update, onError?: () => void) {
     started = true;
     let receivedEvent = false;
     try {
+      const signingIn = emailReturn();
+      if (signingIn && !(await signingIn)) {
+        if (!disposed) onError?.();
+        return;
+      }
       const { supabase } = await import("@/integrations/supabase/client");
       if (disposed) return;
       const { data } = supabase.auth.onAuthStateChange((event, session) => {

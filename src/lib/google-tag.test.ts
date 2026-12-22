@@ -14,6 +14,7 @@ function render(path: string) {
     },
   };
   runInNewContext(GOOGLE_TAG_INIT, context);
+  context.location = new URL("https://example.invalid/");
   runInNewContext(guardAnalytics("window.productLoaded = true"), context);
   return { requests, product: context.window.productLoaded };
 }
@@ -26,6 +27,7 @@ describe("no third-party analytics scripts while returning to an account", () =>
     "/waitlist?join=1&token_hash=fake",
     "/pro?status=success&session_id=fake",
     "/auth#provider_token=fake",
+    "/auth?redirect=%2Fsettings&link=failed",
     "/auth?%65mail=test",
     "/settings#error_description=expired",
   ])("guards %s before the auth client starts", (path) => {

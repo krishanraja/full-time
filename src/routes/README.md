@@ -53,6 +53,8 @@ Today refreshes on the London date change. While visible with no current edition
 
 While a daily recording plays, the visible tab checks availability every minute. A successful Today refresh updates proof for that recording even in an open drawer. When the current recording no longer appears, recheck the exact match and voice. Only a direct `404` with `code=variant_unavailable` clears the matching recording and system metadata. An inconclusive check leaves the player usable. The mini player on Teams or Settings also checks on stale returns. The offline fixture skips release checks.
 
+A returning email link may carry a bearer session in its URL fragment. The browser removes this fragment from the original history entry before starting the router. It gives the credentials to Supabase for validation and waits for the result before using account data. A failed, expired or incomplete grant opens the email form again with an explanation and a fixed local destination. It sends no new email. Analytics remain suppressed on the callback document. Test with local credentials and a private browser. Never paste a real link into a ticket or keep it in a trace.
+
 ## Other product routes
 
 | URL              | File                | Current state                                                                                    |

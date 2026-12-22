@@ -1,14 +1,20 @@
 // An email link can initially contain a sign-in code or fragment. Avoid
 // loading either third-party script on that document, even before hydration
-// and on the plain-HTML error page. Keep the callback intact for Supabase.
+// and on the plain-HTML error page. Keep the decision for this document
+// after an email grant has been removed from the browser's address.
 export function guardAnalytics(script: string) {
   return `(function(){
+  if (window.__ftPrivateReturn) return;
   var privateKey = /^(?:code|access_token|refresh_token|provider_token|provider_refresh_token|token|token_hash|error|error_code|error_description|session_id|email)$/i;
   try {
     var params = new URLSearchParams(location.search);
     var fragment = new URLSearchParams(location.hash.slice(1));
-    if (Array.from(params.keys()).some(k=>privateKey.test(k)) ||
-        Array.from(fragment.keys()).some(k=>privateKey.test(k))) return;
+    if (params.get('link') === 'failed' ||
+        Array.from(params.keys()).some(k=>privateKey.test(k)) ||
+        Array.from(fragment.keys()).some(k=>privateKey.test(k))) {
+      window.__ftPrivateReturn = true;
+      return;
+    }
   } catch (_) { return; }
   ${script}
 })();`;

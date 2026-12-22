@@ -6,7 +6,8 @@ const REDIRECTS = ["/settings", "/archive", "/waitlist", "/pro", "/following", "
 type Redirect = (typeof REDIRECTS)[number];
 
 export const Route = createFileRoute("/auth")({
-  validateSearch: (s: Record<string, unknown>): { redirect?: Redirect } => ({
+  validateSearch: (s: Record<string, unknown>): { redirect?: Redirect; link?: "failed" } => ({
+    link: s.link === "failed" ? "failed" : undefined,
     redirect: REDIRECTS.includes(s.redirect as Redirect) ? (s.redirect as Redirect) : undefined,
   }),
   head: () =>
@@ -20,7 +21,7 @@ export const Route = createFileRoute("/auth")({
 });
 
 function AuthPage() {
-  const { redirect } = Route.useSearch();
+  const { redirect, link } = Route.useSearch();
   const destination = redirect ?? "/settings";
   return (
     <div className="pb-6 pt-3">
@@ -32,12 +33,19 @@ function AuthPage() {
       </Link>
       <div className="eyebrow">Account</div>
       <h1 className="serif mt-2 text-[clamp(34px,10vw,46px)] leading-[1.02]">Sign in by email.</h1>
-      <p className="mt-3 max-w-[38ch] text-[15px] leading-relaxed text-ink-2">
-        {destination === "/archive"
-          ? "Sign in to browse archive recordings."
-          : "Guest picks stay on this device. After signing in, save your AI Pundit in Settings and choose teams for your account separately."}{" "}
-        All six AI Pundits are free to listen to without an account.
-      </p>
+      {link === "failed" && (
+        <p className="mt-3 text-[15px] text-[#ff8877]" role="alert">
+          That sign-in link didn’t work. Request a new link below.
+        </p>
+      )}
+      {link !== "failed" && (
+        <p className="mt-3 max-w-[38ch] text-[15px] leading-relaxed text-ink-2">
+          All six AI Pundits are free.{" "}
+          {destination === "/archive"
+            ? "Sign in to browse archive recordings."
+            : "Guest picks stay on this device. Once signed in, save your AI Pundit in Settings and pick your teams again."}
+        </p>
+      )}
       <EmailLinkForm destination={destination} />
     </div>
   );

@@ -1,4 +1,5 @@
 import type { Episode } from "@/data/mockEpisodes";
+import { emailReturn } from "./email-return";
 import { mightHaveSession } from "./watch-session";
 import { isPreviewAudio } from "./playback-evidence";
 import { hasClientSupabaseConfig } from "./supabase-availability";
@@ -70,6 +71,8 @@ export async function recordDailyListen(ep: Episode) {
   const day = utcDay();
   try {
     const signal = AbortSignal.timeout(8000);
+    const signingIn = emailReturn();
+    if (signingIn && !(await bounded(signingIn, signal))) return;
     const { supabase } = await bounded(import("@/integrations/supabase/client"), signal);
     const { data, error } = await bounded(supabase.auth.getSession(), signal);
     if (error) throw error;

@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { hasClientSupabaseConfig } from "@/lib/supabase-availability";
 import { HapticButton } from "./HapticButton";
 
@@ -31,16 +30,21 @@ export function EmailLinkForm({ destination }: { destination: Destination }) {
     setBusy(true);
     setIssue("");
     let timer: number | undefined;
+    let submitted = false;
     try {
       const address = email.trim();
+      const deadline = new Promise<never>((_, reject) => {
+        timer = window.setTimeout(() => reject(new Error("Timeout")), 12_000);
+      });
+      const { supabase } = await Promise.race([import("@/integrations/supabase/client"), deadline]);
+      if (!entry.current) return;
+      submitted = true;
       const { error } = await Promise.race([
         supabase.auth.signInWithOtp({
           email: address,
           options: { emailRedirectTo: window.location.origin + destination },
         }),
-        new Promise<never>((_, reject) => {
-          timer = window.setTimeout(() => reject(new Error("Timeout")), 12_000);
-        }),
+        deadline,
       ]);
       if (error) {
         setIssue(
@@ -55,7 +59,7 @@ export function EmailLinkForm({ destination }: { destination: Destination }) {
       setEmail(address);
       setSent(true);
     } catch {
-      setIssue(unconfirmed);
+      setIssue(submitted ? unconfirmed : "Couldn’t load sign-in. Check your connection and retry.");
     } finally {
       window.clearTimeout(timer);
       setBusy(false);
@@ -113,6 +117,7 @@ export function EmailLinkForm({ destination }: { destination: Destination }) {
         Email address
       </label>
       <input
+        ref={entry}
         type="email"
         id={id}
         name="email"
