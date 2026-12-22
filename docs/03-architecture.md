@@ -97,6 +97,8 @@ flowchart LR
 - Public storage contains approved media; write access remains privileged.
 - Stripe webhooks authenticate with the raw-body signature. New checkout is separately disabled by launch and billing flags.
 
+The 22 December local branch can open Today and play as a guest without downloading the account client. A stored project session key, a sign-in callback or a sign-in in another tab prompts a session check. The presence of a key grants no access. The browser uses the generated Supabase client to resolve the account, and every private server function still authenticates its caller. The global function middleware delegates to the generated token attachment on demand. Recheck the storage key convention and delayed sign-in tests when updating the SDK.
+
 ## Publication model
 
 `daily_drops` is the current release object. `pundit_variants` is the per-persona product. A variant may be drafted, judged, quarantined, approved, or published. Published variants are protected from mutation.

@@ -1,7 +1,6 @@
 import { createStart, createMiddleware } from "@tanstack/react-start";
 
 import { renderErrorPage } from "./lib/error-page";
-import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
 import { hasClientSupabaseConfig } from "@/lib/supabase-availability";
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
@@ -19,10 +18,20 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
   }
 });
 
+// Keep the generated token attachment global for every server function.
+// Loading it at document startup would make public Play depend on the
+// entire Supabase client, even on a fresh device without a session.
+const attachBrowserSession = createMiddleware({ type: "function" }).client(async (options) => {
+  if (!hasClientSupabaseConfig()) return options.next();
+  const { attachSupabaseAuth } = await import("@/integrations/supabase/auth-attacher");
+  const attach = attachSupabaseAuth.options.client;
+  if (!attach) throw new Error("Session middleware is unavailable.");
+  return attach(options);
+});
+
 export const startInstance = createStart(() => ({
   // Without browser storage there is no bearer token. Public functions can
   // still run. Private functions independently require a verified server session.
-  functionMiddleware:
-    typeof window !== "undefined" && !hasClientSupabaseConfig() ? [] : [attachSupabaseAuth],
+  functionMiddleware: [attachBrowserSession],
   requestMiddleware: [errorMiddleware],
 }));

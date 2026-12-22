@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { supabase } from "@/integrations/supabase/client";
+import { watchSession } from "@/lib/watch-session";
 import { hasClientSupabaseConfig } from "@/lib/supabase-availability";
 
 export function useAuth() {
@@ -15,7 +15,6 @@ export function useAuth() {
       return;
     }
     let mounted = true;
-    let receivedEvent = false;
     const timeout = window.setTimeout(() => {
       if (!mounted) return;
       setError("Sign-in status took too long to load.");
@@ -29,24 +28,14 @@ export function useAuth() {
       setLoading(false);
     };
 
-    // A later sign-in or sign-out event owns the screen. A slower initial
-    // session lookup must never bring the previous account back.
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
-      receivedEvent = true;
-      update(next);
-    });
-    void supabase.auth.getSession().then(
-      ({ data, error }) => {
-        if (!receivedEvent) update(data.session, Boolean(error));
-      },
-      () => {
-        if (!receivedEvent) update(null, true);
-      },
+    const stop = watchSession(
+      (_event, next) => update(next),
+      () => update(null, true),
     );
     return () => {
       mounted = false;
       window.clearTimeout(timeout);
-      sub.subscription.unsubscribe();
+      stop();
     };
   }, []);
 

@@ -1,7 +1,9 @@
 import type { Episode } from "@/data/mockEpisodes";
-import { supabase } from "@/integrations/supabase/client";
+import { mightHaveSession } from "./watch-session";
 import { isPreviewAudio } from "./playback-evidence";
 import { hasClientSupabaseConfig } from "./supabase-availability";
+
+type Client = typeof import("@/integrations/supabase/client").supabase;
 
 // Reserve the receipt before awaiting the schema probe. A busy stream can
 // fire several playing events before the first insert returns.
@@ -29,7 +31,7 @@ async function bounded<T>(request: PromiseLike<T>, signal: AbortSignal): Promise
 // The first play checks the schema and the signed-in account's existing
 // start in one request. Self-read RLS scopes the count, so the URL needs
 // no user ID. Return zero rows even when a receipt already exists.
-async function probeEdition(variantId: string, day: string, signal: AbortSignal) {
+async function probeEdition(supabase: Client, variantId: string, day: string, signal: AbortSignal) {
   if (variantColumn !== undefined) return variantColumn ? "write" : "missing";
   const { error, count } = await bounded(
     supabase
@@ -59,6 +61,7 @@ export async function recordDailyListen(ep: Episode) {
   if (
     ep.format !== "daily" ||
     !hasClientSupabaseConfig() ||
+    !mightHaveSession() ||
     !ep.audioUrl ||
     isPreviewAudio(ep.audioUrl)
   )
@@ -67,6 +70,7 @@ export async function recordDailyListen(ep: Episode) {
   const day = utcDay();
   try {
     const signal = AbortSignal.timeout(8000);
+    const { supabase } = await bounded(import("@/integrations/supabase/client"), signal);
     const { data, error } = await bounded(supabase.auth.getSession(), signal);
     if (error) throw error;
     const user = data.session?.user;
@@ -79,7 +83,7 @@ export async function recordDailyListen(ep: Episode) {
     if (receipts.has(receipt)) return;
     receipts.add(receipt);
     try {
-      const result = await probeEdition(ep.id, day, signal);
+      const result = await probeEdition(supabase, ep.id, day, signal);
       if (result === "recorded") return;
       if (result === "missing" || utcDay() !== day) {
         receipts.delete(receipt);

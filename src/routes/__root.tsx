@@ -16,7 +16,7 @@ import { BottomNav } from "../components/BottomNav";
 import { AppHeader } from "../components/AppHeader";
 import { SiteFooter } from "../components/CompanyNote";
 import { MiniPlayer } from "../components/MiniPlayer";
-import { supabase } from "@/integrations/supabase/client";
+import { watchSession } from "@/lib/watch-session";
 import { hasClientSupabaseConfig } from "@/lib/supabase-availability";
 import { SITE_URL, DEFAULT_COVER_IMAGE_URL, LOGO_URL, SOCIAL_IMAGE } from "@/lib/site-url";
 import { ldJson } from "@/lib/seo";
@@ -237,13 +237,14 @@ function RootComponent() {
   useEffect(() => {
     if (!hasClientSupabaseConfig()) return;
     let previous: string | null | undefined;
-    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+    return watchSession((event, session) => {
       const owner = session && !session.user.is_anonymous ? session.user.id : null;
+      const initial = previous === undefined && event === "INITIAL_SESSION";
       const changed = previous !== owner;
       previous = owner;
       // Supabase replays SIGNED_IN on foregrounding. Refreshing the entire
       // cache can replace an optimistic follow or voice while its save is in flight.
-      if (event === "INITIAL_SESSION" || (!changed && event !== "USER_UPDATED")) return;
+      if (initial || (!changed && event !== "USER_UPDATED")) return;
       // Every route loader is public. An auth event can arrive while the
       // browser is still hydrating the server-rendered match. Re-running
       // those loaders would discard it before the controls attach.
@@ -254,7 +255,6 @@ function RootComponent() {
       for (const key of refresh)
         void queryClient.invalidateQueries({ queryKey: [key, owner], exact: true });
     });
-    return () => sub.subscription.unsubscribe();
   }, [queryClient]);
 
   return (
