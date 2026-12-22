@@ -117,6 +117,13 @@ export function apiFootballClient(options: ApiFootballOptions): ApiFootballClien
       return fail(`Match data provider sent an unreadable body for ${path}.`) as T[];
     }
 
+    if (
+      !payload ||
+      typeof payload !== "object" ||
+      (payload.errors != null && typeof payload.errors !== "object")
+    ) {
+      return fail(`Match data provider sent a malformed answer for ${path}.`) as T[];
+    }
     if (isRateLimited(payload.errors) && retries > 0) {
       await sleepImpl(RATE_LIMIT_BACKOFF_MS);
       return get<T>(path, retries - 1);
@@ -127,7 +134,10 @@ export function apiFootballClient(options: ApiFootballOptions): ApiFootballClien
       return fail(`Match data provider error on ${path}: ${reported}`) as T[];
     }
 
-    return (payload.response ?? []) as T[];
+    if (!Array.isArray(payload.response)) {
+      return fail(`Match data provider omitted the response list for ${path}.`) as T[];
+    }
+    return payload.response as T[];
   }
 
   return { get, calls: () => spent };

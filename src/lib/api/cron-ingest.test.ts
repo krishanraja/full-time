@@ -1,3 +1,4 @@
+import { Route } from "@/routes/api/public/cron.ingest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /** The ingest's answer has to be true. A refused fixtures request once came
@@ -79,16 +80,17 @@ const REFUSED = { errors: { plan: "Free plans do not have access to this season"
 
 let provider: Record<string, unknown>;
 
-async function ingest() {
-  const { Route } = await import("@/routes/api/public/cron.ingest");
+async function ingest(query = "date=2026-12-20", method: "GET" | "POST" = "POST") {
   const handler = (
     Route.options as unknown as {
-      server: { handlers: { POST: (input: { request: Request }) => Promise<Response> } };
+      server: {
+        handlers: Record<"GET" | "POST", (input: { request: Request }) => Promise<Response>>;
+      };
     }
-  ).server.handlers.POST;
+  ).server.handlers[method];
   const pending = handler({
-    request: new Request("https://x.test/api/public/cron/ingest?date=2026-12-20", {
-      method: "POST",
+    request: new Request(`https://x.test/api/public/cron/ingest?${query}`, {
+      method,
       headers: { Authorization: "Bearer secret" },
     }),
   });
@@ -114,6 +116,7 @@ const eventCalls = () => db.calls.filter((call) => call.table === "match_events"
 
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-12-21T00:15:00Z"));
   vi.stubEnv("CRON_SECRET", "secret");
   vi.stubEnv("API_FOOTBALL_KEY", "key");
   vi.stubEnv("FOOTBALL_DATA_KEY", "");
@@ -147,6 +150,75 @@ afterEach(() => {
 });
 
 describe("what the ingest says about a day", () => {
+  it.each([
+    "date=2026-12-22",
+    "date=2026-11-31",
+    "date=2026-12-20&season=20xx",
+    "date=2026-12-20%26foo",
+  ])(
+    "rejects invalid recovery parameters before contacting the feed or database (%s)",
+    async (query) => {
+      const { status, body } = await ingest(query);
+      expect(status).toBe(400);
+      expect(body).toMatchObject({ ok: false, calls: 0 });
+      expect(db.calls).toEqual([]);
+      expect(rest.calls).toEqual([]);
+    },
+  );
+
+  it.each([
+    {},
+    { response: null },
+    { response: {} },
+    { response: [{}] },
+    { response: [fixture, fixture] },
+    { response: [{ ...fixture, goals: { home: null, away: 2 } }] },
+    { response: [{ ...fixture, league: { id: 39, season: 2025 } }] },
+    { response: [{ ...fixture, fixture: { ...fixture.fixture, date: "2026-12-19T15:00:00Z" } }] },
+  ])("rejects a malformed fixtures answer instead of claiming a rest day (%j)", async (payload) => {
+    provider["/fixtures"] = payload;
+    const { status, body } = await ingest();
+    expect(status).toBe(502);
+    expect(body.ok).toBe(false);
+    expect(ledger()[0].warnings).toEqual([expect.stringMatching(/fixture/i)]);
+    expect(db.calls).toEqual([]);
+  });
+
+  it("recovers from a refused scheduled run and retains one goal across two replays", async () => {
+    provider["/fixtures"] = REFUSED;
+    expect((await ingest("", "GET")).status).toBe(502);
+    expect(db.calls).toHaveLength(0);
+    provider["/fixtures"] = { response: [fixture] };
+    const rows = new Map<string, unknown>();
+    let serial = 0;
+    db.answer = (call) => {
+      if (call.table !== "match_events") return undefined;
+      if (call.op === "insert") {
+        const data = (call.args[0] as unknown[]).map((row) => {
+          const id = String(++serial);
+          rows.set(id, row);
+          return { id };
+        });
+        return { data, error: null };
+      }
+      expect(call.args).toEqual([
+        ["eq", "match_id", "af_7"],
+        ["not", "id", "in", `(${serial})`],
+      ]);
+      for (const id of rows.keys()) if (id !== String(serial)) rows.delete(id);
+      return { error: null };
+    };
+    for (let attempt = 0; attempt < 3; attempt++) {
+      expect((await ingest()).body).toMatchObject({ ok: true, finished: 1, enriched: 1 });
+      expect([...rows.values()]).toEqual([
+        expect.objectContaining({ match_id: "af_7", type: "goal" }),
+      ]);
+    }
+    expect(ledger().map((run) => run.coverage_date)).toEqual(Array(4).fill("2026-12-20"));
+    expect(completions().filter((entry) => !entry.ok)).toHaveLength(1);
+    expect(completions().filter((entry) => entry.ok)).toHaveLength(3);
+  });
+
   it("answers 502 and records the run when the fixtures request is refused", async () => {
     provider["/fixtures"] = REFUSED;
     const { status, body } = await ingest();

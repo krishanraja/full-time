@@ -72,6 +72,19 @@ describe("the alarm for a missing show", () => {
     expect(() => latestShowDate(null)).toThrow();
   });
 
+  it("refuses a future show that would hide the outage", async () => {
+    await expect(check("2026-12-23", [])).rejects.toThrow(/future/);
+  });
+
+  it("rejects an impossible calendar date", async () => {
+    await expect(check("2026-11-31", [])).rejects.toThrow(/invalid/i);
+  });
+
+  it("allows today's London date after midnight in summer", async () => {
+    const result = await check("2026-08-22", [], "2026-08-21T23:30:00Z");
+    expect(result.ok).toBe(true);
+  });
+
   it("crosses a month end", () => {
     expect(datesAfter("2026-11-29", "2026-12-01")).toEqual(["2026-11-30", "2026-12-01"]);
     expect(assess({ latest: "2026-12-01", finals: [{ date: "2026-11-30" }] }).missed).toEqual([]);

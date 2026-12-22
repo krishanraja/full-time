@@ -50,9 +50,15 @@ export function assess({ latest, finals }) {
 
 /** `now` is the moment of the check. Yesterday is the last day whose show is due. */
 export async function checkShow({ now = new Date(), origin, req = requestJson }) {
-  const yesterday = new Date(`${toLondonDate(now.toISOString())}T12:00:00Z`);
+  const today = toLondonDate(now.toISOString());
+  const yesterday = new Date(`${today}T12:00:00Z`);
   yesterday.setUTCDate(yesterday.getUTCDate() - 1);
   const latest = latestShowDate(await req(new URL("/api/public/drops/today", origin).href));
+  const parsed = new Date(`${latest}T12:00:00Z`);
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== latest) {
+    throw new Error("Invalid show coverage date.");
+  }
+  if (latest > today) throw new Error("The newest show coverage date is in the future.");
   const dates = datesAfter(latest, yesterday.toISOString().slice(0, 10));
   return assess({ latest, finals: dates.length ? await leagueWindow(dates, req) : [] });
 }

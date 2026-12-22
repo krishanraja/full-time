@@ -6,7 +6,13 @@ import type {
   PublicProofCard,
   PublicToday,
 } from "@/lib/api/editorial-public.server";
-import { coverageDateLabel, coverageDateShortLabel } from "@/lib/london-date";
+import {
+  coverageDateLabel,
+  coverageDateShortLabel,
+  currentCoverageDate,
+  londonDayBounds,
+  londonDate,
+} from "@/lib/london-date";
 import { playerStore, usePlayer } from "@/lib/player-store";
 import { clubDisplayName } from "@/lib/premier-league";
 import { PUNDIT_HUES } from "@/lib/pundit-cover";
@@ -309,6 +315,43 @@ function ProofSheet({ cards, punditName }: { cards: PublicProofCard[]; punditNam
   );
 }
 
+/** Keep an open player honest across London midnight, including a sleeping phone.
+ *  The server may be serving yesterday's cached response. Never change the
+ *  listener's playing episode just because the date has rolled over. */
+function MatchDate({ date, competition }: { date: string; competition: string }) {
+  const [due, setDue] = useState(() => currentCoverageDate());
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const refresh = () => {
+      clearTimeout(timer);
+      const now = new Date();
+      setDue(currentCoverageDate(now));
+      const midnight = londonDayBounds(londonDate(now)).end;
+      timer = setTimeout(refresh, midnight.getTime() - now.getTime() + 100);
+    };
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
+  const archive = date < due;
+  return (
+    <p
+      aria-live="polite"
+      className="min-w-0 truncate whitespace-nowrap text-center text-[14px] text-ink-2"
+    >
+      <b className="font-semibold text-foreground">{archive ? "Archive" : competition}</b>
+      <span className="px-[0.4em]">·</span>
+      <time dateTime={date}>
+        {coverageDateShortLabel(date)}
+        {archive && ` ${date.slice(0, 4)}`}
+      </time>
+    </p>
+  );
+}
+
 export function TodayShowPlayer({
   show,
   matches,
@@ -421,13 +464,10 @@ export function TodayShowPlayer({
 
       <div className="mt-[clamp(0px,0.6dvh,6px)] flex h-11 shrink-0 items-center justify-between">
         <StepButton target={earlier} direction="earlier" disabled={busy} onStep={onStep} />
-        <p className="min-w-0 truncate whitespace-nowrap text-center text-[14px] text-ink-2">
-          <b className="font-semibold text-foreground">
-            {fixture?.competition ?? "Premier League"}
-          </b>
-          <span className="px-[0.4em]">·</span>
-          {coverageDateShortLabel(match.coverageDate)}
-        </p>
+        <MatchDate
+          date={show.coverageDate}
+          competition={fixture?.competition ?? "Premier League"}
+        />
         <StepButton target={later} direction="later" disabled={busy} onStep={onStep} />
       </div>
 

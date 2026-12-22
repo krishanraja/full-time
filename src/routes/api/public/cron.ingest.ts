@@ -11,10 +11,11 @@
 // pipeline.
 
 import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
 import { apiFootballClient } from "@/lib/api/api-football.server";
 import { matchImportance } from "@/lib/api/match-importance";
 import { isCronAuthorized } from "@/lib/cron-auth";
-import { currentCoverageDate } from "@/lib/london-date";
+import { currentCoverageDate, londonDate } from "@/lib/london-date";
 import { PREMIER_LEAGUE } from "@/lib/premier-league";
 import {
   hasStat,
@@ -233,9 +234,18 @@ async function handleIngest({ request }: { request: Request }) {
   console.log(JSON.stringify({ level: "info", message: "ingest_started", requestId }));
 
   const url = new URL(request.url);
+  const date = url.searchParams.get("date") ?? yesterdayUK();
+  const season = url.searchParams.get("season") ?? process.env.FT_SEASON ?? "2026";
+  if (!z.iso.date().safeParse(date).success || date > londonDate() || !/^20\d{2}$/.test(season)) {
+    // Invalid dates cannot be written to the ledger's date column. Log the refusal
+    // without reflecting untrusted query strings into operator output.
+    const error = "Expected a valid non-future coverage date and four-digit season.";
+    console.error(JSON.stringify({ level: "error", message: "ingest_rejected", requestId, error }));
+    return Response.json({ ok: false, error, calls: 0 }, { status: 400 });
+  }
   const run: IngestRun = {
-    date: url.searchParams.get("date") ?? yesterdayUK(),
-    season: Number(url.searchParams.get("season") ?? process.env.FT_SEASON ?? 2026),
+    date,
+    season: Number(season),
     finished: 0,
     enriched: 0,
     calls: () => 0,
@@ -364,7 +374,33 @@ async function runIngest(run: IngestRun, skipCoverage: boolean): Promise<IngestO
   const warningsBefore = warnings.length;
   for (const lg of live) {
     const fixtures = await af(`/fixtures?league=${lg.afId}&season=${SEASON}&date=${DATE}`);
-    for (const f of fixtures.filter((x: Json) => x.fixture?.status?.short === "FT")) {
+    const seen = new Set<number>();
+    for (const f of fixtures) {
+      const status = f?.fixture?.status?.short;
+      if (typeof status !== "string" || !status.trim()) {
+        warnings.push("Fixture missing match status.");
+        break;
+      }
+      if (status !== "FT") continue;
+      const kickoff = new Date(f.fixture.date);
+      const { home, away } = f.teams ?? {};
+      if (
+        f.league?.id !== lg.afId ||
+        (f.league.season != null && f.league.season !== SEASON) ||
+        !Number.isFinite(kickoff.getTime()) ||
+        londonDate(kickoff) !== DATE ||
+        ![f.fixture.id, home?.id, away?.id].every((id) => Number.isSafeInteger(id) && id > 0) ||
+        seen.has(f.fixture.id) ||
+        home.id === away.id ||
+        ![home.name, away.name].every((name) => typeof name === "string" && name.trim()) ||
+        ![f.goals?.home, f.goals?.away].every((score) => Number.isSafeInteger(score) && score >= 0)
+      ) {
+        warnings.push(
+          "Invalid or duplicate finished fixture for the requested league, season or date.",
+        );
+        break;
+      }
+      seen.add(f.fixture.id);
       all.push({ lg, f });
     }
   }

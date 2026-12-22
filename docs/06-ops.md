@@ -38,9 +38,22 @@ From 2026-09-21 until at latest 2026-10-01, `PUNDIT_WRITER_MODEL` and `PUNDIT_JU
 | 04:45           | `/api/internal/daily-rehearsal`      | Run the six-variant durable workflow                         |
 | 06:30 and 16:30 | `/api/internal/predictions-register` | Register upcoming predictions before kickoff                 |
 
-The ingest answers `ok: false` with HTTP 502 when the provider does not answer the fixtures request, 503 when it has no event coverage, and 500 when a table a show is built from refused a write. `ok: true` with `finished: 0` is a real day without a match. Every run, whatever its answer, writes one `ingest_runs` row and one `ingest_completed` log line.
+The release operator owns the 00:15 UTC ingest and 09:47 UTC show alarm. Use the London coverage date, the Vercel request ID and the matching `ingest_runs` receipt. Each valid run attempts one receipt and logs `ingest_completed`. A missing receipt requires log inspection, even on HTTP 200.
 
-`.github/workflows/show-alarm.yml` runs at 09:47 UTC and goes red when two Premier League match days have passed without a show. It reads two public pages, uses no secret, and publishes, sends and spends nothing. Green means a show is current or one day was withheld. Red starts at the last `ingest_runs` row, then the editorial run for the same date.
+| Signal | Operator check and action |
+| --- | --- |
+| 400, `ingest_rejected` | Correct invalid or future date or malformed season. No provider call or ledger write was attempted. |
+| 503 | Inspect event coverage for the requested season and league. Never bypass the coverage check to force a show. |
+| 502 | Inspect fixture warnings for plan refusal, invalid payload, wrong season, date or duplicate match. A refusal does not prove which plan is active. Stop until the source is restored and its rights are confirmed. |
+| 500 | Check underlying exception and individual table writes. Some rows may already exist. Inspect event counts and failed cleanup before retrying. |
+| 200, zero finished | The feed returned no finished match. Compare against official results before calling it a rest day. |
+| 200, finished matches | Check scores, events, enrichment, ledger warnings and score agreement before inspecting daily selection. A finished match alone does not establish publication. |
+
+[Show Alarm](../.github/workflows/show-alarm.yml) compares Today with official results through yesterday in London. One missed match day permits editorial withholding. Two or more trigger a red run. An unreadable calendar, impossible or future latest date also fails. Check the Actions error and summary. A green status alone cannot establish successful publication or explain why a show was withheld.
+
+For a transient rate limit the provider client waits 25 seconds and retries up to twice. For other failures, resolve the cause first. With explicit approval, replay **one** affected date through Manual Daily Ingest Recovery once. Avoid overlap with scheduled or manual ingest because replacing events uses separate writes. Stop on renewed failure and escalate to the release owner. Compare the run receipt with stored scores and event counts before proceeding. Never replay paid generation or publication as part of intake recovery. Inspect the 04:45 UTC editorial run, evidence licences, rights, factual and listening decisions separately. Verify the intended coverage date, playable edition and next scheduled run independently.
+
+For rollback, revert the affected change on a local branch, repeat the provider, cron and alarm tests and seek deployment approval. Retain all existing receipts and match data. Do not rely on a rolled-back alarm without manually checking the latest date and official results.
 
 The other GitHub workflows that reach production are manual recovery only. Every request uses `Authorization: Bearer $CRON_SECRET`. A missing secret rejects the request.
 
