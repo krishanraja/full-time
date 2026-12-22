@@ -730,6 +730,27 @@ describe("audible Pundit changes and media controls", () => {
     playerStore.pause();
   });
 
+  it("tracks a native replay of an ended element until the listener pauses it", async () => {
+    vi.resetModules();
+    const { playerStore } = await import("./player-store");
+    playerStore.play(episode("replay"));
+    const audio = FakeAudio.all.at(-1)!;
+    await Promise.resolve();
+    audio.emit("playing");
+    audio.ended = true;
+    audio.emit("ended");
+    expect(playerStore.get().status).toBe("ended");
+    recordDailyListen.mockClear();
+    audio.ended = false;
+    await audio.play();
+    audio.emit("playing");
+    audio.emit("playing");
+    expect(playerStore.get().status).toBe("playing");
+    expect(recordDailyListen).toHaveBeenCalledTimes(1);
+    playerStore.pause();
+    expect(audio.paused).toBe(true);
+  });
+
   it("leaves a cancelled muted handover and delayed events uncounted", async () => {
     vi.resetModules();
     const { playerStore } = await import("./player-store");

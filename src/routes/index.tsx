@@ -322,7 +322,11 @@ function Home() {
     // Only a genuinely newer match displaces this selection. An intentional
     // step into the archive must survive a background refresh of the list.
     setSelection(null);
-    if (committed === selection) committed = null;
+    // The mini player and the device can still replay an ended recording.
+    // Keep its identity until the transport changes, so a replay restores
+    // Pause, the correct match and its availability checks.
+    if (committed === selection && player.episode?.id !== selection.show.variant.id)
+      committed = null;
     setFailed(null);
     setSwitchError(null);
   }, [selection, pending, status, latest, search.drop, useFixture]);

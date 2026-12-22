@@ -101,14 +101,7 @@ async function reloadPlayer(context) {
   await page.close();
 }
 
-async function playToday(context) {
-  const page = await context.newPage();
-  const errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => {
-    if (/hydrat|did not match/i.test(m.text()) && ["error", "warning"].includes(m.type()))
-      errors.push(m.text());
-  });
+async function observeAudio(page) {
   await page.addInitScript(() => {
     window.sounds = [];
     window.Audio = class extends Audio {
@@ -118,6 +111,17 @@ async function playToday(context) {
       }
     };
   });
+}
+
+async function playToday(context) {
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    if (/hydrat|did not match/i.test(m.text()) && ["error", "warning"].includes(m.type()))
+      errors.push(m.text());
+  });
+  await observeAudio(page);
   const entry = "**/*tanstack-start-dev-client-entry*";
   const resume = Promise.withResolvers();
   await page.route(entry, async (route) => {
@@ -170,6 +174,94 @@ async function playToday(context) {
   await button(page, /^The Reporter, no show/).waitFor();
   assert.equal(await button(page, "The Gaffer").getAttribute("aria-pressed"), "true");
   assert.equal(await page.locator(".today-rail [aria-disabled=false]").count(), 2);
+  assert(await page.evaluate(() => window.sounds.every((a) => a.paused)));
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+
+// Read the same synthetic audio the preview plays. Serve it on loopback
+// so the ordinary release reader and the replay transport both run.
+async function replayAfterMidnight(context) {
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(today);
+  await button(page, /^Play The Reporter/).waitFor();
+  const { first, next, wave } = await page.evaluate(async () => {
+    const { todayFixture, fixtureVariant } = await import("/src/fixtures/today.ts");
+    const { editionEpisode } = await import("/src/lib/today-show-model.ts");
+    const [latest, , earlier] = todayFixture("zen").matches;
+    const first = fixtureVariant(earlier.dropId, "zen");
+    const next = fixtureVariant(latest.dropId, "zen");
+    first.matches = [earlier];
+    next.matches = [latest, earlier];
+    const tone = await fetch(editionEpisode(first, earlier.fixture).audioUrl);
+    const reader = new FileReader();
+    const wave = await new Promise((resolve, reject) => {
+      reader.onload = () => resolve(reader.result.split(",")[1]);
+      reader.onerror = reject;
+      tone.blob().then((blob) => reader.readAsDataURL(blob), reject);
+    });
+    return { first, next, wave };
+  });
+  const body = Buffer.from(wave, "base64");
+  const media = origin + "/local-tone.wav";
+  for (const data of [first, next]) {
+    Object.assign(data.variant, {
+      audio_url: media,
+      audio_bytes: body.length,
+      published_at: "2026-09-20T23:00:00.000Z",
+    });
+  }
+  first.variant.published_at = "2026-09-15T06:00:00.000Z";
+  await page.route(media, (r) => r.fulfill({ contentType: "audio/wav", body }));
+  let current = first;
+  let withdrawn = false;
+  await page.route(origin + "/api/public/drops/today?*", (r) => r.fulfill({ json: current }));
+  const exact = origin + "/api/public/drops/" + first.drop.id + "/variants/zen";
+  await page.route(exact, (r) =>
+    withdrawn
+      ? r.fulfill({ status: 404, json: { code: "variant_unavailable" } })
+      : r.fulfill({ json: first }),
+  );
+  await observeAudio(page);
+  // The second page exercises ordinary Today without the preview flag.
+  // Keep both providers off and supply an empty, read-only guest preference.
+  await page.addInitScript(() => {
+    window.__ftPrivateReturn = true;
+  });
+  await page.route(origin + "/api/profile/pundit", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({ json: { pundit: null, source: null } })
+      : route.fallback(),
+  );
+  await page.clock.install({ time: new Date("2026-09-20T22:58:00.000Z") });
+  await page.goto(origin + "/?pundit=zen", { waitUntil: "domcontentloaded" });
+  await button(page, /^Play The Reporter on Arsenal/).press("Enter");
+  const audible = () => window.sounds.some((a) => !a.paused && !a.muted && a.currentTime > 0.1);
+  await page.waitForFunction(audible);
+  await page.evaluate(() => {
+    const a = window.sounds[0];
+    a.currentTime = a.duration - 0.1;
+  });
+  await button(page, /^Replay The Reporter/).waitFor();
+  current = next;
+  await page.clock.fastForward(125000);
+  const latest = button(page, /^Play The Reporter on Man City/);
+  await latest.waitFor();
+  await page.getByRole("link", { name: "Teams", exact: true }).press("Enter");
+  await button(page, "Replay").press("Enter");
+  await page.waitForFunction(audible);
+  await page.getByRole("link", { name: "Today", exact: true }).press("Enter");
+  const pause = button(page, /^Pause The Reporter on Arsenal/);
+  await pause.waitFor({ timeout: 5000 });
+  await pause.press("Space");
+  await button(page, /^Resume The Reporter on Arsenal/).press("Enter");
+  await page.waitForFunction(audible);
+  withdrawn = true;
+  current.matches = current.matches.slice(0, 1);
+  await page.clock.fastForward(62000);
+  await latest.waitFor({ timeout: 5000 });
   assert(await page.evaluate(() => window.sounds.every((a) => a.paused)));
   assert.deepEqual(errors, []);
   await page.close();
@@ -287,6 +379,9 @@ test(
       );
       await t.test("a blocked script has a keyboard route back to the same match", () =>
         reloadPlayer(context),
+      );
+      await t.test("replaying yesterday restores Pause and still respects withdrawal", () =>
+        replayAfterMidnight(context),
       );
       const response = await fetch(today, { redirect: "error" });
       assert.equal(response.status, 200);

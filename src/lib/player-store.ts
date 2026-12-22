@@ -209,7 +209,12 @@ function wireAudio(audio: HTMLAudioElement, autoStart = false) {
   // Native controls can bypass both our button and Media Session handler.
   // Ignore an old play event after cancellation, and require a real resume.
   audio.addEventListener("play", () => {
-    if (audio !== audioEl || audio.paused || state.status !== "paused") return;
+    if (
+      audio !== audioEl ||
+      audio.paused ||
+      (state.status !== "paused" && state.status !== "ended")
+    )
+      return;
     if (expirePaused() || !state.started) {
       audio.pause();
       return;
