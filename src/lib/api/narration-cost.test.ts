@@ -123,6 +123,18 @@ describe("paid narration boundaries", () => {
     await expect(read()).rejects.toThrow();
     expect(calls).toEqual(["quota", "voice"]);
   });
+  it("withholds an inserted tens word even when overall word error is below one percent", async () => {
+    const text = line.repeat(24) + " They had two shots.";
+    transcript = () => Response.json({ text: text.replace("two shots", "twenty two shots") });
+    await expect(
+      narrate(text, "They had two shots.", "af_71", [], {
+        voiceId: "fixture-voice",
+        maxTakes: 1,
+      }),
+    ).rejects.toThrow(/fidelity_numbers/);
+    expect(calls).toEqual(["quota", "voice", "transcript"]);
+  });
+
   it("can still retry a measured fidelity failure once and verify the new take", async () => {
     let count = 0;
     transcript = () =>

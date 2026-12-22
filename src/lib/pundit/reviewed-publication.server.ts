@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { publicationRequest } from "@/lib/api/editorial-request";
-import { spokenIdentity, tagsAllowlisted } from "@/lib/api/narration.server";
+import { fidelityNumbers, spokenIdentity, tagsAllowlisted } from "@/lib/api/narration.server";
 import { evaluateAudioQuality } from "./audio-quality";
 import { assertNarrationPersonality } from "./personality/registry";
 import { runDropPromiseChecks } from "./promise-checks.server";
@@ -66,6 +66,8 @@ export async function verifyStagedEditions(
       candidate.specVersion !== getPunditSpec(candidate.punditId).version ||
       !metrics ||
       !evaluateAudioQuality(metrics, candidate.punditId).passed ||
+      !stored.transcript?.trim() ||
+      !fidelityNumbers(stored.transcript, stored.display_script) ||
       !spokenIdentity(stored.spoken_script, stored.display_script) ||
       !tagsAllowlisted(stored.spoken_script) ||
       !voices.some(

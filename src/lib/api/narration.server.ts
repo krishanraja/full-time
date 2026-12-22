@@ -108,6 +108,11 @@ export function intToWords(n: number): string {
     const r = n % 100;
     return r ? `${hundreds} ${intToWords(r)}` : hundreds;
   }
+  if (n < 1_000_000) {
+    const thousands = `${intToWords(Math.floor(n / 1000))} thousand`;
+    const rest = n % 1000;
+    return rest ? `${thousands} ${intToWords(rest)}` : thousands;
+  }
   return String(n);
 }
 
@@ -125,14 +130,22 @@ function ordinalWords(n: number): string {
  *  unaudited second text rewriter sits between the gated script and the audio.
  *  Order matters: percentages and scorelines before bare integers. */
 export function speakNumbers(text: string): string {
-  let s = text;
+  let s = text.replace(/\b\d{1,3}(?:,\d{3})+\b/g, (d) => d.replaceAll(",", ""));
+  // Parse both sides before a hyphen can be read as a minus sign or a
+  // decimal broken in two. A scoreline is "three one", not "three minus one".
+  s = s.replace(
+    /\b(\d+(?:\.\d+)?)\s*[-–—]\s*(\d+(?:\.\d+)?)\b/g,
+    (_, x, y) => `${numToSpoken(x)} ${numToSpoken(y)}`,
+  );
+  // Preserve added time and signed quantities before punctuation is removed.
+  s = s.replace(/(\d)\s*\+\s*(?=\d)/g, "$1 plus ");
+  s = s.replace(
+    /(^|[\s(])([−+-])(?=\d)/g,
+    (_, prefix, sign) => prefix + (sign === "+" ? "plus " : "minus "),
+  );
   // 62% -> sixty two percent
   s = s.replace(/(\d+(?:\.\d+)?)\s*%/g, (_, d) => `${numToSpoken(d)} percent`);
-  // 3-1 -> three one (a scoreline, not a range)
-  s = s.replace(
-    /\b(\d+)\s*-\s*(\d+)\b/g,
-    (_, x, y) => `${intToWords(Number(x))} ${intToWords(Number(y))}`,
-  );
+  s = s.replaceAll("%", " percent ");
   // 76th -> seventy sixth
   s = s.replace(/\b(\d+)(?:st|nd|rd|th)\b/gi, (_, d) => ordinalWords(Number(d)));
   // 2.1 -> two point one
@@ -377,6 +390,13 @@ const NUMBER_WORDS = new Set([
   ...ONES,
   ...TENS.filter(Boolean),
   "hundred",
+  "hundredth",
+  "thousand",
+  "thousandth",
+  "million",
+  "billion",
+  "plus",
+  "minus",
   "point",
   "percent",
   ...Object.values(ORDINAL_ONES),
@@ -402,17 +422,25 @@ const NUMBER_WORDS = new Set([
   "nineteenth",
 ]);
 
-const numberSeq = (words: string[]) => words.filter((w) => NUMBER_WORDS.has(w));
+function fidelityWords(text: string) {
+  return canonWords(
+    text
+      .replace(/\b(?:nil|nought|naught)\b/gi, "zero")
+      .replace(/\bper\s+cent\b/gi, "percent")
+      .replace(/\bnegative\b/gi, "minus"),
+  );
+}
 
-/** HARD. Every numeric token of the canonicalised display script must appear in
- *  the transcript, in order. This is what makes it safe to add expressive
- *  delivery: the file that ships is proven to say what the gate approved. */
+function numberSequence(text: string) {
+  return fidelityWords(text).filter((word) => NUMBER_WORDS.has(word) || /\d/.test(word));
+}
+
+/** Every number, in both directions. An inserted tens word can change a
+ * fact while the overall transcription error still rounds to zero. */
 export function fidelityNumbers(transcript: string, script: string): boolean {
-  const want = numberSeq(canonWords(script));
-  const got = numberSeq(canonWords(transcript));
-  let i = 0;
-  for (const g of got) if (i < want.length && g === want[i]) i++;
-  return i === want.length;
+  const want = numberSequence(script);
+  const got = numberSequence(transcript);
+  return got.length === want.length && got.every((word, index) => word === want[index]);
 }
 
 /** HARD. Word error rate, with licensed entity tokens treated as WILDCARDS
@@ -428,8 +456,8 @@ export function fidelityNumbers(transcript: string, script: string): boolean {
  *  still cost, so a transcript that invents extra prose is still caught. */
 export function fidelityWer(transcript: string, script: string, entities: string[]): number {
   const wild = new Set(entities.flatMap((e) => canonWords(e)));
-  const ref = canonWords(script);
-  const hyp = canonWords(transcript);
+  const ref = fidelityWords(script);
+  const hyp = fidelityWords(transcript);
   if (!ref.length) return 0;
   const scored = ref.filter((w) => !wild.has(w)).length || ref.length;
 
@@ -515,7 +543,11 @@ async function tts(
   return readMediaBytes(res, "audio/mpeg");
 }
 
-async function transcribe(audio: Uint8Array, apiKey: string, deadline: AbortSignal): Promise<string> {
+async function transcribe(
+  audio: Uint8Array,
+  apiKey: string,
+  deadline: AbortSignal,
+): Promise<string> {
   deadline.throwIfAborted();
   const form = new FormData();
   form.append("file", new Blob([audio as BlobPart], { type: "audio/mpeg" }), "episode.mp3");

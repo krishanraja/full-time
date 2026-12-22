@@ -259,7 +259,7 @@ The local draft writer clears previous recordings and checks with a replacement 
 - Use human-verified pronunciation dictionary entries when they exist. Proper-name accuracy is measured against the verified transcript and must reach 99 percent.
 - Keep each sentence-safe TTS request at or below 4,500 characters.
 - Use no more than three pronunciation dictionaries per request.
-- Require transcription, number identity, duration, speaking rate, loudness, true peak, dynamic range, and artifact checks.
+- Require transcription, number identity, duration, speaking rate, loudness, true peak, dynamic range and artifact checks. Compare the entire numeric sequence, including added time, signs and decimal places. Nil and zero are equivalent. An extra number blocks the take even if overall word error is low. Repeat the comparison with the stored transcript before release.
 - Require enough remaining monthly characters for three takes of the script plus margin. `TTS_MONTHLY_CHARACTER_CAPACITY` is an optional plan floor.
 - Stop on a refusal, interruption, oversized or invalid media, unavailable verification or missing transcript. A timeout can still have been billed. Check the provider receipt and the production token before any authorised recovery. Only a valid transcript with a number mismatch or excessive word error rate can trigger a new take within the approved limit. Speech and transcription share a 540-second network budget, with a separate 15-second quota check. Each quota read covers one recording, so reconcile the day's combined allowance before starting concurrent work.
 

@@ -288,6 +288,12 @@ it.runIf(reviewer)(
     await expect(release()).rejects.toThrow(/Staged editions/);
     expect(calls).toBe(0);
     changedFile = false;
+    // An earlier software verdict alone cannot vouch for extra spoken facts.
+    await patch(child, { transcript: scripts[0].candidate.displayScript + " Twenty shots." });
+    await expect(release()).rejects.toThrow(/production requirements/);
+    expect(calls).toBe(0);
+    await patch(child, { transcript: scripts[0].candidate.displayScript });
+    expect(await digest()).toBe(reviewed);
     lostReadback = true;
     await expect(release()).rejects.toThrow(/readback incomplete/);
     expect(calls).toBe(1);

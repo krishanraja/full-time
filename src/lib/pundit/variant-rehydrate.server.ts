@@ -21,6 +21,7 @@ export type StoredVariant = {
   beat_outline: BeatOutline;
   display_script: string;
   spoken_script: string;
+  transcript: string | null;
   performance_plan: PerformanceBeat[];
   status: string;
   editorial_revision: string | null;
