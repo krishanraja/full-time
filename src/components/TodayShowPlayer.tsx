@@ -1,3 +1,4 @@
+import { useHydrated } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, Pause, Play, X } from "lucide-react";
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type {
@@ -13,7 +14,7 @@ import {
   londonDayBounds,
   londonDate,
 } from "@/lib/london-date";
-import { playerStore, usePlayer } from "@/lib/player-store";
+import { canPause, playerStore, usePlayer } from "@/lib/player-store";
 import { clubDisplayName } from "@/lib/premier-league";
 import { PUNDIT_HUES } from "@/lib/pundit-cover";
 import type { PunditId } from "@/lib/pundit/types";
@@ -220,6 +221,7 @@ function StepButton({
 }
 
 function ProofSheet({ cards, punditName }: { cards: PublicProofCard[]; punditName: string }) {
+  const ready = useHydrated();
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
   const card = cards[Math.min(index, cards.length - 1)];
@@ -235,6 +237,7 @@ function ProofSheet({ cards, punditName }: { cards: PublicProofCard[]; punditNam
       <DrawerTrigger asChild>
         <button
           type="button"
+          disabled={!ready}
           className="serif inline-flex min-h-11 items-center px-3.5 text-[clamp(17px,2.5dvh,19px)] italic text-ink-2 hover:text-foreground"
         >
           <span className="border-b border-[rgb(241_233_218/28%)] pb-px">Show me why</span>
@@ -262,18 +265,23 @@ function ProofSheet({ cards, punditName }: { cards: PublicProofCard[]; punditNam
         {/* The sheet is capped at 86dvh. On a short phone or at high zoom a
             long card scrolls inside it, so Back and Next stay reachable. */}
         {card && (
-          <div className="min-h-0 overflow-y-auto overscroll-contain">
+          <div
+            key={card.id}
+            tabIndex={0}
+            data-vaul-no-drag=""
+            role="region"
+            aria-label={`Evidence ${index + 1} of ${cards.length}`}
+            className="min-h-0 overflow-y-auto overscroll-contain [overflow-wrap:anywhere]"
+          >
             <article className="rounded-[3px] border border-[var(--pitch-line)] bg-[var(--ground-2)] p-4 text-[14px] leading-[1.45]">
               <p className="text-[12px] font-semibold tracking-[0.06em] text-ink-2">THE CLAIM</p>
-              <p className="serif mt-1 line-clamp-4 text-[19px] leading-snug">{card.claim}</p>
+              <p className="serif mt-1 text-[19px] leading-snug">{card.claim}</p>
               <p className="mt-3 text-[12px] font-semibold tracking-[0.06em] text-ink-2">
                 THE MATCH FACT
               </p>
               <ul className="mt-1 list-disc space-y-1 pl-5">
                 {card.evidence.map((line) => (
-                  <li key={line} className="line-clamp-2">
-                    {line}
-                  </li>
+                  <li key={line}>{line}</li>
                 ))}
               </ul>
               {card.boundary && (
@@ -281,7 +289,7 @@ function ProofSheet({ cards, punditName }: { cards: PublicProofCard[]; punditNam
                   <p className="mt-3 text-[12px] font-semibold tracking-[0.06em] text-ink-2">
                     WHAT THIS CANNOT PROVE
                   </p>
-                  <p className="mt-1 line-clamp-3 text-ink-2">{card.boundary}</p>
+                  <p className="mt-1 text-ink-2">{card.boundary}</p>
                 </>
               )}
             </article>
@@ -297,7 +305,10 @@ function ProofSheet({ cards, punditName }: { cards: PublicProofCard[]; punditNam
             >
               Back
             </button>
-            <span className="text-[12px] text-ink-2 [font-variant-numeric:tabular-nums]">
+            <span
+              role="status"
+              className="text-[12px] text-ink-2 [font-variant-numeric:tabular-nums]"
+            >
               {index + 1} of {cards.length}
             </span>
             <button
@@ -319,7 +330,7 @@ function ProofSheet({ cards, punditName }: { cards: PublicProofCard[]; punditNam
  *  The server may be serving yesterday's cached response. Never change the
  *  listener's playing episode just because the date has rolled over. */
 function MatchDate({ date, competition }: { date: string; competition: string }) {
-  const [due, setDue] = useState(() => currentCoverageDate());
+  const [due, setDue] = useState<string | null>(null);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     const refresh = () => {
@@ -336,17 +347,19 @@ function MatchDate({ date, competition }: { date: string; competition: string })
       document.removeEventListener("visibilitychange", refresh);
     };
   }, []);
-  const archive = date < due;
+  const archive = due !== null && date < due;
   return (
     <p
       aria-live="polite"
       className="min-w-0 truncate whitespace-nowrap text-center text-[14px] text-ink-2"
     >
-      <b className="font-semibold text-foreground">{archive ? "Archive" : competition}</b>
+      <b className="font-semibold text-foreground">
+        {due === null ? "Match" : archive ? "Archive" : competition}
+      </b>
       <span className="px-[0.4em]">·</span>
       <time dateTime={date}>
         {coverageDateShortLabel(date)}
-        {archive && ` ${date.slice(0, 4)}`}
+        {(archive || due === null) && ` ${date.slice(0, 4)}`}
       </time>
     </p>
   );
@@ -377,12 +390,10 @@ export function TodayShowPlayer({
   onRetry: () => void;
 }) {
   const player = usePlayer();
+  const ready = useHydrated();
   const [notice, setNotice] = useState<string | null>(null);
   const episode = useMemo(() => (show ? editionEpisode(show, show.fixture) : null), [show]);
-  const [saved, setSaved] = useState<{ id: string; seconds: number } | null>(null);
-  useEffect(() => {
-    setSaved(episode ? { id: episode.id, seconds: resumeSeconds(episode) } : null);
-  }, [episode]);
+  const saved = useMemo(() => (ready ? resumeSeconds(episode) : 0), [episode, ready]);
   useEffect(() => setNotice(null), [show?.variant.id]);
 
   if (!show || !episode) {
@@ -414,30 +425,34 @@ export function TodayShowPlayer({
   const later = index > 0 ? matches[index - 1] : undefined;
 
   const active = player.episode?.id === episode.id;
-  const playing = active && player.isPlaying;
-  const resume = !active && saved?.id === episode.id ? saved.seconds : 0;
+  const pause = active && canPause(player);
+  const resume = active ? 0 : saved;
   const progress = active ? player.progress : resume ? resume / episode.durationSec : 0;
   const elapsed = progress * episode.durationSec;
-  const busy = pending !== null;
-  const playerState = busy
+  const busy = pending !== null || !ready;
+  const playerState = !ready
     ? "LOADING"
-    : playing
-      ? "PLAYING"
-      : active && player.status === "loading"
-        ? "LOADING"
-        : resume > 0
-          ? "RESUME"
-          : active && player.status === "ended"
-            ? "REPLAY"
-            : progress > 0
-              ? "PAUSED"
-              : "READY";
-
-  const shown = personality(pending?.dropId === match.dropId ? pending.pundit : madeBy);
+    : active
+      ? {
+          playing: "PLAYING",
+          paused: "PAUSED",
+          loading: "LOADING",
+          error: "RETRY",
+          ended: "REPLAY",
+          idle: "READY",
+        }[player.status]
+      : resume > 0
+        ? "RESUME"
+        : "READY";
+  const shown = personality(madeBy);
   const status = switchError ? (
     <span className="text-[#ff8877]">
       {switchError}{" "}
-      <button type="button" onClick={onRetry} className="font-semibold text-foreground underline">
+      <button
+        type="button"
+        onClick={onRetry}
+        className="inline-flex min-h-11 min-w-11 items-center justify-center font-semibold text-foreground underline"
+      >
         Retry
       </button>
     </span>
@@ -448,7 +463,7 @@ export function TodayShowPlayer({
   );
 
   const partial = match.pundits.length < PERSONALITIES.length;
-  const hue = PUNDIT_HUES[pending?.dropId === match.dropId ? pending.pundit : madeBy];
+  const hue = PUNDIT_HUES[madeBy];
 
   return (
     <main className="flex min-h-0 flex-1 flex-col" aria-labelledby="today-match">
@@ -511,6 +526,8 @@ export function TodayShowPlayer({
                 key={item.id}
                 hapticPattern="soft"
                 aria-pressed={checked}
+                disabled={!ready}
+                aria-busy={loading || undefined}
                 aria-disabled={!available || busy}
                 aria-label={available ? item.name : `${item.name}, no show for this match`}
                 onClick={() => {
@@ -557,7 +574,12 @@ export function TodayShowPlayer({
               shown.name
             )}
           </p>
-          <p className="mt-[clamp(2px,0.5dvh,5px)] line-clamp-2 text-[clamp(13.5px,2dvh,15px)] leading-[1.3] text-ink-2">
+          <p
+            className={cn(
+              "mt-[clamp(2px,0.5dvh,5px)] text-[clamp(13.5px,2dvh,15px)] leading-[1.3] text-ink-2",
+              switchError && "flex items-center",
+            )}
+          >
             {status}
           </p>
         </div>
@@ -577,17 +599,21 @@ export function TodayShowPlayer({
             onPlay(show);
             playerStore.play(episode, [episode], resume);
           }}
-          disabled={busy}
+          disabled={!ready}
           className="grid h-[clamp(52px,7.6dvh,58px)] w-[clamp(52px,7.6dvh,58px)] shrink-0 place-items-center rounded-full border-0 bg-[var(--lime)] text-[var(--primary-foreground)] disabled:opacity-60"
           aria-label={
-            playing
-              ? `Pause ${shown.name} on ${matchLabel(fixture) ?? "this match"}`
-              : resume > 0
-                ? `Resume ${shown.name} from ${fmt(resume)}`
-                : `Play ${shown.name} on ${matchLabel(fixture) ?? "this match"}`
+            !ready
+              ? "Loading player"
+              : pause
+                ? `Pause ${shown.name} on ${matchLabel(fixture) ?? "this match"}`
+                : active && player.status === "error"
+                  ? `Retry ${shown.name} on ${matchLabel(fixture) ?? "this match"}`
+                  : resume > 0
+                    ? `Resume ${shown.name} from ${fmt(resume)}`
+                    : `Play ${shown.name} on ${matchLabel(fixture) ?? "this match"}`
           }
         >
-          {playing ? (
+          {pause ? (
             <Pause className="h-[38%] w-[38%]" fill="currentColor" strokeWidth={0} />
           ) : (
             <Play
@@ -599,7 +625,9 @@ export function TodayShowPlayer({
         </HapticButton>
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="text-[12.5px] font-semibold tracking-[0.07em]">{playerState}</span>
+            <span role="status" className="text-[12.5px] font-semibold tracking-[0.07em]">
+              {playerState}
+            </span>
             <span className="text-[14px] text-ink-2 [font-variant-numeric:tabular-nums]">
               <b className="font-medium text-foreground">{fmt(elapsed)}</b> /{" "}
               {fmt(episode.durationSec)}
@@ -609,12 +637,14 @@ export function TodayShowPlayer({
             className="today-progress -mb-[13px] -mt-[9px] w-full"
             type="range"
             min="0"
-            max="1000"
-            value={Math.round(progress * 1000)}
-            onChange={(event) => playerStore.seek(Number(event.target.value) / 1000)}
+            max={episode.durationSec || 1}
+            step={1}
+            value={Math.round(elapsed)}
+            onChange={(event) => playerStore.seek(Number(event.target.value) / episode.durationSec)}
             aria-label="Show progress"
-            style={{ "--progress": `${progress * 100}%` } as CSSProperties}
-            disabled={!active}
+            aria-valuetext={`${fmt(elapsed)} of ${fmt(episode.durationSec)}`}
+            style={progress ? ({ "--progress": `${progress * 100}%` } as CSSProperties) : undefined}
+            disabled={!active || !episode.durationSec || player.status === "error"}
           />
         </div>
       </section>
@@ -625,7 +655,11 @@ export function TodayShowPlayer({
       )}
       <div className="mt-[clamp(2px,1.2dvh,10px)] flex h-11 shrink-0 justify-center [@media(max-height:600px)]:mt-0">
         {show.proofCards.length > 0 && (
-          <ProofSheet cards={show.proofCards} punditName={personality(madeBy).name} />
+          <ProofSheet
+            key={show.variant.id}
+            cards={show.proofCards}
+            punditName={personality(madeBy).name}
+          />
         )}
       </div>
       <div className="shrink-0 basis-[clamp(4px,2dvh,18px)] [@media(max-height:600px)]:basis-1" />

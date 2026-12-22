@@ -6,7 +6,7 @@ import { PERSONALITIES, type PersonalityId } from "@/components/PersonalitySelec
 import { useAuth } from "@/hooks/use-auth";
 import { VOICE_STYLE_STORAGE_KEY } from "@/lib/entitlement";
 import { editionPunditFor } from "@/lib/edition-pundit";
-import { playerStore } from "@/lib/player-store";
+import { canPause, playerStore } from "@/lib/player-store";
 import { editionEpisode, showFrom, type TodayShow } from "@/lib/today-show-model";
 import { pageSeo } from "@/lib/seo";
 import type { PublicMatch, PublicToday } from "@/lib/api/editorial-public.server";
@@ -98,6 +98,14 @@ function Home() {
   } | null>(null);
   const [switchError, setSwitchError] = useState<string | null>(null);
   const preferenceRevision = useRef(0);
+  const switching = useRef<AbortController | null>(null);
+  useEffect(
+    () => () => {
+      switching.current?.abort();
+      switching.current = null;
+    },
+    [],
+  );
   // The latest match list, read inside open() without re-creating it.
   const matchesRef = useRef<PublicMatch[]>([]);
 
@@ -188,11 +196,12 @@ function Home() {
    *  step, so what is on screen is always what the player holds. */
   const open = useCallback(
     async (dropId: string, pundit: PersonalityId, remember: boolean) => {
-      if (pending) return;
+      if (switching.current) return;
+      const controller = new AbortController();
+      switching.current = controller;
       setPending({ dropId, pundit });
       setFailed(null);
       setSwitchError(null);
-      const wasPlaying = playerStore.get().isPlaying;
       try {
         const response = useFixture
           ? fixtureVariant(dropId, pundit)
@@ -201,8 +210,10 @@ function Home() {
               queryFn: () => fetchShow(dropId, pundit),
               staleTime: 5 * 60_000,
             });
+        if (controller.signal.aborted) return;
         const found = response ? showFrom(response) : null;
-        if (!found) throw new Error("That show is not available.");
+        if (!found || found.variant.drop_id !== dropId || found.variant.pundit_id !== pundit)
+          throw new Error("That show is not available.");
         // The variant endpoint loses the fixture when its pack lookup fails;
         // the match list still knows who played.
         const next: TodayShow = found.fixture
@@ -214,23 +225,25 @@ function Home() {
         // Already loaded: keep its place rather than restart it from 0:00.
         if (playerStore.get().episode?.id !== next.variant.id) {
           await playerStore.switchEpisode(editionEpisode(next, next.fixture), {
-            autoplay: wasPlaying,
+            autoplay: canPause(playerStore.get()),
+            signal: controller.signal,
           });
         }
+        if (controller.signal.aborted) return;
         setView(next);
         if (remember) persistPreference(pundit);
-      } catch (error) {
+      } catch {
+        if (controller.signal.aborted) return;
         setFailed({ dropId, pundit, remember });
-        setSwitchError(
-          error instanceof Error
-            ? `${error.message} Your show is still here.`
-            : "That show could not load. Your show is still here.",
-        );
+        setSwitchError("Couldn’t switch shows.");
       } finally {
-        setPending(null);
+        if (switching.current === controller) {
+          switching.current = null;
+          setPending(null);
+        }
       }
     },
-    [pending, persistPreference, queryClient, setView, useFixture],
+    [persistPreference, queryClient, setView, useFixture],
   );
 
   const data = useFixture ? todayFixture(preferred, search.drop) : today.data;

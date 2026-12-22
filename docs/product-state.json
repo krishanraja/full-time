@@ -64,12 +64,12 @@
   ],
   "implemented": {
     "today": [
-      "Today shows one Premier League match at a time and says plainly which game it is: the competition and a short date, then a scoreboard with both club crests, the clubs' short names, and the score, the winner in lime and the loser muted.",
+      "Today shows one Premier League match at a time and says plainly which game it is: the competition and a short date, then a scoreboard with both club crests, the clubs' short names, and the score, the score in a seal in both clubs’ colours and the losing side muted.",
       "Chevrons beside the date step to an earlier or later match. GET /api/public/drops/today?pundit=<id>[&drop=<uuid>] returns matches: up to eight Premier League matches with at least one published show, newest first by coverage date, each with its fixture, crests, the AI Pundits who published for it in the fixed six-pundit order, and its canonical AI Pundit. The recent field is gone.",
-      "The six AI Pundit avatars form a rail under the scoreboard. It is the one novelty element: one match, six AI Pundits. An AI Pundit without a show for this match is dimmed, and a tap on it says \"No show from X for this match.\" The rail always names who made the show on screen.",
+      "The six printed AI Pundit covers form a rail under the scoreboard. It is the one novelty element: one match, six AI Pundits. An AI Pundit without a show for this match is dimmed, and a tap on it says \"No show from X for this match.\" The rail always names who made the show on screen.",
       "A match opens on the requested AI Pundit's edition when they made one, else the drop's canonical AI Pundit, else the first that did (src/lib/edition-pundit.ts). Switching AI Pundit never changes the match.",
       "Under the rail the screen shows the AI Pundit's name and tag, a play or pause control, seek, and real-media progress.",
-      "Switching AI Pundit or match is one load-before-commit transaction that keeps play or pause intent. A switch while audio plays restarts the selected edition and keeps playing; a switch while paused loads it at the beginning without autoplay. Failure keeps the previous playable edition and offers retry.",
+      "Switching AI Pundit or match is one load-before-commit transaction that keeps play or pause intent. The 2026-12-22 local branch keeps the current show controllable until the next audio is ready. A failed switch keeps the current show and offers retry. Leaving Today cancels a pending choice. One unfinished daily edition on this device can resume for up to seven days.",
       "Show me why opens a bottom sheet with one proof card at a time, up to three, projected from sealed evidence and licensed claim IDs. The evidence pack is chosen deterministically: the pack the edition's licensed claims name, else the latest sealed one.",
       "Placeholder sides (Home, Away, Competition) are never rendered as a result. A first-load failure shows an error with retry instead of an endless skeleton.",
       "The model-written headline and dek, the More to play list of other matches, and the How did they do? entry were removed from Today on 2026-09-27. The published 2026-08-31 La Liga edition stays in the database and does not reach Today."
@@ -84,7 +84,7 @@
       "The app is one screen with no document scroll (Ruling, Krish, 2026-09-27). src/styles.css sets html and body to overflow hidden, and the app-frame utility is a 100dvh (100vh fallback) flex column that holds the header, the screen region, the mini player and the tab bar in normal flow (src/routes/__root.tsx).",
       "The screen region (#screen) scrolls only as a last resort, for legal text or zoom. Legacy direct-URL routes (/receipts, /archive, /episode/:id, /pro, /waitlist, legal pages) were not re-laid-out and scroll inside it.",
       "The header carries no status chip. A hard-coded Pre-launch chip that read no flag, and was false from the 2026-09-04 founder override, was removed on 2026-09-27.",
-      "The mini player appears only once a show has been started, names the match (for example Man City 5-3 Sunderland), and says Playing, Loading or Paused. Lock-screen metadata, the completion toast and the expanded player name the match instead of the old \"Full Time 0-0 The Reporter\" label.",
+      "On the 2026-12-22 local branch the mini player names the match and appears after a play request, including while a start is pending or needs retry. A silent switch alone does not display it. Lock-screen metadata, the completion toast and the expanded player name the match instead of the old \"Full Time 0-0 The Reporter\" label.",
       "Playwright measured zero document scroll and zero screen-region overflow on Today, Teams, Settings, and Teams with the mini player, at 412x765, 390x664, 375x548 and 1280x800."
     ],
     "teams": [

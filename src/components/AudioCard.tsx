@@ -1,7 +1,7 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { Pause, Play } from "lucide-react";
 import type { Episode } from "../data/mockEpisodes";
-import { playerStore, usePlayer } from "../lib/player-store";
+import { canPause, playerStore, usePlayer } from "../lib/player-store";
 import { HapticButton } from "./HapticButton";
 import { cn } from "../lib/utils";
 
@@ -21,9 +21,9 @@ export function AudioCard({
   /** The drop to play through when this card starts. Enables continuous playback. */
   queue?: Episode[];
 }) {
-  const { episode: current, isPlaying, progress, status, error } = usePlayer();
+  const { episode: current, progress, status, error } = usePlayer();
   const active = current?.id === episode.id;
-  const playing = active && isPlaying;
+  const playing = active && canPause({ status });
 
   return (
     <motion.div

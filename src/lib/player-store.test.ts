@@ -8,6 +8,11 @@ type Listener = { callback: EventListener; once: boolean };
 
 class FakeAudio {
   static rejectNextPlay = false;
+  static hold = false;
+  static automatic = false;
+  static releases: Array<{ play: () => void; reject: () => void }> = [];
+  paused = true;
+  ended = false;
   static all: FakeAudio[] = [];
   src = "";
   preload = "";
@@ -55,11 +60,24 @@ class FakeAudio {
       FakeAudio.rejectNextPlay = false;
       return Promise.reject(new Error("fixture load failed"));
     }
+    this.paused = false;
     queueMicrotask(() => this.emit("play"));
+    if (FakeAudio.hold)
+      return new Promise<void>((resolve, reject) => {
+        FakeAudio.releases.push({
+          play: () => {
+            this.emit("playing");
+            resolve();
+          },
+          reject: () => reject(new Error("stale")),
+        });
+      });
+    if (FakeAudio.automatic) queueMicrotask(() => this.emit("playing"));
     return Promise.resolve();
   }
 
   pause() {
+    this.paused = true;
     this.emit("pause");
   }
 
@@ -102,6 +120,7 @@ describe("transactional AI Pundit switching", () => {
     playerStore.play(oldShow, [oldShow]);
     await Promise.resolve();
     expect(playerStore.get().episode?.id).toBe("old");
+    FakeAudio.all.at(-1)!.emit("playing");
 
     FakeAudio.rejectNextPlay = true;
     await expect(playerStore.switchEpisode(newShow, { autoplay: true })).rejects.toThrow(
@@ -151,5 +170,261 @@ describe("transactional AI Pundit switching", () => {
     expect(recordDailyListen).toHaveBeenCalledWith(next);
     audio.emit("playing");
     expect(recordDailyListen).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("playback intent, media and navigation", () => {
+  beforeAll(() => {
+    vi.stubGlobal("window", { setTimeout, clearTimeout, posthog: { capture: vi.fn() } });
+    vi.stubGlobal("navigator", {});
+    vi.stubGlobal("Audio", FakeAudio);
+  });
+  afterAll(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  it("can cancel a pending start, including its late promise and media events", async () => {
+    const { playerStore } = await import("./player-store");
+    const show = episode("new-attempt");
+    FakeAudio.hold = true;
+    recordDailyListen.mockClear();
+    playerStore.play(show);
+    await Promise.resolve();
+    const a = FakeAudio.all.at(-1)!;
+    expect(playerStore.get()).toMatchObject({
+      status: "loading",
+      started: false,
+      isPlaying: false,
+    });
+    a.emit("waiting");
+    playerStore.toggle();
+    expect(playerStore.get().status).toBe("paused");
+    expect(a.paused).toBe(true);
+    FakeAudio.releases.pop()!.reject();
+    a.emit("playing");
+    a.emit("waiting");
+    await Promise.resolve();
+    expect(playerStore.get().status).toBe("paused");
+    expect(recordDailyListen).not.toHaveBeenCalled();
+    FakeAudio.hold = false;
+  });
+  it("does not let an older rejected play or late event break a newer show", async () => {
+    const { playerStore } = await import("./player-store");
+    FakeAudio.hold = true;
+    playerStore.play(episode("older"));
+    const older = FakeAudio.all.at(-1)!;
+    FakeAudio.hold = false;
+    playerStore.play(episode("newer"));
+    FakeAudio.all.at(-1)!.emit("playing");
+    FakeAudio.releases.pop()!.reject();
+    older.emit("error");
+    older.emit("ended");
+    await Promise.resolve();
+    expect(playerStore.get()).toMatchObject({ status: "playing", episode: { id: "newer" } });
+  });
+  it("opens a fresh media source on retry after a network failure", async () => {
+    const { playerStore } = await import("./player-store");
+    const show = episode("retry");
+    playerStore.play(show);
+    const old = FakeAudio.all.at(-1)!;
+    old.emit("error");
+    expect(playerStore.get().status).toBe("error");
+    playerStore.toggle();
+    const fresh = FakeAudio.all.at(-1)!;
+    expect(fresh).not.toBe(old);
+    expect(fresh.src).toBe(show.audioUrl);
+    fresh.emit("playing");
+    expect(playerStore.get().status).toBe("playing");
+  });
+  it("keeps pause authoritative while a muted candidate loads", async () => {
+    const { playerStore } = await import("./player-store");
+    const prior = episode("previous");
+    playerStore.play(prior);
+    FakeAudio.all.at(-1)!.emit("playing");
+    const next = episode("paused-on-switch");
+    recordDailyListen.mockClear();
+    FakeAudio.hold = true;
+    const change = playerStore.switchEpisode(next, { autoplay: true });
+    const candidate = FakeAudio.all.at(-1)!;
+    expect(candidate.muted).toBe(true);
+    playerStore.toggle();
+    FakeAudio.releases.pop()!.play();
+    await change;
+    expect(candidate.paused).toBe(true);
+    expect(playerStore.get()).toMatchObject({
+      status: "paused",
+      started: false,
+      episode: { id: next.id },
+    });
+    expect(recordDailyListen).not.toHaveBeenCalled();
+    FakeAudio.hold = false;
+  });
+  it("discards a pending candidate when the route is left", async () => {
+    const { playerStore } = await import("./player-store");
+    const old = episode("still-current");
+    playerStore.play(old);
+    FakeAudio.all.at(-1)!.emit("playing");
+    FakeAudio.hold = true;
+    const controller = new AbortController();
+    const change = playerStore.switchEpisode(episode("removed"), {
+      autoplay: true,
+      signal: controller.signal,
+    });
+    const candidate = FakeAudio.all.at(-1)!;
+    controller.abort();
+    FakeAudio.releases.pop()!.play();
+    await expect(change).rejects.toThrow();
+    expect(candidate.paused).toBe(true);
+    expect(playerStore.get()).toMatchObject({ status: "playing", episode: { id: old.id } });
+    FakeAudio.hold = false;
+  });
+  it("times out a silent startup once and suppresses late sound", async () => {
+    const { playerStore } = await import("./player-store");
+    vi.useFakeTimers();
+    vi.stubGlobal("window", { setTimeout, clearTimeout, posthog: { capture: vi.fn() } });
+    FakeAudio.hold = true;
+    recordDailyListen.mockClear();
+    playerStore.play(episode("silent"));
+    const media = FakeAudio.all.at(-1)!;
+    await vi.advanceTimersByTimeAsync(15_010);
+    expect(playerStore.get()).toMatchObject({ status: "error", started: false });
+    expect(media.paused).toBe(true);
+    FakeAudio.releases.pop()!.play();
+    expect(recordDailyListen).not.toHaveBeenCalled();
+    FakeAudio.hold = false;
+    vi.useRealTimers();
+  });
+
+  it("does not turn an identical repeated play into a silent loading timeout", async () => {
+    const { playerStore } = await import("./player-store");
+    const show = episode("repeat");
+    playerStore.play(show);
+    const media = FakeAudio.all.at(-1)!;
+    media.emit("playing");
+    recordDailyListen.mockClear();
+    media.currentTime = 92;
+    playerStore.play(show);
+    expect(playerStore.get().status).toBe("playing");
+    expect(media.currentTime).toBe(92);
+    expect(recordDailyListen).not.toHaveBeenCalled();
+  });
+
+  it("respects idempotent media-session commands even with partial browser support", async () => {
+    const { playerStore } = await import("./player-store");
+    const commands = new Map<string, () => void>();
+    vi.stubGlobal("navigator", {
+      mediaSession: {
+        setActionHandler: (name: string, f: () => void) => {
+          if (name === "nexttrack") throw new Error("unsupported");
+          commands.set(name, f);
+        },
+      },
+    });
+    playerStore.play(episode("hardware"));
+    const media = FakeAudio.all.at(-1)!;
+    commands.get("pause")!();
+    commands.get("pause")!();
+    expect(media.paused).toBe(true);
+    expect(playerStore.get().status).toBe("paused");
+    commands.get("play")!();
+    commands.get("play")!();
+    expect(playerStore.get().status).toBe("loading");
+    recordDailyListen.mockClear();
+    media.emit("playing");
+    media.emit("waiting");
+    media.emit("playing");
+    expect(recordDailyListen).toHaveBeenCalledTimes(1);
+    expect(commands.get("previoustrack")).toBeDefined();
+    commands.get("seekforward")!();
+    expect(media.currentTime).toBe(15);
+    commands.get("seekbackward")!();
+    expect(media.currentTime).toBe(0);
+  });
+
+  it("retains a paused seek, ignores invalid seeks and clears a completed bookmark", async () => {
+    const { playerStore } = await import("./player-store");
+    const { resumeSeconds } = await import("./resume");
+    const storage = new Map<string, string>();
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (key: string) => storage.get(key),
+        setItem: (key: string, value: string) => storage.set(key, value),
+        removeItem: (key: string) => storage.delete(key),
+      },
+      posthog: { capture: vi.fn() },
+    });
+    const show = episode("return");
+    playerStore.play(show);
+    const media = FakeAudio.all.at(-1)!;
+    media.emit("playing");
+    playerStore.pause();
+    playerStore.seek(0.25);
+    playerStore.seek(NaN);
+    expect(resumeSeconds(show)).toBe(90);
+    expect(media.currentTime).toBe(90);
+    playerStore.resume();
+    media.emit("playing");
+    media.currentTime = 360;
+    media.ended = true;
+    media.emit("ended");
+    expect(resumeSeconds(show)).toBe(0);
+    expect(playerStore.get().status).toBe("ended");
+    playerStore.toggle();
+    expect(media.currentTime).toBe(0);
+    media.ended = false;
+    media.emit("playing");
+    media.emit("ended"); // queued event from the previous playback
+    expect(playerStore.get().status).toBe("playing");
+  });
+
+  it("advances a queue once, ignores old completions and keeps the selected rate", async () => {
+    const { playerStore } = await import("./player-store");
+    const first = episode("queue-1");
+    const last = episode("queue-2");
+    const complete = vi.fn();
+    const remove = playerStore.onComplete(complete);
+    playerStore.playAll([first, last]);
+    playerStore.setPlaybackRate(1.5);
+    const older = FakeAudio.all.at(-1)!;
+    older.emit("playing");
+    older.ended = true;
+    older.emit("ended");
+    older.emit("ended");
+    const current = FakeAudio.all.at(-1)!;
+    current.emit("playing");
+    expect(current.playbackRate).toBe(1.5);
+    expect(complete).toHaveBeenCalledExactlyOnceWith(first);
+    expect(playerStore.get().episode?.id).toBe(last.id);
+    current.ended = true;
+    current.emit("ended");
+    current.emit("ended");
+    expect(complete).toHaveBeenCalledTimes(2);
+    playerStore.setPlaybackRate(NaN);
+    expect(current.playbackRate).toBe(1);
+    remove();
+  });
+
+  it("times out a muted replacement without disturbing the active audio", async () => {
+    const { playerStore } = await import("./player-store");
+    vi.useFakeTimers();
+    const first = episode("timeout-original");
+    playerStore.play(first);
+    const old = FakeAudio.all.at(-1)!;
+    old.emit("playing");
+    FakeAudio.hold = true;
+    recordDailyListen.mockClear();
+    const switchShow = playerStore.switchEpisode(episode("timeout-candidate"), { autoplay: true });
+    const assertion = expect(switchShow).rejects.toThrow("too long");
+    await vi.advanceTimersByTimeAsync(15_001);
+    await assertion;
+    const candidate = FakeAudio.all.at(-1)!;
+    expect(candidate.paused).toBe(true);
+    expect(old.paused).toBe(false);
+    FakeAudio.releases.pop()!.play();
+    await Promise.resolve();
+    expect(playerStore.get()).toMatchObject({ episode: { id: first.id }, status: "playing" });
+    expect(recordDailyListen).not.toHaveBeenCalled();
+    FakeAudio.hold = false;
+    vi.useRealTimers();
   });
 });

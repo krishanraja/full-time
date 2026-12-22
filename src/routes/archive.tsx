@@ -7,7 +7,7 @@ import { Loader2, Lock, Play, Pause, Sparkle } from "lucide-react";
 import { HapticButton } from "../components/HapticButton";
 import { cn } from "../lib/utils";
 import { useAuth } from "../hooks/use-auth";
-import { playerStore, usePlayer } from "../lib/player-store";
+import { canPause, playerStore, usePlayer } from "../lib/player-store";
 import { track } from "../lib/analytics";
 import {
   getArchive,
@@ -251,10 +251,10 @@ function ArchiveRow({
   generationEnabled: boolean;
   onGenerate: () => void;
 }) {
-  const { episode: current, isPlaying } = usePlayer();
+  const { episode: current, status } = usePlayer();
   const ep = match.episode;
   const active = !!ep && current?.id === ep.id;
-  const playing = active && isPlaying;
+  const playing = active && canPause({ status });
 
   return (
     <div

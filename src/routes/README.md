@@ -35,7 +35,7 @@ Only three destinations appear in the app shell:
 
 The route remains `/following` to preserve stored links and compatibility. The user-facing label is Teams.
 
-The app is a completely no-scroll experience (Ruling, Krish, 2026-09-27). The document never scrolls: `__root.tsx` holds the header, the screen region (`#screen`), the mini player, and the tab bar in normal flow inside the `app-frame` utility (100dvh, with a 100vh fallback, in `src/styles.css`). `#screen` scrolls only as a last resort, for legal text or zoom. The mini player appears off Today once a show has been started and names the match. Legacy direct-URL routes (`/receipts`, `/archive`, `/episode/:id`, `/pro`, `/waitlist`, and the legal pages) were not re-laid-out and scroll inside the screen region.
+The app is a completely no-scroll experience (Ruling, Krish, 2026-09-27). The document never scrolls: `__root.tsx` holds the header, the screen region (`#screen`), the mini player, and the tab bar in normal flow inside the `app-frame` utility (100dvh, with a 100vh fallback, in `src/styles.css`). `#screen` scrolls only as a last resort, for legal text or zoom. Off Today, the mini player names the match once a listener requests playback. It can pause a pending start or retry a failed stream. Silently preloading a different edition never opens it. The expanded dialog keeps focus until closed, supports a one-second keyboard seek, and returns focus to its opener. Legacy direct-URL routes (`/receipts`, `/archive`, `/episode/:id`, `/pro`, `/waitlist`, and the legal pages) were not re-laid-out and scroll inside the screen region.
 
 ## Other product routes
 
