@@ -72,6 +72,59 @@ function sql(database, args, input) {
   );
 }
 
+// No external database connection or persistent backup. The restored copy
+// lives in the same temporary cluster and shares only its synthetic roles.
+function checkRestore() {
+  const copy = "ftrestore";
+  const connection = ["-h", directory, "-p", socketPort, "-U", "local_admin"];
+  const archive = directory + "/fixture.dump";
+  run("pg_dump", [...connection, "-Fc", "-d", db, "-f", archive]);
+  sql("postgres", ["-c", "create database ftrestore template template0"]);
+  run("pg_restore", [
+    ...connection,
+    "--single-transaction",
+    "--exit-on-error",
+    "-d",
+    copy,
+    archive,
+  ]);
+
+  // Each dump has a different random restrict key. Keep all schema
+  // statements, including triggers, owners, policies and grants.
+  const schema = (name) =>
+    run("pg_dump", [...connection, "--schema-only", "-d", name]).replace(
+      /^\\(?:un)?restrict \w+$/gm,
+      "",
+    );
+  if (schema(db) !== schema(copy)) throw Error("Restored schema or access rules differ.");
+
+  // Small synthetic tables only. Compare every row and sequence without
+  // depending on physical row order or printing private test values.
+  const contents = (name) =>
+    sql(
+      name,
+      ["-At"],
+      String.raw`
+select format($$
+  select %L, count(*), encode(sha256(convert_to(
+    coalesce(string_agg(row_text, chr(10) order by row_text collate "C"), ''), 'UTF8')), 'hex')
+  from (select to_jsonb(t)::text as row_text from %I.%I t) as rows_to_compare
+$$, n.nspname || '.' || c.relname, n.nspname, c.relname)
+from pg_class c join pg_namespace n on n.oid=c.relnamespace
+where c.relkind in ('r', 'S') and n.nspname !~ '^pg_' and n.nspname <> 'information_schema'
+order by n.nspname, c.relname
+\gexec
+`,
+    ).trim();
+  const before = contents(db);
+  if (!before || before !== contents(copy)) throw Error("Restored rows or sequences differ.");
+  console.log(
+    "Restored schema, access rules and",
+    before.split("\n").length,
+    "tables and sequences.",
+  );
+}
+
 function apply(folder, suffix) {
   const files = readdirSync(folder)
     .filter((name) => name.endsWith(suffix))
@@ -148,6 +201,8 @@ for (const [command, major] of [
   ["initdb", 17],
   ["pg_ctl", 17],
   ["psql", 17],
+  ["pg_dump", 17],
+  ["pg_restore", 17],
   ["postgrest", 13],
 ]) {
   const version = run(command, ["--version"]).trim();
@@ -212,6 +267,8 @@ timezone = 'UTC'
     "--maxWorkers=1",
     "--silent=passed-only",
   );
+  stop.signal.throwIfAborted();
+  checkRestore();
 } catch (error) {
   if (!stop.signal.aborted) throw error;
   console.error("Operations check interrupted.");

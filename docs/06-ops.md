@@ -375,11 +375,13 @@ Before production promotion:
 
 ## Rollback
 
-- Promote the previous known-good deployment.
-- Set release state to `paused` and turn publication flags off.
-- Stop writers before considering data changes.
-- Keep additive schema, audit history, predictions, receipts, and content-addressed assets.
-- Run promise checks against the rollback revision before resuming schedules.
+1. The release operator should pause schedules and writes, turn publication off and confirm in-flight claims have stopped. Record the deployed revision, schema version, last complete receipt and first bad observation. Preserve audit records, media versions and the affected IDs. For a factual error, follow the content incident steps even if the deployment is healthy.
+2. If data is intact, pick the last verified build compatible with the **current** schema and storage rules. Keep the audit history, prediction locks, listening decisions, receipts and media. Older clients may lack the new withdrawal checks. Never reopen automatic publication or bypass a listening hold as a rollback.
+3. For suspected loss, the data owner first confirms backup retention, the last usable recovery point and how much later work would be missing. Obtain separate approval for any restore. Rehearse on an isolated target without delivery, billing, scheduled jobs or outgoing messages. Reconcile later writes against saved receipts and provider records before proposing a cutover. No blind replay of paid work.
+4. Compare the schema, roles, policies and grants. Check that each released edition still matches its script, facts, review, private objects and checksum. Check a held edition, a duplicate listen, a signed-in return, a forecast and an existing subscriber. Database backups alone cannot recover the recording objects or account configuration. Record recovery time and any loss. Escalate any gap to Krish before resumption.
+5. Only after separate release approval, restore service in stages. Check Today, the feed and the matching audio, then verify one controlled intake, a clean repeat and the alarm. Resume each scheduled writer only when it agrees with the operator record. Retain all listening and publication gates.
+
+`pnpm run test:operations` rehearses a logical database restore using synthetic records and the same temporary role definitions. A hosted backup, object restore, identity-provider recovery and recovery-time guarantee remain unverified.
 
 ## Verification baseline
 

@@ -39,11 +39,12 @@ To inspect the same guest journey, use a development server and open `/?fixture=
 
 ### Rehearse a morning on a throwaway database
 
-Run `pnpm run test:operations` as a regular Linux user with `initdb`, `pg_ctl`, `psql` from PostgreSQL 17, its `pgcrypto` extension and `postgrest` 13 on `PATH`. Verified locally with 17.12 and 13.0.7. No project secrets or running database are needed. Leave `127.0.0.1:3483` available.
+Run `pnpm run test:operations` as a regular Linux user with `initdb`, `pg_ctl`, `psql`, `pg_dump` and `pg_restore` from PostgreSQL 17, its `pgcrypto` extension and `postgrest` 13 on `PATH`. Verified locally with 17.12 and 13.0.7. No project secrets or running database are needed. Leave `127.0.0.1:3483` available.
 
 - The command creates a private PostgreSQL cluster under `/tmp`, applies the ordered migrations, and runs the `*.local.sql` transactions. Even the visibility policy experiments stay in that disposable cluster.
 - A loopback gateway accepts the temporary test keys for this run only. PostgreSQL and PostgREST use private sockets. The runner ignores external project URLs, keys and database settings.
 - The concurrency test checks rollback, distinct reader results and stale writers. The integration tests cover detection, refusal, recovery and repeat intake, the editorial claim, spend records, late recordings, the review gate and withdrawal. A synthetic reviewer exercises the path that skips without one.
+- After the last writer exits, the command dumps the database and restores it into a second blank database in the same disposable cluster. It compares the schema, including policies and grants, then checks the sorted contents of each application table and sequence. Global roles are shared. Media objects and hosted service settings require a separate [recovery check](06-ops.md#rollback).
 - A failed check exits nonzero. The runner stops its own processes and removes its test directory on exit, including a normal interruption. A port conflict fails before startup. Check for an interrupted process after a machine crash or hard kill.
 
 This uses real PostgreSQL policies and PostgREST requests. The local Auth and Storage tables are stand-ins. External sources, model and narration services, review decisions and media are synthetic. Run `pnpm run test:listener` separately for browser behaviour. Neither command is scheduled.
