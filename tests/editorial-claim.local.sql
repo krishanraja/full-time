@@ -24,9 +24,34 @@ begin
   if exists (select from public.claim_editorial_run(k||'2',d,'full_rehearsal','pundit-v1','third')) then
     raise exception 'Overlapping writers for one day';
   end if;
-  update public.editorial_runs set status='failed' where id=owned.id;
+  update public.editorial_runs set status='failed',finished_at=now(),
+    promise_checks='{"spend":{"totalUsd":0.31},"unrelated":"must not be copied"}'
+  where id=owned.id;
+  if exists (select from public.claim_editorial_run(k,d,'publication','pundit-v1',' second ')) then
+    raise exception 'Automatic redelivery restarted a failed request';
+  end if;
   select * into strict owned from public.claim_editorial_run(k,d,'publication','pundit-v1','retry');
   if owned.request_id <> 'retry' then raise exception 'Failed run could not recover'; end if;
+  if owned.promise_checks <> '{}'::jsonb or jsonb_array_length(owned.previous_attempts) <> 2
+     or owned.previous_attempts->0->>'status' is distinct from 'interrupted'
+     or owned.previous_attempts->0->'spend' is distinct from 'null'::jsonb
+     or owned.previous_attempts->1->>'requestId' is distinct from 'second'
+     or owned.previous_attempts->1->'spend' is distinct from '{"totalUsd":0.31}'::jsonb
+     or owned.previous_attempts::text like '%must not be copied%' then
+    raise exception 'Lost or overcopied a previous attempt';
+  end if;
+  update public.editorial_runs set status='quarantined',
+    promise_checks='{"spend":{"totalUsd":null,"knownUsd":0.14,"unpricedRequests":1}}'
+  where id=owned.id;
+  if exists (select from public.claim_editorial_run(k,d,'publication','pundit-v1','second')) then
+    raise exception 'Old request reclaimed the new attempt';
+  end if;
+  select * into strict owned from public.claim_editorial_run(k,d,'publication','pundit-v1','fresh');
+  if jsonb_array_length(owned.previous_attempts) <> 3
+     or owned.previous_attempts->2->'spend'->'totalUsd' is distinct from 'null'::jsonb
+     or owned.previous_attempts->2->'spend'->'knownUsd' is distinct from '0.14'::jsonb then
+    raise exception 'The latest partial estimate was lost';
+  end if;
 end;
 $test$;
 rollback;

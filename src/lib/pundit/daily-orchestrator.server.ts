@@ -31,7 +31,9 @@ export async function claimRun(input: {
   });
   if (rows[0] && !rows[0].claim_token)
     throw new Error("Editorial claim is missing its owner token.");
-  return rows[0] ?? null;
+  // Prior expenses stay on the service-owned row. Only return this lease.
+  const run = rows[0];
+  return run ? { id: run.id, claim_token: run.claim_token, status: run.status } : null;
 }
 
 export async function selectFeatureMatch(coverageDate: string, requireConfirmation = true) {

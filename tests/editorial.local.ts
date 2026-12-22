@@ -101,12 +101,13 @@ it("keeps script, attempt history, evidence and audio on one revision", async ()
 it("elects one writer and refuses stale script, receipt and completion writes", async () => {
   const { claimRun, finishRun } = await import("@/lib/pundit/daily-orchestrator.server");
   const { base, variant } = await syntheticDraft("2026-12-05");
+  const batch = randomUUID();
   const candidates = await Promise.all(
     Array.from({ length: 20 }, (_, i) =>
       claimRun({
         coverageDate: base.coverageDate,
         mode: "full_rehearsal",
-        requestId: "test-" + i,
+        requestId: batch + "-" + i,
       }),
     ),
   );
@@ -114,6 +115,7 @@ it("elects one writer and refuses stale script, receipt and completion writes", 
   expect(owners).toHaveLength(1);
   const first = owners[0];
   expect(first.claim_token).toBeTruthy();
+  expect(first).not.toHaveProperty("previous_attempts");
   await serviceRest("editorial_runs?id=eq." + first.id, {
     method: "PATCH",
     body: { started_at: "2026-01-01T00:00:00Z" },
@@ -121,7 +123,7 @@ it("elects one writer and refuses stale script, receipt and completion writes", 
   const current = await claimRun({
     coverageDate: base.coverageDate,
     mode: "full_rehearsal",
-    requestId: "replacement",
+    requestId: batch + "-replacement",
   });
   expect(current?.id).toBe(first.id);
   expect(current?.claim_token).not.toBe(first.claim_token);
@@ -138,4 +140,15 @@ it("elects one writer and refuses stale script, receipt and completion writes", 
   await expect(close(first.claim_token)).rejects.toThrow(/changed/);
   await close(current!.claim_token);
   await expect(close(current!.claim_token)).rejects.toThrow(/changed/);
+  const replay = await claimRun({
+    coverageDate: base.coverageDate,
+    mode: "full_rehearsal",
+    requestId: batch + "-replacement",
+  });
+  expect(replay).toBeNull();
+  const [stored] = await serviceRest<{ previous_attempts: { status: string }[]; status: string }[]>(
+    "editorial_runs?id=eq." + first.id + "&select=previous_attempts,status",
+  );
+  expect(stored.status).toBe("failed");
+  expect(stored.previous_attempts.at(-1)).toMatchObject({ status: "interrupted", spend: null });
 });

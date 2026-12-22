@@ -332,6 +332,7 @@ export type Database = {
           idempotency_key: string
           match_id: string | null
           mode: string
+          previous_attempts: Json
           promise_checks: Json
           request_id: string | null
           started_at: string | null
@@ -349,6 +350,7 @@ export type Database = {
           idempotency_key: string
           match_id?: string | null
           mode: string
+          previous_attempts?: Json
           promise_checks?: Json
           request_id?: string | null
           started_at?: string | null
@@ -366,6 +368,7 @@ export type Database = {
           idempotency_key?: string
           match_id?: string | null
           mode?: string
+          previous_attempts?: Json
           promise_checks?: Json
           request_id?: string | null
           started_at?: string | null
@@ -2426,6 +2429,7 @@ export type Database = {
           idempotency_key: string
           match_id: string | null
           mode: string
+          previous_attempts: Json
           promise_checks: Json
           request_id: string | null
           started_at: string | null

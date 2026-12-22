@@ -208,7 +208,7 @@ Before diagnosing quality, run the judge calibration above. A bar that rejects t
 
 ### Editorial run ownership
 
-The local claim serialises requests for a London coverage date. A queued, failed or quarantined run can be reclaimed after the operator has checked cause, rights, version and spend. A running claim is stale after three hours. Passed and listening-review records never age back into work. If a run is replaced, the previous owner cannot persist a script or a terminal decision. Do not log claim tokens. A separately authorised manuscript recovery or technical narration ends in private review. It cannot reapprove a quarantine or publish. Apply the local migrations together with this worker in a disposable environment first. Never pair an older worker with a partial upgrade.
+The local claim serialises requests for a London coverage date. A queued, failed or quarantined run can be reclaimed after the operator has checked cause, rights, version and spend. A running claim is stale after three hours. Before a deliberate retry, inspect `editorial_runs.promise_checks` and `previous_attempts`. Treat a missing charge or interrupted request as unknown. Use a fresh request ID only after reconciliation. Redelivering an earlier request ID for the same run key leaves it closed. Passed and listening-review records never age back into work. If a run is replaced, the previous owner cannot persist a script or a terminal decision. Do not log claim tokens. A separately authorised manuscript recovery or technical narration ends in private review. It cannot reapprove a quarantine or publish. Apply the local migrations together with this worker in a disposable environment first. Never pair an older worker with a partial upgrade.
 
 ## Audio runbook
 
