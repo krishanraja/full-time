@@ -204,7 +204,7 @@ function PlayerControls({ preview }: { preview?: Preview }) {
             <HapticButton
               onClick={() => (waiting ? waiting.start(position) : playerStore.toggle())}
               aria-label={canPause({ status }) ? "Pause" : status === "error" ? "Retry" : "Play"}
-              className="grid h-[clamp(60px,12dvh,80px)] w-[clamp(60px,12dvh,80px)] place-items-center rounded-full bg-[var(--lime)] text-[var(--primary-foreground)]"
+              className="transport-button grid h-[clamp(60px,12dvh,80px)] w-[clamp(60px,12dvh,80px)] place-items-center rounded-full bg-[var(--lime)] text-[var(--primary-foreground)]"
             >
               {canPause({ status }) ? (
                 <Pause className="h-8 w-8" fill="currentColor" />
@@ -238,7 +238,7 @@ function PlayerControls({ preview }: { preview?: Preview }) {
                 onClick={() => playerStore.setPlaybackRate(rate)}
                 aria-pressed={playbackRate === rate}
                 className={
-                  "min-h-11 min-w-11 rounded-full border px-2.5 text-[12px] tabular-nums " +
+                  "speed-choice min-h-11 min-w-11 rounded-full border px-2.5 text-[12px] tabular-nums " +
                   (playbackRate === rate
                     ? "border-foreground text-foreground"
                     : "border-[var(--pitch-line)] text-ink-2")

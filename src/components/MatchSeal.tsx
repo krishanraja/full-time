@@ -45,7 +45,7 @@ export function MatchSeal({
   const homeLost = known && homeScore! < awayScore!;
   const awayLost = known && awayScore! < homeScore!;
   return (
-    <div className={cn("relative aspect-square", className)} aria-hidden>
+    <div className={cn("match-seal relative aspect-square", className)} aria-hidden>
       <svg
         viewBox="0 0 200 200"
         className="absolute inset-0 h-full w-full overflow-visible"

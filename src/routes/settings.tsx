@@ -133,11 +133,11 @@ function PunditRow({
                     "grid h-[21px] w-[21px] place-items-center rounded-full border",
                     checked
                       ? "border-foreground bg-foreground text-[var(--ground-2)]"
-                      : "border-[rgb(241_233_218/30%)] text-transparent",
+                      : "border-[rgb(241_233_218/30%)]",
                   )}
                   aria-hidden
                 >
-                  <Check className="h-3 w-3" strokeWidth={3} />
+                  {checked && <Check className="h-3 w-3" strokeWidth={3} />}
                 </span>
               </HapticButton>
             );
@@ -247,7 +247,7 @@ function RecapRow({ owner }: { owner?: string }) {
           disabled={!state?.key || busy}
           aria-pressed={on}
           aria-label="Morning recap notification"
-          className="flex min-h-11 w-12 shrink-0 items-center disabled:opacity-50"
+          className="recap-switch flex min-h-11 w-12 shrink-0 items-center disabled:opacity-50"
         >
           <span
             className={cn(

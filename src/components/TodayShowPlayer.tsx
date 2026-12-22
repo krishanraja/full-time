@@ -810,7 +810,7 @@ export function TodayShowPlayer({
           hapticPattern="success"
           onClick={toggle}
           disabled={!ready}
-          className="grid h-[clamp(52px,7.6dvh,58px)] w-[clamp(52px,7.6dvh,58px)] shrink-0 place-items-center rounded-full border-0 bg-[var(--lime)] text-[var(--primary-foreground)] disabled:opacity-60"
+          className="transport-button grid h-[clamp(52px,7.6dvh,58px)] w-[clamp(52px,7.6dvh,58px)] shrink-0 place-items-center rounded-full border-0 bg-[var(--lime)] text-[var(--primary-foreground)] disabled:opacity-60"
           aria-label={
             !ready
               ? "Loading player"

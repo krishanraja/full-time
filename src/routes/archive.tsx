@@ -108,7 +108,10 @@ function ArchiveLocked() {
         </Link>
       </div>
       <div className="mt-6 text-center">
-        <Link to="/" className="text-xs text-muted-foreground underline-offset-2 hover:underline">
+        <Link
+          to="/"
+          className="inline-flex min-h-11 items-center px-2 text-sm text-muted-foreground underline-offset-2 hover:underline"
+        >
           Back to today&rsquo;s drop
         </Link>
       </div>

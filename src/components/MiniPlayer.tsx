@@ -108,7 +108,7 @@ export function MiniPlayer({ onToday = false }: { onToday?: boolean }) {
                     ? "Replay"
                     : "Play"
             }
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--lime)] text-[var(--primary-foreground)]"
+            className="transport-button grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--lime)] text-[var(--primary-foreground)]"
           >
             {canPause({ status }) ? (
               <Pause className="h-4 w-4" fill="currentColor" strokeWidth={0} />

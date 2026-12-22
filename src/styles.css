@@ -373,6 +373,79 @@
 }
 
 @media (forced-colors: active) {
+  /* Background fills and shadows disappear in a system contrast theme.
+     Leave an inside mark for the current choice and the outside ring for
+     keyboard focus. Keep club names and the score on a plain ground. */
+  #app-backdrop,
+  .app-grain,
+  .match-seal > svg {
+    visibility: hidden;
+  }
+
+  .match-seal::before {
+    content: "";
+    position: absolute;
+    inset: 3%;
+    border: 2px solid CanvasText;
+    border-radius: 50%;
+  }
+
+  .match-seal::after {
+    content: "";
+    position: absolute;
+    top: 30%;
+    bottom: 30%;
+    left: 50%;
+    border-left: 1px solid CanvasText;
+  }
+
+  nav a[aria-current="page"] span,
+  .team-choice[aria-pressed="true"] > span:last-child,
+  .speed-choice[aria-pressed="true"] {
+    text-decoration: underline 2px;
+    text-underline-offset: 0.18em;
+  }
+
+  .team-choice[aria-pressed="true"]::before {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    border: 2px solid Highlight;
+  }
+
+  .team-choice[aria-pressed="true"] path {
+    stroke: ButtonText;
+  }
+
+  .today-rail button[aria-pressed="true"]::after {
+    outline: 3px double Highlight;
+    outline-offset: -5px;
+    border-color: Canvas;
+  }
+
+  .today-rail button[aria-disabled="true"]:not([aria-pressed="true"])::after {
+    border: 2px dashed GrayText;
+  }
+
+  .speed-choice[aria-pressed="true"] {
+    font-weight: 700;
+    border: 3px double ButtonText;
+    padding-inline: 0.5rem;
+  }
+
+  .recap-switch > span {
+    outline: 1px solid ButtonText;
+  }
+
+  .recap-switch > span > span {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+
+  .transport-button {
+    border: 1px solid ButtonText;
+  }
+
   .today-progress {
     appearance: auto;
   }

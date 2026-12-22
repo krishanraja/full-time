@@ -25,8 +25,15 @@ export function AppHeader() {
           aria-label="Full Time home"
           className="tap inline-flex min-h-11 shrink-0 items-center gap-2"
         >
-          <img src="/icon-192.png" alt="" aria-hidden className="h-7 w-7" draggable={false} />
-          <Wordmark className="h-[20px] w-auto" />
+          <img
+            src="/icon-192.png"
+            alt=""
+            aria-hidden
+            className="h-7 w-7 forced-colors:hidden"
+            draggable={false}
+          />
+          <Wordmark className="h-[20px] w-auto forced-colors:hidden" />
+          <span className="hidden font-bold forced-colors:inline">Full Time</span>
         </Link>
         <CompletionToast />
         <nav
