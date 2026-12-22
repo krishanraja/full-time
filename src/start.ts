@@ -1,4 +1,4 @@
-import { createStart, createMiddleware } from "@tanstack/react-start";
+import { createStart, createMiddleware, createCsrfMiddleware } from "@tanstack/react-start";
 
 import { renderErrorPage } from "./lib/error-page";
 import { emailReturn } from "./lib/email-return";
@@ -32,9 +32,15 @@ const attachBrowserSession = createMiddleware({ type: "function" }).client(async
   return attach(options);
 });
 
+// Browser RPCs are same-origin. Explicit HTTP handlers have separate
+// trust boundaries, including the signed webhook and scheduled requests.
+const csrfMiddleware = createCsrfMiddleware({
+  filter: (ctx) => ctx.handlerType === "serverFn",
+});
+
 export const startInstance = createStart(() => ({
   // Without browser storage there is no bearer token. Public functions can
   // still run. Private functions independently require a verified server session.
   functionMiddleware: [attachBrowserSession],
-  requestMiddleware: [errorMiddleware],
+  requestMiddleware: [errorMiddleware, csrfMiddleware],
 }));

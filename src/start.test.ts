@@ -62,3 +62,37 @@ it("keeps public calls available without browser storage", async () => {
   expect(getSession).not.toHaveBeenCalled();
   expect(next).toHaveBeenCalledExactlyOnceWith();
 });
+
+async function checkOrigin(handlerType: "serverFn" | "router", headers: HeadersInit) {
+  const { requestMiddleware = [] } = await startInstance.getOptions();
+  const request = new Request("https://example.invalid/", { headers });
+  const run = async (index: number): Promise<Response> => {
+    const layer = requestMiddleware[index]?.options.server;
+    if (!layer) return new Response(null, { status: 204 });
+    return (await layer({
+      request,
+      handlerType,
+      next: () => run(index + 1),
+    } as unknown as Parameters<typeof layer>[0])) as Response;
+  };
+  return (await run(0)).status;
+}
+
+it.each([
+  ["same origin fetch", { "Sec-Fetch-Site": "same-origin" }, 204],
+  ["matching origin", { Origin: "https://example.invalid" }, 204],
+  ["matching referrer", { Referer: "https://example.invalid/settings" }, 204],
+  ["unknown caller", {}, 403],
+  ["different origin", { Origin: "https://elsewhere.invalid" }, 403],
+  ["separate site", { "Sec-Fetch-Site": "cross-site" }, 403],
+] as const)(
+  "uses the framework origin check on server functions for %s",
+  async (_, headers, status) => {
+    expect(await checkOrigin("serverFn", headers)).toBe(status);
+  },
+);
+
+it("keeps public navigation and separately authenticated HTTP handlers independent", async () => {
+  expect(await checkOrigin("router", {})).toBe(204);
+  expect(await checkOrigin("router", { "Sec-Fetch-Site": "cross-site" })).toBe(204);
+});

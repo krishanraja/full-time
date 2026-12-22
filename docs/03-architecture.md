@@ -94,7 +94,8 @@ flowchart LR
 - The public app requires released parent and child records. Direct database visibility is a separate [policy review](./04-data-model.md#rls-and-grants).
 - User rows are owner-scoped with RLS.
 - Internal editorial, research, evaluation, voice, and release tables are service-role only.
-- Public storage contains approved media; write access remains privileged.
+- Older media may still use public storage paths. New candidate recordings and artwork require a separately verified private review bucket. Public requests for those files go through the release check, including byte ranges.
+- TanStack server functions require a same-origin browser request through the framework's CSRF middleware. Public navigation, the feed and media routes use ordinary HTTP handlers. Scheduled and manual HTTP handlers verify their own credentials.
 - Stripe webhooks authenticate with the raw-body signature. New checkout is separately disabled by launch and billing flags.
 
 The 22 December local branch can open Today and play as a guest without downloading the account client. A stored project session key, a sign-in callback or a sign-in in another tab prompts a session check. The presence of a key grants no access. The browser uses the generated Supabase client to resolve the account, and every private server function still authenticates its caller. The global function middleware delegates to the generated token attachment on demand. Recheck the storage key convention and delayed sign-in tests when updating the SDK.
