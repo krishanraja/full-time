@@ -134,7 +134,7 @@ These rules protect the product contract:
 | Cost and stub          | `model-cost.ts`, `model-stub.server.ts`                                                  |
 | Preflight and calibration | `preflight.ts`, `preflight.server.ts`, `judge-calibration.server.ts`, `calibration.ts` |
 
-The older `recap-generator.server.ts` and `episode-pipeline.functions.ts` remain for archive and recovery compatibility. `ENABLE_LEGACY_DAILY_DROP` protects that route. New launch work belongs in `src/lib/pundit`.
+The older `recap-generator.server.ts` and `episode-pipeline.functions.ts` remain for archive and recovery compatibility. Keep `ENABLE_LEGACY_DAILY_DROP` off. The old cron and on-demand requests share that switch. Requests additionally require both prelaunch flags to be explicitly false, a verified allowance and a successful reservation. These safeguards do not qualify the old pipeline for release. New launch work belongs in `src/lib/pundit`.
 
 ## Routing and server code
 

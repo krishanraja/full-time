@@ -163,7 +163,9 @@ function ArchiveSignedIn({ account }: { account: string }) {
         old
           ? {
               ...old,
-              remainingToday,
+              remainingToday: remainingToday ?? 0,
+              generationEnabled: remainingToday !== null,
+              allowanceUnavailable: remainingToday === null,
               matches: old.matches.map((x) =>
                 x.matchId === m.matchId ? { ...x, episode, generatable: false } : x,
               ),
@@ -173,7 +175,9 @@ function ArchiveSignedIn({ account }: { account: string }) {
       if (episode.audioUrl) playerStore.play(episode);
     } catch (e) {
       track("name_a_game", { generated: "false" });
-      setErr(e instanceof Error ? e.message : "Could not narrate this one. Try again.");
+      setErr(e instanceof Error ? e.message : "We couldn’t confirm that request.");
+      // Another tab may have used the last place or requested this match.
+      await archive.refetch();
     } finally {
       setGenerating(null);
     }
@@ -189,6 +193,19 @@ function ArchiveSignedIn({ account }: { account: string }) {
           ? "Choose a match to hear its recap."
           : "New recordings on request are paused."}
       </p>
+      {archive.data?.allowanceUnavailable && (
+        <div role="status" className="flex flex-wrap items-center gap-x-3 text-sm">
+          <span>Couldn’t check your narration allowance.</span>
+          <button
+            type="button"
+            className="min-h-11 underline underline-offset-4"
+            onClick={() => void archive.refetch()}
+            disabled={archive.isFetching}
+          >
+            {archive.isFetching ? "Checking…" : "Check again"}
+          </button>
+        </div>
+      )}
       {generationEnabled && (
         <p className="mt-2 text-xs tabular-nums text-ink-2">
           {remaining} of {dailyLimit} narrations left today

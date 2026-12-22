@@ -42,6 +42,16 @@ export function isProVoiceStyle(id: string): boolean {
 export const FREE_DAILY_GENERATION_LIMIT = 3;
 export const PRO_DAILY_GENERATION_LIMIT = 25;
 
+// A stale recovery flag must never reopen a listener-facing action during
+// pre-launch. Leaving pre-launch alone cannot enable legacy generation.
+export function legacyGenerationEnabled(env: Record<string, string | undefined>) {
+  return (
+    env.ENABLE_LEGACY_DAILY_DROP === "true" &&
+    env.PRELAUNCH_MODE === "false" &&
+    env.VITE_PRELAUNCH_MODE === "false"
+  );
+}
+
 export function dailyGenerationLimit(isPro: boolean): number {
   return isPro ? PRO_DAILY_GENERATION_LIMIT : FREE_DAILY_GENERATION_LIMIT;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canManageBilling, isProProfile } from "./entitlement";
+import { canManageBilling, isProProfile, legacyGenerationEnabled } from "./entitlement";
 
 const linked = {
   plan: "pro",
@@ -43,5 +43,29 @@ describe("existing subscribers while checkout is paused", () => {
     expect(canManageBilling({ ...linked, stripe_customer_id: null })).toBe(false);
     expect(canManageBilling({ ...linked, stripe_subscription_id: null })).toBe(false);
     expect(canManageBilling({ ...linked, stripe_customer_id: "" })).toBe(false);
+  });
+});
+
+describe("on-demand archive requests", () => {
+  const recovery = {
+    PRELAUNCH_MODE: "false",
+    VITE_PRELAUNCH_MODE: "false",
+    ENABLE_LEGACY_DAILY_DROP: "true",
+  };
+  it("keeps the deliberate recovery configuration", () => {
+    expect(legacyGenerationEnabled(recovery)).toBe(true);
+  });
+  it.each(Object.entries(recovery))("cannot assume a value for %s", (key, flag) => {
+    for (const contradictory of [
+      undefined,
+      "",
+      "0",
+      "1",
+      " false",
+      "yes",
+      flag === "true" ? "false" : "true",
+    ]) {
+      expect(legacyGenerationEnabled({ ...recovery, [key]: contradictory })).toBe(false);
+    }
   });
 });
