@@ -48,13 +48,35 @@ describe("first document for Today", () => {
     expect(stub.read).toHaveBeenCalledWith("stats", undefined, expect.any(AbortSignal));
   });
 
-  it("shares only in-flight public reads and keeps each request's own device hint", async () => {
+  it("groups simultaneous requests and keeps each request's own device hint", async () => {
     stub.cookie.mockReturnValueOnce("stats").mockReturnValueOnce("romantic");
     const pages = await Promise.all([todayOpening("gaffer"), todayOpening("gaffer")]);
     expect(stub.read).toHaveBeenCalledTimes(1);
     expect(pages.map((p) => p.device)).toEqual(["stats", "romantic"]);
     expect(pages.map((p) => p.requested)).toEqual(["gaffer", "gaffer"]);
     await todayOpening("gaffer");
+    expect(stub.read).toHaveBeenCalledTimes(2);
+  });
+
+  it("checks again when an earlier document is still being assembled", async () => {
+    let started!: () => void;
+    const reading = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    let finish!: () => void;
+    stub.read.mockImplementationOnce(() => {
+      started();
+      return new Promise((resolve) => {
+        finish = () => resolve({ ...rest, coverageDate: "2026-06-02" });
+      });
+    });
+
+    const first = todayOpening();
+    await reading;
+    const afterHold = todayOpening();
+    finish();
+    const pages = await Promise.all([first, afterHold]);
+    expect(pages.map((page) => page.data.coverageDate)).toEqual(["2026-06-02", "2026-06-03"]);
     expect(stub.read).toHaveBeenCalledTimes(2);
   });
 

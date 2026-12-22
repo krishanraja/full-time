@@ -53,15 +53,55 @@ describe("checking publication before cache reuse", () => {
     expect(readToday("gaffer", "a")).not.toBe(match);
     expect(readToday("zen")).not.toBe(match);
     expect(readVariant("a", "zen")).not.toBe(match);
-    expect(sources.getPublicToday).toHaveBeenCalledTimes(4);
+    expect(sources.getPublicToday).not.toHaveBeenCalled();
     vi.setSystemTime(new Date("2026-08-22T23:00:00Z"));
-    expect(readToday("zen", "a")).not.toBe(match);
+    const nextDay = readToday("zen", "a");
+    expect(nextDay).not.toBe(match);
+    await Promise.all([match, nextDay]);
     expect(sources.getPublicToday).toHaveBeenCalledTimes(5);
-    await match;
     await readToday("zen", "a");
     expect(sources.getPublicToday).toHaveBeenCalledTimes(6);
     expect(sources.getPublicVariant).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    { surface: "Today", read: () => readToday("zen"), source: sources.getPublicToday },
+    {
+      surface: "a shared match",
+      read: () => readToday("zen", "a"),
+      source: sources.getPublicToday,
+    },
+    {
+      surface: "a direct edition",
+      read: () => readVariant("a", "zen"),
+      source: sources.getPublicVariant,
+    },
+    { surface: "the feed", read: readReporterFeed, source: sources.getReporterFeed },
+  ])(
+    "checks $surface again when a hold starts during an earlier read",
+    async ({ read, source }) => {
+      let started!: () => void;
+      const reading = new Promise<void>((resolve) => {
+        started = resolve;
+      });
+      let finish!: () => void;
+      source
+        .mockImplementationOnce(() => {
+          started();
+          return new Promise((resolve) => {
+            finish = () => resolve("published");
+          });
+        })
+        .mockResolvedValue("withdrawn");
+
+      const first = read();
+      await reading;
+      const afterHold = read();
+      finish();
+      await expect(Promise.all([first, afterHold])).resolves.toEqual(["published", "withdrawn"]);
+      expect(source).toHaveBeenCalledTimes(2);
+    },
+  );
 
   it("discards failed requests before another feed check", async () => {
     sources.getReporterFeed.mockRejectedValueOnce(new Error("outage")).mockResolvedValueOnce([]);
