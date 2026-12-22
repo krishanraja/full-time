@@ -171,9 +171,14 @@ export async function persistEditorialRehearsal(input: {
   pack: EvidencePack;
   claims: AnalysisClaim[];
   variants: GeneratedPunditVariant[];
+  claimCostUsd?: number;
   publicationRequested?: boolean;
   claimToken?: string;
 }) {
+  const costs = [input.claimCostUsd ?? 0, ...input.variants.map((item) => item.costUsd)];
+  if (costs.some((amount) => !Number.isFinite(amount) || amount < 0))
+    throw new Error("Cannot save a draft with an invalid model estimate.");
+  const generationCostUsd = costs.reduce((total, amount) => total + amount, 0);
   const dropId = await createDrop(input.coverageDate);
   await assertSingleMatchRehearsalSlot(dropId, input.pack.matchId);
   const evidencePackId = await persistEvidence(dropId, input.pack);
@@ -186,13 +191,6 @@ export async function persistEditorialRehearsal(input: {
   // miscounted itself, and both times it was found by reading judge prose
   // rather than by the run saying so. Now the run says so.
   const sharedFailures = failedByEveryVariant(input.variants);
-  // Each pundit runs as its own step and reports what it spent. Summing here is
-  // the only place with all six in hand, and the figure is what an on-demand
-  // unlock has to be priced against.
-  const generationCostUsd = input.variants.reduce(
-    (total, variant) => total + (variant.costUsd ?? 0),
-    0,
-  );
   const { revision, variantIds } = await serviceRpc<{
     revision: string;
     variantIds: Array<{ punditId: PunditId; variantId: string }>;

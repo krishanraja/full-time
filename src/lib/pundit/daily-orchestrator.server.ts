@@ -1,3 +1,4 @@
+import { modelSpend, type ModelLedger } from "@/workflows/model-spend";
 import { addCalendarDays, londonDayBounds, londonLocalTime } from "@/lib/london-date";
 import { PREMIER_LEAGUE, PREMIER_LEAGUE_ID } from "@/lib/premier-league";
 import { showBlocker } from "./show-eligibility";
@@ -153,6 +154,7 @@ export async function runDailyPunditPipeline(input: {
   if (!run) return { skipped: true, reason: "An idempotent run is already active or passed." };
 
   let matchId: string | undefined;
+  const ledger: ModelLedger = { editions: {}, production: {} };
   try {
     matchId = await selectFeatureMatch(coverageDate, input.mode === "publication");
     // Loaded lazily: the rehearsal module pulls in sharp and ffmpeg, which the
@@ -160,9 +162,14 @@ export async function runDailyPunditPipeline(input: {
     const { runPrivatePunditRehearsal } = await import("./pundit-rehearsal.server");
     const result = await runPrivatePunditRehearsal(matchId, {
       includeAudio: true,
+      ledger,
       claimToken: run.claim_token,
       requireConfirmation: input.mode === "publication",
     });
+    const report = {
+      ...(result.promise ?? { passed: false, checks: [] }),
+      spend: result.spend,
+    };
     const successfulVariants = result.variants.filter(
       (variant) => variant.production?.passed === true,
     ).length;
@@ -173,7 +180,7 @@ export async function runDailyPunditPipeline(input: {
         runId: run.id,
         status: "quarantined",
         matchId,
-        promiseChecks: result.promise,
+        promiseChecks: report,
         failure: "No recording cleared the production checks.",
       });
       if (input.mode === "full_rehearsal") {
@@ -182,7 +189,7 @@ export async function runDailyPunditPipeline(input: {
           coverageDate,
           dropId: result.dropId,
           successfulVariants,
-          promiseChecks: result.promise,
+          promiseChecks: report,
           passed: false,
         });
       }
@@ -195,7 +202,7 @@ export async function runDailyPunditPipeline(input: {
         revision: result.revision,
         claimToken: run.claim_token,
         runId: run.id,
-        report: { ...result.promise, revision: result.revision },
+        report: { ...report, revision: result.revision },
       });
       return { ...result, published: false, awaitingReview: true };
     }
@@ -204,7 +211,7 @@ export async function runDailyPunditPipeline(input: {
       runId: run.id,
       status: "passed",
       matchId,
-      promiseChecks: result.promise,
+      promiseChecks: report,
     });
     if (input.mode === "full_rehearsal") {
       await recordRehearsal({
@@ -212,18 +219,20 @@ export async function runDailyPunditPipeline(input: {
         coverageDate,
         dropId: result.dropId,
         successfulVariants,
-        promiseChecks: result.promise,
+        promiseChecks: report,
         passed: true,
       });
     }
     return { ...result, published: false };
   } catch (error) {
     const failure = error instanceof Error ? error.message : String(error);
+    const report = { passed: false, failure, spend: modelSpend(ledger) };
     await finishRun({
       claimToken: run.claim_token,
       runId: run.id,
       status: "failed",
       matchId,
+      promiseChecks: report,
       failure,
     });
     if (input.mode === "full_rehearsal") {
@@ -231,7 +240,7 @@ export async function runDailyPunditPipeline(input: {
         runId: run.id,
         coverageDate,
         successfulVariants: 0,
-        promiseChecks: { passed: false, failure },
+        promiseChecks: report,
         passed: false,
       });
     }

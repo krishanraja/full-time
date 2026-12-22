@@ -228,3 +228,28 @@ export function assertWithinBudget(): void {
     }
   }
 }
+
+/** Convert expected model failures into a serializable receipt before the
+ * step boundary. Keep any charges to date and never return raw response data. */
+export async function measureModelStep<T>(work: () => Promise<T>, startedAt = Date.now()) {
+  const { result } = await onStepMeter(async () => {
+    try {
+      const value = await work();
+      if (unpricedRequests()) throw new UnknownUsageError("A request has no receipt.");
+      return { failed: false as const, value, costUsd: spentThisStepUsd() };
+    } catch (error) {
+      const failure = unpricedRequests()
+        ? "Unconfirmed model usage. Reconcile before retrying."
+        : error instanceof BudgetExceededError || error instanceof ModelDeadlineError
+          ? error.message
+          : "The model did not produce a verified result.";
+      return {
+        failed: true as const,
+        failure,
+        costUsd: spentThisStepUsd(),
+        unpricedRequests: unpricedRequests(),
+      };
+    }
+  }, startedAt);
+  return result;
+}

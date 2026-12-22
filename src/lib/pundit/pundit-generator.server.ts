@@ -6,6 +6,7 @@ import { modelNames } from "./model-selection.server";
 import { modelJson } from "./model-json.server";
 import {
   BudgetExceededError,
+  measureModelStep,
   ModelDeadlineError,
   onStepMeter,
   spentThisStepUsd,
@@ -865,6 +866,11 @@ type WritingInput = {
 
 export async function generatePunditVariant(input: WritingInput): Promise<GeneratedPunditVariant> {
   return (await onStepMeter(() => writeAndJudge(input))).result;
+}
+
+export async function generateMeasuredVariant(input: WritingInput, startedAt = Date.now()) {
+  const reading = await measureModelStep(() => writeAndJudge(input), startedAt);
+  return reading.failed ? reading : reading.value;
 }
 
 async function writeAndJudge(input: WritingInput): Promise<GeneratedPunditVariant> {

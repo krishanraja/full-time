@@ -66,37 +66,38 @@ export async function prepareEditorialStep(
     // whether it is too close to ours, which nothing has ever asked.
     loadRecentlyPublishedLines(structured.coverageDate),
   ]);
-  const { onStepMeter } = await import("@/lib/pundit/model-cost");
-  const { result: claims, costUsd: claimCostUsd } = await onStepMeter(
-    () => generateClaimLaboratory(pack),
-    startedAt,
-  );
+  const { measureModelStep } = await import("@/lib/pundit/model-cost");
+  const reading = await measureModelStep(() => generateClaimLaboratory(pack), startedAt);
+  if (reading.failed) return reading;
   return {
     coverageDate: structured.coverageDate,
-    claimCostUsd,
+    claimCostUsd: reading.costUsd,
     entities: structured.entities,
     pack,
-    claims,
+    claims: reading.value,
     originalityCorpus,
     recentLines,
   };
 }
 prepareEditorialStep.maxRetries = 0;
 
+type Prepared = Exclude<Awaited<ReturnType<typeof prepareEditorialStep>>, { failed: true }>;
+
 export async function generatePunditStep(input: {
   punditId: PunditId;
-  pack: Awaited<ReturnType<typeof prepareEditorialStep>>["pack"];
-  claims: Awaited<ReturnType<typeof prepareEditorialStep>>["claims"];
+  pack: Prepared["pack"];
+  claims: Prepared["claims"];
   originalityCorpus: string[];
   /** Everything the product published in the last fortnight, for every
    *  pundit. Narrowed to this one inside the step. */
-  recentLines?: Awaited<ReturnType<typeof prepareEditorialStep>>["recentLines"];
+  recentLines?: Prepared["recentLines"];
   coverageDate?: string;
   /** Fewer repair rounds than the environment allows, for a diagnostic run. */
   maxAttempts?: number;
 }) {
   "use step";
-  const [{ generatePunditVariant }, { linesToAvoid }] = await Promise.all([
+  const startedAt = Date.now();
+  const [{ generateMeasuredVariant }, { linesToAvoid }] = await Promise.all([
     import("@/lib/pundit/pundit-generator.server"),
     import("@/lib/pundit/self-originality"),
   ]);
@@ -107,7 +108,7 @@ export async function generatePunditStep(input: {
     input.recentLines?.length && input.coverageDate
       ? linesToAvoid(input.punditId, input.recentLines, input.coverageDate)
       : undefined;
-  return generatePunditVariant({ ...input, recentlyUsedLines });
+  return generateMeasuredVariant({ ...input, recentlyUsedLines }, startedAt);
 }
 generatePunditStep.maxRetries = 0;
 
@@ -115,7 +116,7 @@ export async function persistEditorialStep(input: {
   claimToken: string;
   publicationRequested: boolean;
   coverageDate: string;
-  prepared: Awaited<ReturnType<typeof prepareEditorialStep>>;
+  prepared: Prepared;
   variants: GeneratedPunditVariant[];
 }) {
   "use step";
@@ -156,6 +157,7 @@ export async function persistEditorialStep(input: {
     coverageDate: input.coverageDate,
     pack: input.prepared.pack,
     claims: input.prepared.claims,
+    claimCostUsd: input.prepared.claimCostUsd,
     variants: input.variants,
     publicationRequested: input.publicationRequested,
     claimToken: input.claimToken,

@@ -1,0 +1,166 @@
+// Real migrated loopback DB, simulated step IDs, prices and model replies.
+// The network fence in useLocalDatabase only permits the local PostgREST API.
+import { randomUUID } from "node:crypto";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { dailyPunditWorkflow } from "@/workflows/daily-pundit";
+import { serviceRest } from "@/lib/pundit/service-rest.server";
+import * as model from "@/lib/pundit/model-stub.server";
+import { recordSpend, recordUnknownUsage, UnknownUsageError } from "@/lib/pundit/model-cost";
+import { syntheticDraft, useLocalDatabase } from "./editorial-fixture";
+
+const step = vi.hoisted(() => ({ id: "" }));
+vi.mock("workflow", () => ({ getStepMetadata: () => ({ stepId: step.id }) }));
+vi.mock("@/lib/pundit/preflight.server", () => ({ requireRecordingPath: async () => {} }));
+
+const coverageDate = "2026-12-06";
+const path = `editorial_runs?coverage_date=eq.${coverageDate}&mode=eq.full_rehearsal`;
+const input = {
+  matchId: "test_edition_" + coverageDate,
+  coverageDate,
+  mode: "full_rehearsal" as const,
+  punditIds: ["zen" as const],
+  maxAttempts: 1,
+};
+beforeEach(async () => {
+  useLocalDatabase();
+  vi.stubEnv("PUNDIT_MODEL_STUB", "true");
+  vi.stubEnv("PRELAUNCH_MODE", "true");
+  vi.stubEnv("PUNDIT_PUBLICATION_ENABLED", "false");
+  vi.stubEnv("PUNDIT_MAX_ATTEMPTS", "1");
+  vi.stubEnv("PUNDIT_MAX_STEP_COST_USD", "1.5");
+  step.id = randomUUID();
+  await syntheticDraft(coverageDate);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+function fixture(failAt?: "claim" | "writer" | "one-eligible") {
+  const original = model.stubResponse;
+  return vi.spyOn(model, "stubResponse").mockImplementation((label, context, user) => {
+    if (label === "writer:zen" && failAt === "writer") {
+      recordUnknownUsage();
+      throw new UnknownUsageError("Unconfirmed fixture.");
+    }
+    recordSpend("claude-opus-4-8", { output_tokens: 40 });
+    if (label === "claim-lab" && failAt === "claim") throw new Error("Unusable claim fixture.");
+    if (label === "hard-judge:factual_entailment") {
+      if (failAt === "one-eligible" && JSON.parse(user).punditSpec.id === "zen")
+        return original(label, context, user);
+      return { passed: false, failure: "Unverified fixture.", failedBeats: [] };
+    }
+    return original(label, context, user);
+  });
+}
+
+it("keeps the claim, failed judge and writer estimate on a fully withheld run", async () => {
+  const calls = fixture();
+  const result = await dailyPunditWorkflow(input);
+  expect(result).toMatchObject({ published: false, promise: { passed: false } });
+  expect(calls).toHaveBeenCalledTimes(16);
+  const [receipt] = await serviceRest<unknown[]>(path);
+  const [drop] = await serviceRest<unknown[]>(
+    "daily_drops?select=status,generation_cost_usd&coverage_date=eq." + coverageDate,
+  );
+  const [rehearsal] = await serviceRest<unknown[]>(
+    "rehearsal_runs?select=promise_checks&coverage_date=eq." + coverageDate,
+  );
+  const spend = {
+    claimCostUsd: 0.001,
+    totalUsd: 0.016,
+    knownUsd: 0.016,
+    byPundit: { zen: 0.015 },
+    writtenButNotProduced: ["zen"],
+    unpricedRequests: 0,
+  };
+  expect.soft(drop).toMatchObject({ status: "quarantined", generation_cost_usd: 0.016 });
+  expect.soft(receipt).toMatchObject({ status: "quarantined", promise_checks: { spend } });
+  expect.soft(rehearsal).toMatchObject({ promise_checks: { spend } });
+  expect(await dailyPunditWorkflow(input)).toMatchObject({ skipped: true });
+  expect(calls).toHaveBeenCalledTimes(16);
+
+  const first = step.id;
+  step.id = randomUUID();
+  await dailyPunditWorkflow(input);
+  const [next] = await serviceRest<{ previous_attempts: unknown[] }[]>(path);
+  expect(next.previous_attempts.at(-1)).toMatchObject({ requestId: first, spend });
+  expect(calls).toHaveBeenCalledTimes(32);
+});
+
+it.each(["claim", "writer"] as const)(
+  "distinguishes the failed %s expense from free work",
+  async (where) => {
+    fixture(where);
+    await expect(dailyPunditWorkflow(input)).rejects.toThrow();
+    const [receipt] = await serviceRest<unknown[]>(path);
+    expect(receipt).toMatchObject({
+      status: "failed",
+      promise_checks: {
+        spend: {
+          claimCostUsd: 0.001,
+          knownUsd: 0.001,
+          totalUsd: where === "claim" ? 0.001 : null,
+          unpricedRequests: where === "claim" ? 0 : 1,
+          byPundit: where === "claim" ? {} : { zen: null },
+        },
+      },
+    });
+  },
+);
+
+it("keeps all six writing charges on a synchronous private day with no approved script", async () => {
+  const { runDailyPunditPipeline } = await import("@/lib/pundit/daily-orchestrator.server");
+  const day = "2026-12-07";
+  await syntheticDraft(day);
+  const calls = fixture();
+  const run = await runDailyPunditPipeline({
+    coverageDate: day,
+    mode: "full_rehearsal",
+    requestId: randomUUID(),
+  });
+  expect(run).toMatchObject({ published: false, status: "quarantined" });
+  expect(calls).toHaveBeenCalledTimes(91);
+  const spend = {
+    claimCostUsd: 0.001,
+    totalUsd: 0.091,
+    knownUsd: 0.091,
+    byPundit: { zen: 0.015, banter: 0.015 },
+    writtenButNotProduced: ["zen", "gaffer", "stats", "romantic", "doomer", "banter"],
+  };
+  for (const table of ["editorial_runs", "rehearsal_runs"]) {
+    const rows = await serviceRest<unknown[]>(
+      table + "?select=promise_checks&coverage_date=eq." + day,
+    );
+    expect.soft(rows[0]).toMatchObject({ promise_checks: { passed: false, spend } });
+  }
+  const [drop] = await serviceRest<unknown[]>(
+    "daily_drops?select=status,generation_cost_usd&coverage_date=eq." + day,
+  );
+  expect(drop).toMatchObject({ status: "quarantined", generation_cost_usd: 0.091 });
+});
+
+it("only sends the eligible script to production and keeps its failed audio separate", async () => {
+  const { runPrivatePunditRehearsal } = await import("@/lib/pundit/pundit-rehearsal.server");
+  const takes = await import("@/lib/pundit/variant-production.server");
+  const attempt = vi.spyOn(takes, "producePunditVariant").mockImplementation(
+    async (input) =>
+      ({
+        punditId: input.generated.candidate.punditId,
+        passed: false,
+        failures: ["Fixture refusal"],
+      }) as const,
+  );
+  const day = "2026-12-08";
+  await syntheticDraft(day);
+  fixture("one-eligible");
+  const result = await runPrivatePunditRehearsal("test_edition_" + day, { includeAudio: true });
+  expect(attempt).toHaveBeenCalledTimes(1);
+  expect(attempt.mock.calls[0][0].generated.candidate.punditId).toBe("zen");
+  expect(result.spend).toMatchObject({
+    totalUsd: 0.091,
+    productionFailed: ["zen"],
+    writtenButNotProduced: ["gaffer", "stats", "romantic", "doomer", "banter"],
+  });
+});

@@ -1,8 +1,14 @@
-import { onStepMeter } from "./model-cost";
+import { collectWriting, modelSpend, type ModelLedger } from "@/workflows/model-spend";
+import { PUNDIT_IDS } from "./types";
+import { measureModelStep, onStepMeter } from "./model-cost";
 import { loadRightsClearedOriginalityCorpus } from "./research-originality.server";
 import { requireWritingModels } from "./model-selection.server";
 import { buildEvidencePack } from "./evidence";
-import { generateAllPundits, generateClaimLaboratory } from "./pundit-generator.server";
+import {
+  generateMeasuredVariant,
+  generateClaimLaboratory,
+  type GeneratedPunditVariant,
+} from "./pundit-generator.server";
 import { persistEditorialRehearsal, recordDraftOutcome } from "./editorial-repository.server";
 import { producePunditVariant } from "./variant-production.server";
 import { runDropPromiseChecks } from "./promise-checks.server";
@@ -11,22 +17,35 @@ import { loadStructuredMatch } from "./structured-match.server";
 async function mapLimit<T, R>(items: T[], limit: number, run: (item: T) => Promise<R>) {
   const results: R[] = new Array(items.length);
   let cursor = 0;
-  await Promise.all(
+  let stopped = false;
+  const workers = await Promise.allSettled(
     Array.from({ length: Math.min(limit, items.length) }, async () => {
-      while (cursor < items.length) {
+      while (!stopped && cursor < items.length) {
         const index = cursor++;
-        results[index] = await run(items[index]);
+        try {
+          results[index] = await run(items[index]);
+        } catch (error) {
+          stopped = true;
+          throw error;
+        }
       }
     }),
   );
+  for (const worker of workers) if (worker.status === "rejected") throw worker.reason;
   return results;
 }
 
 export async function runPrivatePunditRehearsal(
   matchId: string,
-  options: { includeAudio?: boolean; requireConfirmation?: boolean; claimToken?: string } = {},
+  options: {
+    includeAudio?: boolean;
+    requireConfirmation?: boolean;
+    claimToken?: string;
+    ledger?: ModelLedger;
+  } = {},
 ) {
   const startedAt = Date.now();
+  const ledger: ModelLedger = options.ledger ?? { editions: {}, production: {} };
   const { input, entities, coverageDate } = await loadStructuredMatch(matchId, {
     forShow: true,
     requireConfirmation: options.requireConfirmation,
@@ -42,15 +61,25 @@ export async function runPrivatePunditRehearsal(
   // The synchronous rehearsal is one step. Each edition also gets an individual
   // reading that excludes the shared claim laboratory and the other writers.
   const { result } = await onStepMeter(async () => {
-    const claims = await generateClaimLaboratory(pack);
-    const variants = await generateAllPundits({ pack, claims, originalityCorpus });
-    return { claims, variants };
+    ledger.claim = null;
+    const reading = await measureModelStep(() => generateClaimLaboratory(pack));
+    ledger.claim = { costUsd: reading.costUsd, unpricedRequests: reading.unpricedRequests };
+    if (reading.failed) throw new Error(reading.failure);
+    const claims = reading.value;
+    const replies = await Promise.allSettled(
+      PUNDIT_IDS.map((punditId) =>
+        generateMeasuredVariant({ punditId, pack, claims, originalityCorpus }),
+      ),
+    );
+    const variants = collectWriting<GeneratedPunditVariant>(ledger, PUNDIT_IDS, replies);
+    return { claims, variants, claimCostUsd: reading.costUsd };
   }, startedAt);
-  const { claims, variants } = result;
+  const { claims, variants, claimCostUsd } = result;
   const persisted = await persistEditorialRehearsal({
     coverageDate,
     pack,
     claims,
+    claimCostUsd,
     variants,
     publicationRequested: options.requireConfirmation === true,
     claimToken: options.claimToken,
@@ -59,6 +88,7 @@ export async function runPrivatePunditRehearsal(
     return {
       ...persisted,
       matchId,
+      spend: modelSpend(ledger),
       promise: undefined,
       variants: variants.map((variant) => ({
         pundit: variant.candidate.punditId,
@@ -73,16 +103,24 @@ export async function runPrivatePunditRehearsal(
   const variantIdByPundit = new Map(
     persisted.variantIds.map((item) => [item.punditId, item.variantId]),
   );
-  const production = await mapLimit(variants, 3, (generated) =>
-    producePunditVariant({
+  const eligible = variants.filter((item) =>
+    persisted.approvedPundits.includes(item.candidate.punditId),
+  );
+  const production = await mapLimit(eligible, 3, async (generated) => {
+    const id = generated.candidate.punditId;
+    ledger.production[id] = "unconfirmed";
+    const take = await producePunditVariant({
       dropId: persisted.dropId,
       coverageDate,
       revision: persisted.revision,
       variantId: variantIdByPundit.get(generated.candidate.punditId)!,
       generated,
       entities,
-    }),
-  );
+    });
+    if (take.punditId !== id) throw new Error("Recording confirmation is missing.");
+    ledger.production[id] = take.passed ? "passed" : "failed";
+    return take;
+  });
   const promise = production.some((item) => item.passed)
     ? await runDropPromiseChecks({
         dropId: persisted.dropId,
@@ -110,6 +148,7 @@ export async function runPrivatePunditRehearsal(
     matchId,
     status: promise.passed ? "approved" : "quarantined",
     promise,
+    spend: modelSpend(ledger),
     variants: variants.map((variant) => ({
       pundit: variant.candidate.punditId,
       status: variant.status,

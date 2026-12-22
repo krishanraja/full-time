@@ -32,11 +32,11 @@ beforeEach(() => {
   vi.resetAllMocks();
   steps.claimEditorialRunStep.mockResolvedValue({ id: "run", claim_token: "owner" });
   steps.selectFeatureMatchStep.mockResolvedValue("match");
-  steps.prepareEditorialStep.mockResolvedValue({ entities: [] });
+  steps.prepareEditorialStep.mockResolvedValue({ entities: [], claimCostUsd: 0.01234 });
   steps.generatePunditStep.mockImplementation(({ punditId }) => ({
     candidate: { punditId },
     attempts: 1,
-    costUsd: 0,
+    costUsd: 0.12345,
   }));
   steps.persistEditorialStep.mockResolvedValue(held);
   steps.producePunditStep.mockResolvedValue({ punditId: "zen", passed: true });
@@ -86,4 +86,79 @@ it("cannot treat a failed hold or an explicit diagnostic as public", async () =>
   expect(steps.completeRunStep).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({ status: "failed" }),
   );
+});
+
+it("retains shared and individual amounts while a partial show waits for listening", async () => {
+  await dailyPunditWorkflow(publish);
+  const { report } = steps.queueListeningReviewStep.mock.calls[0][0];
+  expect(report.spend).toMatchObject({
+    claimCostUsd: 0.01234,
+    totalUsd: 0.75304,
+    knownUsd: 0.75304,
+    unpricedRequests: 0,
+    incompleteSteps: [],
+    byPundit: { zen: 0.12345, gaffer: 0.12345 },
+    attemptsByPundit: { zen: 1, stats: 1 },
+    writtenButNotProduced: ["gaffer", "stats", "romantic", "doomer", "banter"],
+  });
+});
+
+it("retains later sibling amounts when a step loses its reply", async () => {
+  const late = vi.fn();
+  steps.generatePunditStep.mockImplementation(async ({ punditId }) => {
+    if (punditId === "zen") throw new Error("private transport message");
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    late();
+    return { candidate: { punditId }, attempts: 1, costUsd: 0.02 };
+  });
+  await expect(dailyPunditWorkflow(publish)).rejects.toThrow();
+  expect(late).toHaveBeenCalledTimes(5);
+  const { promiseChecks } = steps.completeRunStep.mock.calls[0][0];
+  expect(promiseChecks.spend).toMatchObject({
+    knownUsd: 0.11234,
+    totalUsd: null,
+    incompleteSteps: ["zen"],
+    byPundit: { zen: null, gaffer: 0.02 },
+  });
+  expect(JSON.stringify(promiseChecks)).not.toContain("private transport message");
+  expect(steps.persistEditorialStep).not.toHaveBeenCalled();
+  expect(steps.producePunditStep).not.toHaveBeenCalled();
+});
+
+it("distinguishes a failed audio request from an edition withheld before audio", async () => {
+  steps.producePunditStep.mockResolvedValue({ punditId: "zen", passed: false });
+  steps.finalizeProducedDropStep.mockResolvedValueOnce({ passed: false, checks: [] });
+  await dailyPunditWorkflow(publish);
+  const { promiseChecks } = steps.completeRunStep.mock.calls[0][0];
+  expect(promiseChecks.spend).toMatchObject({
+    totalUsd: 0.75304,
+    productionFailed: ["zen"],
+    writtenButNotProduced: ["gaffer", "stats", "romantic", "doomer", "banter"],
+  });
+});
+
+it("does not turn an interrupted production reply into a zero-dollar estimate", async () => {
+  steps.producePunditStep.mockRejectedValueOnce(new Error("lost confirmation"));
+  await expect(dailyPunditWorkflow(publish)).rejects.toThrow();
+  const { promiseChecks } = steps.completeRunStep.mock.calls[0][0];
+  expect(promiseChecks.spend).toMatchObject({ totalUsd: 0.75304, productionUnconfirmed: ["zen"] });
+  expect(steps.queueListeningReviewStep).not.toHaveBeenCalled();
+});
+
+it.each([
+  { coverageDate: "2026-02-29" },
+  { coverageDate: "2026-22-01" },
+  { punditIds: [] },
+  { punditIds: ["zen", "zen"] },
+  { punditIds: ["not-a-pundit"] },
+  { maxAttempts: 0 },
+  { maxAttempts: 11 },
+  { maxAttempts: 2.5 },
+  { matchId: " " },
+  { mode: "post" },
+])("rejects invalid durable input before any work (%j)", async (extra) => {
+  const value = { coverageDate, mode: "full_rehearsal", ...extra };
+  await expect(dailyPunditWorkflow(value as typeof publish)).rejects.toThrow();
+  expect(steps.claimEditorialRunStep).not.toHaveBeenCalled();
+  expect(steps.generatePunditStep).not.toHaveBeenCalled();
 });

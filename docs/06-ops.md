@@ -129,6 +129,8 @@ The daily workflow measures the shared claim step and each edition independently
 
 `PUNDIT_MODEL_CONCURRENCY` defaults to six simultaneous calls per process, up to twelve. A lower request limit applies only to its group and its children. Neither the cost counter nor the request limit spans separate machines. One judge still finishes first to warm the prompt cache. Check the cache counters when investigating spend.
 
+For each attempted day read `editorial_runs.promise_checks.spend` and, for private rehearsals, the corresponding `rehearsal_runs.promise_checks.spend`. The local workers include the shared claim check in `claimCostUsd` and the edition estimates in `byPundit`. `knownUsd` totals confirmed usage. `totalUsd` is null if any step has an uncertain charge or never returned a receipt. Review `incompleteSteps`, `unpricedRequests`, `writtenButNotProduced`, `productionFailed` and `productionUnconfirmed` before deciding to retry. An unconfirmed recording may already exist. Check the exact revision in private storage first.
+
 Each text request gets one transport attempt. A refusal, timeout, oversized envelope or unusable token count leaves the amount unknown and stops queued calls in the same budget. An answer with a valid bill and unusable text keeps its charge. Conflicting verdicts, truncation and explicit refusals cannot clear review. Limit envelopes to 1 MiB and model work to 735 seconds per step, including time waiting for a request slot. The claim step also counts its preparation time. A failed job requires a fresh operator check before a deliberate restart. Never infer a free call from missing usage.
 
 Levers in order of size:
