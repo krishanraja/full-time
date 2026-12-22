@@ -1,19 +1,16 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { pageSeo } from "@/lib/seo";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, Loader2 } from "lucide-react";
-import { HapticButton } from "../components/HapticButton";
-import { useAuth } from "../hooks/use-auth";
-import { supabase } from "@/integrations/supabase/client";
-import { getWaitlistStatus, joinWaitlist, type WaitlistStatus } from "@/lib/api/waitlist.functions";
-import { track } from "../lib/analytics";
-
-type Search = { join?: boolean };
+import { EmailLinkForm } from "@/components/EmailLinkForm";
+import { HapticButton } from "@/components/HapticButton";
+import { useAuth } from "@/hooks/use-auth";
+import { getWaitlistStatus, joinWaitlist } from "@/lib/api/waitlist.functions";
+import { pageSeo } from "@/lib/seo";
+import { track } from "@/lib/analytics";
 
 export const Route = createFileRoute("/waitlist")({
-  validateSearch: (s: Record<string, unknown>): Search => ({
+  validateSearch: (s: Record<string, unknown>): { join?: boolean } => ({
     join: s.join === 1 || s.join === "1" || s.join === true ? true : undefined,
   }),
   head: () =>
@@ -21,212 +18,151 @@ export const Route = createFileRoute("/waitlist")({
       path: "/waitlist",
       title: "Waitlist • Full Time",
       description:
-        "Ask for one email when Full Time passes its editorial, narration and operational launch gates.",
+        "Ask for one email when Full Time launches. All six AI Pundits are free during the beta.",
     }),
   component: WaitlistPage,
 });
 
-function trackJoin(source: string) {
-  track("waitlist_join", { source });
-}
-
-// What's live today vs what the waitlist reserves. Keep this honest: the
-// left column must only list things that work right now.
-const TODAY = [
-  "All six pundit choices are free",
-  "Only approved current drops appear",
-  "No fake playback or silent fallback",
-];
-const FULL_APP = [
-  "Full-length six-variant mornings",
-  "A plain check on settled AI Pundit calls",
-  "Launch timing follows evidence, not a calendar",
-];
+const action =
+  "mt-3 min-h-12 w-full rounded-[3px] bg-foreground px-4 text-[15px] font-semibold text-[var(--ground-2)] disabled:opacity-60";
 
 function WaitlistPage() {
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading } = useAuth();
   const { join } = Route.useSearch();
-  const queryClient = useQueryClient();
-
-  const fetchStatus = useServerFn(getWaitlistStatus);
-  const doJoin = useServerFn(joinWaitlist);
-
-  const status = useQuery<WaitlistStatus>({
-    queryKey: ["waitlist", user?.id ?? "anon"],
-    queryFn: () => fetchStatus(),
-    enabled: !!user,
-    staleTime: 60_000,
-  });
-
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const [email, setEmail] = useState("");
-  const [sent, setSent] = useState(false);
-
-  const handleJoin = async (source: "waitlist_page" | "auth_redirect") => {
-    setErr(null);
-    setBusy(true);
-    try {
-      const s = await doJoin({ data: { source } });
-      queryClient.setQueryData(["waitlist", user?.id ?? "anon"], s);
-      trackJoin(source);
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : "Could not join. Try again.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  // Arriving from the magic link with ?join=1: finish the join automatically.
-  const autoJoined = useRef(false);
-  useEffect(() => {
-    if (!join || !user || autoJoined.current) return;
-    if (status.isLoading || status.data?.joined) return;
-    autoJoined.current = true;
-    void handleJoin("auth_redirect");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [join, user, status.isLoading, status.data?.joined]);
-
-  // Anonymous join: the magic link IS the account. It lands back here
-  // with ?join=1 so the join completes without another tap.
-  const submitEmail = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setErr(null);
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: { emailRedirectTo: window.location.origin + "/waitlist?join=1" },
-    });
-    setBusy(false);
-    if (error) setErr(error.message);
-    else setSent(true);
-  };
-
-  const joined = !!status.data?.joined;
-
   return (
-    <div className="pb-6 pt-4">
-      <div className="eyebrow">Private verification</div>
-
-      {joined ? (
-        <>
-          <h1 className="mb-2 mt-2 text-[30px] font-semibold leading-tight tracking-tight">
-            You&rsquo;re on the list.
-          </h1>
-          <div className="surface mt-6 rounded-[var(--radius-lg)] p-5">
-            <div className="text-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-              Your place in line
-            </div>
-            <div className="text-mono mt-1 text-[40px] font-semibold leading-none tracking-tight text-[var(--lime)]">
-              {status.data?.position != null ? `#${status.data.position}` : "…"}
-            </div>
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-              You will get one email after every editorial, narration, prediction and operational
-              launch gate passes. We will not manufacture a date to fill this space.
-            </p>
-          </div>
-          <WhatYouGet />
-          <div className="mt-6 text-center">
-            <Link
-              to="/"
-              className="text-xs text-muted-foreground underline-offset-2 hover:underline"
-            >
-              Back to today&rsquo;s drop
-            </Link>
-          </div>
-        </>
+    <div className="pt-4 pb-6">
+      <div className="eyebrow">Full Time beta</div>
+      {loading ? (
+        <p role="status" className="mt-3">
+          Checking your account…
+        </p>
+      ) : user ? (
+        <Membership key={user.id} owner={user.id} email={user.email} redirect={!!join} />
       ) : (
         <>
-          <h1 className="mb-2 mt-2 text-[30px] font-semibold leading-tight tracking-tight">
-            Get the launch note.
-          </h1>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            Full Time is still proving six distinct, useful and funny AI Pundits over full-length
-            shows. Leave your email for one message when the evidence says it is ready.
+          <h1 className="serif mt-2 text-[36px] leading-tight">Get the launch note.</h1>
+          <p className="mt-3 text-[15px] leading-relaxed text-ink-2">
+            Sign in by email, then confirm you want one message when Full Time launches.
           </p>
-
-          <WhatYouGet />
-
-          {err && <p className="mt-5 text-xs text-[color:#ff6b6b]">{err}</p>}
-
-          {user ? (
-            <HapticButton
-              hapticPattern="success"
-              onClick={() => handleJoin("waitlist_page")}
-              disabled={busy || authLoading || status.isLoading}
-              className="glow-lime mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-[var(--lime)] px-5 py-3.5 text-sm font-semibold text-[var(--primary-foreground)] hover:opacity-90 disabled:opacity-50"
-            >
-              {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-              Join the waitlist
-            </HapticButton>
-          ) : sent ? (
-            <div className="mt-6 rounded-[var(--radius-lg)] border border-[color:color-mix(in_oklab,var(--lime)_45%,transparent)] bg-[color:color-mix(in_oklab,var(--lime)_8%,transparent)] p-5 text-sm">
-              Check your inbox. The link signs you in and saves your place, one tap.
-            </div>
-          ) : (
-            <form onSubmit={submitEmail} className="mt-6 flex flex-col gap-3">
-              <input
-                type="email"
-                autoComplete="email"
-                required
-                placeholder="you@email.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="surface rounded-[var(--radius-lg)] px-4 py-3 text-sm outline-none focus:border-[var(--lime)]"
-              />
-              <HapticButton
-                disabled={busy}
-                className="glow-lime rounded-full bg-[var(--lime)] px-5 py-3.5 text-sm font-semibold tracking-tight text-[var(--primary-foreground)] disabled:opacity-50"
-              >
-                {busy ? "Sending…" : "Join the waitlist"}
-              </HapticButton>
-              <p className="text-mono text-center text-[10px] uppercase tracking-[0.18em] text-muted-foreground/70">
-                The link is your account · no password · free
-              </p>
-            </form>
-          )}
-
-          <div className="mt-6 text-center">
-            <Link
-              to="/"
-              className="text-xs text-muted-foreground underline-offset-2 hover:underline"
-            >
-              Maybe later
-            </Link>
-          </div>
+          <EmailLinkForm destination="/waitlist?join=1" />
         </>
       )}
+      <div className="mt-6 grid grid-cols-2 gap-3 text-sm leading-snug text-ink-2">
+        <div className="surface rounded-[3px] p-3">
+          <h2 className="mb-1 font-semibold text-foreground">Today</h2>
+          All six AI Pundits are free to listen to.
+        </div>
+        <div className="surface rounded-[3px] p-3">
+          <h2 className="mb-1 font-semibold text-foreground">Before launch</h2>
+          We’re checking the match facts, writing and narration.
+        </div>
+      </div>
+      <Link
+        to="/"
+        className="mt-3 flex min-h-11 items-center justify-center text-sm font-semibold underline underline-offset-4"
+      >
+        Back to Today
+      </Link>
     </div>
   );
 }
 
-function WhatYouGet() {
+function Membership({
+  owner,
+  email,
+  redirect,
+}: {
+  owner: string;
+  email?: string;
+  redirect: boolean;
+}) {
+  const cache = useQueryClient();
+  const fetchStatus = useServerFn(getWaitlistStatus);
+  const doJoin = useServerFn(joinWaitlist);
+  const key = ["waitlist", owner];
+  const status = useQuery({
+    queryKey: key,
+    queryFn: async () => {
+      const result = await fetchStatus({ signal: AbortSignal.timeout(6_000) });
+      if (result.userId !== owner) throw new Error("The active account changed.");
+      return result;
+    },
+    retry: false,
+    networkMode: "always",
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const lock = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [uncertain, setUncertain] = useState(false);
+
+  // The email link restores the account. Only a button activation gives
+  // consent to the launch note, including when a saved URL has ?join=1.
+  async function confirm() {
+    if (lock.current || !status.data || status.data.joined || status.isFetching || status.isError)
+      return;
+    lock.current = true;
+    setBusy(true);
+    const source = redirect ? "auth_redirect" : "waitlist_page";
+    try {
+      const result = await doJoin({ data: { owner, source }, signal: AbortSignal.timeout(8_000) });
+      if (!result.joined || result.userId !== owner) throw new Error("Membership unconfirmed.");
+      cache.setQueryData(key, result);
+      track("waitlist_join", { source });
+    } catch {
+      setUncertain(true);
+    } finally {
+      setBusy(false);
+      lock.current = false;
+    }
+  }
+
+  if (status.isFetching)
+    return (
+      <p className="mt-3" role="status">
+        Checking your place…
+      </p>
+    );
+  if (status.isError || !status.data)
+    return (
+      <>
+        <h1 className="serif mt-2 text-[32px] leading-tight">Get the launch note.</h1>
+        <p role="alert" className="mt-3 text-[15px]">
+          Couldn’t check whether you’re on the list.
+        </p>
+        <button type="button" className={action} onClick={() => void status.refetch()}>
+          Retry
+        </button>
+      </>
+    );
+  if (status.data.joined)
+    return (
+      <section role="status">
+        <h1 className="serif mt-2 text-[36px] leading-tight">You’re on the list.</h1>
+        {status.data.position !== null && (
+          <p className="text-mono mt-4 text-lg">Your place in line · #{status.data.position}</p>
+        )}
+        <p className="mt-3 text-[15px] leading-relaxed text-ink-2">
+          We’ll send one email when Full Time launches.
+        </p>
+      </section>
+    );
   return (
-    <div className="mt-6 grid grid-cols-2 gap-3">
-      <div className="surface rounded-[var(--radius-lg)] p-4">
-        <div className="eyebrow mb-3">Preview standard</div>
-        <ul className="flex flex-col gap-2.5">
-          {TODAY.map((f) => (
-            <li key={f} className="flex items-start gap-2">
-              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--lime)]" strokeWidth={2.5} />
-              <span className="text-xs leading-snug">{f}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div className="surface rounded-[var(--radius-lg)] p-4">
-        <div className="eyebrow mb-3">Launch gate</div>
-        <ul className="flex flex-col gap-2.5">
-          {FULL_APP.map((f) => (
-            <li key={f} className="flex items-start gap-2">
-              <span className="text-mono mt-0.5 h-3.5 w-3.5 shrink-0 text-center text-[10px] leading-[14px] text-muted-foreground">
-                ·
-              </span>
-              <span className="text-xs leading-snug text-muted-foreground">{f}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
+    <>
+      <h1 className="serif mt-2 text-[36px] leading-tight">Get the launch note.</h1>
+      <p className="mt-3 text-[15px] leading-relaxed text-ink-2">
+        Send one email to{" "}
+        <strong className="break-all text-foreground">{email ?? "my account"}</strong> when Full
+        Time launches.
+      </p>
+      {uncertain && (
+        <p role="alert" className="mt-3 text-sm">
+          Couldn’t confirm your place. You can retry without losing it.
+        </p>
+      )}
+      <HapticButton type="button" onClick={confirm} disabled={busy} className={action}>
+        {busy ? "Checking your place…" : uncertain ? "Retry" : "Join the waitlist"}
+      </HapticButton>
+    </>
   );
 }

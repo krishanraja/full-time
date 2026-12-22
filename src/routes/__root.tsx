@@ -22,7 +22,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { hasClientSupabaseConfig } from "@/lib/supabase-availability";
 import { SITE_URL, DEFAULT_COVER_IMAGE_URL, LOGO_URL, SOCIAL_IMAGE } from "@/lib/site-url";
 import { ldJson } from "@/lib/seo";
-import { GOOGLE_TAG_INIT, GOOGLE_TAG_SRC } from "@/lib/google-tag";
+import { GOOGLE_TAG_INIT, guardAnalytics } from "@/lib/google-tag";
 
 const SITE_NAME_TITLE = "Full Time - Six AI Pundits, one real football match";
 const SITE_DESCRIPTION =
@@ -199,8 +199,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         // PostHog product analytics. Shared project; the product super-property
         // separates ventures. Publishable client key (safe in page markup).
-        children:
+        children: guardAnalytics(
           "(function(){var s=document.createElement('script');s.async=true;s.src='https://us-assets.i.posthog.com/static/array.js';s.onload=function(){window.posthog.init('phc_uNKPzXzC9QCgkZo2VcTmpwVTNuKtZpghXdeuA5ciBBaz',{api_host:'https://us.i.posthog.com',person_profiles:'identified_only',capture_pageview:true,capture_pageleave:true});window.posthog.register({product:'full_time'});};document.head.appendChild(s);})();",
+        ),
       } as unknown as { src: string },
     ],
   }),
@@ -214,12 +215,7 @@ function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="en-GB">
       <head>
-        {/* Google tag (gtag.js), top of <head> as Google asks. React 19 still
-            emits charset, viewport, preloads and stylesheets ahead of it, so
-            in the served HTML it is the first script, not the first tag. Not
-            in `head().scripts` beside PostHog: HeadContent emits those after
-            every meta tag. */}
-        <script async src={GOOGLE_TAG_SRC} />
+        {/* Account callbacks must be recognised before loading either analytics library. */}
         <script dangerouslySetInnerHTML={{ __html: GOOGLE_TAG_INIT }} />
         <HeadContent />
       </head>
@@ -282,7 +278,13 @@ function RootComponent() {
           >
             <div
               className={`mx-auto flex w-full flex-1 flex-col px-4 ${
-                wideLayout ? "max-w-5xl" : readingLayout ? "max-w-2xl" : "max-w-md"
+                wideLayout
+                  ? "max-w-5xl"
+                  : readingLayout
+                    ? "max-w-2xl"
+                    : pathname === "/settings"
+                      ? "settings-column max-w-md"
+                      : "max-w-md"
               }`}
             >
               {pathname === "/" ? (

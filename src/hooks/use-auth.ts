@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Session, User } from "@supabase/supabase-js";
+import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { hasClientSupabaseConfig } from "@/lib/supabase-availability";
 
@@ -9,40 +9,40 @@ export function useAuth() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    let mounted = true;
     if (!hasClientSupabaseConfig()) {
-      setError("Sign-in is unavailable in this environment.");
+      setError("Sign-in is unavailable in this browser.");
       setLoading(false);
-      return () => {
-        mounted = false;
-      };
+      return;
     }
+    let mounted = true;
+    let receivedEvent = false;
     const timeout = window.setTimeout(() => {
       if (!mounted) return;
       setError("Sign-in status took too long to load.");
       setLoading(false);
     }, 8_000);
-    supabase.auth
-      .getSession()
-      .then(({ data }) => {
-        if (!mounted) return;
-        setSession(data.session);
-        setError(null);
-      })
-      .catch((err: unknown) => {
-        if (!mounted) return;
-        setError(err instanceof Error ? err.message : "Could not load sign-in status.");
-      })
-      .finally(() => {
-        if (!mounted) return;
-        window.clearTimeout(timeout);
-        setLoading(false);
-      });
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
-      setSession(s);
-      setError(null);
+    const update = (next: Session | null, failed = false) => {
+      if (!mounted) return;
+      window.clearTimeout(timeout);
+      setSession(next?.user.is_anonymous ? null : next);
+      setError(failed ? "Couldn’t check sign-in status." : null);
       setLoading(false);
+    };
+
+    // A later sign-in or sign-out event owns the screen. A slower initial
+    // session lookup must never bring the previous account back.
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
+      receivedEvent = true;
+      update(next);
     });
+    void supabase.auth.getSession().then(
+      ({ data, error }) => {
+        if (!receivedEvent) update(data.session, Boolean(error));
+      },
+      () => {
+        if (!receivedEvent) update(null, true);
+      },
+    );
     return () => {
       mounted = false;
       window.clearTimeout(timeout);
@@ -50,5 +50,5 @@ export function useAuth() {
     };
   }, []);
 
-  return { session, user: session?.user as User | undefined, loading, error };
+  return { session, user: session?.user, loading, error };
 }

@@ -45,9 +45,9 @@ The app is a completely no-scroll experience (Ruling, Krish, 2026-09-27). The do
 | `/receipts`      | `receipts.tsx`      | Unlisted legacy searchable prediction ledger with no in-app entry; settled-only replacement pending |
 | `/episode/:id`   | `episode.$id.tsx`   | Legacy shareable episode and transcript page                                                     |
 | `/archive`       | `archive.tsx`       | Signed-in labelled archive/demo browser; on-demand narration off unless `ENABLE_LEGACY_DAILY_DROP=true`, and the server reports availability |
-| `/auth`          | `auth.tsx`          | Optional magic-link authentication                                                               |
-| `/waitlist`      | `waitlist.tsx`      | Launch-note registration                                                                         |
-| `/pro`           | `pro.tsx`           | Existing subscriber management; no new checkout during the live beta                             |
+| `/auth`          | `auth.tsx`          | Optional email sign-in with a fixed set of return paths                                                               |
+| `/waitlist`      | `waitlist.tsx`      | One launch email after sign-in and explicit confirmation. Opening a saved link never joins.                                                                         |
+| `/pro`           | `pro.tsx`           | Manage linked billing separately from paid access. New checkout stays off.                             |
 | `/legal/privacy` | `legal.privacy.tsx` | Public privacy notice                                                                            |
 | `/legal/terms`   | `legal.terms.tsx`   | Public terms notice                                                                              |
 | `/answers`       | `answers.index.tsx` | Answer hub index; public and indexable, deliberately not in the shell navigation ([`docs/23-answer-hub.md`](../../docs/23-answer-hub.md)) |
@@ -107,7 +107,7 @@ Internal and cron handlers use the shared timing-safe bearer validator and a fea
 
 - `/receipts` still calls the broader predictions endpoint and renders search, filters, open-state logic, and technical score cards. Today no longer links to it (removed 2026-09-27), so it has no in-app entry.
 - Legacy direct-URL routes (`/receipts`, `/archive`, `/episode/:id`, `/pro`, `/waitlist`, and the legal pages) were not re-laid-out for the no-scroll frame and scroll inside the screen region.
-- Several legacy archive, episode, waitlist, and legal copy surfaces predate the final AI Pundit language pass.
+- The local account and legal copy reflects the free beta. Privacy and terms still need counsel review.
 
 Record a gap in `docs/product-state.json` until code and live readback close it.
 

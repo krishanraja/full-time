@@ -8,7 +8,7 @@ import {
   checkoutSessionBelongsToUser,
   trustedAppOrigin,
 } from "@/lib/billing-security";
-import { isProProfile, type Entitlement } from "@/lib/entitlement";
+import { canManageBilling, isProProfile, type Entitlement } from "@/lib/entitlement";
 
 function getOrigin(): string {
   return trustedAppOrigin(process.env.APP_URL);
@@ -22,11 +22,16 @@ export const getEntitlement = createServerFn({ method: "GET" })
     if (context.claims.is_anonymous === true) throw new Error("An account is required.");
     const { data, error } = await context.supabase
       .from("profiles")
-      .select("plan, subscription_status, current_period_end")
+      .select(
+        "plan, subscription_status, current_period_end, stripe_customer_id, stripe_subscription_id",
+      )
       .eq("id", context.userId)
+      .abortSignal(AbortSignal.timeout(4_000))
       .maybeSingle();
     if (error || !data) throw new Error("Could not look up your subscription.");
     return {
+      userId: context.userId,
+      canManage: canManageBilling(data),
       plan: data.plan === "pro" ? "pro" : "free",
       isPro: isProProfile(data),
       status: data.subscription_status,
@@ -51,10 +56,13 @@ export const createCheckout = createServerFn({ method: "POST" })
 
     const { data: prof, error } = await supabaseAdmin
       .from("profiles")
-      .select("stripe_customer_id, plan, subscription_status, current_period_end")
+      .select(
+        "stripe_customer_id, stripe_subscription_id, plan, subscription_status, current_period_end",
+      )
       .eq("id", userId)
       .maybeSingle();
-    if (error || !prof || isProProfile(prof)) throw new Error("Cannot start a new subscription.");
+    if (error || !prof || isProProfile(prof) || canManageBilling(prof))
+      throw new Error("Cannot start a new subscription.");
 
     let customerId = prof.stripe_customer_id;
     if (!customerId) {
@@ -96,12 +104,16 @@ export const createCheckout = createServerFn({ method: "POST" })
 // Management does not grant any entitlement.
 export const createPortal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<{ url: string }> => {
-    if (context.claims.is_anonymous === true) throw new Error("An account is required.");
+  .validator(z.object({ owner: z.string().uuid() }))
+  .handler(async ({ context, data }): Promise<{ url: string }> => {
+    setResponseHeader("Cache-Control", "private, no-store");
+    if (context.claims.is_anonymous === true || data.owner !== context.userId)
+      throw new Error("The active account changed.");
     const { data: prof, error } = await context.supabase
       .from("profiles")
       .select("stripe_customer_id")
       .eq("id", context.userId)
+      .abortSignal(AbortSignal.timeout(4_000))
       .maybeSingle();
     if (error || !prof?.stripe_customer_id) throw new Error("No billing account is linked.");
     const { getStripe } = await import("@/lib/stripe.server");

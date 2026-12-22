@@ -439,3 +439,97 @@
     display: none;
   }
 }
+
+/* Fit the settings rows to the remaining space. Let the screen scroll for
+   long addresses, errors or larger text instead of clipping account actions. */
+.settings-screen {
+  container: settings / size;
+}
+.settings-body {
+  padding-block: clamp(10px, 2cqh, 20px);
+}
+.settings-heading {
+  font-size: clamp(32px, 7cqh, 50px);
+  margin-bottom: clamp(10px, 2.6cqh, 20px);
+}
+.settings-row {
+  min-height: 60px;
+  padding: 10px 16px;
+}
+.settings-note {
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  margin-top: clamp(8px, 3cqh, 24px);
+}
+@container settings (max-height: 550px) {
+  .settings-heading {
+    height: 1px;
+    width: 1px;
+    position: absolute;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .settings-row {
+    min-height: 52px;
+    padding: 5px 12px;
+  }
+  .settings-note {
+    margin-top: 5px;
+    line-height: 1.4;
+  }
+}
+@container settings (max-height: 440px) {
+  .settings-body {
+    padding-block: 4px;
+  }
+  .settings-cover {
+    width: 32px;
+    height: 40px;
+  }
+  .settings-row {
+    padding: 0 12px;
+    min-height: 46px;
+    column-gap: 8px;
+  }
+  .settings-row .serif {
+    font-size: 1.0625rem;
+    margin-top: 0;
+  }
+  .settings-note {
+    margin-top: 0;
+    line-height: 1.3;
+  }
+  .settings-legal h2 {
+    font-size: 0.8125rem;
+  }
+}
+@media (min-width: 540px) and (max-height: 480px) {
+  .settings-column {
+    max-width: 48rem;
+  }
+}
+@container settings (min-width: 500px) and (max-height: 400px) {
+  .settings-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: center;
+    margin-block: auto;
+    padding-block: 1px;
+  }
+  .settings-row {
+    min-height: clamp(46px, 20cqh, 58px);
+  }
+  .settings-feedback {
+    display: none;
+  }
+  .settings-side-feedback {
+    display: inline-flex;
+  }
+  .settings-legal h2 {
+    white-space: nowrap;
+  }
+  .settings-note {
+    line-height: 1.3;
+  }
+}
