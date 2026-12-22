@@ -88,4 +88,17 @@ it("validates intent, serialises paid work and records each private attempt exac
   expect(await serviceRest("rehearsal_runs?coverage_date=eq." + day + "&select=passed")).toEqual(
     [],
   );
+
+  // An older operator can send a match ID without a retry token. Even
+  // after a withheld result, repeating that same intent is read-only.
+  const legacy = "matchId=" + fixture;
+  const originalCall = await invoke(legacy);
+  const repeatCall = await invoke(legacy);
+  expect([originalCall.status, repeatCall.status, calls.mock.calls.length]).toEqual([
+    200, 409, 182,
+  ]);
+  const next = await invoke(legacy + "&token=" + randomUUID());
+  expect(next.status).toBe(200);
+  expect((await invoke(legacy)).status).toBe(409);
+  expect(calls).toHaveBeenCalledTimes(273);
 });

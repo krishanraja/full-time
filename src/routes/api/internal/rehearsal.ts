@@ -33,7 +33,7 @@ export const Route = createFileRoute("/api/internal/rehearsal")({
         try {
           const result = await (
             await import("@/lib/pundit/pundit-rehearsal.server")
-          ).runScriptRehearsal(matchId, `manual:${token ?? crypto.randomUUID()}`);
+          ).runScriptRehearsal(matchId, token ? `manual:${token}` : `manual:script/${matchId}`);
           if (!result)
             return Response.json(
               { error: "Check the prior request or existing run." },

@@ -44,6 +44,19 @@ export function editorialRequest(query: URLSearchParams, now = new Date()) {
   };
 }
 
+// Operator tokens cannot contain a slash, so an automatic key cannot
+// impersonate a named repair. The same request must survive a changed
+// launch mode, a lost reply or a harmless reordering of the pundits.
+export function manualRunToken(
+  input: NonNullable<ReturnType<typeof editorialRequest>>,
+  token: string | null,
+) {
+  if (token) return `manual:${token}`;
+  const { coverageDate, matchId, punditIds, maxAttempts } = input;
+  const voices = punditIds?.slice().sort().join(",");
+  return ["manual:daily", coverageDate, matchId, voices, maxAttempts].join("/");
+}
+
 export function editorialMode(
   request: { punditIds?: readonly string[]; maxAttempts?: number },
   prelaunchMode: boolean,

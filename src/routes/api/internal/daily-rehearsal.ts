@@ -1,6 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { isCronAuthorized } from "@/lib/cron-auth";
-import { editorialMode, editorialRequest, emptyDispatchBody, publicRunOutcome } from "@/lib/api/editorial-request";
+import {
+  editorialMode,
+  editorialRequest,
+  emptyDispatchBody,
+  manualRunToken,
+  publicRunOutcome,
+} from "@/lib/api/editorial-request";
 
 async function handle({ request }: { request: Request }) {
   if (!isCronAuthorized(request)) return new Response("Unauthorized", { status: 401 });
@@ -39,9 +45,9 @@ async function handle({ request }: { request: Request }) {
       { status: 400 },
     );
   const parsed = editorialRequest(url.searchParams);
-  if (!parsed)
+  if (!parsed || (request.method === "POST" && !params.has("date")))
     return Response.json(
-      { error: "Invalid request. A manual retry token requires an explicit completed date." },
+      { error: "Invalid request. A manual run needs an explicit completed London date." },
       { status: 400 },
     );
   const { coverageDate, matchId, punditIds, maxAttempts } = parsed;
@@ -67,9 +73,10 @@ async function handle({ request }: { request: Request }) {
     ]);
     // Scheduled redelivery must not repeat a failed or withheld day's spend.
     // A new, intentional POST may name its own stable, non-secret request ID.
-    const runToken = request.method === "GET"
-      ? `scheduled:${coverageDate}:${mode}`
-      : `manual:${url.searchParams.get("token") ?? crypto.randomUUID()}`;
+    const runToken =
+      request.method === "GET"
+        ? `scheduled:${coverageDate}:${mode}`
+        : manualRunToken(parsed, params.get("token"));
     // Explicit matches still have to pass the same evidence check.
     const run = await start(dailyPunditWorkflow, [
       {

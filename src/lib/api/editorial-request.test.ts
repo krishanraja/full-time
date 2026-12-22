@@ -70,7 +70,11 @@ it("checks goals by side and preserves an unconfirmed score as unknown", () => {
   expect(showBlocker(match, "2026-12-20", true)).toBeNull();
 });
 
-const start = vi.hoisted(() => vi.fn(async () => ({ runId: "fixture-only" })));
+const start = vi.hoisted(() =>
+  vi.fn<(_flow: unknown, _args: { runToken: string }[]) => Promise<{ runId: string }>>(
+    async () => ({ runId: "fixture-only" }),
+  ),
+);
 const getRun = vi.hoisted(() =>
   vi.fn(() => ({
     exists: true,
@@ -103,10 +107,10 @@ it("dispatches only a validated subset and keeps the scheduled default", async (
       }),
     });
   try {
-    expect((await invoke("pundits=unknown")).status).toBe(400);
+    expect((await invoke("date=2026-12-20&pundits=unknown")).status).toBe(400);
     expect((await invoke("date=2026-11-31")).status).toBe(400);
     expect(start).not.toHaveBeenCalled();
-    expect((await invoke("pundits=zen&attempts=1")).status).toBe(202);
+    expect((await invoke("date=2026-12-20&pundits=zen&attempts=1")).status).toBe(202);
     expect(start).toHaveBeenLastCalledWith(expect.any(Function), [
       expect.objectContaining({
         coverageDate: "2026-12-20",
@@ -162,11 +166,13 @@ it.each([
   ["GET", "runId=run_test&date=2026-01-01"],
   ["POST", "runId=run_test"],
   ["GET", "pundits=zen"],
-  ["POST", "pundit=zen"],
-  ["POST", "attempt=1"],
-  ["POST", "", '{"pundits":["zen"]}'],
-  ["POST", "pundits=zen", "unexpected"],
-  ["POST", "", " ".repeat(512)],
+  ["POST", "date=2026-12-20&pundit=zen"],
+  ["POST", "date=2026-12-20&token=daily/2026-12-20"],
+  ["POST", "date=2026-12-20&token=script/af_21"],
+  ["POST", "date=2026-12-20&attempt=1"],
+  ["POST", "date=2026-12-20", '{"pundits":["zen"]}'],
+  ["POST", "date=2026-12-20&pundits=zen", "unexpected"],
+  ["POST", "date=2026-12-20", " ".repeat(512)],
 ] as const)("cannot widen %s %s into work", (method, query, body?: string) =>
   livePosture(async () => {
     expect((await invoke(method, query, body)).status).toBe(400);
@@ -189,7 +195,7 @@ it("can observe an existing run even when new work is paused", () =>
 
 it("keeps an explicit diagnostic private, even on an enabled publisher", () =>
   livePosture(async () => {
-    const result = await invoke("POST", "pundits=stats&attempts=1", "{}");
+    const result = await invoke("POST", "date=2026-12-20&pundits=stats&attempts=1", "{}");
     expect(result.status).toBe(202);
     expect(start).toHaveBeenCalledWith(expect.any(Function), [
       expect.objectContaining({
@@ -203,8 +209,8 @@ it("keeps an explicit diagnostic private, even on an enabled publisher", () =>
 it("refuses diagnostics when the private path is paused", () =>
   livePosture(async () => {
     vi.stubEnv("ENABLE_PRIVATE_REHEARSALS", "false");
-    expect((await invoke("POST", "attempts=1", "{}")).status).toBe(409);
-    expect((await invoke("POST", "pundits=gaffer")).status).toBe(409);
+    expect((await invoke("POST", "date=2026-12-20&attempts=1", "{}")).status).toBe(409);
+    expect((await invoke("POST", "date=2026-12-20&pundits=gaffer")).status).toBe(409);
     expect(start).not.toHaveBeenCalled();
   }));
 
@@ -263,4 +269,31 @@ it("uses the same scheduled ID all day and a separate namespace for deliberate r
     } finally {
       vi.useRealTimers();
     }
+  }));
+
+it("never retargets an undated manual dispatch after midnight", () =>
+  livePosture(async () => {
+    for (const query of ["", "matchId=af_21", "pundits=zen", "attempts=1"]) {
+      expect((await invoke("POST", query, "{}")).status).toBe(400);
+    }
+    expect(start).not.toHaveBeenCalled();
+  }));
+
+it("keeps an unkeyed manual dispatch stable across equivalent requests and a change of mode", () =>
+  livePosture(async () => {
+    async function key(query: string) {
+      expect((await invoke("POST", query, "{}")).status).toBe(202);
+      return start.mock.lastCall![1][0].runToken;
+    }
+    const day = "date=2026-12-20";
+    const release = await key(day);
+    expect(release).toMatch(/^manual:/);
+    const two = await key(day + "&pundits=zen,gaffer&attempts=1");
+    expect(await key("attempts=1&pundits=gaffer,%20zen&" + day)).toBe(two);
+    expect(two).not.toBe(release);
+    expect(await key(day + "&pundits=zen")).not.toBe(two);
+    expect(await key(day + "&matchId=af_21")).not.toBe(release);
+    expect(await key("date=2026-12-19")).not.toBe(release);
+    vi.stubEnv("PRELAUNCH_MODE", "true");
+    expect(await key(day)).toBe(release);
   }));
