@@ -45,6 +45,36 @@ const fixture = z.object({
   goals: z.object({ home: score.nullable(), away: score.nullable() }),
 });
 
+/** Validate the whole London schedule before any fixture is written. A
+ * missing kickoff or a mixed-season page must never reuse yesterday's list. */
+export function upcomingFixtures(
+  input: unknown,
+  from: string,
+  to: string,
+  season: number,
+  now: Date,
+) {
+  const rows = z.array(fixture).parse(input);
+  const seen = new Set<number>();
+  return rows.filter((item) => {
+    const kickoff = new Date(item.fixture.date);
+    const day = londonDate(kickoff);
+    const pending = item.fixture.status.short === "NS";
+    if (
+      item.league.season !== season ||
+      day < from ||
+      day > to ||
+      item.teams.home.id === item.teams.away.id ||
+      seen.has(item.fixture.id) ||
+      (pending && (item.goals.home !== null || item.goals.away !== null))
+    ) {
+      throw new Error("Invalid upcoming Premier League fixture.");
+    }
+    seen.add(item.fixture.id);
+    return pending && kickoff > now;
+  });
+}
+
 export function finishedFixtures(input: unknown, date: string, season: number) {
   const parsed = z.array(fixture).safeParse(input);
   if (!parsed.success) return null;

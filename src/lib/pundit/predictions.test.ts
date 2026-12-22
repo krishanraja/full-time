@@ -88,3 +88,45 @@ describe("prediction accountability", () => {
     expect(settled.status).toBe("partly_correct");
   });
 });
+
+describe("eligibility before a result is counted", () => {
+  it.each([
+    ["locked at kickoff", { lockedAt: prediction.kickoffAt }],
+    ["invalid lock", { lockedAt: "not-a-time" }],
+    ["invalid kickoff", { kickoffAt: "not-a-time" }],
+    ["non-finite", { shared: { ...prediction.shared, home: NaN } }],
+    ["missing outcome", { pundit: { home: 0.55, draw: 0.45 } }],
+    ["another outcome", { shared: { ...prediction.shared, extra: 1 } }],
+    ["blank evidence", { evidenceRefs: [" "] }],
+    [
+      "blank adjustment evidence",
+      { adjustmentEvidenceRefs: [""], pundit: { home: 0.6, draw: 0.2, away: 0.2 } },
+    ],
+  ])("refuses %s", (_, changes) => {
+    expect(
+      validatePrediction({ ...prediction, ...changes } as RegisteredPrediction),
+    ).not.toHaveLength(0);
+  });
+
+  it.each(["gaffer", "doomer"] as const)("bounds a certain forecast for %s", (pundit) => {
+    const tilted = applyPersonaRiskTilt({ home: 1, draw: 0, away: 0 }, pundit);
+    expect(
+      Object.values(tilted).every((value) => Number.isFinite(value) && value >= 0 && value <= 1),
+    ).toBe(true);
+    expect(tilted.home + tilted.draw + tilted.away).toBeCloseTo(1);
+  });
+
+  it("uses the same result for a tie after JSONB reorders the keys", () => {
+    const grade = (pundit: RegisteredPrediction["pundit"]) =>
+      settlePrediction({
+        prediction: { ...prediction, pundit },
+        outcome: "home",
+        observedMetrics: { result: "home" },
+        observedSummary: "The home side won.",
+        missedOrOverweighted: "Both calls were level.",
+      }).status;
+    expect(grade({ home: 0.45, draw: 0.1, away: 0.45 })).toBe(
+      grade({ away: 0.45, draw: 0.1, home: 0.45 }),
+    );
+  });
+});

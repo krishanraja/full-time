@@ -15,9 +15,8 @@ export async function registerPrediction(input: {
   draft: PredictionDraft;
   evidencePack: EvidencePack;
   dropId?: string;
-  now?: Date;
 }) {
-  const lockedAt = (input.now ?? new Date()).toISOString();
+  const lockedAt = new Date().toISOString();
   const prediction: RegisteredPrediction = { ...input.draft, lockedAt };
   if (prediction.matchId !== input.evidencePack.matchId) {
     throw new Error("Prediction and evidence pack refer to different matches.");
@@ -67,7 +66,23 @@ export async function registerPrediction(input: {
       `Prediction registration ${response.status}: ${(await response.text()).slice(0, 180)}`,
     );
   }
-  const rows = (await response.json()) as Array<{ id: string }>;
-  if (!rows[0]) throw new Error("Prediction registration returned no ledger row.");
-  return { id: rows[0].id, prediction };
+  const rows = (await response.json()) as Array<{
+    id: string;
+    locked_at: string;
+    status: string;
+    match_id: string;
+    pundit_id: string;
+  }>;
+  const row = rows[0];
+  if (
+    rows.length !== 1 ||
+    !row?.id ||
+    row.status !== "open" ||
+    row.pundit_id !== prediction.punditId ||
+    row.match_id !== prediction.matchId ||
+    !(Date.parse(row.locked_at) < Date.parse(prediction.kickoffAt))
+  ) {
+    throw new Error("Prediction registration returned no confirmed pre-kickoff lock.");
+  }
+  return { id: row.id, prediction: { ...prediction, lockedAt: row.locked_at } };
 }

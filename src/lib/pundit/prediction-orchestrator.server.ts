@@ -2,33 +2,17 @@ import { createHash } from "node:crypto";
 import { adjustedTeamRating, forecastMatch, initialTeamRating, type TeamRating } from "./forecast";
 import { loadActiveForecastModel } from "./forecast-training.server";
 import { registerPrediction, type PredictionDraft } from "./prediction-registration.server";
-import { applyPersonaRiskTilt } from "./predictions";
+import { applyPersonaRiskTilt, mostLikelyOutcome } from "./predictions";
 import { serviceRest } from "./service-rest.server";
 import { PUNDIT_IDS, type AnalysisClaim, type EvidencePack, type PunditId } from "./types";
 import { apiFootballClient } from "@/lib/api/api-football.server";
 import { PREMIER_LEAGUE } from "@/lib/premier-league";
-
-/** The Premier League only, the same scope as the ingest and the daily pick
- *  (`src/lib/premier-league.ts`). */
-const LEAGUES = [
-  {
-    providerId: PREMIER_LEAGUE.providerId,
-    id: PREMIER_LEAGUE.id,
-    name: PREMIER_LEAGUE.name,
-    country: PREMIER_LEAGUE.country,
-  },
-] as const;
-
-type ProviderFixture = {
-  fixture?: { id?: number; date?: string; status?: { short?: string } };
-  teams?: {
-    home?: { id?: number; name?: string; logo?: string };
-    away?: { id?: number; name?: string; logo?: string };
-  };
-};
+import { upcomingFixtures } from "@/lib/api/ingest-validation";
+import { addCalendarDays, londonDate } from "@/lib/london-date";
 
 type UpcomingMatch = {
   id: string;
+  status: string;
   kickoff_at: string;
   league_id: string;
   season: number;
@@ -58,53 +42,45 @@ function shortName(name: string) {
   );
 }
 
-function dateOnly(date: Date) {
-  return date.toISOString().slice(0, 10);
-}
-
 /** "throw", not "empty": here an empty fixture list is indistinguishable from
  *  a correct answer and would be acted on as "no matches to register". Nobody
  *  finds out until a receipt is missing, and by then kickoff has passed and the
  *  prediction can no longer be registered honestly. */
 const provider = apiFootballClient({ onError: "throw", timeoutMs: 20_000 });
 
-async function apiFootball(path: string) {
-  return provider.get<ProviderFixture>(path);
-}
-
 export async function syncUpcomingFixtures(now = new Date()) {
-  const season = Number(process.env.FT_SEASON ?? now.getUTCFullYear());
-  const from = dateOnly(now);
-  const to = dateOnly(new Date(now.getTime() + 3 * 86_400_000));
-  const fixtures: Array<{ league: (typeof LEAGUES)[number]; fixture: ProviderFixture }> = [];
-  for (const league of LEAGUES) {
-    const rows = await apiFootball(
-      `/fixtures?league=${league.providerId}&season=${season}&from=${from}&to=${to}&timezone=Europe%2FLondon`,
-    );
-    for (const fixture of rows) {
-      if (["NS", "TBD"].includes(fixture.fixture?.status?.short ?? "")) {
-        fixtures.push({ league, fixture });
-      }
-    }
-  }
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  await supabaseAdmin.from("leagues").upsert(
-    LEAGUES.map((league) => ({
-      id: league.id,
-      name: league.name,
-      country: league.country,
-    })),
-    { onConflict: "id" },
+  const from = londonDate(now);
+  const to = addCalendarDays(from, 3);
+  const [year, month] = from.split("-").map(Number);
+  const season = Number(process.env.FT_SEASON ?? (month < 7 ? year - 1 : year));
+  if (!Number.isSafeInteger(season) || season < 1992 || season > year)
+    throw new Error("Invalid Premier League season.");
+  const league = PREMIER_LEAGUE;
+  const rows = await provider.get(
+    `/fixtures?league=${league.providerId}&season=${season}&from=${from}&to=${to}&timezone=Europe%2FLondon`,
   );
+  const fixtures = upcomingFixtures(rows, from, to, season, now);
+  const period = { from, to, season };
+  if (!fixtures.length) return { ...period, synced: 0, schedule: [] as UpcomingMatch[] };
+
+  // This path can discover fixtures. Only finished-match intake can replace
+  // a score. A late scheduling replay must never reset a match to scheduled.
+  const create = (table: "leagues" | "teams" | "matches", body: unknown) =>
+    serviceRest<null>(`${table}?on_conflict=id`, {
+      method: "POST",
+      prefer: "resolution=ignore-duplicates,return=minimal",
+      body,
+    });
+  await create("leagues", { id: league.id, name: league.name, country: league.country });
   const teams = new Map<
     string,
     { id: string; name: string; short: string; league_id: string; crest_url: string | null }
   >();
-  for (const { league, fixture } of fixtures) {
-    for (const team of [fixture.teams?.home, fixture.teams?.away]) {
-      if (!team?.id || !team.name) continue;
-      teams.set(`af_${team.id}`, {
-        id: `af_${team.id}`,
+  for (const { teams: sides } of fixtures) {
+    for (const team of [sides.home, sides.away]) {
+      const id = `af_${team.id}`;
+      teams.set(id, {
+        id,
         name: team.name,
         short: shortName(team.name),
         league_id: league.id,
@@ -112,38 +88,39 @@ export async function syncUpcomingFixtures(now = new Date()) {
       });
     }
   }
-  if (teams.size) {
-    const { error } = await supabaseAdmin.from("teams").upsert([...teams.values()], {
-      onConflict: "id",
-    });
-    if (error) throw new Error(error.message);
+  await create("teams", [...teams.values()]);
+  const expected = fixtures.map(({ fixture, teams }) => ({
+    id: `af_${fixture.id}`,
+    league_id: league.id,
+    home_team_id: `af_${teams.home.id}`,
+    away_team_id: `af_${teams.away.id}`,
+    kickoff_at: fixture.date,
+    status: "scheduled",
+    season,
+  }));
+  await create("matches", expected);
+  const ids = expected.map(({ id }) => id).join(",");
+  const schedule = await serviceRest<UpcomingMatch[]>(
+    `matches?id=in.(${ids})&select=id,status,kickoff_at,league_id,season,home_team_id,away_team_id,home:home_team_id(name),away:away_team_id(name)&order=kickoff_at.asc`,
+  );
+  if (
+    schedule.length !== expected.length ||
+    !expected.every((item) =>
+      schedule.some(
+        (row) =>
+          row.id === item.id &&
+          row.status === "scheduled" &&
+          row.league_id === league.id &&
+          row.season === season &&
+          row.home_team_id === item.home_team_id &&
+          row.away_team_id === item.away_team_id &&
+          Date.parse(row.kickoff_at) === Date.parse(item.kickoff_at),
+      ),
+    )
+  ) {
+    throw new Error("Stored schedule disagrees with the confirmed Premier League fixtures.");
   }
-  const matches = fixtures.flatMap(({ league, fixture }) => {
-    const id = fixture.fixture?.id;
-    const kickoff = fixture.fixture?.date;
-    const homeId = fixture.teams?.home?.id;
-    const awayId = fixture.teams?.away?.id;
-    if (!id || !kickoff || !homeId || !awayId) return [];
-    return [
-      {
-        id: `af_${id}`,
-        league_id: league.id,
-        home_team_id: `af_${homeId}`,
-        away_team_id: `af_${awayId}`,
-        kickoff_at: kickoff,
-        status: "scheduled",
-        season,
-      },
-    ];
-  });
-  if (matches.length) {
-    await serviceRest<null>("matches?on_conflict=id", {
-      method: "POST",
-      prefer: "resolution=merge-duplicates,return=minimal",
-      body: matches,
-    });
-  }
-  return { synced: matches.length, from, to, season };
+  return { ...period, synced: schedule.length, schedule };
 }
 
 function rounded(value: number) {
@@ -341,12 +318,6 @@ async function persistPredictionEvidence(pack: EvidencePack) {
   return rows[0].id;
 }
 
-function predictedOutcome(shared: { home: number; draw: number; away: number }) {
-  return (Object.entries(shared) as Array<["home" | "draw" | "away", number]>).sort(
-    (a, b) => b[1] - a[1],
-  )[0][0];
-}
-
 function predictionClaim(input: {
   punditId: PunditId;
   match: UpcomingMatch;
@@ -356,7 +327,7 @@ function predictionClaim(input: {
   homeAdvantage: number;
 }) {
   const punditProbabilities = applyPersonaRiskTilt(input.shared, input.punditId);
-  const outcome = predictedOutcome(punditProbabilities);
+  const outcome = mostLikelyOutcome(punditProbabilities);
   const homeName = input.match.home?.name ?? "the home side";
   const awayName = input.match.away?.name ?? "the away side";
   const outcomeName = outcome === "home" ? homeName : outcome === "away" ? awayName : "the draw";
@@ -413,13 +384,16 @@ function predictionClaim(input: {
 }
 
 export async function registerUpcomingPredictions(now = new Date()) {
-  const sync = await syncUpcomingFixtures(now);
+  const { schedule, ...sync } = await syncUpcomingFixtures(now);
   const { row: forecastRow, model } = await loadActiveForecastModel();
-  const from = new Date(now.getTime() + 60 * 60_000).toISOString();
-  const to = new Date(now.getTime() + 36 * 60 * 60_000).toISOString();
-  const matches = await serviceRest<UpcomingMatch[]>(
-    `matches?status=eq.scheduled&season=not.is.null&kickoff_at=gte.${encodeURIComponent(from)}&kickoff_at=lt.${encodeURIComponent(to)}&select=id,kickoff_at,league_id,season,home_team_id,away_team_id,home:home_team_id(name),away:away_team_id(name)&order=kickoff_at.asc`,
-  );
+  const from = now.getTime() + 15 * 60_000;
+  const to = now.getTime() + 36 * 60 * 60_000;
+  // A fixture absent from the current confirmed list is not eligible, even
+  // if a previous schedule in storage still has an upcoming kickoff.
+  const matches = schedule.filter(({ kickoff_at }) => {
+    const kickoff = Date.parse(kickoff_at);
+    return kickoff >= from && kickoff < to;
+  });
   let registered = 0;
   let skipped = 0;
   for (const match of matches) {
@@ -503,7 +477,7 @@ export async function registerUpcomingPredictions(now = new Date()) {
         falsifier: claim.falsifier!,
         settlementRule: claim.evaluationRule!,
       };
-      await registerPrediction({ draft, evidencePack: pack, now });
+      await registerPrediction({ draft, evidencePack: pack });
       registered += 1;
     }
   }
