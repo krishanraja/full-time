@@ -1,4 +1,5 @@
 import { addCalendarDays, londonLocalTime, londonDate } from "@/lib/london-date";
+import { previousResults, validResult } from "./dated-results";
 import { EditorialInputError, showBlocker } from "./show-eligibility";
 import {
   outgoingPlayer,
@@ -33,20 +34,20 @@ type PriorRow = {
   away: { name: string } | null;
 };
 
-/** The last few results a side arrived carrying.
+/** A sample of confirmed results before the game.
  *
  *  Read from matches we have already ingested and verified, never from a live
  *  call, so the pack stays closed-world and reproducible. A side with two
  *  matches behind it gets two; the pundit is told how many it is looking at. */
-function priorMatches(rows: PriorRow[], teamId: string): PriorMatch[] {
+function priorMatches(rows: PriorRow[], teamId: string, kickoff: string): PriorMatch[] {
   const form: PriorMatch[] = [];
-  // Stop at the first gap or dispute. Filtering it out before taking
-  // three would turn non-consecutive results into an apparent streak.
+  // Stop at a known dispute. Missing rows still prevent inferring a streak.
   for (const row of rows) {
     const atHome = row.home_team_id === teamId;
     const opponent = atHome ? row.away?.name : row.home?.name;
     if (
       row.context?.feeds_agree !== true ||
+      row.home_team_id === row.away_team_id ||
       !opponent ||
       row.home_score == null ||
       row.away_score == null ||
@@ -62,7 +63,7 @@ function priorMatches(rows: PriorRow[], teamId: string): PriorMatch[] {
       goalsAgainst: atHome ? row.away_score : row.home_score,
     });
   }
-  return form;
+  return previousResults(form, kickoff).slice(0, FORM_MATCHES);
 }
 
 /** Three, not five.
@@ -251,38 +252,34 @@ export async function loadStructuredMatch(
         away: standingFor(row.away_team_id),
       }
     : undefined;
-  const meetings = (
-    ((h2hRows ?? [])[0]?.meetings ?? []) as Array<{
-      date?: string;
-      home_id?: string;
-      away_id?: string;
-      home_goals?: number;
-      away_goals?: number;
-    }>
-  )
-    .filter(
-      (meeting) =>
-        meeting?.date &&
-        Date.parse(meeting.date) < Date.parse(row.kickoff_at) &&
-        meeting.home_id &&
-        meeting.away_id &&
-        meeting.home_id !== meeting.away_id &&
-        teamName.has(meeting.home_id) &&
-        teamName.has(meeting.away_id) &&
-        Number.isInteger(meeting.home_goals) &&
-        meeting.home_goals! >= 0 &&
-        Number.isInteger(meeting.away_goals) &&
-        meeting.away_goals! >= 0,
-    )
-    .map((meeting): PriorMeeting => ({
-      date: meeting.date!,
-      homeTeam: teamName.get(meeting.home_id!) ?? meeting.home_id!,
-      awayTeam: teamName.get(meeting.away_id!) ?? meeting.away_id!,
-      homeGoals: meeting.home_goals!,
-      awayGoals: meeting.away_goals!,
-    }))
-    .sort((left, right) => right.date.localeCompare(left.date))
-    .slice(0, FORM_MATCHES);
+  const rawMeetings = (h2hRows ?? [])[0]?.meetings;
+  const past: PriorMeeting[] = [];
+  if (Array.isArray(rawMeetings)) {
+    for (const row of rawMeetings) {
+      if (!row || typeof row !== "object" || Array.isArray(row)) continue;
+      const { date, home_id, away_id, home_goals, away_goals } = row;
+      const home = typeof home_id === "string" && teamName.get(home_id);
+      const away = typeof away_id === "string" && teamName.get(away_id);
+      if (
+        !home ||
+        !away ||
+        home_id === away_id ||
+        typeof date !== "string" ||
+        typeof home_goals !== "number" ||
+        typeof away_goals !== "number" ||
+        !validResult(home_goals, away_goals)
+      )
+        continue;
+      past.push({
+        date,
+        homeTeam: home,
+        awayTeam: away,
+        homeGoals: home_goals,
+        awayGoals: away_goals,
+      });
+    }
+  }
+  const meetings = previousResults(past, row.kickoff_at).slice(0, FORM_MATCHES);
   const stat = stats as Record<string, number | string | null> | null;
   const input: StructuredMatchInput = {
     match: {
@@ -357,14 +354,16 @@ export async function loadStructuredMatch(
             item.home_team_id === row.home_team_id || item.away_team_id === row.home_team_id,
         ),
         row.home_team_id,
-      ).slice(0, FORM_MATCHES),
+        row.kickoff_at,
+      ),
       away: priorMatches(
         prior.filter(
           (item) =>
             item.home_team_id === row.away_team_id || item.away_team_id === row.away_team_id,
         ),
         row.away_team_id,
-      ).slice(0, FORM_MATCHES),
+        row.kickoff_at,
+      ),
     },
     headToHead: meetings,
     feedsAgree: context?.feeds_agree ?? null,

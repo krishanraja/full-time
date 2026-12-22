@@ -10,13 +10,14 @@ import { currentCoverageDate } from "@/lib/london-date";
 import { editionPunditFor } from "@/lib/edition-pundit";
 import { crestUrl, isPremierLeague } from "@/lib/premier-league";
 import { serviceRest } from "@/lib/pundit/service-rest.server";
+import { historyFailure } from "@/lib/pundit/dated-results";
 import { expectedGoalsFailure, expectedGoalsId } from "@/lib/pundit/expected-goals";
 import { inconsistentMeasurements } from "@/lib/pundit/measurement-integrity";
 import { resultFields } from "@/lib/pundit/match-result";
 import { checkedReceipt } from "@/lib/pundit/settled-receipt.server";
 import { RECEIPT_PAGE_SIZE } from "@/lib/public-receipt";
 import { PUNDIT_IDS, type EvidenceItem, type PunditId } from "@/lib/pundit/types";
-import { evidenceLine } from "./proof-evidence";
+import { evidenceLine, isResultContext } from "./proof-evidence";
 
 function publicConfig() {
   const url = process.env.SUPABASE_URL;
@@ -236,12 +237,18 @@ export function projectProofCards(
   const unsafe = new Set(inconsistentMeasurements(counts).flatMap((issue) => issue.ids));
   return claims
     .flatMap((claim): PublicProofCard[] => {
-      if (!claim.thesis?.trim() || claim.evidence_refs.some((id) => unsafe.has(id))) return [];
+      if (
+        !claim.thesis?.trim() ||
+        historyFailure(claim.thesis) ||
+        claim.evidence_refs.some((id) => unsafe.has(id))
+      )
+        return [];
       const estimates = new Set<string>();
       const facts = new Set<string>();
       for (const id of claim.evidence_refs) {
         const item = byId.get(id);
         const line = item && evidenceLine(item, byId);
+        if (isResultContext(id) && !line) return [];
         if (expectedGoalsId(id)) {
           if (!line) return [];
           estimates.add(line);

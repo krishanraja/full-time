@@ -718,10 +718,10 @@ describe("what each side arrived carrying", () => {
     expect(item(pack, "form.away_2")).toBeUndefined();
   });
 
-  it("counts the points a run of form produced", () => {
+  it("counts the points in the recorded sample", () => {
     const pack = packOf({ form });
-    expect(item(pack, "derived.home_points_from_last_2")?.value).toBe(1);
-    expect(item(pack, "derived.away_points_from_last_1")?.value).toBe(3);
+    expect(item(pack, "derived.home_sample_points")?.value).toBe(1);
+    expect(item(pack, "derived.away_sample_points")?.value).toBe(3);
   });
 
   it("states what these two have done to each other before", () => {
@@ -750,7 +750,7 @@ describe("what each side arrived carrying", () => {
     const pack = packOf({});
     expect(item(pack, "form.home_1")).toBeUndefined();
     expect(item(pack, "h2h.meeting_1")).toBeUndefined();
-    expect(item(pack, "derived.home_points_from_last_5")).toBeUndefined();
+    expect(item(pack, "derived.home_sample_points")).toBeUndefined();
   });
 });
 

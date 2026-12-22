@@ -22,6 +22,7 @@
 // CLASS H blocks forever. CLASS Q (taste) blocks on attempts 1 and 2 and goes
 // advisory from attempt 3, because a rhythm rule must never kill the day's drop.
 
+import { historyFailure } from "@/lib/pundit/dated-results";
 import type { Angle } from "@/lib/api/angles.server";
 
 export type MatchInfo = {
@@ -447,6 +448,7 @@ export function runGate(input: GateInput): GateResult {
     numeric_licence: unlicensedNumbers.length === 0,
     spelled_numerals_licensed: unlicensedSpelled.length === 0,
     consequence_lexeme_licensed: unlicensedConsequences.length === 0,
+    history_scoped: !historyFailure(script),
     entity_licence: nameLicenseMode === "enforce" ? unlicensedNames.length === 0 : true,
     no_brackets: !/[[\]]/.test(script),
     // Strip the licensed club and competition names before testing for

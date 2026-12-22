@@ -4,6 +4,7 @@ import {
   unsupportedPrematchTableSpans,
   unsupportedTacticsSpans,
 } from "./claim-lab";
+import { historyFailure } from "./dated-results";
 import { expectedGoalsFailure, expectedGoalsId } from "./expected-goals";
 import { assertPerformanceIdentity } from "./performance";
 import { maxSourceSimilarity } from "./research-originality";
@@ -317,6 +318,8 @@ export function runHardGates(context: HardGateContext): HarnessResult[] {
     .map((id) => context.claims.find((claim) => claim.id === id))
     .filter((claim): claim is AnalysisClaim => Boolean(claim));
   const claimFailures = referencedClaims.flatMap((claim) => licenseClaim(claim, pack).failures);
+  const history = historyFailure(candidate.displayScript);
+  if (history) claimFailures.push(history);
   const xgFailure = expectedGoalsFailure(
     candidate.displayScript,
     pack.derivations.some((item) => expectedGoalsId(item.id) && item.kind === "estimate" && !!item.model),

@@ -630,3 +630,39 @@ describe("expected goals in the recorded script", () => {
     expect(estimateProblems(text)).not.toEqual([]);
   });
 });
+
+describe("dated context in a spoken edition", () => {
+  const historyFailures = (sentence: string) =>
+    gateFailures(sentence, toulouseLille).filter((x) =>
+      x.startsWith("evidence_to_claim_entailment:"),
+    );
+  it.each([
+    "That makes it three draws in a row.",
+    "Three straight league defeats followed.",
+    "They are unbeaten.",
+    "They have won three on the bounce.",
+    "Their last three meetings all ended in draws.",
+    "The last time these sides met it finished level.",
+    "That is their first win in three games.",
+    "They went five games without a win.",
+    "It was their third clean sheet running.",
+    "They have not lost since November.",
+    "That ended a run of three league defeats.",
+  ])("rejects %s", (sentence) => {
+    expect(historyFailures(sentence)).not.toEqual([]);
+  });
+  it.each([
+    "Lille drew the three matches in this sample.",
+    "They met again on Saturday.",
+    "The last three minutes dragged on.",
+    "Back-to-back shots drew two saves.",
+    "He saved three in a row.",
+    "The winner came from their last attack.",
+    "They scored three goals on the bounce.",
+    "One look at the previous goal tells you enough.",
+    "If Lille win their next game that could change.",
+    "The first win was worth three points.",
+  ])("keeps in-match and bounded statements in %s", (sentence) => {
+    expect(historyFailures(sentence)).toEqual([]);
+  });
+});

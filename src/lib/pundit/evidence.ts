@@ -1,3 +1,4 @@
+import { previousResults, validResult } from "./dated-results";
 import { sha256Hex } from "./hash";
 import { estimateProvider, isXg } from "./expected-goals";
 import { inconsistentMeasurements } from "./measurement-integrity";
@@ -161,6 +162,7 @@ const unavailableEvidence = [
   "body shape, scanning, positioning or unrecorded player decisions",
   "coaching intent",
   "dressing-room dynamics, confidence, leadership or effort",
+  "complete fixture history, streaks or consecutive results",
   "film-specific tactical mechanisms",
   "recruitment, PSR, ownership, injury or transfer context without a licensed source",
 ];
@@ -505,19 +507,22 @@ export function buildEvidencePack(input: StructuredMatchInput, version = 1): Evi
   const goals = orderedGoals(input);
   const derivations = scoreProgression(goals, match.homeTeam, match.awayTeam);
 
-  // What each side arrived carrying, and what these two have done to each other.
-  //
-  // A result is a fact with a date, a venue and a scoreline, so it licenses the
-  // opponent's name and its own numbers exactly as a match event does. The
-  // pundit that had nothing to be non-obvious about now has somewhere to stand:
-  // a run of form to set this result against, or a history to say it broke.
+  // Each dated result licenses its opponent and score. An incomplete
+  // cache cannot establish what a team did in every intervening fixture.
   const outcome = (goalsFor: number, goalsAgainst: number) =>
     goalsFor > goalsAgainst ? "won" : goalsFor < goalsAgainst ? "lost" : "drew";
 
-  for (const [side, team, matches] of [
+  for (const [side, team, sample] of [
     ["home", match.homeTeam, input.form?.home ?? []],
     ["away", match.awayTeam, input.form?.away ?? []],
   ] as const) {
+    const matches = previousResults(sample, match.kickoffAt).filter(
+      (prior) =>
+        validResult(prior.goalsFor, prior.goalsAgainst) &&
+        prior.opponent?.trim() &&
+        prior.opponent !== team &&
+        (prior.venue === "home" || prior.venue === "away"),
+    );
     matches.forEach((prior, index) => {
       // The label carries the meaning and the value carries the licence, so
       // stating the scoreline in both doubles the pack for nothing. Every judge
@@ -534,15 +539,12 @@ export function buildEvidencePack(input: StructuredMatchInput, version = 1): Evi
       );
     });
     if (!matches.length) continue;
-    // How many results this side actually has inside the form window, stated
-    // rather than left to be counted. A writer that says "three consecutive
-    // draws" when the pack holds two is making a claim the evidence does not
-    // carry, and this is the fact that refuses it. The dates are already on each
-    // form entry; this says what they add up to.
+    // A missing fixture has no row to disagree with. Describe only the
+    // results here and bind the points total to their individual IDs.
     facts.push(
       fact(
         `form.${side}_span`,
-        `${team} results available as recent form`,
+        `${team} results in this dated sample`,
         [
           matches.length,
           matches[matches.length - 1].date.slice(0, 10),
@@ -560,17 +562,22 @@ export function buildEvidencePack(input: StructuredMatchInput, version = 1): Evi
     );
     derivations.push(
       derived(
-        `derived.${side}_points_from_last_${matches.length}`,
-        `${team} points from their previous ${matches.length} matches`,
+        `derived.${side}_sample_points`,
+        `${team} points from ${matches.length} recorded ${matches.length === 1 ? "match" : "matches"}`,
         points,
         "database-verified",
-        `form.${side}`,
+        matches.map((_, i) => `form.${side}_${i + 1}`).join(","),
         "3 per win, 1 per draw",
       ),
     );
   }
 
-  const meetings = input.headToHead ?? [];
+  const meetings = previousResults(input.headToHead ?? [], match.kickoffAt).filter(
+    (meeting) =>
+      validResult(meeting.homeGoals, meeting.awayGoals) &&
+      ((meeting.homeTeam === match.homeTeam && meeting.awayTeam === match.awayTeam) ||
+        (meeting.homeTeam === match.awayTeam && meeting.awayTeam === match.homeTeam)),
+  );
   meetings.forEach((meeting, index) => {
     facts.push(
       fact(

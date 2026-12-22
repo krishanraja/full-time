@@ -22,6 +22,8 @@
 // so the numeric licence the gate enforces cannot drift from the text the
 // writer actually saw. That is the invariant the whole licence system rests on.
 
+import { previousResults, validResult } from "@/lib/pundit/dated-results";
+
 export type AngleEventRow = {
   minute: number | null;
   added_time: number | null;
@@ -72,6 +74,7 @@ export type H2HMeeting = {
 };
 
 export type AngleMatch = {
+  kickoffAt: string;
   homeId: string;
   awayId: string;
   homeName: string;
@@ -391,92 +394,46 @@ export function tierB(
 }
 
 // ------------------------------------------------- TIER D: head to head cache
-// The only history-bearing class that can fire on matchday 1, when there is no
-// table, no form and no season data. Below 4 meetings it is coincidence, not a
-// story, so nothing is emitted.
-
+// The cache can describe a set of earlier games. It cannot establish a run.
 export function tierD(m: AngleMatch, meetings: H2HMeeting[]): Angle[] {
-  const out: Angle[] = [];
-  if (!meetings?.length) return out;
-
-  // Already filtered to FT, same league, excluding this fixture, most recent
-  // first, at ingest. Re-sort defensively: this is cheap and a wrong order
-  // produces a confidently false streak.
-  const sorted = [...meetings]
-    .filter((x) => x.home_goals != null && x.away_goals != null)
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  if (!sorted.length) return out;
-
-  const resultFor = (teamId: string, x: H2HMeeting): "W" | "D" | "L" => {
-    const hg = x.home_goals!;
-    const ag = x.away_goals!;
-    if (hg === ag) return "D";
-    const homeWon = hg > ag;
-    const isHome = x.home_id === teamId;
-    return homeWon === isHome ? "W" : "L";
-  };
-
-  const draw = m.homeScore === m.awayScore;
-
-  if (!draw) {
-    const winnerIsHome = m.homeScore > m.awayScore;
-    const winnerId = winnerIsHome ? m.homeId : m.awayId;
-    const winnerName = winnerIsHome ? m.homeName : m.awayName;
-    const loserName = winnerIsHome ? m.awayName : m.homeName;
-
-    // H2H_DROUGHT: consecutive most-recent meetings the winner did not win.
-    let noWin = 0;
-    for (const x of sorted) {
-      if (resultFor(winnerId, x) === "W") break;
-      noWin++;
-    }
-    if (noWin >= 4) {
-      out.push(
-        mk(
-          "H2H_DROUGHT",
-          `${winnerName} had not beaten ${loserName} in their last ${noWin} league meetings.`,
-          [winnerName, loserName],
-          88 + noWin,
-        ),
-      );
-    }
-
-    // H2H_DOMINANCE: consecutive most-recent wins, this one making n+1.
-    let wins = 0;
-    for (const x of sorted) {
-      if (resultFor(winnerId, x) !== "W") break;
-      wins++;
-    }
-    if (wins >= 4) {
-      out.push(
-        mk(
-          "H2H_DOMINANCE",
-          `That is ${wins + 1} straight league wins for ${winnerName} over ${loserName}.`,
-          [winnerName, loserName],
-          84 + wins,
-        ),
-      );
-    }
-  } else {
-    // H2H_STALEMATE: the last n >= 3 meetings were draws, and so was this one.
-    let draws = 0;
-    for (const x of sorted) {
-      if (x.home_goals !== x.away_goals) break;
-      draws++;
-    }
-    if (draws >= 3) {
-      out.push(
-        mk(
-          "H2H_STALEMATE",
-          `${draws + 1} of the last ${draws + 1} league meetings between these two have finished level.`,
-          [m.homeName, m.awayName],
-          82 + draws,
-        ),
-      );
-    }
+  if (!Array.isArray(meetings) || !m.homeId || !m.awayId || m.homeId === m.awayId) return [];
+  const sample = previousResults(meetings, m.kickoffAt).filter(
+    (x) =>
+      validResult(x.home_goals, x.away_goals) &&
+      ((x.home_id === m.homeId && x.away_id === m.awayId) ||
+        (x.home_id === m.awayId && x.away_id === m.homeId)),
+  );
+  const count = sample.length;
+  if (m.homeScore === m.awayScore) {
+    if (count < 3 || !sample.every((x) => x.home_goals === x.away_goals)) return [];
+    return [
+      mk(
+        "H2H_STALEMATE",
+        `The ${count} earlier league meetings we checked also finished level.`,
+        [m.homeName, m.awayName],
+        82 + count,
+      ),
+    ];
   }
-
-  return out;
+  if (count < 4) return [];
+  const homeWon = m.homeScore > m.awayScore;
+  const winnerId = homeWon ? m.homeId : m.awayId;
+  const winner = homeWon ? m.homeName : m.awayName;
+  const loser = homeWon ? m.awayName : m.homeName;
+  const wins = sample.filter((row) =>
+    row.home_id === winnerId
+      ? row.home_goals! > row.away_goals!
+      : row.away_goals! > row.home_goals!,
+  ).length;
+  if (wins > 0 && wins < count) return [];
+  return [
+    mk(
+      wins ? "H2H_DOMINANCE" : "H2H_DROUGHT",
+      `${winner} ${wins ? "beat" : "did not beat"} ${loser} in ${wins ? "all" : "any of"} the ${count} earlier league meetings we checked.`,
+      [winner, loser],
+      (wins ? 84 : 88) + count,
+    ),
+  ];
 }
 
 // ------------------------------------------------------- T8: selection

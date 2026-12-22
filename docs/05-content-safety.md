@@ -34,6 +34,10 @@ Structured match data may support recorded events, statistics, game state, varia
 
 Check related counts together before calculating a rate or attaching a proof line. A location split must add up to the shot total when all three are available. Shots on target and blocked shots are separate parts of that total. Possession can differ from a combined 100 by one point for rounding. A conflicting group removes the affected inputs and dependent calculations from a new pack. Check the combined primary and supplementary evidence. Never use an additional source to bypass a known disagreement. A historical proof card that relies on inconsistent figures is withheld in full. Sealed records stay intact.
 
+### Earlier results
+
+Treat a dated score as one example. A missing fixture leaves no row, even if both feeds agree on every score we hold. Use the date and opponent, or limit a points comparison to the recorded sample. Never infer the last meeting or a winning streak. This applies to old recap templates, the daily writers and public proof. Review paraphrases by ear, particularly when a writer drops the words that limit a comparison.
+
 ### Expected goals
 
 A recorded goal is a fact. Expected goals and differences between estimates need an identified provider or model. Preserve zero, omit negative or unattributed figures and compare the same side across distinct models. The private pack records a supplemental source’s declared rights basis. Keep that field out of model prompts and public proof.

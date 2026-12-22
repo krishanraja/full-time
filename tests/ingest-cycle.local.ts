@@ -7,6 +7,8 @@ import { Route } from "@/routes/api/public/cron.ingest";
 import { selectFeatureMatch } from "@/lib/pundit/daily-orchestrator.server";
 import { loadStructuredMatch } from "@/lib/pundit/structured-match.server";
 import { evaluatePreflight } from "@/lib/pundit/preflight.server";
+import { projectProofCards } from "@/lib/api/editorial-public.server";
+import { licenseClaim } from "@/lib/pundit/claim-lab";
 import { buildEvidencePack } from "@/lib/pundit/evidence";
 import { serviceRest } from "@/lib/pundit/service-rest.server";
 import { config } from "../vercel";
@@ -366,18 +368,16 @@ it("runs the scheduled intake, a refused date, a recovery, repeated and concurre
       vi.setSystemTime(Date.now() + 1_000);
       const result = await dispatch("POST", 200);
       expect.soft(result.warnings).toContainEqual(expect.stringMatching(/withheld.*home_shots/i));
-      expect
-        .soft(await readStats())
-        .toEqual([
-          {
-            home_shots: mode === "partial_stats" ? 6 : null,
-            home_sot: null,
-            home_shots_inside_box: null,
-            home_shots_outside_box: null,
-            away_shots: 9,
-            home_xg: 1.1,
-          },
-        ]);
+      expect.soft(await readStats()).toEqual([
+        {
+          home_shots: mode === "partial_stats" ? 6 : null,
+          home_sot: null,
+          home_shots_inside_box: null,
+          home_shots_outside_box: null,
+          away_shots: 9,
+          home_xg: 1.1,
+        },
+      ]);
       const pack = buildEvidencePack((await loadStructuredMatch(mid, { forShow: true })).input);
       expect
         .soft(pack.derivations.find((x) => x.id === "derived.home_inside_box_percent"))
@@ -404,6 +404,10 @@ it("runs the scheduled intake, a refused date, a recovery, repeated and concurre
     // Rank only an actual playable match. Never skip over a gap in form.
     const emptyId = "empty_" + trace;
     const disputedId = "held_" + trace;
+    const earlier = ["2026-12-03", "2026-11-25"].map((date, i) => ({
+      id: `past_${i}_${trace}`,
+      kickoff_at: date + "T14:00:00Z",
+    }));
     const candidate = {
       status: "finished",
       season: 2026,
@@ -419,15 +423,63 @@ it("runs the scheduled intake, a refused date, a recovery, repeated and concurre
         method: "POST",
         body: [
           { ...candidate, id: emptyId, kickoff_at: "2026-12-18T19:00:00Z" },
-          { ...candidate, id: disputedId, kickoff_at: "2026-12-17T19:00:00Z", home_score: 8 },
+          ...earlier.map((row) => ({ ...candidate, ...row })),
         ],
       });
       await serviceRest("match_context", {
         method: "POST",
         body: [
           { match_id: emptyId, feeds_agree: true, source: "api-football" },
-          { match_id: disputedId, feeds_agree: false, source: "api-football" },
+          ...earlier.map(({ id }) => ({ match_id: id, feeds_agree: true, source: "api-football" })),
         ],
+      });
+      const sample = buildEvidencePack(
+        (await loadStructuredMatch("af_810013", { forShow: true })).input,
+      );
+      expect(sample.facts.find((row) => row.id === "form.home_span")?.value).toEqual([
+        3,
+        "2026-11-25",
+        "2026-12-17",
+      ]);
+      const points = sample.derivations.find((row) => row.id === "derived.home_sample_points");
+      expect(points?.value).toBe(5);
+      const refs = ["form.home_span", "derived.home_sample_points"];
+      const unsafe = licenseClaim(
+        {
+          id: "gap",
+          matchId: sample.matchId,
+          type: "fact",
+          thesis: "Five points from their last three matches.",
+          evidenceRefs: refs,
+          confidence: 1,
+        },
+        sample,
+      );
+      expect(unsafe.failures.join(" ")).toContain("complete fixture");
+      const [card] = projectProofCards(
+        [
+          {
+            id: "past",
+            thesis: "Five points in these three games.",
+            evidence_refs: refs,
+            type: "fact",
+            alternative_explanation: null,
+            missing_evidence: [],
+          },
+        ],
+        [...sample.facts, ...sample.derivations],
+      );
+      expect(card.evidence.join(" ")).toMatch(
+        /5 points in 3 recorded matches.*25 Nov 2026.*17 Dec 2026/,
+      );
+      console.log("Dated results", card.evidence, unsafe.failures);
+      await serviceRest("matches", {
+        method: "POST",
+        body: { ...candidate, id: disputedId, kickoff_at: "2026-12-17T19:00:00Z", home_score: 8 },
+      });
+      await serviceRest("match_context", {
+        method: "POST",
+        body: { match_id: disputedId, feeds_agree: false, source: "api-football" },
       });
       expect.soft(await selectFeatureMatch(cycle.date)).toBe("af_810013");
       const clean = await loadStructuredMatch("af_810013", { forShow: true });
@@ -436,7 +488,7 @@ it("runs the scheduled intake, a refused date, a recovery, repeated and concurre
       const missing = await loadStructuredMatch("af_810013", { forShow: true });
       expect.soft(missing.input.form?.home).toHaveLength(0);
     } finally {
-      const ids = "in.(" + emptyId + "," + disputedId + ")";
+      const ids = "in.(" + [emptyId, disputedId, ...earlier.map(({ id }) => id)].join(",") + ")";
       await serviceRest("match_context?match_id=" + ids, { method: "DELETE" });
       await serviceRest("matches?id=" + ids, { method: "DELETE" });
     }
