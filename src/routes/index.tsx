@@ -52,13 +52,9 @@ function pinnedShow() {
     : null;
 }
 
-// A pause on this screen keeps the transport under the listener's finger.
-// Subscribe only to that identity, not every timeupdate on the audio.
-function playingOrPaused() {
-  const state = playerStore.get();
-  return canPause(state) || (state.status === "paused" && state.started)
-    ? state.episode?.id
-    : undefined;
+// Subscribe to transport changes without rerendering on every timeupdate.
+function playbackStatus() {
+  return playerStore.get().status;
 }
 
 export const Route = createFileRoute("/")({
@@ -100,7 +96,7 @@ function Home() {
   // match. Null means "whatever the Today response opened on".
   const [selection, setSelection] = useState(pinnedShow);
   const view = selection?.show;
-  const heldId = useSyncExternalStore(playerStore.subscribe, playingOrPaused, () => undefined);
+  const status = useSyncExternalStore(playerStore.subscribe, playbackStatus, () => "idle");
   const matchesRef = useRef<PublicMatch[]>([]);
   const setView = useCallback((show: TodayShow) => {
     committed = { show, matches: matchesRef.current };
@@ -214,14 +210,22 @@ function Home() {
   matchesRef.current = matches;
   const latest = data?.matches[0]?.coverageDate;
   useEffect(() => {
+    if (pending) return;
+    // Native controls may resume the last show while Today is displaying
+    // a new Settings choice. Bring back the controls for what is audible.
+    const active = pinnedShow();
+    if (active) {
+      if (active !== selection) setSelection(active);
+      return;
+    }
+    const player = playerStore.get();
     if (
       !selection ||
-      pending ||
       search.drop ||
       useFixture ||
       !latest ||
       latest <= (selection.matches[0]?.coverageDate ?? selection.show.coverageDate) ||
-      selection.show.variant.id === heldId
+      (status === "paused" && player.started && selection.show.variant.id === player.episode?.id)
     )
       return;
     // Only a genuinely newer match displaces this selection. An intentional
@@ -230,7 +234,7 @@ function Home() {
     if (committed === selection) committed = null;
     setFailed(null);
     setSwitchError(null);
-  }, [selection, pending, heldId, latest, search.drop, useFixture]);
+  }, [selection, pending, status, latest, search.drop, useFixture]);
 
   // Only when there is nothing to show. A failed background refetch keeps
   // the last good data; replacing it with this screen took away the play

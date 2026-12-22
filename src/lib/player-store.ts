@@ -55,6 +55,8 @@ const LOAD_TIMEOUT_MS = 15_000;
 let deadline: ReturnType<typeof setTimeout> | undefined;
 let intent = 0;
 let lastAudibleIntent = -1;
+let automaticIntent = -1;
+let lastDaily: { dropId: string; punditId: string; id: string } | undefined;
 let pendingSwitch: AbortController | undefined;
 
 // This is the action offered by each transport. A requested start can be
@@ -102,17 +104,53 @@ function detach() {
   if (old) release(old);
 }
 
+// A second voice requires two distinct performances on the same match.
+// No player action, preparation or silent preload can establish either one.
+function recordStart(ep: Episode) {
+  if (!ep.audioUrl || /^(blob:|data:|__fixture_audio__)/i.test(ep.audioUrl.trim())) {
+    lastDaily = undefined;
+    return;
+  }
+  const next =
+    ep.format === "daily" && ep.coverSeed && ep.punditId
+      ? { dropId: ep.coverSeed, punditId: ep.punditId, id: ep.id }
+      : undefined;
+  track("play_started", next ?? { id: ep.id });
+  if (
+    next &&
+    lastDaily &&
+    next.dropId === lastDaily.dropId &&
+    next.punditId !== lastDaily.punditId &&
+    next.id !== lastDaily.id
+  )
+    track("pundit_switch_committed", {
+      ...next,
+      previousPunditId: lastDaily.punditId,
+      autoplay: automaticIntent === intent,
+      verified: true,
+    });
+  lastDaily = next;
+  void recordDailyListen(ep);
+}
+
 function markPlaying(audio: HTMLAudioElement) {
   const ep = state.episode;
-  if (audioEl !== audio || !ep || state.status !== "loading" || audio.paused || audio.muted) return;
+  if (
+    audioEl !== audio ||
+    !ep ||
+    state.status !== "loading" ||
+    audio.paused ||
+    audio.muted ||
+    audio.volume === 0
+  )
+    return;
   clearDeadline();
   state = { ...state, isPlaying: true, status: "playing", error: null, started: true };
   // Buffering may emit playing repeatedly. Only a new play request can
   // start a new listen, including a stream that spans midnight.
   if (lastAudibleIntent !== intent) {
     lastAudibleIntent = intent;
-    void recordDailyListen(ep);
-    track("play_started", { id: ep.id });
+    recordStart(ep);
   }
   emit();
 }
@@ -126,8 +164,26 @@ function markPaused() {
   emit();
 }
 
-function wireAudio(audio: HTMLAudioElement) {
+function wireAudio(audio: HTMLAudioElement, autoStart = false) {
   let lastSaved = "";
+  const switchedAt = autoStart ? audio.currentTime : null;
+  let startedMuted = false;
+  // Native controls can bypass both our button and Media Session handler.
+  // Ignore an old play event after cancellation, and require a real resume.
+  audio.addEventListener("play", () => {
+    if (audio !== audioEl || audio.paused || state.status !== "paused") return;
+    if (!state.started) {
+      audio.pause();
+      return;
+    }
+    intent++;
+    state = { ...state, status: "loading", isPlaying: false };
+    waitForSound(audio);
+    emit();
+  });
+  audio.addEventListener("volumechange", () => {
+    if (startedMuted && audio.readyState >= 3 && !audio.seeking) markPlaying(audio);
+  });
   audio.addEventListener("timeupdate", () => {
     if (
       audioEl !== audio ||
@@ -136,6 +192,16 @@ function wireAudio(audio: HTMLAudioElement) {
       audio.duration <= 0
     )
       return;
+    // Some browsers do not send a second playing event after unmute.
+    // Forward progress on the committed element is independent evidence.
+    if (
+      switchedAt !== null &&
+      automaticIntent === intent &&
+      !audio.seeking &&
+      audio.currentTime > switchedAt &&
+      !state.started
+    )
+      markPlaying(audio);
     if (state.isPlaying && !audio.seeking && audio.currentTime > 0) {
       const bucket = state.episode.id + ":" + Math.floor(audio.currentTime / 5);
       if (bucket !== lastSaved) {
@@ -157,7 +223,10 @@ function wireAudio(audio: HTMLAudioElement) {
     waitForSound(audio);
     emit();
   });
-  audio.addEventListener("playing", () => markPlaying(audio));
+  audio.addEventListener("playing", () => {
+    startedMuted = audio.muted || audio.volume === 0;
+    markPlaying(audio);
+  });
   audio.addEventListener("error", () => {
     if (audioEl === audio) failPlayback("The audio could not load. Press play to retry.");
   });
@@ -321,7 +390,8 @@ export const playerStore = {
     detach();
     audioEl = candidate;
     candidate.playbackRate = state.playbackRate;
-    wireAudio(candidate);
+    if (playNow) automaticIntent = intent;
+    wireAudio(candidate, playNow);
     queue = [ep];
     queueIndex = 0;
     state = {
@@ -335,13 +405,12 @@ export const playerStore = {
     };
     candidate.muted = false;
     setMediaSession(ep);
-    track("pundit_switch_committed", { id: ep.id, autoplay: playNow });
-    // The muted play promise has already resolved. Only acknowledge the
-    // committed, unmuted element. Some browsers pause on unmute.
-    if (playNow && !candidate.paused) markPlaying(candidate);
+    // Only the muted play promise has resolved. Do not claim an audible
+    // start until the committed element plays or advances after unmuting.
+    if (playNow && candidate.paused) markPaused();
     else {
-      if (playNow) markPaused();
-      else emit();
+      if (playNow) waitForSound(candidate);
+      emit();
     }
   },
   play(ep: Episode, q?: Episode[], startAt = 0) {

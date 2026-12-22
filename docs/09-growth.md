@@ -28,7 +28,7 @@ Do not optimize opens, page views, or outrage in isolation.
 
 ### Pilot beta
 
-The December release bar ([`22-vision-and-beta.md`](./22-vision-and-beta.md)) reads three of the implemented events below for testers only, separated by the `utm_source=beta` tag on their invite link: `listen_completed` for testers who finished a show, `play_started` for a second show within seven days, and `pundit_switch_committed` for a second AI Pundit. Answers to the three tester questions arrive by email at krish@fulltime.fm, not as events, and are counted by hand. Confirm the tag reaches PostHog before the first invite.
+The [pilot release bar](./22-vision-and-beta.md) is evaluated on invited testers. Confirm `utm_source=beta` attribution before inviting anyone. A completion uses `listen_completed`. A subsequent start uses `play_started`. For a second AI Pundit require two distinct `punditId` values heard on the same `dropId` by that tester. The local player also signals an immediate switch with `pundit_switch_committed` and `verified=true`. Ignore earlier switch events without that marker. They could mean a silent preload or a different match. Exclude missing identity, previews and repeats. A device event cannot establish an individual across sessions. Keep this analysis separate from the signed-in weekly measure below. Feedback replies remain a manual count.
 
 ### Public product
 
@@ -56,10 +56,10 @@ All calls pass through `src/lib/analytics.ts`. The helper queues briefly while P
 | Event                     | Properties                           | Source                   | Decision it supports               |
 | ------------------------- | ------------------------------------ | ------------------------ | ---------------------------------- |
 | `play_intent`             | `{ id }`                             | `player-store.ts`        | User tried to start an item        |
-| `play_started`            | `{ id }`                             | real media `play` event  | Approved media actually began      |
+| `play_started` | `id` and when known `dropId`, `punditId` | Unmuted playback began or the new source advanced after unmuting | Listen start, independent of buffering |
 | `listen_completed`        | `{ id }`                             | real media `ended` event | Item reached true completion       |
 | `playback_error`          | `{ id, message }`                    | media failure            | Reliability and asset diagnosis    |
-| `pundit_switch_committed` | `{ id, autoplay }`                   | successful media preload | Safe edition switching             |
+| `pundit_switch_committed` | `id`, `dropId`, `punditId`, `previousPunditId`, `autoplay`, `verified` | Both voices started on one match | Confirmed same-match change in this tab |
 | `push_opt_in`             | none                                 | `push-client.ts`         | Notification conversion            |
 | `follow`                  | `{ entity_type, entity_id, action }` | `follow-store.ts`        | Follow/unfollow engagement         |
 | `waitlist_join`           | `{ source }`                         | `waitlist.tsx`           | Launch-note source attribution     |

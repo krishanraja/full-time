@@ -167,6 +167,8 @@ describe("transactional AI Pundit switching", () => {
     expect(recordDailyListen).toHaveBeenCalledWith(show);
     const next = episode("next");
     await playerStore.switchEpisode(next, { autoplay: true });
+    expect(recordDailyListen).toHaveBeenCalledTimes(1);
+    FakeAudio.all.at(-1)!.emit("playing");
     expect(recordDailyListen).toHaveBeenCalledWith(next);
     audio.emit("playing");
     expect(recordDailyListen).toHaveBeenCalledTimes(2);
@@ -426,5 +428,110 @@ describe("playback intent, media and navigation", () => {
     expect(recordDailyListen).not.toHaveBeenCalled();
     FakeAudio.hold = false;
     vi.useRealTimers();
+  });
+});
+
+describe("audible Pundit changes and media controls", () => {
+  const capture = vi.fn();
+  const switches = () =>
+    capture.mock.calls
+      .filter(([event]) => event === "pundit_switch_committed")
+      .map(([, props]) => props);
+  function daily(id: string, coverSeed: string, punditId: Episode["punditId"]): Episode {
+    return { ...episode(id), coverSeed, punditId };
+  }
+  beforeAll(() => {
+    vi.stubGlobal("window", { setTimeout, clearTimeout, posthog: { capture } });
+    vi.stubGlobal("navigator", {});
+    vi.stubGlobal("Audio", FakeAudio);
+  });
+  afterAll(() => vi.unstubAllGlobals());
+
+  it("measures a different voice on this match only after both have played", async () => {
+    vi.resetModules();
+    const { playerStore } = await import("./player-store");
+    recordDailyListen.mockClear();
+    const a = daily("first", "one", "zen");
+    const b = daily("second", "one", "stats");
+    const c = daily("third", "two", "stats");
+    const d = daily("fourth", "two", "gaffer");
+    await playerStore.switchEpisode(a, { autoplay: false });
+    expect(switches()).toEqual([]);
+    playerStore.resume();
+    FakeAudio.all.at(-1)!.emit("playing");
+    playerStore.pause();
+    await playerStore.switchEpisode(b, { autoplay: false });
+    expect(switches()).toEqual([]);
+    playerStore.resume();
+    const media = FakeAudio.all.at(-1)!;
+    media.emit("playing");
+    media.emit("waiting");
+    media.emit("playing");
+    expect(switches()).toEqual([
+      expect.objectContaining({
+        id: b.id,
+        autoplay: false,
+        dropId: "one",
+        punditId: "stats",
+        previousPunditId: "zen",
+        verified: true,
+      }),
+    ]);
+    await playerStore.switchEpisode(c, { autoplay: true });
+    FakeAudio.all.at(-1)!.emit("playing");
+    expect(switches()).toHaveLength(1);
+    await playerStore.switchEpisode(d, { autoplay: true });
+    expect(switches()).toHaveLength(1);
+    const last = FakeAudio.all.at(-1)!;
+    last.currentTime = 0.2;
+    last.emit("timeupdate");
+    expect(switches()).toHaveLength(2);
+    expect(switches().at(-1)).toMatchObject({
+      id: d.id,
+      autoplay: true,
+      dropId: "two",
+      previousPunditId: "stats",
+    });
+    expect(recordDailyListen).toHaveBeenCalledTimes(4);
+    playerStore.pause();
+  });
+
+  it("reflects a native play after a native pause without counting buffering", async () => {
+    vi.resetModules();
+    const { playerStore } = await import("./player-store");
+    recordDailyListen.mockClear();
+    playerStore.play(episode("native"));
+    const audio = FakeAudio.all.at(-1)!;
+    await Promise.resolve();
+    audio.emit("playing");
+    audio.pause();
+    expect(playerStore.get().status).toBe("paused");
+    await audio.play();
+    expect(playerStore.get().status).toBe("loading");
+    audio.emit("playing");
+    audio.emit("waiting");
+    audio.emit("playing");
+    expect(playerStore.get().status).toBe("playing");
+    expect(recordDailyListen).toHaveBeenCalledTimes(2);
+    playerStore.pause();
+  });
+
+  it("leaves a cancelled muted handover and delayed events uncounted", async () => {
+    vi.resetModules();
+    const { playerStore } = await import("./player-store");
+    playerStore.play(daily("prior", "same", "romantic"));
+    FakeAudio.all.at(-1)!.emit("playing");
+    recordDailyListen.mockClear();
+    capture.mockClear();
+    await playerStore.switchEpisode(daily("cancel", "same", "banter"), { autoplay: true });
+    const media = FakeAudio.all.at(-1)!;
+    playerStore.pause();
+    media.emit("play");
+    media.emit("playing");
+    media.currentTime = 0.3;
+    media.emit("timeupdate");
+    expect(recordDailyListen).not.toHaveBeenCalled();
+    expect(switches()).toEqual([]);
+    expect(playerStore.get().status).toBe("paused");
   });
 });
