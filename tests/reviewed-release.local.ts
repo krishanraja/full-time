@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 const reviewer = process.env.FT_TEST_REVIEWER;
-it.runIf(reviewer).each(["score", "minute", "scorer"] as const)(
+it.runIf(reviewer).each(["score", "minute", "scorer", "partial"] as const)(
   "releases only the exact reviewed take and withdraws a corrected %s",
   async (change) => {
     const used = new Set(
@@ -39,7 +39,7 @@ it.runIf(reviewer).each(["score", "minute", "scorer"] as const)(
     const date = Array.from({ length: 45 }, (_, i) =>
       new Date(Date.UTC(2026, 7, 15 + i)).toISOString().slice(0, 10),
     ).find((day) => !used.has(day))!;
-    const { base, variant } = await syntheticDraft(date, false, true);
+    const { base, variant } = await syntheticDraft(date, change === "partial", true);
     expect(base.pack.derivations.find((x) => x.id === "estimate.localmodel_home_xg")).toMatchObject(
       { kind: "estimate", value: 1.55, estimateSource: { id: "localmodel", basis: "unlicensed" } },
     );
@@ -255,7 +255,11 @@ it.runIf(reviewer).each(["score", "minute", "scorer"] as const)(
         { rights_basis: "Changed licence" },
         { rights_basis: "Simulated local record only" },
       ],
-      ["match_events?match_id=eq." + base.pack.matchId, { minute: 13 }, { minute: 12 }],
+      [
+        "match_events?type=eq.goal&match_id=eq." + base.pack.matchId,
+        { minute: 13 },
+        { minute: 12 },
+      ],
       [
         "match_context?match_id=eq." + base.pack.matchId,
         { feeds_agree: false },
@@ -470,7 +474,9 @@ it.runIf(reviewer).each(["score", "minute", "scorer"] as const)(
       } else {
         const events = () =>
           serviceRest<{ id: string; minute: number; player_name: string }[]>(
-            "match_events?match_id=eq." + fixture.id + "&select=id,minute,player_name",
+            "match_events?match_id=eq." +
+              fixture.id +
+              "&select=id,minute,player_name&order=minute.asc",
           );
         const initial = await events();
         const sameScore = async (update: Record<string, unknown>, at: string) => {
@@ -486,6 +492,7 @@ it.runIf(reviewer).each(["score", "minute", "scorer"] as const)(
                 minute: 12,
                 type: "goal",
                 player_name: "Fixture Forward",
+                assist_player_id: change === "partial" ? fixture.id + "_assist" : null,
                 detail: "Normal Goal",
                 source: "api-football",
                 ...update,
@@ -503,15 +510,31 @@ it.runIf(reviewer).each(["score", "minute", "scorer"] as const)(
         };
         // An optional null omitted from a faithful replay must not change
         // the event ID used by the sealed evidence or withdraw the edition.
-        await sameScore({}, new Date().toISOString());
+        if (change === "partial")
+          await expect(sameScore({}, new Date().toISOString())).rejects.toThrow(/shorten/);
+        else await sameScore({}, new Date().toISOString());
         expect.soft(await events()).toEqual(initial);
         expect(await visibility()).toEqual([true, true, true, 200, 200]);
         const correction =
           change === "minute" ? { minute: 17 } : { player_name: "Corrected Forward" };
         const at = new Date(Date.now() + 20).toISOString();
-        const replies = await Promise.all([sameScore(correction, at), sameScore(correction, at)]);
-        expect.soft(replies).toEqual(Array(2).fill({ events: 1, withheld: [], held: 2 }));
-        expect.soft(await events()).toMatchObject([correction]);
+        const replies = await Promise.all(
+          [sameScore(correction, at), sameScore(correction, at)].map((pending) =>
+            pending.catch((err) => String(err)),
+          ),
+        );
+        if (change === "partial") {
+          expect.soft(replies).toEqual(Array(2).fill({ rejected: "partial_events", held: 2 }));
+          expect.soft(await events()).toEqual(initial);
+          expect
+            .soft(
+              await serviceRest("match_context?match_id=eq." + fixture.id + "&select=feeds_agree"),
+            )
+            .toEqual([{ feeds_agree: false }]);
+        } else {
+          expect.soft(replies).toEqual(Array(2).fill({ events: 1, withheld: [], held: 2 }));
+          expect.soft(await events()).toMatchObject([correction]);
+        }
       }
       expect(await visibility()).toEqual([false, false, false, 404, 404]);
       const incident = await listeningInbox(date);
@@ -545,7 +568,26 @@ it.runIf(reviewer).each(["score", "minute", "scorer"] as const)(
         ).toEqual([
           { held_drops: [dropId], held_episodes: [clip.id], previous_home: 1, home_score: 2 },
         ]);
-      else
+      else if (change === "partial") {
+        const conflicts = await serviceRest<
+          Array<{
+            previous_events: { type: string; player_name: string }[];
+            incoming_events: { type: string; player_name: string }[];
+            held_drops: string[];
+            held_episodes: string[];
+          }>
+        >("match_timeline_conflicts?match_id=eq." + fixture.id);
+        expect(conflicts).toHaveLength(1);
+        expect(conflicts[0]).toMatchObject({
+          held_drops: [dropId],
+          held_episodes: [clip.id],
+          incoming_events: [{ type: "goal", player_name: "Corrected Forward" }],
+        });
+        expect(conflicts[0].previous_events).toHaveLength(2);
+        expect(conflicts[0].previous_events).toContainEqual(
+          expect.objectContaining({ type: "goal", player_name: "Fixture Forward" }),
+        );
+      } else
         expect(
           await serviceRest(
             "match_detail_changes?match_id=eq." +

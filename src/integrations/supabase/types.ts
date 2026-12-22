@@ -1438,6 +1438,33 @@ export type Database = {
           },
         ]
       }
+      match_timeline_conflicts: {
+        Row: {
+          held_drops: string[]
+          held_episodes: string[]
+          incoming_events: Json
+          match_id: string
+          observed_at: string
+          previous_events: Json
+        }
+        Insert: {
+          held_drops: string[]
+          held_episodes: string[]
+          incoming_events: Json
+          match_id: string
+          observed_at: string
+          previous_events: Json
+        }
+        Update: {
+          held_drops?: string[]
+          held_episodes?: string[]
+          incoming_events?: Json
+          match_id?: string
+          observed_at?: string
+          previous_events?: Json
+        }
+        Relationships: []
+      }
       matches: {
         Row: {
           away_score: number | null

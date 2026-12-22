@@ -638,12 +638,16 @@ async function runIngest(run: IngestRun, deadline: number): Promise<IngestOutcom
         },
         requestTimeout(deadline),
       );
+      const held = z.number().int().nonnegative();
       const receipt = z
-        .object({
-          events: z.literal(timeline.events.length),
-          held: z.number().int().nonnegative(),
-          withheld: z.array(z.enum(["home_shots", "away_shots", "possession"])),
-        })
+        .union([
+          z.strictObject({ rejected: z.literal("partial_events"), held }),
+          z.strictObject({
+            events: z.literal(timeline.events.length),
+            held,
+            withheld: z.array(z.enum(["home_shots", "away_shots", "possession"])),
+          }),
+        ])
         .safeParse(storedMatch);
       if (!receipt.success) throw new Error("Unconfirmed stored event count.");
       if (receipt.data.held) {
@@ -651,6 +655,13 @@ async function runIngest(run: IngestRun, deadline: number): Promise<IngestOutcom
         warnings.push(
           `Content incident. Corrected match details for ${id}. Held ${receipt.data.held} published item(s) for editorial review.`,
         );
+      }
+      if ("rejected" in receipt.data) {
+        rejected.push(id);
+        warnings.push(
+          `Conflicting partial timeline for ${id}. Prior events retained. Verify the full timeline before reuse.`,
+        );
+        continue;
       }
       if (receipt.data.withheld.length)
         warnings.push(

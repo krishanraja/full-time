@@ -256,7 +256,27 @@ test("atomic recovery, concurrent replay, row identity and rollback", async () =
   await assert.rejects(store(replay), /erase|incomplete|shorten/i);
   const swapped = structuredClone(complete);
   swapped.p_events[2].type = "yellow";
-  await assert.rejects(store(swapped), /erase|incomplete|shorten/i);
+  assert.deepEqual(await receipt(swapped), { rejected: "partial_events", held: 0 });
+  assert.equal((await read()).context[0].feeds_agree, false);
+  // An old response, or even the original full snapshot at this same
+  // timestamp, cannot resolve a recorded contradictory partial.
+  assert.deepEqual(await receipt(complete), { rejected: "partial_events", held: 0 });
+  const missingCheck = {
+    ...complete,
+    p_context: { ...complete.p_context, updated_at: tick(), feeds_agree: null },
+  };
+  await observe(missingCheck);
+  await assert.rejects(store(missingCheck), /disagreement/);
+  assert.equal((await read()).context[0].feeds_agree, false);
+  complete.p_context.updated_at = tick();
+  await observe(complete);
+  assert.equal(await store(complete), 3);
+  assert.equal((await read()).context[0].feeds_agree, true);
+  if (process.env.FT_TEST_ANON_KEY)
+    await assert.rejects(
+      call("match_timeline_conflicts?select=match_id", null, { anon: true }),
+      /401|403|404/,
+    );
   const retained = await call(
     `matches?id=eq.${match}&select=events:match_events(type),context:match_context(home_gk_subbed)`,
   );

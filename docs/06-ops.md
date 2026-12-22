@@ -72,6 +72,13 @@ where (m.kickoff_at at time zone 'Europe/London')::date=:coverage_date
   and cardinality(h.held_drops)+cardinality(h.held_episodes)>0
 order by h.observed_at desc, h.match_id limit 120;
 
+select t.match_id, t.observed_at, t.held_drops, t.held_episodes,
+       jsonb_array_length(t.previous_events) as retained,
+       jsonb_array_length(t.incoming_events) as rejected
+from public.match_timeline_conflicts t join public.matches m on m.id=t.match_id
+where (m.kickoff_at at time zone 'Europe/London')::date=:coverage_date
+order by t.observed_at desc, t.match_id limit 120;
+
 select m.id, m.home_score, m.away_score, c.feeds_agree, c.updated_at,
        count(e.id) as events,
        count(e.id) filter (where e.type in ('goal','penalty_goal','own_goal')
@@ -85,6 +92,8 @@ group by m.id,c.feeds_agree,c.updated_at;
 ```
 
 Check the independent result for every validated final before writing teams or fetching timelines. The `crosscheck` counts describe all these finals, including any whose timelines fail. A new conflicting score is recorded before the timeline request. A transport failure alone leaves the last checked score eligible. A changed score or an explicit disagreement blocks it, even when the detail request later fails. Compare the observation with the last accepted match and both sources. Never set `feeds_agree` manually. A later complete and confirmed snapshot may restore eligibility. If a 0–0 reply would remove an earlier timeline, investigate the correction and retain the hold until the conflict can be resolved without losing evidence. Two different scores with the same start time require a later observation.
+
+A `partial_events` refusal means an earlier event category shrank while the replay introduced different facts. A changed scorer and a missing substitution are one example. Even if both scores agree, stop when the run reports a conflicting partial timeline. Check both lists in `match_timeline_conflicts`. Verify the scorer, assist, time, event type and players against the full source. A later independently confirmed, complete replay is required. Review any content hold separately.
 
 A scorer, goal time, substitution, keeper, round, kickoff or statistical correction can affect an existing recording even when the score is still right. Compare the changed groups in `match_detail_changes` with the sealed pack and the current match, then recheck the script, rights and audio. A row with no held IDs can mark a missing lineup. It carries no decision to withdraw. A later successful replay cannot clear an earlier incident.
 
@@ -202,7 +211,7 @@ tsx scripts/listening-inbox.ts "$DAY"
 - Check `estimateSources` against the source register and [the founder’s recorded decision](11-legal.md#free-to-access-sources-from-2026-09-21). The list covers supplemental expected goals in the private pack. Check the primary feed separately. An empty list gives no legal clearance. Escalate changed terms or missing attribution to the founder and legal. Hold the edition if the basis changed, even if the new record says licensed.
 - For `awaiting_review`, use the listed object in the private bucket with the existing authorised session. Confirm each take's identity, full duration and evidence. Continue with the review below. For `published`, check the delivery surfaces.
 - For `check_evidence`, leave the audio private. The operator could not match current source access, agreement or evidence to the sealed edition. Resolve the discrepancy with editorial and rights owners before asking anyone to listen.
-- For `content_hold`, follow the [content incident procedure](#content-incident). Inspect the exact drop ID in `match_score_observations.held_drops` and `match_detail_changes.held_drops` and check delivery. The immutable take and the original run decision can still show success after a withdrawal. For `check_delivery`, verify the parent timestamp and released takes before treating the day as covered.
+- For `content_hold`, follow the [content incident procedure](#content-incident). Inspect the exact drop ID in `match_score_observations.held_drops`, `match_detail_changes.held_drops` and `match_timeline_conflicts.held_drops`, then check delivery. The immutable take and the original run decision can still show success after a withdrawal. For `check_delivery`, verify the parent timestamp and released takes before treating the day as covered.
 - Exit 2 means another state, including a confirmed retirement. For `no_run` consult the fixture calendar and ingest receipt. For a refusal, stale calendar, owner conflict, overdue run or unexpected gap, engineering investigates before another dispatch. Exit 1 means the requested result could not be verified.
 - For `reconcile`, stop new work and check the actual provider receipts, workflow owner, original checks and interrupted writes first. The command accepts only the exact production day, run, drop and revision in the inbox. Private rehearsals and already reviewed takes cannot use this path. A running owner must be stale for over three hours and the operator must confirm it is inactive.
 

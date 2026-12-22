@@ -40,6 +40,21 @@ alter table public.match_detail_changes enable row level security;
 revoke all on public.match_detail_changes from public, anon, authenticated, service_role;
 grant select, insert on public.match_detail_changes to service_role;
 
+-- A shortened replay with new facts is not a replacement. Keep both
+-- normalized lists private so a later complete replay can be compared.
+create table public.match_timeline_conflicts (
+  match_id text not null,
+  observed_at timestamptz not null,
+  previous_events jsonb not null,
+  incoming_events jsonb not null,
+  held_drops uuid[] not null,
+  held_episodes uuid[] not null,
+  primary key (match_id, observed_at)
+);
+alter table public.match_timeline_conflicts enable row level security;
+revoke all on public.match_timeline_conflicts from public, anon, authenticated, service_role;
+grant select, insert on public.match_timeline_conflicts to service_role;
+
 -- One transaction per finished fixture. Never use several HTTP calls to
 -- replace the same match's events. The parent upsert serialises concurrent
 -- writers for this ID and rolls back along with every dependent write.
@@ -124,24 +139,20 @@ begin
     select from public.evidence_packs p where p.drop_id=d.id and p.match_id=m.id
   ) order by d.id for update;
   select kickoff_at into old_kickoff from public.matches where id=m.id for update;
-  insert into public.matches as current_match
-    (id, league_id, season, home_team_id, away_team_id, home_score, away_score,
-     kickoff_at, status, importance_score)
-    values (m.id, m.league_id, m.season, m.home_team_id, m.away_team_id,
-            m.home_score, m.away_score, m.kickoff_at, 'finished', m.importance_score)
-  on conflict (id) do update set
-    season = excluded.season, home_score = excluded.home_score, away_score = excluded.away_score,
-    kickoff_at = excluded.kickoff_at, status = excluded.status, importance_score = excluded.importance_score
-  where current_match.league_id = excluded.league_id
-    and current_match.home_team_id = excluded.home_team_id
-    and current_match.away_team_id = excluded.away_team_id
-    and (current_match.season is null or current_match.season = excluded.season);
-  if not found then raise exception 'Fixture identity changed for %', m.id; end if;
-
   select * into previous from public.match_context where match_id = m.id;
   if previous.updated_at > c.updated_at then
     raise exception 'A newer ingest already stored %', m.id;
   end if;
+  -- Return the same refusal after a lost reply. Only a later attempt
+  -- with a complete, independently checked timeline can lift the veto.
+  select cardinality(held_drops)+cardinality(held_episodes) into held
+    from public.match_timeline_conflicts where match_id=m.id and observed_at=c.updated_at;
+  if found then
+    return jsonb_build_object('rejected','partial_events','held',held);
+  end if;
+  -- Compare sets, not arrival order, row timestamps or count alone.
+  select coalesce(jsonb_agg(to_jsonb(e) - 'id' - 'created_at'),'[]'::jsonb)
+    into old_events from public.match_events e where match_id=m.id;
   -- A blank optional timeline on a later nil-nil must not delete a known
   -- sequence of cards, substitutions or changes to the original score.
   if jsonb_array_length(p_events) = 0 and exists (
@@ -167,16 +178,50 @@ begin
     where r.n > coalesce(i.n, 0) and
       (r.type not in ('goal', 'penalty_goal', 'own_goal') or c.feeds_agree is not true)
   ) then
-    raise exception 'Incomplete replay would shorten the timeline for %', m.id;
+    if old_events @> p_events then
+      raise exception 'Incomplete replay would shorten the timeline for %', m.id;
+    end if;
+    -- A previous substitution can be missing in the very response which
+    -- corrects a scorer. Commit the conflict and withdrawal, never the
+    -- replacement. Raising here would roll both safety actions back.
+    insert into public.match_context(match_id,feeds_agree,crosscheck_src,updated_at)
+      values (m.id,false,'api-football:partial-events',c.updated_at)
+      on conflict (match_id) do update set feeds_agree=false,
+        crosscheck_src=excluded.crosscheck_src, updated_at=excluded.updated_at;
+    with withdrawn as (
+      update public.daily_drops d set status='quarantined'
+      where d.status='published' and exists (
+        select from public.evidence_packs p where p.drop_id=d.id and p.match_id=m.id
+      ) returning d.id
+    ) select array(select id from withdrawn order by id) into held_days;
+    with withdrawn as (
+      update public.episodes set status='held' where match_id=m.id and status='published'
+      returning id
+    ) select array(select id from withdrawn order by id) into held_clips;
+    insert into public.match_timeline_conflicts values
+      (m.id,c.updated_at,old_events,p_events,held_days,held_clips);
+    return jsonb_build_object('rejected','partial_events',
+      'held',cardinality(held_days)+cardinality(held_clips));
   end if;
   -- A missing second feed cannot clear an earlier disagreement.
   if previous.feeds_agree is false and c.feeds_agree is null then
     raise exception 'Unresolved score disagreement for %', m.id;
   end if;
 
-  -- Compare sets, not arrival order, row timestamps or count alone.
-  select coalesce(jsonb_agg(to_jsonb(e) - 'id' - 'created_at'),'[]'::jsonb)
-    into old_events from public.match_events e where match_id=m.id;
+  insert into public.matches as current_match
+    (id, league_id, season, home_team_id, away_team_id, home_score, away_score,
+     kickoff_at, status, importance_score)
+    values (m.id, m.league_id, m.season, m.home_team_id, m.away_team_id,
+            m.home_score, m.away_score, m.kickoff_at, 'finished', m.importance_score)
+  on conflict (id) do update set
+    season = excluded.season, home_score = excluded.home_score, away_score = excluded.away_score,
+    kickoff_at = excluded.kickoff_at, status = excluded.status, importance_score = excluded.importance_score
+  where current_match.league_id = excluded.league_id
+    and current_match.home_team_id = excluded.home_team_id
+    and current_match.away_team_id = excluded.away_team_id
+    and (current_match.season is null or current_match.season = excluded.season);
+  if not found then raise exception 'Fixture identity changed for %', m.id; end if;
+
   if not (old_events @> p_events and p_events @> old_events) then
     changed:=array_append(changed,'events');
   end if;

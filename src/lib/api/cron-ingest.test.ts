@@ -611,6 +611,31 @@ describe("optional evidence and receipts", () => {
     expect(ledger()[0].request_id).toBe(body.requestId);
     expect(body.requestId).toBeTruthy();
   });
+  it("fails intake without credit for a contradictory partial timeline that put content on hold", async () => {
+    rest.rpc.mockResolvedValueOnce({ rejected: "partial_events", held: 2 });
+    const { status, body } = await ingest();
+    expect(status).toBe(502);
+    expect(body).toMatchObject({
+      ok: false,
+      finished: 1,
+      enriched: 0,
+      heldContent: 2,
+      rejected: ["af_7"],
+      lostWrites: [],
+    });
+    expect(ledger()[0]).toMatchObject({ http_status: 502, enriched: 0 });
+    expect(body.warnings.join(" ")).toMatch(/partial timeline.*af_7/i);
+  });
+  it.each([
+    { rejected: "partial_events", held: -1 },
+    { rejected: "partial_events", held: 1, events: 1, withheld: [] },
+  ] as const)("does not count a malformed timeline refusal %j", async (reply) => {
+    rest.rpc.mockResolvedValueOnce(reply);
+    const { status, body } = await ingest();
+    expect(status).toBe(500);
+    expect(body).toMatchObject({ ok: false, enriched: 0, lostWrites: ["af_7"] });
+  });
+
   it("reports a content hold when match details change without a new final score", async () => {
     rest.rpc.mockResolvedValueOnce({ events: 1, withheld: [], held: 2 });
     const { status, body } = await ingest();
