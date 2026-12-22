@@ -19,15 +19,12 @@ export function AnswerArticle({ post }: { post: AnswerPost }) {
 
   return (
     <article className="py-6 text-[15px] leading-relaxed">
-      <nav
-        aria-label="Breadcrumb"
-        className="text-mono text-[11px] uppercase tracking-[0.16em] text-ink-3"
-      >
-        <Link to="/" className="inline-flex min-h-9 items-center hover:text-foreground">
+      <nav aria-label="Breadcrumb" className="text-sm text-ink-2">
+        <Link to="/" className="inline-flex min-h-11 items-center hover:text-foreground">
           Full Time
         </Link>{" "}
         /{" "}
-        <Link to="/answers" className="inline-flex min-h-9 items-center hover:text-foreground">
+        <Link to="/answers" className="inline-flex min-h-11 items-center hover:text-foreground">
           Answers
         </Link>
       </nav>
@@ -45,7 +42,7 @@ export function AnswerArticle({ post }: { post: AnswerPost }) {
       </p>
 
       {/* The direct answer: the first thing on the page, 40 to 60 words. */}
-      <p className="mt-5 border-l-2 border-lime pl-4 text-[17px] leading-relaxed text-foreground">
+      <p className="mt-5 border-l-2 border-ink-2 pl-4 text-[17px] leading-relaxed text-foreground">
         {post.answer}
       </p>
 
@@ -90,7 +87,7 @@ export function AnswerArticle({ post }: { post: AnswerPost }) {
             <li key={source.url}>
               <a
                 href={absoluteSourceUrl(source.url)}
-                className="inline-flex min-h-8 items-center underline underline-offset-4 hover:text-foreground"
+                className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
               >
                 {source.label}
               </a>
@@ -108,7 +105,7 @@ export function AnswerArticle({ post }: { post: AnswerPost }) {
                 <Link
                   to="/answers/$slug"
                   params={{ slug: other.slug }}
-                  className="inline-flex min-h-8 items-center text-ink-2 underline underline-offset-4 hover:text-foreground"
+                  className="inline-flex min-h-11 items-center text-ink-2 underline underline-offset-4 hover:text-foreground"
                 >
                   {other.question}
                 </Link>
@@ -121,14 +118,14 @@ export function AnswerArticle({ post }: { post: AnswerPost }) {
       <p className="mt-10 text-[13px] text-ink-3">
         <Link
           to="/answers"
-          className="inline-flex min-h-8 items-center underline underline-offset-4 hover:text-foreground"
+          className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
         >
           All answers
         </Link>{" "}
         · Spotted something wrong? Email{" "}
         <a
           href="mailto:krish@fulltime.fm"
-          className="inline-flex min-h-8 items-center underline underline-offset-4 hover:text-foreground"
+          className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
         >
           krish@fulltime.fm
         </a>
@@ -141,11 +138,8 @@ export function AnswerArticle({ post }: { post: AnswerPost }) {
 export function AnswersIndexArticle({ posts }: { posts: readonly AnswerPost[] }) {
   return (
     <article className="py-6 text-[15px] leading-relaxed">
-      <nav
-        aria-label="Breadcrumb"
-        className="text-mono text-[11px] uppercase tracking-[0.16em] text-ink-3"
-      >
-        <Link to="/" className="inline-flex min-h-9 items-center hover:text-foreground">
+      <nav aria-label="Breadcrumb" className="text-sm text-ink-2">
+        <Link to="/" className="inline-flex min-h-11 items-center hover:text-foreground">
           Full Time
         </Link>{" "}
         / Answers
@@ -159,7 +153,7 @@ export function AnswersIndexArticle({ posts }: { posts: readonly AnswerPost[] })
               <Link
                 to="/answers/$slug"
                 params={{ slug: post.slug }}
-                className="inline-flex min-h-8 items-center underline-offset-4 hover:underline"
+                className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
               >
                 {post.question}
               </Link>
@@ -175,7 +169,7 @@ export function AnswersIndexArticle({ posts }: { posts: readonly AnswerPost[] })
         New answers also arrive in the{" "}
         <a
           href={ANSWERS_FEED_PATH}
-          className="inline-flex min-h-8 items-center underline underline-offset-4 hover:text-foreground"
+          className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
         >
           answers feed
         </a>

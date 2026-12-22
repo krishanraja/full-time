@@ -29,25 +29,19 @@ export function AudioCard({
   return (
     <div
       className={cn(
-        "surface relative [overflow-wrap:anywhere] overflow-hidden rounded-[var(--radius-2xl)] p-5 transition-shadow",
+        "surface relative [overflow-wrap:anywhere] overflow-hidden rounded-[var(--radius-lg)] p-5",
         hero && "min-h-[260px] p-6",
-        playing && "glow-lime",
       )}
-      style={
-        playing
-          ? { borderColor: "color-mix(in oklab, var(--lime) 45%, var(--pitch-line))" }
-          : undefined
-      }
     >
       {/* corner ticker */}
       <div className="flex flex-wrap gap-2 items-center justify-between">
-        <div className="text-mono flex flex-wrap items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums text-ink-2">
           <span>{episode.competition}</span>
           <span className="opacity-40">/</span>
           <span>{episode.audioUrl ? fmt(episode.durationSec) : "Transcript"}</span>
         </div>
         {episode.badge && (
-          <div className="text-mono inline-flex items-center rounded-sm border border-[color:color-mix(in_oklab,var(--lime)_55%,transparent)] px-1.5 py-0.5 text-[9px] uppercase tracking-[0.22em] text-[var(--lime)]">
+          <div className="inline-flex items-center rounded-sm border border-[var(--pitch-line)] px-1.5 py-0.5 text-xs text-ink-2">
             {episode.badge}
           </div>
         )}
@@ -56,14 +50,11 @@ export function AudioCard({
       {/* score block: the visual anchor */}
       <div className={cn("mt-5 flex flex-wrap items-end gap-4", hero ? "mt-7" : "mt-5")}>
         <div className="min-w-24 flex-1">
-          <div className={cn("font-semibold tracking-tight", hero ? "text-base" : "text-sm")}>
+          <div className={cn("serif leading-tight", hero ? "text-2xl" : "text-xl")}>
             {episode.homeTeam}
           </div>
           <div
-            className={cn(
-              "mt-0.5 font-semibold tracking-tight text-muted-foreground",
-              hero ? "text-base" : "text-sm",
-            )}
+            className={cn("serif mt-0.5 leading-tight text-ink-2", hero ? "text-2xl" : "text-xl")}
           >
             {episode.awayTeam}
           </div>
@@ -73,7 +64,7 @@ export function AudioCard({
         ) : (
           <div
             className={cn(
-              "text-mono flex shrink-0 items-baseline gap-1 leading-none tabular-nums",
+              "serif flex shrink-0 items-baseline gap-1 leading-none tabular-nums",
               hero ? "text-[44px]" : "text-3xl",
             )}
           >
@@ -106,10 +97,7 @@ export function AudioCard({
               active ? playerStore.toggle() : playerStore.play(episode, queue ?? [episode])
             }
             aria-label={playing ? "Pause" : active && status === "error" ? "Retry" : "Play"}
-            className={cn(
-              "grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[var(--lime)] text-[var(--primary-foreground)] transition-transform active:scale-95",
-              playing && "glow-lime",
-            )}
+            className="transport-button grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[var(--lime)] text-[var(--primary-foreground)]"
           >
             {playing ? (
               <Pause className="size-5" fill="currentColor" />
@@ -123,14 +111,13 @@ export function AudioCard({
               <div
                 className="h-full origin-left rounded-full bg-[var(--lime)] motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-linear"
                 style={{
-                  boxShadow: playing ? "0 0 12px var(--lime)" : undefined,
                   transform: `scaleX(${active ? progress : 0})`,
                 }}
               />
             </div>
-            <div className="text-mono mt-2 flex flex-wrap justify-between text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+            <div className="mt-2 flex flex-wrap justify-between gap-x-1 text-xs tabular-nums text-ink-2">
               <span>{fmt(active ? progress * episode.durationSec : 0)}</span>
-              <span className="opacity-60">AI · {fmt(episode.durationSec)}</span>
+              <span>AI · {fmt(episode.durationSec)}</span>
             </div>
           </div>
         </div>

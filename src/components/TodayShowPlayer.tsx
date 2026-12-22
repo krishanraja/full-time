@@ -637,7 +637,7 @@ export function TodayShowPlayer({
             <Link
               to="/"
               search={{ pundit: requested }}
-              className="inline-flex min-h-11 items-center rounded-[3px] bg-[var(--lime)] px-4 font-semibold text-[var(--primary-foreground)]"
+              className="inline-flex min-h-11 items-center rounded-[3px] bg-foreground px-4 font-semibold text-[var(--ground-2)]"
             >
               {matches.length ? "Open latest show" : "Go to Today"}
             </Link>
@@ -807,10 +807,11 @@ export function TodayShowPlayer({
             </span>
           )}
         </h2>
+        {/* Five gaps share only the space left by six 44px targets. */}
         <div
           role="group"
           aria-labelledby="pundit-rail-label"
-          className="grid grid-cols-6 gap-[7px]"
+          className="grid grid-cols-6 gap-[clamp(4px,20%-53px,7px)]"
         >
           {PERSONALITIES.map((item) => {
             const available = match.pundits.includes(item.id);

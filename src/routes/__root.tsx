@@ -78,14 +78,17 @@ function siteJsonLd() {
 
 function NotFoundComponent() {
   return (
-    <div className="flex flex-1 items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <p className="mt-2 text-sm text-muted-foreground">That page isn’t available. Try Today.</p>
+    <div className="flex flex-1 items-center py-4">
+      <div className="max-w-md">
+        <p className="eyebrow">404</p>
+        <h1 className="serif mt-2 text-[38px] leading-none">Page unavailable</h1>
+        <p className="mt-4 text-[15px] leading-relaxed text-ink-2">
+          Check the address or return to Today.
+        </p>
         <div className="mt-6">
           <Link
             to="/"
-            className="inline-flex items-center justify-center rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground"
+            className="inline-flex min-h-11 items-center justify-center rounded-[3px] bg-foreground px-5 text-sm font-semibold text-[var(--ground-2)]"
           >
             Go to Today
           </Link>
@@ -105,16 +108,18 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
   }, [error]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold text-foreground">Something went off-side.</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Try again.</p>
+    <div className="mx-auto flex min-h-dvh max-w-md items-center px-4 py-6">
+      <div>
+        <div role="alert">
+          <h1 className="serif text-[38px] leading-none">We couldn’t load this page</h1>
+        </div>
         <button
+          type="button"
           onClick={() => {
             router.invalidate();
             reset();
           }}
-          className="mt-6 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground"
+          className="mt-6 min-h-11 rounded-[3px] bg-foreground px-5 text-sm font-semibold text-[var(--ground-2)]"
         >
           Try again
         </button>

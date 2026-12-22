@@ -140,7 +140,7 @@ function Membership({
       <section role="status">
         <h1 className="serif mt-2 text-[36px] leading-tight">You’re on the list.</h1>
         {status.data.position !== null && (
-          <p className="text-mono mt-4 text-lg">Your place in line · #{status.data.position}</p>
+          <p className="mt-4 text-lg tabular-nums">Your place in line · #{status.data.position}</p>
         )}
         <p className="mt-3 text-[15px] leading-relaxed text-ink-2">
           We’ll send one email when Full Time launches.

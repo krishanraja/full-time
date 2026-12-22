@@ -4,7 +4,7 @@ import { fetchShow, forgetWithdrawn } from "@/lib/fetch-show";
 import { isPreviewAudio } from "@/lib/playback-evidence";
 import type { PunditId } from "@/lib/pundit/types";
 import { Pause, Play } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { canPause, playerStore, usePlayer, usePlayerControls } from "../lib/player-store";
 import { watchProgress } from "../lib/resume";
 import { HapticButton } from "./HapticButton";
@@ -76,6 +76,16 @@ export function MiniPlayer({ onToday = false }: { onToday?: boolean }) {
     episode != null &&
     (!onToday || episode.format !== "daily") &&
     (started || status === "loading" || status === "error");
+  useLayoutEffect(() => {
+    // The mini player shortens the scrolling area after Play. Keep the
+    // keyboard control and its focus ring above the new lower edge.
+    if (!visible) return;
+    const screen = document.getElementById("screen");
+    const active = screen?.querySelector(":focus-visible");
+    if (!screen || !active) return;
+    const below = active.getBoundingClientRect().bottom + 6 - screen.getBoundingClientRect().bottom;
+    if (below > 0) screen.scrollTop += Math.ceil(below);
+  }, [visible]);
   useEffect(() => {
     if (!visible) setExpanded(false);
   }, [visible]);
@@ -148,7 +158,7 @@ export function MiniPlayer({ onToday = false }: { onToday?: boolean }) {
           <MiniProgress />
           <Dialog.Trigger
             type="button"
-            className="tap flex min-w-0 flex-1 items-center gap-3 text-left"
+            className="tap flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left"
             aria-label={`Open player for ${headline}${byline ? `, ${byline}` : ""}`}
           >
             {episode.punditId && episode.coverSeed && (

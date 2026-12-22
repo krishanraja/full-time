@@ -145,8 +145,8 @@
   }
 
   ::selection {
-    background: color-mix(in oklab, var(--lime) 35%, transparent);
-    color: var(--foreground);
+    background: var(--ink);
+    color: var(--ground-2);
   }
 
   :focus-visible {
@@ -534,7 +534,7 @@
     --end-gap: 4px;
   }
 
-  @media (width < 540px) or (height > 480px) {
+  @media (width < 500px) or (height > 480px) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows:
@@ -544,7 +544,7 @@
       var(--end-gap);
   }
 
-  @media (min-width: 540px) and (max-height: 480px) {
+  @media (min-width: 500px) and (max-height: 480px) {
     grid-template-rows: auto 1fr minmax(62px, auto) auto;
     & > .today-rail {
       min-height: var(--rail-height);
@@ -555,7 +555,7 @@
 /* A short landscape viewport has room beside the rail, but too little
    height to stack a full scoreboard, six covers and a player. Keep the
    same reading and tab order. A zoomed view can grow past the viewport. */
-@media (min-width: 540px) and (max-height: 480px) {
+@media (min-width: 500px) and (max-height: 480px) {
   #screen > div:has(.today-screen) {
     max-width: 48rem;
   }
@@ -569,7 +569,7 @@
       "player options"
       "message message";
     column-gap: clamp(16px, 4vw, 32px);
-    padding-bottom: 8px;
+    padding-bottom: clamp(2px, 20dvh - 62px, 8px);
   }
   .today-navigation {
     grid-area: date;
@@ -593,6 +593,14 @@
   .today-transport {
     grid-area: player;
     margin-top: 0;
+    min-height: 62px;
+    gap: 12px;
+  }
+  /* Give the seek target its full height when the time wraps. Inline
+     range controls reserve a different line box in each engine. */
+  .today-progress {
+    display: block;
+    margin-bottom: 0;
   }
   .today-options {
     grid-area: options;
@@ -608,7 +616,7 @@
 
 /* Leave room for both the match and the transport on a phone held sideways.
    At high zoom the dialog can still scroll vertically. */
-@media (min-width: 540px) and (max-height: 480px) {
+@media (min-width: 500px) and (max-height: 480px) {
   .expanded-player {
     display: grid;
     max-width: 48rem;
@@ -756,12 +764,28 @@
     font-size: 0.8125rem;
   }
 }
-@media (min-width: 540px) and (max-height: 480px) {
+@media (min-width: 500px) and (max-height: 480px) {
   .settings-column {
     max-width: 48rem;
   }
 }
-@container settings (min-width: 500px) and (max-height: 400px) {
+@container settings (min-width: 468px) and (max-height: 235px) {
+  /* Keep every account action and the AI disclosure beside the mini
+     player. The section heading remains available to screen readers. */
+  .settings-legal h2 {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .settings-row {
+    padding-inline: 8px;
+    column-gap: 5px;
+    line-height: 1.2;
+  }
+}
+@container settings (min-width: 468px) and (max-height: 400px) {
   .settings-body {
     display: grid;
     grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
