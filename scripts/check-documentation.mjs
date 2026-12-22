@@ -93,9 +93,10 @@ for (const path of currentDocs) {
   // 2026-12-04 is the synthetic-voice disclosure on the morning push and on
   // soundbite and opener clips; only the documents that changed carry that date.
   // 2026-12-15 is the answer hub's Markdown copies and AI crawler visit counts.
+  // 2026-12-22 covers the local replay and daily playback checks.
   requireText(
     path,
-    /\*\*Last (?:reviewed|verified):\*\* 2026-(?:0(?:8-11|9-04|9-07|9-21|9-22|9-27)|10-(?:02|16|21|26)|12-(?:04|15))/,
+    /\*\*Last (?:reviewed|verified):\*\* 2026-(?:0(?:8-11|9-04|9-07|9-21|9-22|9-27)|10-(?:02|16|21|26)|12-(?:04|15|22))/,
     "review date is stale",
   );
 }

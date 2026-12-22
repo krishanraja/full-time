@@ -91,3 +91,42 @@ it("avoids inserts into an unmigrated database and probes once per page", async 
   expect(probe).toHaveBeenCalledExactlyOnceWith(0);
   expect(warn).toHaveBeenCalledOnce();
 });
+
+it("coalesces overlapping playing events and retains each edition across switches", async () => {
+  const fan = { id: "switcher" };
+  getSession.mockResolvedValue({ data: { session: { user: fan } } });
+  insert.mockResolvedValue({ error: null });
+  await Promise.all(Array.from({ length: 10 }, () => recordDailyListen(show)));
+  await recordDailyListen({ ...show, id: "alternate" });
+  await recordDailyListen(show);
+  expect(insert).toHaveBeenCalledTimes(2);
+  getSession.mockResolvedValue({ data: { session: { user: { id: "another" } } } });
+  await recordDailyListen(show);
+  expect(insert).toHaveBeenCalledTimes(3);
+});
+
+it("does not record a Supabase anonymous session or a fixture", async () => {
+  getSession.mockResolvedValue({
+    data: { session: { user: { id: "guest", is_anonymous: true } } },
+  });
+  await recordDailyListen(show);
+  getSession.mockResolvedValue({ data: { session: { user: { id: "fan2" } } } });
+  await recordDailyListen({ ...show, audioUrl: "__fixture_audio__" });
+  await recordDailyListen({ ...show, audioUrl: "DATA:audio/wav;base64,abcd" });
+  expect(insert).not.toHaveBeenCalled();
+});
+
+it("retries a failed probe without saving a duplicate from another tab", async () => {
+  vi.resetModules();
+  const fresh = await import("./daily-listen");
+  getSession.mockResolvedValue({ data: { session: { user: { id: "tab" } } } });
+  probe.mockResolvedValueOnce({ error: { code: "503" } });
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  insert.mockResolvedValue({ error: { code: "23505" } });
+  await fresh.recordDailyListen(show);
+  await fresh.recordDailyListen(show);
+  await fresh.recordDailyListen(show);
+  expect(warn).toHaveBeenCalledOnce();
+  expect(probe).toHaveBeenCalledTimes(2);
+  expect(insert).toHaveBeenCalledOnce();
+});

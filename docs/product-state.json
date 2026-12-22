@@ -114,6 +114,7 @@
       "Legacy archive and episode pages remain available and must stay labelled as archive or demo material."
     ],
     "operations": [
+      "Local change on 2026-12-22. A distinct daily listen requires a signed-in account, a published edition on a published drop, and the server timestamp. The index permits one per account, edition and UTC day. Two simulated dates establish a local test only. No real returning listener is inferred.",
       "On 2026-09-04 the founder enabled public launch by recording an explicit override gate snapshot (migration 20260904120000_founder_launch_override.sql). The external human, rights, voice-audition, rehearsal, forecast, and sign-off gates were waived and are listed on that snapshot.",
       "The 04:45 UTC daily workflow runs in publication mode and publishes every AI Pundit edition that passes the automated evidence, harness, transcript, audio, and asset checks enforced by publish_daily_drop(). An edition that falls short is withheld; the ones that passed still publish.",
       "Selected voices are the configured ELEVENLABS_VOICE values, attested by the founder on the voice_candidates row. Proper-name pronunciation is measured against the verified transcript, not a human lexicon.",

@@ -3,7 +3,7 @@
 - **Status:** Current
 - **Owner:** Data and engineering
 - **Purpose:** Map the production schema, ownership, immutability, RLS, and migration rules.
-- **Last reviewed:** 2026-09-27
+- **Last reviewed:** 2026-12-22
 
 ## Authority
 
@@ -53,6 +53,10 @@ erDiagram
 | `push_subscriptions`  | Web Push endpoints and delivery state     | Owner-scoped                                             |
 | `waitlist`            | Launch-note membership and attribution    | Owner-scoped with guarded ops fields                     |
 | `generation_requests` | Legacy on-demand usage ledger             | User-visible allowance, privileged writes                |
+
+A daily listen identifies one `pundit_variants` row. An archive clip uses `episode_id`. The database requires exactly one target. The player records the signed-in start of playback. A unique index deduplicates a daily edition per account per UTC day. Counting distinct days per account avoids treating two voices on one day as a return. Playback is client-reported and does not prove completion or voluntary return.
+
+The local `20261222093000_daily_listen_validation.sql` change requires the signed-in token to carry `is_anonymous=false`, the account to match, a server timestamp, and both the edition and its parent to have been published for a completed London day. It leaves archive rules and historical rows intact. Verify the claim with a permitted test account before any rollout. Use `tests/daily-listens.local.sql` on a fresh migrated local database to exercise the rule and roll back the fixtures. Production application and real signed-in playback remain unverified.
 
 New billing is disabled in application code. Retained columns support existing subscriber management and future reviewed reactivation.
 

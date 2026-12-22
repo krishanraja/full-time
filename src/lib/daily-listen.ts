@@ -2,7 +2,10 @@ import type { Episode } from "@/data/mockEpisodes";
 import { supabase } from "@/integrations/supabase/client";
 import { hasClientSupabaseConfig } from "./supabase-availability";
 
-let lastReceipt = "";
+// Reserve the receipt before awaiting the schema probe. A busy stream can
+// fire several playing events before the first insert returns.
+const receipts = new Set<string>();
+let receiptDay = "";
 let variantColumn: boolean | undefined;
 
 // Releases can reach the player before the database migration. Probe only
@@ -29,7 +32,7 @@ export async function recordDailyListen(ep: Episode) {
     ep.format !== "daily" ||
     !hasClientSupabaseConfig() ||
     !ep.audioUrl ||
-    /^(data|blob):/.test(ep.audioUrl)
+    /^(data:|blob:|__fixture_audio__)/i.test(ep.audioUrl.trim())
   )
     return;
   try {
@@ -37,14 +40,25 @@ export async function recordDailyListen(ep: Episode) {
     if (error) throw error;
     const user = data.session?.user;
     if (!user || user.is_anonymous) return;
-    const receipt = [user.id, ep.id, new Date().toISOString().slice(0, 10)].join(":");
-    if (receipt === lastReceipt || !(await canRecordEdition())) return;
-    const { error: writeError } = await supabase.from("listens").insert({
-      variant_id: ep.id,
-      user_id: user.id,
-    });
-    if (writeError && writeError.code !== "23505") throw writeError;
-    lastReceipt = receipt;
+    const day = new Date().toISOString().slice(0, 10);
+    if (day !== receiptDay) {
+      receipts.clear();
+      receiptDay = day;
+    }
+    const receipt = [user.id, ep.id, day].join(":");
+    if (receipts.has(receipt)) return;
+    receipts.add(receipt);
+    try {
+      if (!(await canRecordEdition())) return;
+      const { error: writeError } = await supabase.from("listens").insert({
+        variant_id: ep.id,
+        user_id: user.id,
+      });
+      if (writeError && writeError.code !== "23505") throw writeError;
+    } catch (error) {
+      receipts.delete(receipt);
+      throw error;
+    }
   } catch {
     // Keep user IDs and backend errors out of client logs.
     console.warn("[listens] Could not save the daily listen.");
