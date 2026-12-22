@@ -519,7 +519,8 @@ export function TodayShowPlayer({
   const preview = panel?.show;
   // A newer edition can arrive while someone is reading or choosing a cue.
   // Keep that match in view unless the edition disappears or native playback
-  // resumes something else.
+  // resumes a different daily edition. An archive episode has its own
+  // visible mini player and should not block any of these controls.
   const expanded =
     !!preview &&
     !!currentShow &&
@@ -529,10 +530,12 @@ export function TodayShowPlayer({
           match.dropId === preview.variant.drop_id &&
           match.pundits.includes(preview.variant.pundit_id),
       )) &&
-    (!canPause(player) || preview.variant.id === player.episode?.id);
+    (!canPause(player) ||
+      player.episode?.format !== "daily" ||
+      preview.variant.id === player.episode.id);
   useEffect(() => {
-    if (!expanded) setPanel(null);
-  }, [expanded]);
+    if (panel && !expanded) setPanel(null);
+  }, [panel, expanded]);
   const show = expanded ? preview : currentShow;
   const ready = useHydrated() && !opening;
   const options = useRef<HTMLButtonElement>(null);

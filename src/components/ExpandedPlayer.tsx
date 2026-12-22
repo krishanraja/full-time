@@ -47,11 +47,24 @@ export function ExpandedPlayer({ preview }: { preview?: Preview } = {}) {
 function PlayerControls({ preview }: { preview?: Preview }) {
   const player = usePlayer();
   const [position, setPosition] = useState(preview?.resume ?? 0);
+  const [previewRate, setPreviewRate] = useState<number>();
   const waiting = preview && preview.episode.id !== player.episode?.id ? preview : null;
   const episode = waiting?.episode ?? player.episode;
   const ticks = useMemo(() => timeline(episode?.durationSec ?? 0), [episode?.durationSec]);
   if (!episode) return null;
-  const { error, playbackRate } = player;
+  const { error } = player;
+  // A different match can still be playing in the mini player. Like the
+  // starting position, a speed chosen here belongs to this show only.
+  const playbackRate = waiting && previewRate !== undefined ? previewRate : player.playbackRate;
+  const setRate = (rate: number) => {
+    if (waiting && player.episode) setPreviewRate(rate);
+    else playerStore.setPlaybackRate(rate);
+  };
+  const toggle = () => {
+    if (!waiting) return playerStore.toggle();
+    waiting.start(position);
+    if (previewRate !== undefined) playerStore.setPlaybackRate(previewRate);
+  };
   const status =
     waiting || (player.status === "paused" && !player.started) ? "idle" : player.status;
   const isPlaying = !waiting && player.isPlaying;
@@ -202,7 +215,7 @@ function PlayerControls({ preview }: { preview?: Preview }) {
               </span>
             </HapticButton>
             <HapticButton
-              onClick={() => (waiting ? waiting.start(position) : playerStore.toggle())}
+              onClick={toggle}
               aria-label={canPause({ status }) ? "Pause" : status === "error" ? "Retry" : "Play"}
               className="transport-button grid h-[clamp(60px,12dvh,80px)] w-[clamp(60px,12dvh,80px)] place-items-center rounded-full bg-[var(--lime)] text-[var(--primary-foreground)]"
             >
@@ -235,7 +248,7 @@ function PlayerControls({ preview }: { preview?: Preview }) {
               <button
                 key={rate}
                 type="button"
-                onClick={() => playerStore.setPlaybackRate(rate)}
+                onClick={() => setRate(rate)}
                 aria-pressed={playbackRate === rate}
                 className={
                   "speed-choice min-h-11 min-w-11 rounded-full border px-2.5 text-[12px] tabular-nums " +
