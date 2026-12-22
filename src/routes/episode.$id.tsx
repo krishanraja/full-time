@@ -8,12 +8,11 @@ import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-rout
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { ChevronLeft } from "lucide-react";
-import { z } from "zod";
 import { ShareLink } from "@/components/ShareLink";
 import { coverageDateShortLabel } from "@/lib/london-date";
 import { AudioCard } from "@/components/AudioCard";
 
-import { archiveRelease } from "@/lib/archive-release";
+import { archiveRelease, isEpisodeId } from "@/lib/archive-release";
 import type { FeedEpisode } from "@/lib/legacy-recap";
 import { SITE_URL, SOCIAL_IMAGE } from "@/lib/site-url";
 import { pageSeo, ldJson } from "@/lib/seo";
@@ -83,7 +82,7 @@ function breadcrumbJsonLd(url: string, title: string) {
 export const Route = createFileRoute("/episode/$id")({
   gcTime: 0,
   loader: async ({ params, context, cause }) => {
-    if (!z.uuid().safeParse(params.id).success) throw notFound();
+    if (!isEpisodeId(params.id)) throw notFound();
     // Re-entering a shared link always needs a fresh check. An in-place
     // refresh of the page metadata can reuse the check that caused it.
     const episode = await context.queryClient.fetchQuery({

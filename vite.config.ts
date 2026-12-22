@@ -30,6 +30,10 @@ const queryChunk = {
   includeDependenciesRecursively: false,
 };
 
+// Keep common browser modules with their dependencies. Splitting each
+// small shared import into its own file made Today wait for 25 scripts.
+const sharedChunk = { name: "shared", minShareCount: 3 };
+
 export default defineConfig({
   // Lovable appends custom plugins after its internal TanStack/Nitro plugins.
   // Workflow directives must transform first or the build silently registers
@@ -39,7 +43,9 @@ export default defineConfig({
     server: { allowedHosts: [".vercel.run"] },
     environments: {
       client: {
-        build: { rolldownOptions: { output: { codeSplitting: { groups: [queryChunk] } } } },
+        build: {
+          rolldownOptions: { output: { codeSplitting: { groups: [queryChunk, sharedChunk] } } },
+        },
       },
     },
     // The package is optional because it has no Windows ARM64 binary. Keep it

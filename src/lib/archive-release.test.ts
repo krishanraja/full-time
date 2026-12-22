@@ -1,6 +1,7 @@
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { archiveRelease, forgetArchiveRelease } from "./archive-release";
+import { z } from "zod";
+import { archiveRelease, forgetArchiveRelease, isEpisodeId } from "./archive-release";
 
 const read = vi.hoisted(() => vi.fn());
 vi.mock("./api/feed.functions", () => ({ getEpisode: read }));
@@ -13,6 +14,34 @@ const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }
 afterEach(() => {
   client.clear();
   read.mockReset();
+});
+
+it("checks archive IDs like the server validator, including variants and reserved IDs", () => {
+  const server = z.string().uuid();
+  const hex = "0123456789abcdef";
+  const samples: unknown[] = [
+    id,
+    id.toUpperCase(),
+    other,
+    null,
+    undefined,
+    0,
+    [id],
+    { id },
+    "",
+    id.slice(1),
+    " " + id,
+    id + "\n",
+    id + "?test",
+    id + "/more",
+    "00000000-0000-0000-0000-000000000000",
+    "ffffffff-ffff-ffff-ffff-ffffffffffff",
+    "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF",
+  ];
+  for (const version of hex)
+    for (const variant of hex)
+      samples.push(id.slice(0, 14) + version + id.slice(15, 19) + variant + id.slice(20));
+  for (const value of samples) expect(isEpisodeId(value)).toBe(server.safeParse(value).success);
 });
 
 describe("rechecking an open archive recap", () => {

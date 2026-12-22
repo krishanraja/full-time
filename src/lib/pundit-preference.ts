@@ -80,6 +80,14 @@ export function persistChoice(cache: QueryClient, account: Account, pundit: Pers
   const key = preferenceKey(account);
   void cache.cancelQueries({ queryKey: key, exact: true });
   const local = saveHere(pundit);
+  // An explicit pick also changes this device. Keep the signed-out view
+  // consistent even if its previous choice is still fresh in memory.
+  // Never copy a profile read or its private sync status into that view.
+  if (account && local) {
+    const device = preferenceKey(null);
+    void cache.cancelQueries({ queryKey: device, exact: true });
+    cache.setQueriesData<PunditPreference>({ queryKey: device, exact: true }, { pundit });
+  }
   cache.setQueryData<PunditPreference>(key, account ? { pundit, sync: "saving" } : { pundit });
   const queue = saves.get(cache) ?? {
     tail: Promise.resolve(),

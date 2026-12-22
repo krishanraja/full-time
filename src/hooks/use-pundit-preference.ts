@@ -7,6 +7,7 @@ import {
   loadPreference,
   persistChoice,
   preferenceKey,
+  type PunditPreference,
 } from "@/lib/pundit-preference";
 
 // Reuse just the current account's choice across Today and Settings. A
@@ -27,9 +28,16 @@ export function usePunditPreference(
       ? { id: session.user.id, token: session.access_token }
       : null;
   const cache = useQueryClient();
-  const preference = useQuery({
+  const preference = useQuery<PunditPreference>({
     queryKey: preferenceKey(account),
     queryFn: () => loadPreference(account, openingDevice),
+    // Today already has the checked device cookie, including a confirmed
+    // absence. Hydrate the guest choice once, without waiting for another
+    // browser turn. A signed-in account always has its own query key.
+    initialData:
+      enabled && !account && openingDevice !== undefined && typeof window !== "undefined"
+        ? () => ({ pundit: devicePundit() ?? openingDevice ?? "zen" })
+        : undefined,
     staleTime: 60_000,
     retry: false,
     enabled: enabled && !loading,

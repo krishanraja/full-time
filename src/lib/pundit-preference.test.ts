@@ -118,6 +118,33 @@ describe("an explicit AI Pundit preference", () => {
     await persistChoice(cache, null, "stats");
     expect(cache.getQueryData(preferenceKey(null))).toEqual({ pundit: "stats" });
   });
+  it.each([true, false])(
+    "reflects an explicit device change after sign-out even if account sync succeeds = %s",
+    async (synced) => {
+      cache.setQueryData(preferenceKey(null), { pundit: "zen" });
+      if (synced)
+        request.mockResolvedValueOnce(Response.json({ ok: true, pundit: "romantic", synced }));
+      else request.mockRejectedValueOnce(new Error("offline"));
+      await persistChoice(cache, listener, "romantic");
+      expect(storage.get(key)).toBe("romantic");
+      expect(cache.getQueryData(preferenceKey(null))).toEqual({ pundit: "romantic" });
+      expect(choice()).toEqual(
+        synced ? { pundit: "romantic", sync: "saved" } : { pundit: "romantic", warning: "device" },
+      );
+    },
+  );
+  it("keeps a failed account-only choice out of a signed-out tab", async () => {
+    cache.setQueryData(preferenceKey(null), { pundit: "stats" });
+    vi.stubGlobal("window", {
+      get localStorage() {
+        throw new Error("blocked");
+      },
+    });
+    request.mockRejectedValueOnce(new Error("offline"));
+    await persistChoice(cache, listener, "banter");
+    expect(cache.getQueryData(preferenceKey(null))).toEqual({ pundit: "stats" });
+    expect(choice()?.warning).toBe("tab");
+  });
   it("retains a playable choice but tells the listener what survived a failure", async () => {
     request.mockRejectedValueOnce(new Error("offline"));
     await persistChoice(cache, listener, "banter");
