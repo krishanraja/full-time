@@ -4,7 +4,13 @@ import { DIMENSION_STANDARDS, SCORE_ANCHORS, SCORING_INSTRUCTION } from "./dimen
 import { dedupeClaims, licenseClaims } from "./claim-lab";
 import { modelNames } from "./model-selection.server";
 import { modelJson } from "./model-json.server";
-import { BudgetExceededError, onStepMeter, spentThisStepUsd } from "./model-cost";
+import {
+  BudgetExceededError,
+  ModelDeadlineError,
+  onStepMeter,
+  spentThisStepUsd,
+  UnknownUsageError,
+} from "./model-cost";
 import {
   publicationDecision,
   requestedRepairs,
@@ -658,7 +664,11 @@ async function judgeOne(
     });
   } catch (error) {
     // The spend ceiling is not a judging problem and must still stop the run.
-    if (error instanceof BudgetExceededError) throw error;
+    if (
+      error instanceof BudgetExceededError ||
+      error instanceof UnknownUsageError ||
+      error instanceof ModelDeadlineError
+    ) throw error;
     // One judge that answers in a shape we cannot read must not destroy a run
     // that has already been paid for. It failed to judge, so the dimension
     // stays closed and says why, and the other eleven judges and five pundits
@@ -734,7 +744,11 @@ async function judgeHardOne(
       }),
     });
   } catch (error: unknown) {
-    if (error instanceof BudgetExceededError) throw error;
+    if (
+      error instanceof BudgetExceededError ||
+      error instanceof UnknownUsageError ||
+      error instanceof ModelDeadlineError
+    ) throw error;
     // The gate stays closed when the judge cannot be read, but it says so
     // rather than failing the whole run.
     return {

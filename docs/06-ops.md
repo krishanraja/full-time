@@ -129,6 +129,8 @@ The daily workflow measures the shared claim step and each edition independently
 
 `PUNDIT_MODEL_CONCURRENCY` defaults to six simultaneous calls per process, up to twelve. A lower request limit applies only to its group and its children. Neither the cost counter nor the request limit spans separate machines. One judge still finishes first to warm the prompt cache. Check the cache counters when investigating spend.
 
+Each text request gets one transport attempt. A refusal, timeout, oversized envelope or unusable token count leaves the amount unknown and stops queued calls in the same budget. An answer with a valid bill and unusable text keeps its charge. Conflicting verdicts, truncation and explicit refusals cannot clear review. Limit envelopes to 1 MiB and model work to 735 seconds per step, including time waiting for a request slot. The claim step also counts its preparation time. A failed job requires a fresh operator check before a deliberate restart. Never infer a free call from missing usage.
+
 Levers in order of size:
 
 1. **Use one pundit for a private diagnostic.** The local route accepts a single explicit pundit or a comma-separated set. A named set or a repair cap requires private rehearsals to be enabled, even where the scheduled daily workflow can publish. A diagnostic cannot publish. This does not change the rule that ordinary daily production may withhold individual editions.

@@ -3,11 +3,16 @@ import { z } from "zod";
 import { providerFor, type Provider } from "./model-selection.server";
 import {
   assertWithinBudget,
+  ModelDeadlineError,
   onStepMeter,
+  recordUnknownUsage,
+  remainingModelTime,
+  UnknownUsageError,
   recordSpend,
   spentThisStepUsd,
   type CallUsage,
 } from "./model-cost";
+import { confirmProviderUsage, readModelEnvelope } from "./model-response.server";
 import { stubEnabled, stubResponse } from "./model-stub.server";
 
 /** Reads the balanced object that begins at `start`, or undefined when the text
@@ -37,25 +42,27 @@ export function extractJson(text: string): unknown {
     .replace(/\s*```$/i, "")
     .trim();
   if (!cleaned.includes("{")) throw new Error("Model response contained no JSON object.");
-  // A model can open its answer with prose that happens to contain a brace, so
-  // the first candidate is not always the object. Try each in turn and keep the
-  // first that is both balanced and valid JSON.
-  let sawBalanced = false;
-  for (let start = cleaned.indexOf("{"); start >= 0; start = cleaned.indexOf("{", start + 1)) {
+  // A verdict must be unique. Never promote a valid nested example from
+  // inside a cut-off object, or accept the first of conflicting answers.
+  let answer: unknown;
+  if (cleaned.startsWith("[")) throw new Error("Expected one JSON object.");
+  for (let offset = 0; offset < cleaned.length;) {
+    const start = cleaned.indexOf("{", offset);
+    if (start < 0) break;
     const candidate = balancedObjectAt(cleaned, start);
-    if (!candidate) continue;
-    sawBalanced = true;
+    if (!candidate) throw new Error("Model response was unbalanced and may have been cut off.");
+    offset = start + candidate.length;
+    let object: unknown;
     try {
-      return JSON.parse(candidate);
+      object = JSON.parse(candidate);
     } catch {
       continue;
     }
+    if (answer !== undefined) throw new Error("Model response contained multiple JSON objects.");
+    answer = object;
   }
-  throw new Error(
-    sawBalanced
-      ? "Model response contained no parsable JSON object."
-      : "Model response contained unbalanced JSON, which usually means it was cut off by the token limit.",
-  );
+  if (answer === undefined) throw new Error("Model response contained no parsable JSON object.");
+  return answer;
 }
 
 const sleep = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -103,8 +110,21 @@ function grantPermits(): void {
 }
 
 function acquirePermit(): Promise<ReleasePermit> {
-  return new Promise((grant) => {
-    permitQueue.push({ windows: requestWindows.getStore() ?? [], grant });
+  const remaining = remainingModelTime();
+  return new Promise((resolve, reject) => {
+    const request: QueuedRequest = {
+      windows: requestWindows.getStore() ?? [],
+      grant(release) {
+        clearTimeout(timeout);
+        resolve(release);
+      },
+    };
+    const timeout = setTimeout(() => {
+      const index = permitQueue.indexOf(request);
+      if (index >= 0) permitQueue.splice(index, 1);
+      reject(new ModelDeadlineError());
+    }, remaining);
+    permitQueue.push(request);
     grantPermits();
   });
 }
@@ -186,6 +206,7 @@ export function requestContent(cachedContext: readonly unknown[], user: string):
 type ProviderResult = {
   text: string;
   truncated: boolean;
+  completed: boolean;
   usage: CallUsage;
 };
 
@@ -233,7 +254,8 @@ async function callAnthropic(
       "content-type": "application/json",
     },
     body: JSON.stringify(anthropicPayload(input, cachedContext)),
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS.anthropic),
+    redirect: "error",
+    signal: AbortSignal.timeout(remainingModelTime(REQUEST_TIMEOUT_MS.anthropic)),
   });
 }
 
@@ -278,13 +300,17 @@ async function reserveDiagnosticCall(
       "content-type": "application/json",
     },
     body: JSON.stringify(countPayload),
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS.anthropic),
+    redirect: "error",
+    signal: AbortSignal.timeout(remainingModelTime(REQUEST_TIMEOUT_MS.anthropic)),
   });
-  if (!response.ok) throw new Error(`Diagnostic token count failed (${response.status}).`);
-  const counted = (await response.json()) as { input_tokens?: unknown };
+  if (!response.ok) {
+    void response.body?.cancel().catch(() => {});
+    throw new Error(`Diagnostic token count failed (${response.status}).`);
+  }
+  const counted = await readModelEnvelope(response, 16_384);
   if (budget.closed) throw new Error("Diagnostic run stopped during the token count.");
   const inputTokens = counted.input_tokens;
-  if (!Number.isSafeInteger(inputTokens) || Number(inputTokens) < 0) {
+  if (!Number.isSafeInteger(inputTokens) || Number(inputTokens) <= 0) {
     throw new Error("Diagnostic token count returned an invalid value.");
   }
   if (Number(inputTokens) > budget.maxInputTokens) {
@@ -332,7 +358,8 @@ async function callOpenAi(
         { role: "user", content },
       ],
     }),
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS.openai),
+    redirect: "error",
+    signal: AbortSignal.timeout(remainingModelTime(REQUEST_TIMEOUT_MS.openai)),
   });
 }
 
@@ -363,7 +390,8 @@ async function callGoogle(
           responseMimeType: "application/json",
         },
       }),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS.google),
+      redirect: "error",
+      signal: AbortSignal.timeout(remainingModelTime(REQUEST_TIMEOUT_MS.google)),
     },
   );
 }
@@ -387,6 +415,8 @@ export function readGoogle(body: {
       .map((part) => part.text ?? "")
       .join(""),
     truncated: body.candidates?.[0]?.finishReason === "MAX_TOKENS",
+    completed: body.candidates?.length === 1 &&
+      (body.candidates[0].finishReason === undefined || body.candidates[0].finishReason === "STOP"),
     usage: {
       // promptTokenCount includes the cached portion, exactly as OpenAI's
       // prompt_tokens does and unlike Anthropic's input_tokens.
@@ -408,14 +438,15 @@ function readAnthropic(body: {
   usage?: CallUsage;
 }): ProviderResult {
   return {
-    text: body.content?.[0]?.text ?? "",
+    text: body.content?.map((block) => block.text ?? "").join("") ?? "",
     truncated: body.stop_reason === "max_tokens",
+    completed: body.stop_reason === undefined || body.stop_reason === "end_turn",
     usage: body.usage ?? {},
   };
 }
 
 export function readOpenAi(body: {
-  choices?: Array<{ message?: { content?: string }; finish_reason?: string }>;
+  choices?: Array<{ message?: { content?: string; refusal?: string }; finish_reason?: string }>;
   usage?: {
     prompt_tokens?: number;
     completion_tokens?: number;
@@ -426,6 +457,8 @@ export function readOpenAi(body: {
   return {
     text: body.choices?.[0]?.message?.content ?? "",
     truncated: body.choices?.[0]?.finish_reason === "length",
+    completed: body.choices?.length === 1 && !body.choices[0].message?.refusal &&
+      (body.choices[0].finish_reason === undefined || body.choices[0].finish_reason === "stop"),
     usage: {
       // OpenAI's prompt_tokens INCLUDES the cached ones and Anthropic's
       // input_tokens excludes them. Passing the raw number through would bill
@@ -477,78 +510,68 @@ export async function modelJson<T>(input: {
 
   const release = await acquirePermit();
   try {
-    let lastError: unknown;
-    const maxAttempts = owner ? 1 : 3;
-    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-      // Checked before every request, including retries, so a loop that keeps
-      // failing cannot keep spending.
-      assertWithinBudget();
-      await reserveDiagnosticCall(input, cachedContext);
-      const startedAt = Date.now();
+    assertWithinBudget();
+    if (!Number.isSafeInteger(input.maxTokens) || input.maxTokens < 1) {
+      throw new Error("Invalid maximum model output.");
+    }
+    await reserveDiagnosticCall(input, cachedContext);
+    assertWithinBudget();
+    if (owner?.closed) throw new Error("Diagnostic run stopped.");
+
+    // A timeout, refusal or broken envelope does not prove that a call was
+    // free. Make one request, then reconcile unknowns before any manual retry.
+    const startedAt = Date.now();
+    let result: ProviderResult;
+    let status: number | undefined;
+    try {
       const response =
         provider === "openai"
           ? await callOpenAi(input, cachedContext)
           : provider === "google"
             ? await callGoogle(input, cachedContext)
             : await callAnthropic(input, cachedContext);
-
-      if (!response.ok) {
-        const body = await response.text();
-        lastError = new Error(
-          `${PROVIDER_LABEL[provider]} ${response.status}: ${body.slice(0, 180)}`,
-        );
-        if ([429, 500, 502, 503, 529].includes(response.status) && attempt < maxAttempts) {
-          await sleep(attempt * 2_000);
-          continue;
-        }
-        throw lastError;
-      }
-
-      try {
-        const raw = (await response.json()) as Record<string, unknown>;
-        const result =
-          provider === "openai"
-            ? readOpenAi(raw)
-            : provider === "google"
-              ? readGoogle(raw)
-              : readAnthropic(raw);
-        const callCost = recordSpend(input.model, result.usage);
-        // Caching fails silently: requests still succeed, the bill is just
-        // higher. These counters are the only evidence it is working, so they
-        // are logged on every call rather than checked once at setup.
-        console.log(
-          JSON.stringify({
-            level: "info",
-            message: "model_cache_usage",
-            provider,
-            // Latency was never logged, so the first timeout was a surprise
-            // rather than a trend anyone could have seen coming.
-            elapsedMs: Date.now() - startedAt,
-            label: input.label ?? "unlabelled",
-            model: input.model,
-            uncachedInputTokens: result.usage.input_tokens ?? 0,
-            cacheWriteTokens: result.usage.cache_creation_input_tokens ?? 0,
-            cacheReadTokens: result.usage.cache_read_input_tokens ?? 0,
-            callCostUsd: Number(callCost.toFixed(4)),
-            stepSpendUsd: Number(spentThisStepUsd().toFixed(4)),
-          }),
-        );
-        // Truncation is deterministic: the same prompt will truncate again, so
-        // say so plainly rather than burning two more identical attempts.
-        if (result.truncated) {
-          throw new Error(
-            `Model response was cut off at the ${input.maxTokens} token limit before the JSON closed.`,
-          );
-        }
-        const parsed = extractJson(result.text);
-        return input.schema.parse(parsed);
-      } catch (error: unknown) {
-        lastError = error;
-        if (error instanceof Error && error.message.includes("cut off at the")) throw error;
-        if (attempt < maxAttempts) await sleep(300 * attempt);
-      }
+      status = response.status;
+      const raw = await readModelEnvelope(response);
+      confirmProviderUsage(provider, raw);
+      result =
+        provider === "openai"
+          ? readOpenAi(raw)
+          : provider === "google"
+            ? readGoogle(raw)
+            : readAnthropic(raw);
+      if (result.text && !result.usage.output_tokens) throw new Error("Missing output usage.");
+    } catch (error) {
+      if (error instanceof ModelDeadlineError) throw error;
+      recordUnknownUsage();
+      const detail = status ? `HTTP ${status}` : "request interrupted";
+      throw new UnknownUsageError(`${PROVIDER_LABEL[provider]} ${detail}.`);
     }
-    throw lastError instanceof Error ? lastError : new Error("Model JSON generation failed.");
+    const callCost = recordSpend(input.model, result.usage);
+    console.log(
+      JSON.stringify({
+        level: "info",
+        message: "model_cache_usage",
+        provider,
+        elapsedMs: Date.now() - startedAt,
+        label: input.label ?? "unlabelled",
+        model: input.model,
+        uncachedInputTokens: result.usage.input_tokens ?? 0,
+        outputTokens: result.usage.output_tokens ?? 0,
+        cacheWriteTokens: result.usage.cache_creation_input_tokens ?? 0,
+        cacheReadTokens: result.usage.cache_read_input_tokens ?? 0,
+        callCostUsd: Number(callCost.toFixed(8)),
+        stepSpendUsd: Number(spentThisStepUsd().toFixed(8)),
+      }),
+    );
+    if (result.truncated) {
+      throw new Error(`Model response was cut off at the ${input.maxTokens} token limit.`);
+    }
+    if (!result.completed) throw new Error("The provider did not complete a single response.");
+    try {
+      return input.schema.parse(extractJson(result.text));
+    } catch {
+      throw new Error("Model response did not contain one valid result.");
+    }
   } catch (error) {
     // Mark failure before releasing the permit: otherwise a queued judge can
     // start its next paid request before Promise.all reaches the outer guard.

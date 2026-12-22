@@ -26,6 +26,7 @@ export async function runPrivatePunditRehearsal(
   matchId: string,
   options: { includeAudio?: boolean; requireConfirmation?: boolean; claimToken?: string } = {},
 ) {
+  const startedAt = Date.now();
   const { input, entities, coverageDate } = await loadStructuredMatch(matchId, {
     forShow: true,
     requireConfirmation: options.requireConfirmation,
@@ -44,7 +45,7 @@ export async function runPrivatePunditRehearsal(
     const claims = await generateClaimLaboratory(pack);
     const variants = await generateAllPundits({ pack, claims, originalityCorpus });
     return { claims, variants };
-  });
+  }, startedAt);
   const { claims, variants } = result;
   const persisted = await persistEditorialRehearsal({
     coverageDate,

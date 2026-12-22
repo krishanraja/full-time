@@ -46,3 +46,29 @@ it("never starts a fifteenth request or a different endpoint", async () => {
   await expect(other.guardedFetch("https://example.com", request())).rejects.toThrow();
   expect(provider).toHaveBeenCalledTimes(14);
 });
+
+it("prevents two first calls from both spending the entire remaining allowance", async () => {
+  const provider = vi.fn(async () => response());
+  const { guardedFetch } = reviewRequestGuard(provider, 0.06);
+  const outcomes = await Promise.allSettled([
+    guardedFetch(url, request("a")),
+    guardedFetch(url, request("b")),
+  ]);
+  expect(outcomes.filter((item) => item.status === "rejected")).toHaveLength(1);
+  expect(provider).toHaveBeenCalledOnce();
+});
+
+it.each([0, -1, NaN, Infinity])("refuses an invalid review budget %s", (budget) => {
+  expect(() => reviewRequestGuard(vi.fn(), budget)).toThrow(/budget/i);
+});
+
+it.each([
+  { prompt_tokens: 100, completion_tokens: -10 },
+  { prompt_tokens: 100, completion_tokens: 1.2 },
+  { prompt_tokens: 1, completion_tokens: 2, prompt_tokens_details: { cached_tokens: 10 } },
+])("stops a review with inconsistent provider counts", async (usage) => {
+  const provider = vi.fn(async () => Response.json({ usage }));
+  const guard = reviewRequestGuard(provider);
+  await expect(guard.guardedFetch(url, request())).rejects.toThrow();
+  expect(guard.receipt).toMatchObject({ costUsd: 0, stopped: true });
+});

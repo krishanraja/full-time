@@ -90,12 +90,18 @@ export function callCostUsd(model: string, usage: CallUsage | undefined): number
 type Meter = {
   spentUsd: number;
   ceilingUsd: number;
+  deadline: number;
+  unpriced: number;
   parent?: Meter;
   closed: boolean;
 };
 
 const meters = new AsyncLocalStorage<Meter>();
 let unscopedSpendUsd = 0;
+let unscopedUnpriced = 0;
+
+// Leave time inside the platform's 800s limit for a terminal receipt.
+const STEP_BUDGET_MS = 735_000;
 
 function validCeiling(amount: number): number {
   if (!Number.isFinite(amount) || amount <= 0) {
@@ -118,11 +124,17 @@ export function stepCeilingUsd(): number {
 export async function onOwnMeter<T>(
   ceilingUsd: number,
   work: () => Promise<T>,
+  startedAt = Date.now(),
 ): Promise<{ result: T; costUsd: number }> {
   const meter: Meter = {
     spentUsd: 0,
     ceilingUsd: validCeiling(ceilingUsd),
     parent: meters.getStore(),
+    unpriced: 0,
+    deadline: Math.min(
+      startedAt + STEP_BUDGET_MS,
+      meters.getStore()?.deadline ?? Date.now() + STEP_BUDGET_MS,
+    ),
     closed: false,
   };
   try {
@@ -133,8 +145,8 @@ export async function onOwnMeter<T>(
   }
 }
 
-export async function onStepMeter<T>(work: () => Promise<T>) {
-  return onOwnMeter(stepCeilingUsd(), work);
+export async function onStepMeter<T>(work: () => Promise<T>, startedAt = Date.now()) {
+  return onOwnMeter(stepCeilingUsd(), work, startedAt);
 }
 
 export function recordSpend(model: string, usage: CallUsage | undefined): number {
@@ -152,6 +164,40 @@ export function spentThisStepUsd(): number {
 /** Only standalone calls use the fallback. Active jobs cannot be reset. */
 export function resetSpend(): void {
   unscopedSpendUsd = 0;
+  unscopedUnpriced = 0;
+}
+
+export class UnknownUsageError extends Error {
+  constructor(detail: string) {
+    super(`${detail} Model usage could not be confirmed. Check the provider before retrying.`);
+    this.name = "UnknownUsageError";
+  }
+}
+
+/** Set before returning a permit so that a queued judge cannot spend again.
+ * Already sent requests can still return usage and must still be counted. */
+export function recordUnknownUsage(): void {
+  let meter = meters.getStore();
+  if (!meter) unscopedUnpriced++;
+  for (; meter; meter = meter.parent) meter.unpriced++;
+}
+
+export function unpricedRequests(): number {
+  return meters.getStore()?.unpriced ?? unscopedUnpriced;
+}
+
+export class ModelDeadlineError extends Error {
+  constructor() {
+    super("Model step reached its time limit.");
+    this.name = "ModelDeadlineError";
+  }
+}
+
+export function remainingModelTime(maxMs = STEP_BUDGET_MS) {
+  const deadline = meters.getStore()?.deadline;
+  const remaining = deadline == null ? maxMs : Math.min(maxMs, deadline - Date.now());
+  if (!Number.isFinite(remaining) || remaining < 1) throw new ModelDeadlineError();
+  return Math.floor(remaining);
 }
 
 export class BudgetExceededError extends Error {
@@ -167,12 +213,15 @@ export class BudgetExceededError extends Error {
 /** Called before every request. Throws rather than returning a flag, so a new
  *  call site cannot forget to check it. */
 export function assertWithinBudget(): void {
+  remainingModelTime();
   const current = meters.getStore();
   if (!current) {
+    if (unscopedUnpriced) throw new UnknownUsageError("Earlier request failed.");
     const ceiling = stepCeilingUsd();
     if (unscopedSpendUsd >= ceiling) throw new BudgetExceededError(unscopedSpendUsd, ceiling);
   }
   for (let meter = current; meter; meter = meter.parent) {
+    if (meter.unpriced) throw new UnknownUsageError("Earlier request failed.");
     if (meter.closed) throw new Error("The model job has closed.");
     if (meter.spentUsd >= meter.ceilingUsd) {
       throw new BudgetExceededError(meter.spentUsd, meter.ceilingUsd);

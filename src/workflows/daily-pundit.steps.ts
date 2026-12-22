@@ -33,6 +33,7 @@ export async function prepareEditorialStep(
   pundits?: PunditId[],
 ) {
   "use step";
+  const startedAt = Date.now();
   const [
     { loadStructuredMatch },
     { buildEvidencePack },
@@ -66,8 +67,9 @@ export async function prepareEditorialStep(
     loadRecentlyPublishedLines(structured.coverageDate),
   ]);
   const { onStepMeter } = await import("@/lib/pundit/model-cost");
-  const { result: claims, costUsd: claimCostUsd } = await onStepMeter(() =>
-    generateClaimLaboratory(pack),
+  const { result: claims, costUsd: claimCostUsd } = await onStepMeter(
+    () => generateClaimLaboratory(pack),
+    startedAt,
   );
   return {
     coverageDate: structured.coverageDate,
