@@ -1,7 +1,0 @@
-Status: A day the match ingest could not read is now a failure, not an empty day. A refused fixtures request answers 502 and a refused database write answers 500, and every run leaves a row in `ingest_runs` with the reason. Preflight makes the same match pick as the daily run, and a daily alarm (`show-alarm.yml`) is red until a show follows the match days being played: 26 have passed without one since 19 October. No show is restored by this; the API-Football plan is still the decision that does that.
-
-Changed: Full sweep for silent failures, because two months without a show left every check green. The same change keeps a match's stored events when new ones are refused, reads the subscription from the invoice field Stripe now uses, passes the judge calibration concurrency input through, and keeps one answer brief open instead of a new one each week. Model spend: $0.
-
-Next: read the newest `ingest_runs` row after a 00:15 UTC run on this code (service access to the Full Time database, or the "Manual Daily Ingest Recovery" workflow with Krish's yes, which prints the same warnings and writes match rows). If it says the plan has no access to this season, Krish restores the API-Football plan or names another source. Proof: a manual ingest of a finished match date returns `finished` of one or more, and the show alarm turns green. Model spend: $0.
-
-North Star check (2026-12-22): recalibration proposed. The number counts signed-in listeners only, while the product needs no account. Only Krish changes it.
