@@ -51,6 +51,26 @@ begin
     raise exception 'Events do not support the score for %', m.id;
   end if;
 
+  -- The independent observation commits first. A slower worker may not
+  -- clear a more recent conflict, nor break a tie between two different
+  -- scores seen at the same instant. Require a new, distinct observation.
+  perform pg_advisory_xact_lock(hashtextextended('ingest:'||m.id,0));
+  if exists (select from public.match_score_observations
+    where match_id=m.id and observed_at>c.updated_at)
+  then raise exception 'A newer ingest already observed %',m.id; end if;
+  if exists (select from public.match_score_observations
+    where match_id=m.id and observed_at=c.updated_at
+      and (home_score<>m.home_score or away_score<>m.away_score
+        or (secondary_dispute and c.feeds_agree is not false)))
+  then raise exception 'Conflicting result observations for %',m.id; end if;
+  if not exists (select from public.match_score_observations
+    where match_id=m.id and observed_at=c.updated_at and season=m.season
+      and home_team_id=m.home_team_id and away_team_id=m.away_team_id and kickoff_at=m.kickoff_at
+      and home_score=m.home_score and away_score=m.away_score and not secondary_dispute)
+    or (c.feeds_agree is false and not exists (select from public.match_score_observations
+        where match_id=m.id and observed_at=c.updated_at and secondary_dispute))
+  then raise exception 'Missing current result observation or fixture identity changed for %',m.id; end if;
+
   insert into public.matches as current_match
     (id, league_id, season, home_team_id, away_team_id, home_score, away_score,
      kickoff_at, status, importance_score)

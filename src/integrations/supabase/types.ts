@@ -1241,6 +1241,57 @@ export type Database = {
           },
         ]
       }
+      match_score_observations: {
+        Row: {
+          away_score: number
+          away_team_id: string
+          conflict: boolean
+          held_drops: string[]
+          held_episodes: string[]
+          home_score: number
+          home_team_id: string
+          kickoff_at: string
+          match_id: string
+          observed_at: string
+          previous_away: number | null
+          previous_home: number | null
+          season: number
+          secondary_dispute: boolean
+        }
+        Insert: {
+          away_score: number
+          away_team_id: string
+          conflict: boolean
+          held_drops: string[]
+          held_episodes: string[]
+          home_score: number
+          home_team_id: string
+          kickoff_at: string
+          match_id: string
+          observed_at: string
+          previous_away?: number | null
+          previous_home?: number | null
+          season: number
+          secondary_dispute: boolean
+        }
+        Update: {
+          away_score?: number
+          away_team_id?: string
+          conflict?: boolean
+          held_drops?: string[]
+          held_episodes?: string[]
+          home_score?: number
+          home_team_id?: string
+          kickoff_at?: string
+          match_id?: string
+          observed_at?: string
+          previous_away?: number | null
+          previous_home?: number | null
+          season?: number
+          secondary_dispute?: boolean
+        }
+        Relationships: []
+      }
       match_stats: {
         Row: {
           away_blocked: number | null
@@ -2463,6 +2514,14 @@ export type Database = {
           target_run_id: string
         }
         Returns: string
+      }
+      observe_finished_scores: {
+        Args: {
+          p_results: Json
+          p_secondary_dispute?: boolean
+          p_started_at: string
+        }
+        Returns: Json
       }
       publish_daily_drop: { Args: { target_drop_id: string }; Returns: Json }
       publish_reviewed_drop: {

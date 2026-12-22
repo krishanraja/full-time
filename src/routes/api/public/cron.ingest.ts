@@ -108,6 +108,7 @@ type IngestRun = {
   season: number;
   finished: number;
   enriched: number;
+  heldContent: number;
   calls: () => number;
   warnings: string[];
 };
@@ -158,6 +159,7 @@ async function handleIngest({ request }: { request: Request }) {
     season: Number(season),
     finished: 0,
     enriched: 0,
+    heldContent: 0,
     calls: () => 0,
     warnings: [],
   };
@@ -174,6 +176,13 @@ async function handleIngest({ request }: { request: Request }) {
     const reason = messageOf(expired ? new RunDeadline() : error);
     run.warnings.push(`Ingest stopped: ${reason}`);
     outcome = { status: expired ? 504 : 500, body: { ok: false, error: reason } };
+  }
+
+  // A successfully corrected score does not restore an older recording.
+  // Preserve any more specific upstream failure alongside the incident.
+  if (run.heldContent) {
+    if (outcome.body.ok) outcome.status = 409;
+    outcome.body = { ...outcome.body, ok: false, heldContent: run.heldContent };
   }
 
   // Observability, not product: a ledger that cannot be written is reported
@@ -217,6 +226,7 @@ async function handleIngest({ request }: { request: Request }) {
       enriched: run.enriched,
       calls: run.calls(),
       warnings: run.warnings.length,
+      ...(run.heldContent ? { heldContent: run.heldContent } : {}),
       ...(ok ? {} : { detail: run.warnings }),
       durationMs: Date.now() - started,
     }),
@@ -319,6 +329,50 @@ async function runIngest(run: IngestRun, deadline: number): Promise<IngestOutcom
     return { status: 200, body: { ok: true, result: scheduled ? "no_finals" : "no_fixtures" } };
   }
   run.finished = all.length;
+
+  // Commit the provider's explicit result before a secondary request or
+  // missing timeline can strand a previously confirmed, different score.
+  const resultFor = (f: FinishedFixture) => ({
+    id: `af_${f.fixture.id}`,
+    league_id: PREMIER_LEAGUE.id,
+    season: SEASON,
+    home_team_id: `af_${f.teams.home.id}`,
+    away_team_id: `af_${f.teams.away.id}`,
+    home_score: f.goals.home,
+    away_score: f.goals.away,
+    kickoff_at: f.fixture.date,
+  });
+  async function observe(fixtures: FinishedFixture[], dispute = false) {
+    const results = fixtures.map(resultFor);
+    const response = await serviceRpc<unknown>(
+      "observe_finished_scores",
+      { p_results: results, p_started_at: run.startedAt, p_secondary_dispute: dispute },
+      requestTimeout(deadline),
+    );
+    const ids = z.array(z.string().refine((id) => results.some((row) => row.id === id)));
+    const receipt = z
+      .object({
+        count: z.literal(results.length),
+        alerts: ids,
+        superseded: ids,
+        held: z.number().int().nonnegative(),
+      })
+      .safeParse(response);
+    if (!receipt.success) throw new Error("Unconfirmed result observations.");
+    const { alerts, held, superseded } = receipt.data;
+    if (alerts.length)
+      warnings.push(
+        `Conflicting final score for ${alerts.join(", ")}. Recheck the source and timeline.`,
+      );
+    run.heldContent += held;
+    if (held)
+      warnings.push(`Content incident. Held ${held} published item(s) for editorial review.`);
+    if (superseded.length)
+      throw new Error(
+        `Newer result observation for ${superseded.join(", ")}. Review the latest intake.`,
+      );
+  }
+  await observe(all.map(({ f }) => f));
 
   // The table the two clubs went into the match carrying.
   //
@@ -559,6 +613,13 @@ async function runIngest(run: IngestRun, deadline: number): Promise<IngestOutcom
     }
   }
 
+  if (disagreed)
+    await observe(
+      snapshots
+        .filter(({ context }) => context.feeds_agree === false)
+        .map(({ fixture }) => fixture),
+      true,
+    );
   if (unmatched) warnings.push(`No independent score confirmation for ${unmatched} match(es).`);
 
   // The parent score, events, context and measurements must agree even if
@@ -571,14 +632,7 @@ async function runIngest(run: IngestRun, deadline: number): Promise<IngestOutcom
         "store_finished_match",
         {
           p_match: {
-            id,
-            league_id: PREMIER_LEAGUE.id,
-            season: SEASON,
-            home_team_id: `af_${f.teams.home.id}`,
-            away_team_id: `af_${f.teams.away.id}`,
-            home_score: f.goals.home,
-            away_score: f.goals.away,
-            kickoff_at: f.fixture.date,
+            ...resultFor(f),
             importance_score: importanceOf(f, PREMIER_LEAGUE.id),
           },
           p_players: timeline.players,

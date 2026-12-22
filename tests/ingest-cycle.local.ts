@@ -54,14 +54,17 @@ type Mode =
   | "disagree"
   | "complete"
   | "incomplete"
+  | "changed_partial"
+  | "changed_empty"
   | "stale"
   | "cup";
 type Cycle = { date: string; fixture: number; mode: Mode; sequence: number };
 function provider(url: URL, { date, fixture: id, mode }: Cycle) {
+  const score = mode === "changed_partial" ? 2 : mode === "changed_empty" ? 0 : 1;
   const fixture = {
     fixture: { id, date: date + "T15:00:00Z", status: { short: "FT" } },
     teams: { home, away },
-    goals: { home: 1, away: 0 },
+    goals: { home: score, away: 0 },
     league: { id: 39, season: 2026, round: "Regular Season - 16" },
   };
   const answer = (response: unknown[]) =>
@@ -75,7 +78,7 @@ function provider(url: URL, { date, fixture: id, mode }: Cycle) {
           homeTeam: home,
           awayTeam: away,
           utcDate: mode === "stale" ? "2025-09-08T12:00:00Z" : fixture.fixture.date,
-          score: { fullTime: { home: mode === "disagree" ? 2 : 1, away: 0 } },
+          score: { fullTime: { home: mode === "disagree" ? 2 : score, away: 0 } },
         },
       ],
     });
@@ -99,7 +102,7 @@ function provider(url: URL, { date, fixture: id, mode }: Cycle) {
       return answer(mode === "empty" ? [] : [fixture]);
     case "/fixtures/events":
       return answer(
-        mode === "incomplete"
+        mode === "incomplete" || mode === "changed_empty"
           ? []
           : [
               {
@@ -224,6 +227,12 @@ it("runs the scheduled intake, a refused date, a recovery, repeated and concurre
       finished: 0,
     });
     useDay(17, 810012);
+    // Keep the synthetic run ordering monotonic across repeat rehearsals.
+    const [previousRun] = await serviceRest<{ observed_at: string }[]>(
+      "match_score_observations?match_id=eq.af_810012&select=observed_at&order=observed_at.desc&limit=1",
+    );
+    if (previousRun)
+      vi.setSystemTime(Math.max(Date.now(), Date.parse(previousRun.observed_at) + 1_000));
     cycle.mode = "disagree";
     expect((await dispatch("GET", 200)).crosscheck.disagreed).toBe(1);
     await expect(selectFeatureMatch(cycle.date)).rejects.toThrow(/cross-check/);
@@ -232,6 +241,7 @@ it("runs the scheduled intake, a refused date, a recovery, repeated and concurre
     expect(refused.ready).toBe(false);
     expect(refused.selectionFailure).toContain("ineligible");
     for (const uncertain of ["stale", "cup"] as const) {
+      vi.setSystemTime(Date.now() + 1_000);
       cycle.mode = uncertain;
       expect(await dispatch("POST", 500)).toMatchObject({
         ok: false,
@@ -243,6 +253,7 @@ it("runs the scheduled intake, a refused date, a recovery, repeated and concurre
       expect(previous).toEqual([{ feeds_agree: false }]);
     }
     cycle.mode = "complete";
+    vi.setSystemTime(Date.now() + 1_000);
     expect(await dispatch("POST", 200)).toMatchObject({
       ok: true,
       enriched: 1,
@@ -281,6 +292,31 @@ it("runs the scheduled intake, a refused date, a recovery, repeated and concurre
     cycle.mode = "incomplete";
     expect(await dispatch("POST", 502)).toMatchObject({ ok: false, enriched: 0 });
     expect(await evidence()).toBe(goal);
+    for (const change of ["changed_partial", "changed_empty"] as const) {
+      cycle.mode = change;
+      vi.setSystemTime(Date.now() + 1_000);
+      const attempt = await dispatch("POST", change === "changed_partial" ? 502 : 500);
+      expect(attempt).toMatchObject({ ok: false, enriched: 0 });
+      expect(attempt.warnings).toContainEqual(expect.stringMatching(/Conflicting final score/));
+      const last = await serviceRest(
+        "matches?id=eq." +
+          mid +
+          "&select=home_score,away_score,events:match_events(id),context:match_context(feeds_agree)",
+      );
+      expect
+        .soft(last)
+        .toEqual([
+          { home_score: 1, away_score: 0, events: [{ id: goal }], context: { feeds_agree: false } },
+        ]);
+      await expect.soft(selectFeatureMatch(cycle.date)).rejects.toThrow(/cross-check/);
+      await expect.soft(loadStructuredMatch(mid, { forShow: true })).rejects.toThrow(/ineligible/);
+      const held = await evaluatePreflight({ coverageDate: cycle.date, matchId: mid });
+      expect.soft(held.selectionFailure).toContain("ineligible");
+      cycle.mode = "complete";
+      vi.setSystemTime(Date.now() + 1_000);
+      expect(await dispatch("POST", 200)).toMatchObject({ ok: true, enriched: 1 });
+      expect(await evidence()).toBe(goal);
+    }
     cycle.mode = "complete";
     const burst = await Promise.all([
       dispatch("POST", 200),

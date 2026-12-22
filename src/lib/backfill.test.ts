@@ -46,6 +46,8 @@ describe("bounded historical intake", () => {
     { finished: 2 },
     { finished: 0, enriched: 0 },
     { warnings: ["partial"] },
+    { heldContent: 1 },
+    { heldContent: false },
     { crosscheck: null },
     { crosscheck: { disagreed: 1 } },
   ])("stops at an ambiguous receipt %j", (patch) => {

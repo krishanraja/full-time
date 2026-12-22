@@ -40,9 +40,10 @@ jobs:
           # A refused or partial replay is never retried by this workflow.
           # Keep raw upstream bodies and secrets out of Actions annotations.
           echo "HTTP $status"
-          jq -c '{requestId, date, season, ok, finished, enriched, result, crosscheck, calls, warnings, aborted, error}' response.json
+          jq -c '{requestId, date, season, ok, finished, enriched, result, crosscheck, heldContent, calls, warnings, aborted, error}' response.json
           if [[ "$status" != 200 ]] || ! jq -e --arg date "$DATE_IN" --arg season "$SEASON_IN" '
-            .ok == true and (.requestId | type == "string" and length > 0) and
+            .ok == true and ((has("heldContent") | not) or .heldContent == 0) and
+            (.requestId | type == "string" and length > 0) and
             ($date == "" or .date == $date) and ($season == "" or (.season|tostring) == $season) and
             (.finished | type == "number" and . >= 0 and floor == .) and
             .finished == .enriched and (.warnings | type == "array") and

@@ -44,18 +44,21 @@ export async function syntheticDraft(coverageDate: string, withPeople = false) {
       { id: away, name: "South City", short: "STH", league_id: "af_39" },
     ],
   });
+  const observedAt = new Date().toISOString();
+  const match = {
+    id: matchId,
+    league_id: "af_39",
+    season: 2026,
+    home_team_id: home,
+    away_team_id: away,
+    home_score: 1,
+    away_score: 0,
+    kickoff_at: kickoffAt,
+    importance_score: 3,
+  };
+  await serviceRpc("observe_finished_scores", { p_results: [match], p_started_at: observedAt });
   await serviceRpc("store_finished_match", {
-    p_match: {
-      id: matchId,
-      league_id: "af_39",
-      season: 2026,
-      home_team_id: home,
-      away_team_id: away,
-      home_score: 1,
-      away_score: 0,
-      kickoff_at: kickoffAt,
-      importance_score: 3,
-    },
+    p_match: match,
     p_players: withPeople ? [{ id: matchId + "_assist", name: "Ada Steele", team_id: home }] : [],
     p_events: [
       {
@@ -90,7 +93,7 @@ export async function syntheticDraft(coverageDate: string, withPeople = false) {
       away_gk_subbed: false,
       feeds_agree: true,
       crosscheck_src: "football-data.org",
-      updated_at: new Date().toISOString(),
+      updated_at: observedAt,
     },
   });
   const [event] = await serviceRest<{ id: string }[]>(

@@ -45,9 +45,10 @@ The release operator owns the 00:15 UTC ingest and the 09:47 UTC show alarm. The
 | Signal | Operator check and action |
 | --- | --- |
 | 400 or 401 | Correct the credentials, date or season. The season starts in July for intake validation. Use one real date and season. Never bypass the coverage check. No provider request should occur. |
+| 409 or any positive `heldContent` | Stop the recovery. A previously published day or archive clip was held. Follow the content incident procedure even when the new score was saved. Inspect the score observations by fixture if the reply was lost. |
 | 504 | Check the database by fixture and request before replay. The 735-second work budget is shared across match data, independent confirmation, writes and optional requests. The ledger gets another 15 seconds within the 800-second host limit. A timed-out request may already have committed. |
 | 503 | Check season entitlement and event coverage for league 39. Inspect the exact warning for a refusal, malformed reply or network failure. A refusal alone does not establish the plan or the cause of an older gap. |
-| 502 | Check for a partial feed, wrong season, club or date, mismatched score, duplicate fixture or rejected timeline. Inspect `rejected`. The previous match snapshot remains in place for rejected matches. |
+| 502 | Check for a partial feed, wrong season, club or date, mismatched score, duplicate fixture or rejected timeline. Inspect `rejected`. The earlier timeline survives. A different validated final can already have blocked the result and its published content. |
 | 500 | Inspect database errors and `lostWrites`. Check the migration and team records. Other fixtures in the same run may have committed. |
 | 200 with no finished matches | `no_fixtures` means an empty response. `no_finals` means fixtures with no final score yet. Compare with official completed results through yesterday before declaring a rest day. |
 | 200 with finished matches | Compare finished and enriched counts, inspect warnings and score agreement. An explicit disagreement blocks selection. Unknown confirmation is recorded as unknown. The absence of an optional figure is never a zero. |
@@ -58,6 +59,12 @@ Use an authorised read for one date. Older deployments may lack the new columns.
 ```sql
 select * from public.ingest_runs
 where coverage_date = :coverage_date order by started_at desc limit 10;
+
+select match_id, observed_at, previous_home, previous_away, home_score, away_score,
+       secondary_dispute, conflict, held_drops, held_episodes
+from public.match_score_observations
+where (kickoff_at at time zone 'Europe/London')::date=:coverage_date
+order by observed_at desc, match_id limit 120;
 
 select m.id, m.home_score, m.away_score, c.feeds_agree, c.updated_at,
        count(e.id) as events,
@@ -70,6 +77,10 @@ left join public.match_events e on e.match_id=m.id
 where m.league_id='af_39' and (m.kickoff_at at time zone 'Europe/London')::date=:coverage_date
 group by m.id,c.feeds_agree,c.updated_at;
 ```
+
+A new conflicting score is recorded before the timeline request. A transport failure alone leaves the last checked score eligible. A changed score or an explicit disagreement blocks it, even when the detail request later fails. Compare the observation with the last accepted match and both sources. Never set `feeds_agree` manually. A later complete and confirmed snapshot may restore eligibility. If a 0–0 reply would remove an earlier timeline, investigate the correction and retain the hold until the conflict can be resolved without losing evidence. Two different scores with the same start time require a later observation.
+
+A held day stays quarantined even after score recovery. A held legacy clip stays held. Check publication history, the linked evidence and `held_drops` and `held_episodes` before escalating to the editorial and rights owners. Check the direct page, Today, RSS, media endpoint and any previously public file URL. Quarantine blocks new application delivery. Existing public storage links, raw child rows, downloaded files and caches need a separate access and correction review. Do not restore publication status by hand.
 
 The provider client shares a maximum of two rate-limit retries across the run. It waits 25 seconds by default, honours a shorter HTTP Retry-After and stops if the requested wait is longer. Later requests through that client respect the remaining cooldown, including optional lookups. A malformed delay closes that provider for the rest of this run. Separate runs do not share this state. A transport or plan refusal does not trigger automatic repeats. Resolve the cause and confirm rights first. With approval, run [Manual Daily Ingest Recovery](../.github/workflows/daily-ingest.yml) **once** for one affected date. Stop and escalate renewed failure to the release owner. No paid generation, narration or publication is part of that retry.
 
@@ -91,7 +102,7 @@ All evidence packs attached to a coverage date must describe the requested match
 
 The dispatch path validates the date, match, requested pundits and one to ten attempts before queueing. An explicit match must still be a finished Premier League fixture on that date with context, no explicit score disagreement and an event list supporting both teams’ goal totals. A blank nil-nil can be stored but is too thin to write from. The ranker checks each candidate in order and rechecks the chosen match before writing. Publication and prediction settlement require independent agreement on the score, using the competition, London day and both clubs. Only an explicitly private diagnostic can use a single-source result, which remains labelled unconfirmed. An absent or stale answer cannot overturn a previous dispute. A score check does not corroborate a statistic or establish rights to use it. The environment's repair limit still applies. Keep the rights, factual, editorial, voice and founder listening gates. A 202 only means the workflow was accepted.
 
-**Rollout and rollback.** After approval, apply the additive migration first, validate the RPC with disposable fixtures, and drain legacy writers before changing the route. The new writer fails closed when the RPC is unavailable. Never overlap old delete-and-replace writers with new ones. If the release regresses, hold ingestion and downstream generation, revert the affected code through the release owner, keep all existing match rows, receipts and schema, and compare readbacks before resuming. If the alarm is reverted, check the official results and playable show manually.
+**Rollout and rollback.** After approval, pause intake, drain old writers and apply `20261222084500_observed_results.sql` before `20261222090000_atomic_match_ingest.sql`. Validate both functions with disposable fixtures before enabling the new route. The new writer fails closed when the RPC is unavailable. Never overlap old delete-and-replace writers with new ones. If the release regresses, hold ingestion and downstream generation, revert the affected code through the release owner, keep all existing match rows, receipts and schema, and compare readbacks before resuming. If the alarm is reverted, check the official results and playable show manually.
 
 **Local proof.** Use a fresh disposable Supabase database with ordered migrations and loopback-only REST. Set `FT_TEST_URL`, `FT_TEST_SERVICE_KEY` and `FT_TEST_ANON_KEY` for that database only. Run `node --test tests/atomic-ingest.local.mjs` and `pnpm exec vitest run --config tests/local.config.mts`. They write synthetic fixtures, run the actual HTTP handlers against stubbed providers, and verify database and evidence results. The separate `tests/daily-listens.local.sql` rolls back its fixtures. Use the disposable database owner for `tests/editorial-claim.local.sql` and `tests/editorial-completion.local.sql`. Both roll back. The second forces a late constraint failure, then checks a repeated reply, a changed reply and the listening gate. None of these runs establishes production freshness or editorial clearance.
 

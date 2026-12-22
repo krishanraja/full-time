@@ -28,13 +28,25 @@ const call = async (path, body, { anon = false, prefer } = {}) => {
   return text ? JSON.parse(text) : null;
 };
 const store = (snapshot, opts) => call("rpc/store_finished_match", snapshot, opts);
+const observe = (snapshot, dispute = false, opts) =>
+  call(
+    "rpc/observe_finished_scores",
+    {
+      p_results: [snapshot.p_match],
+      p_started_at: snapshot.p_context.updated_at,
+      p_secondary_dispute: dispute,
+    },
+    opts,
+  );
 
 test("atomic recovery, concurrent replay, row identity and rollback", async () => {
   const match = "test_" + randomUUID();
   const home = match + "_home";
   const away = match + "_away";
   const who = match + "_scorer";
-  const time = new Date().toISOString();
+  let counter = Date.now() - 1_000;
+  const tick = () => new Date(++counter).toISOString();
+  const time = tick();
   await call(
     "leagues",
     { id: "af_39", name: "Premier League", country: "England" },
@@ -91,6 +103,17 @@ test("atomic recovery, concurrent replay, row identity and rollback", async () =
     stats: await call(`match_stats?match_id=eq.${match}&select=home_shots,home_xg`),
     context: await call(`match_context?match_id=eq.${match}&select=matchday,feeds_agree`),
   });
+  await assert.rejects(store(snapshot), /Missing current result observation/);
+  if (process.env.FT_TEST_ANON_KEY) {
+    await assert.rejects(observe(snapshot, false, { anon: true }), /401|403|404/);
+    await assert.rejects(
+      call("match_score_observations?select=match_id", null, { anon: true }),
+      /401|403|404/,
+    );
+  }
+  const first = await observe(snapshot);
+  assert.deepEqual(first, { count: 1, alerts: [], held: 0, superseded: [] });
+  assert.deepEqual(await observe(snapshot), first);
   assert.equal(await store(snapshot), 1);
   const saved = await read();
   assert.equal(saved.events.length, 1);
@@ -109,7 +132,18 @@ test("atomic recovery, concurrent replay, row identity and rollback", async () =
   broken.p_stats.home_shots = 14;
   // The NOT NULL violation is on the last table written by the function.
   broken.p_context.home_gk_subbed = null;
+  broken.p_context.updated_at = tick();
+  const conflict = await observe(broken);
+  assert.deepEqual(conflict.alerts, [match]);
+  const disputed = await read();
+  assert.deepEqual(disputed, { ...saved, context: [{ matchday: 17, feeds_agree: false }] });
+  await assert.rejects(store(snapshot), /newer ingest/);
+  assert.deepEqual((await observe(snapshot)).superseded, [match]);
   await assert.rejects(store(broken), /23502/);
+  assert.deepEqual(await read(), disputed);
+  snapshot.p_context.updated_at = tick();
+  await observe(snapshot);
+  assert.equal(await store(snapshot), 1);
   assert.deepEqual(await read(), saved);
   await assert.rejects(store({ ...snapshot, p_events: [] }), /support the score/);
   await assert.rejects(
@@ -123,30 +157,40 @@ test("atomic recovery, concurrent replay, row identity and rollback", async () =
     }),
     /newer ingest/,
   );
-  await assert.rejects(
-    store({
-      ...snapshot,
-      p_match: { ...snapshot.p_match, home_score: 0 },
-      p_events: [],
-    }),
-    /erase the timeline/,
-  );
+  const empty = {
+    ...snapshot,
+    p_context: { ...snapshot.p_context, updated_at: tick() },
+    p_match: { ...snapshot.p_match, home_score: 0 },
+    p_events: [],
+  };
+  await observe(empty);
+  await assert.rejects(store(empty), /erase the timeline/);
+  assert.deepEqual(await read(), disputed);
+  // The older final, delivered again in the same clock tick, cannot break the tie.
+  snapshot.p_context.updated_at = empty.p_context.updated_at;
+  await observe(snapshot);
+  await assert.rejects(store(snapshot), /Conflicting/);
+  await assert.rejects(store(empty), /Conflicting/);
+  snapshot.p_context.updated_at = tick();
+  await observe(snapshot);
+  await store(snapshot);
   await assert.rejects(
     store({
       ...snapshot,
       p_match: { ...snapshot.p_match, home_team_id: away, away_team_id: home },
       p_events: [{ ...snapshot.p_events[0], team_id: away }],
     }),
-    /Fixture identity changed/,
+    /fixture identity changed/i,
   );
   if (process.env.FT_TEST_ANON_KEY)
     await assert.rejects(store(snapshot, { anon: true }), /401|403|404/);
   assert.deepEqual(await read(), saved);
   const corrected = {
     ...broken,
-    p_context: snapshot.p_context,
+    p_context: { ...snapshot.p_context, updated_at: tick() },
     p_stats: { match_id: match, home_shots: 14 },
   };
+  await observe(corrected);
   assert.equal(await store(corrected), 2);
   const newer = await read();
   assert.deepEqual(newer.stats, [{ home_shots: 14, home_xg: 1.2 }]);
@@ -155,29 +199,43 @@ test("atomic recovery, concurrent replay, row identity and rollback", async () =
   assert.equal(newer.match[0].home_score, 2);
   assert.equal(await store(corrected), 2);
   assert.deepEqual((await events()).map((e) => e.id).sort(), newer.events.map((e) => e.id).sort());
-  await store({ ...corrected, p_context: { ...snapshot.p_context, feeds_agree: false } });
+  corrected.p_context.updated_at = tick();
+  await observe(corrected);
+  await observe(corrected, true);
+  await store({ ...corrected, p_context: { ...corrected.p_context, feeds_agree: false } });
+  await assert.rejects(store(corrected), /Conflicting/);
+  corrected.p_context.updated_at = tick();
+  await observe(corrected);
   await assert.rejects(
-    store({ ...corrected, p_context: { ...snapshot.p_context, feeds_agree: null } }),
+    store({ ...corrected, p_context: { ...corrected.p_context, feeds_agree: null } }),
     /disagreement/,
   );
   assert.equal((await read()).context[0].feeds_agree, false);
   assert.equal(await store(corrected), 2);
   // Alternate real corrections while observers read the result and its
   // evidence in one embedded PostgREST statement, as the show builder does.
-  const readRevision = async () => {
+  const readRevision = async (pending = false) => {
     const [row] = await call(
       `matches?id=eq.${match}&select=home_score,events:match_events(id),stats:match_stats(home_shots),context:match_context(feeds_agree)`,
     );
     assert.equal(row.home_score, row.events.length);
     assert.equal(row.stats.home_shots, row.home_score === 1 ? 8 : 14);
-    assert.equal(row.context.feeds_agree, true);
+    if (!pending) assert.equal(row.context.feeds_agree, true);
+    else assert.equal(typeof row.context.feeds_agree, "boolean");
     assert.ok(row.events.some((event) => event.id === saved.events[0].id));
   };
-  const rounds = Array.from({ length: 24 }, (_, index) =>
-    Promise.all([store(index % 2 === 0 ? snapshot : corrected), readRevision()]),
-  );
-  await Promise.all(rounds);
-  await store(corrected);
+  for (let i = 0; i < 24; i++) {
+    const next = i % 2 === 0 ? snapshot : corrected;
+    const old = i % 2 === 0 ? corrected : snapshot;
+    next.p_context.updated_at = tick();
+    await observe(next);
+    await Promise.all([
+      store(next),
+      assert.rejects(store(old), /newer ingest/),
+      readRevision(true),
+    ]);
+    await readRevision();
+  }
   await readRevision();
   // A provider returning just the goals must not make the original keeper
   // look as if he played all ninety minutes.
@@ -204,7 +262,9 @@ test("atomic recovery, concurrent replay, row identity and rollback", async () =
   assert.equal(retained[0].context.home_gk_subbed, true);
   assert.equal(retained[0].events.filter((e) => e.type === "sub").length, 1);
   console.log("A reduced replay and a lost substitution at equal length left the original intact.");
-  console.log("24 alternating score corrections and joined readers saw consistent rows.");
+  console.log(
+    "24 alternating score corrections, 24 rejected late writes and joined readers saw consistent rows.",
+  );
   console.log(
     "24 concurrent replays, 12 readers, 1 stable goal. Late failure rolled back. Correction kept xG and existing event ID.",
   );

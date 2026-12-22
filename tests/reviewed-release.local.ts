@@ -10,6 +10,12 @@ import { mediaAddress } from "@/lib/pundit/asset-storage.server";
 import { publishReviewedDrop } from "@/lib/pundit/reviewed-publication.server";
 import { listeningInbox, resolveRecordingHold } from "@/lib/pundit/listening-inbox.server";
 import { sha256Hex } from "@/lib/pundit/hash";
+import {
+  getPublicToday,
+  getPublicVariant,
+  getReporterFeed,
+} from "@/lib/api/editorial-public.server";
+import { releasedMedia } from "@/lib/api/released-media.server";
 
 beforeEach(useLocalDatabase);
 afterEach(() => {
@@ -325,5 +331,76 @@ it.runIf(reviewer)(
     expect(completed.status).toBe("passed");
     expect(completed.promise_checks.publication).toEqual(decision);
     expect(JSON.stringify(decision)).not.toContain(reviewId);
+    // A changed final can follow a real release. Quarantine the parent
+    // and legacy clip without rewriting a single approved child or asset.
+    if (process.env.FT_TEST_ANON_KEY) {
+      vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", process.env.FT_TEST_ANON_KEY);
+      const media = (asset: typeof audio) =>
+        releasedMedia(new Request(asset.url), {
+          id: dropId,
+          pundit: "zen",
+          file: asset.path.split("/").at(-1)!,
+        }).then((r) => r.status);
+      const visibility = async () => {
+        const [show, day, feed, sound, artwork] = await Promise.all([
+          getPublicVariant(dropId, "zen"),
+          getPublicToday("zen", dropId),
+          getReporterFeed(),
+          media(audio),
+          media(art),
+        ]);
+        return [
+          show?.variant?.id === variantId,
+          day.matches.some((item) => item.dropId === dropId),
+          feed.some((item) => item.drop_id === dropId),
+          sound,
+          artwork,
+        ];
+      };
+      expect(await visibility()).toEqual([true, true, true, 200, 200]);
+      const [fixture] = await serviceRest<Record<string, unknown>[]>(
+        "matches?id=eq." +
+          base.pack.matchId +
+          "&select=id,league_id,season,kickoff_at,home_team_id,away_team_id,home_score,away_score",
+      );
+      const [clip] = await serviceRest<{ id: string }[]>("episodes", {
+        method: "POST",
+        prefer: "return=representation",
+        body: {
+          match_id: fixture.id,
+          title: "Old score",
+          hook: "Earlier result",
+          script: "One nil.",
+          status: "published",
+        },
+      });
+      const correction = {
+        p_results: [{ ...fixture, home_score: 2 }],
+        p_started_at: new Date(Date.now() + 40).toISOString(),
+      };
+      const observe = () => serviceRpc("observe_finished_scores", correction);
+      const receipt = { count: 1, alerts: [fixture.id], held: 2, superseded: [] };
+      expect(await Promise.all([observe(), observe()])).toEqual([receipt, receipt]);
+      expect(await visibility()).toEqual([false, false, false, 404, 404]);
+      await expect(publish()).rejects.toThrow();
+      expect(await serviceRest(column("episodes", clip.id) + "&select=status")).toEqual([
+        { status: "held" },
+      ]);
+      expect(await serviceRest(column("daily_drops", dropId) + "&select=status")).toEqual([
+        { status: "quarantined" },
+      ]);
+      expect(await serviceRest(child + "&select=status,audio_url")).toEqual([
+        { status: "published", audio_url: audio.url },
+      ]);
+      expect(
+        await serviceRest(
+          "match_score_observations?match_id=eq." +
+            fixture.id +
+            "&conflict=eq.true&select=held_drops,held_episodes,previous_home,home_score",
+        ),
+      ).toEqual([
+        { held_drops: [dropId], held_episodes: [clip.id], previous_home: 1, home_score: 2 },
+      ]);
+    }
   },
 );

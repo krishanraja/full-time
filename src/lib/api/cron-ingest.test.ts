@@ -15,6 +15,7 @@ const db = vi.hoisted(() => ({
 const rest = vi.hoisted(() => ({
   calls: [] as Array<{ path: string; init?: { method?: string; body?: unknown } }>,
   rpc: vi.fn(),
+  observe: vi.fn(),
   fail: (_path: string) => false as boolean,
 }));
 
@@ -51,7 +52,8 @@ vi.mock("@/integrations/supabase/client.server", () => {
   };
 });
 vi.mock("@/lib/pundit/service-rest.server", () => ({
-  serviceRpc: rest.rpc,
+  serviceRpc: (name: string, ...args: unknown[]) =>
+    name === "observe_finished_scores" ? rest.observe(name, ...args) : rest.rpc(name, ...args),
   serviceRest: async (path: string, init?: { method?: string; body?: unknown }) => {
     rest.calls.push({ path, init });
     if (rest.fail(path)) throw new Error(`refused ${path}`);
@@ -129,6 +131,12 @@ beforeEach(() => {
   rest.calls.length = 0;
   rest.fail = () => false;
   db.answer = () => undefined;
+  rest.observe.mockReset().mockImplementation(async (_name, args) => ({
+    count: args.p_results.length,
+    alerts: [],
+    superseded: [],
+    held: 0,
+  }));
   rest.rpc.mockReset().mockImplementation(async (_name, args) => args.p_events.length);
   provider = {
     "/leagues": {
@@ -199,6 +207,58 @@ describe("what the ingest says about a day", () => {
     expect(body.ok).toBe(false);
     expect(ledger()[0].warnings).toEqual([expect.stringMatching(/fixture/i)]);
     expect(db.calls).toEqual([]);
+  });
+
+  it.each([
+    null,
+    { count: 0, alerts: [], superseded: [], held: 0 },
+    { count: 1, alerts: ["unknown"], superseded: [], held: 0 },
+    { count: 1, alerts: [], superseded: ["af_7"], held: 0 },
+  ])("does not replace a match without the correct score receipt %#", async (response) => {
+    rest.observe.mockResolvedValueOnce(response);
+    const { body, status } = await ingest();
+    expect(status).toBe(500);
+    expect(body).toMatchObject({ ok: false, enriched: 0 });
+    expect(rest.rpc).not.toHaveBeenCalled();
+    expect(db.calls).toEqual([]);
+    expect(ledger()[0].http_status).toBe(500);
+  });
+
+  it("reports a content incident even if every correction committed", async () => {
+    rest.observe.mockResolvedValueOnce({ count: 1, alerts: ["af_7"], superseded: [], held: 1 });
+    const { body, status } = await ingest();
+    expect(status).toBe(409);
+    expect(body).toMatchObject({ ok: false, heldContent: 1, finished: 1, enriched: 1 });
+    expect(ledger()[0].http_status).toBe(409);
+    expect(completions()[0]).toMatchObject({ level: "error", ok: false, heldContent: 1 });
+  });
+
+  it("records the result before a refused timeline and accounts for held shows", async () => {
+    provider["/fixtures/events"] = REFUSED;
+    rest.observe.mockResolvedValueOnce({ count: 1, alerts: ["af_7"], superseded: [], held: 2 });
+    const { body, status } = await ingest();
+    expect(status).toBe(502);
+    expect(rest.observe).toHaveBeenCalledWith(
+      "observe_finished_scores",
+      {
+        p_results: [
+          expect.objectContaining({
+            id: "af_7",
+            home_score: 1,
+            away_score: 0,
+            season: 2026,
+            league_id: "af_39",
+          }),
+        ],
+        p_started_at: "2026-12-21T00:15:00.000Z",
+        p_secondary_dispute: false,
+      },
+      30_000,
+    );
+    expect(body).toMatchObject({ ok: false, heldContent: 2 });
+    expect(body.warnings).toContainEqual(expect.stringMatching(/Held 2 published/));
+    expect(ledger()[0].warnings).toEqual(body.warnings);
+    expect(rest.rpc).not.toHaveBeenCalled();
   });
 
   it("submits the same single goal on recovery and two replays after a refused scheduled run", async () => {
