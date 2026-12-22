@@ -119,6 +119,8 @@ export type PublicEdition = {
  *  the pundit choice happens inside it. */
 export type PublicMatch = {
   dropId: string;
+  /** A match ID is absent during the evidence-service fallback. */
+  matchId?: string;
   coverageDate: string;
   fixture: PublicFixture | null;
   /** In the fixed six-pundit order, so the rail never reshuffles. */
@@ -148,6 +150,7 @@ export type PublicToday = {
 
 type EvidencePackRow = {
   id: string;
+  match: MatchIdentityRow | null;
   match_id: string;
   facts: EvidenceItem[];
   derivations: EvidenceItem[];
@@ -183,6 +186,18 @@ type DropSummaryRow = {
 type VariantPresenceRow = { drop_id: string; pundit_id: string };
 
 type PackMatchRow = { drop_id: string; match_id: string; sealed_at: string };
+
+// Rehearsals may seal more than one version of a pack. If those
+// revisions no longer describe one fixture, never choose a league or
+// scoreboard based on whichever version happens to sort first.
+function matchByDrop(packs: readonly Pick<PackMatchRow, "drop_id" | "match_id">[]) {
+  const byDrop = new Map<string, string | null>();
+  for (const { drop_id: drop, match_id: match } of packs) {
+    const seen = byDrop.get(drop);
+    byDrop.set(drop, seen === undefined || seen === match ? match : null);
+  }
+  return byDrop;
+}
 
 type MatchSummaryRow = {
   id: string;
@@ -293,24 +308,42 @@ async function editionDetails(variant: PublicVariant, signal?: AbortSignal) {
   const ids = selectedClaimIds(variant);
   const [packs, claims] = await Promise.all([
     evidenceRead<EvidencePackRow[]>(
-      `evidence_packs?drop_id=eq.${encodeURIComponent(variant.drop_id)}&sealed_at=not.is.null&select=id,match_id,facts,derivations,unavailable_evidence,sealed_at&order=sealed_at.desc,id.desc&limit=8`,
+      `evidence_packs?drop_id=eq.${encodeURIComponent(variant.drop_id)}&sealed_at=not.is.null&select=id,match_id,match:matches(id,league_id,home_team_id,away_team_id,home:home_team_id(crest_url),away:away_team_id(crest_url)),facts,derivations,unavailable_evidence,sealed_at&order=sealed_at.desc,id.desc&limit=8`,
       signal,
     ),
     ids.length
       ? evidenceRead<Array<LicensedClaimRow & { evidence_pack_id: string }>>(
           `analysis_claims?id=in.(${ids.join(",")})&status=eq.licensed&select=id,evidence_pack_id,thesis,type,evidence_refs,alternative_explanation,missing_evidence`,
           signal,
-        )
+        ).catch((error: unknown) => {
+          signal?.throwIfAborted();
+          console.error(
+            JSON.stringify({
+              level: "error",
+              message: "public_claims_unavailable",
+              variantId: variant.id,
+              error: error instanceof Error ? error.name : "Unknown",
+            }),
+          );
+          return [];
+        })
       : Promise.resolve([]),
   ]);
   const pack = editionPack(packs, claims);
   if (!pack) return NO_DETAILS;
 
-  const matches = await evidenceRead<MatchIdentityRow[]>(
-    `matches?id=eq.${encodeURIComponent(pack.match_id)}&select=id,league_id,home_team_id,away_team_id,home:home_team_id(crest_url),away:away_team_id(crest_url)&limit=1`,
-    signal,
-  );
-  const match = matches[0] ?? null;
+  const match = pack.match;
+  if (
+    !match ||
+    !isPremierLeague(match.league_id) ||
+    packs.some(
+      (row) =>
+        row.match_id !== match.id ||
+        row.match?.id !== match.id ||
+        !isPremierLeague(row.match.league_id),
+    )
+  )
+    return null;
   const order = new Map(ids.map((id, index) => [id, index]));
   const orderedClaims = claims
     .filter((claim) => order.has(claim.id) && claim.evidence_pack_id === pack.id)
@@ -320,7 +353,7 @@ async function editionDetails(variant: PublicVariant, signal?: AbortSignal) {
     );
   return {
     matchId: pack.match_id,
-    teamIds: match ? [match.home_team_id, match.away_team_id] : [],
+    teamIds: [match.home_team_id, match.away_team_id],
     fixture: withCrests(fixtureFromPack(pack.facts), match),
     proofCards: projectProofCards(orderedClaims, [...pack.facts, ...pack.derivations]),
   };
@@ -399,15 +432,11 @@ export function assemblePremierLeagueMatches(input: {
   matches: readonly MatchSummaryRow[];
 }): PublicMatch[] {
   const matchById = new Map(input.matches.map((match) => [match.id, match]));
-  const latestPack = new Map<string, PackMatchRow>();
-  for (const pack of input.packs) {
-    const seen = latestPack.get(pack.drop_id);
-    if (!seen || pack.sealed_at > seen.sealed_at) latestPack.set(pack.drop_id, pack);
-  }
+  const matchIds = matchByDrop(input.packs);
   return input.drops
     .flatMap((drop): PublicMatch[] => {
-      const pack = latestPack.get(drop.id);
-      const match = pack ? matchById.get(pack.match_id) : undefined;
+      const id = matchIds.get(drop.id);
+      const match = id ? matchById.get(id) : undefined;
       if (!match || !isPremierLeague(match.league_id)) return [];
       const published = new Set(
         input.variants.filter((row) => row.drop_id === drop.id).map((row) => row.pundit_id),
@@ -417,6 +446,7 @@ export function assemblePremierLeagueMatches(input: {
       return [
         {
           dropId: drop.id,
+          matchId: match.id,
           coverageDate: drop.coverage_date,
           fixture:
             match.home?.name && match.away?.name
@@ -512,18 +542,12 @@ async function premierLeagueMatches(
   const dropIds = drops.map((drop) => drop.id).join(",");
   const [variants, packs] = await Promise.all([
     releasedVoices(drops, now, signal),
-    evidenceRead<PackMatchRow[]>(
-      `evidence_packs?drop_id=in.(${dropIds})&sealed_at=not.is.null&select=drop_id,match_id,sealed_at&order=sealed_at.desc,id.desc`,
+    evidenceRead<Array<PackMatchRow & { match: MatchSummaryRow | null }>>(
+      `evidence_packs?drop_id=in.(${dropIds})&sealed_at=not.is.null&select=drop_id,match_id,sealed_at,match:matches(id,league_id,home_score,away_score,home:home_team_id(name,crest_url),away:away_team_id(name,crest_url),league:league_id(name))&order=sealed_at.desc,id.desc`,
       signal,
     ),
   ]);
-  const matchIds = [...new Set(packs.map((pack) => pack.match_id))];
-  const matches = matchIds.length
-    ? await publicRest<MatchSummaryRow[]>(
-        `matches?id=in.(${matchIds.map(encodeURIComponent).join(",")})&select=id,league_id,home_score,away_score,home:home_team_id(name,crest_url),away:away_team_id(name,crest_url),league:league_id(name)`,
-        signal,
-      )
-    : [];
+  const matches = packs.flatMap(({ match }) => (match ? [match] : []));
   const assembled = assemblePremierLeagueMatches({ drops, variants, packs, matches });
   const shown = assembled.slice(0, MATCH_LIMIT);
   const extra = include ? assembled.find((match) => match.dropId === include) : undefined;
@@ -609,6 +633,10 @@ export async function getPublicToday(
       edition = { coverageDate: selected.drop.coverage_date, variant: selected.variant };
   }
   const details = edition ? await safeEditionDetails(edition.variant, signal) : NO_DETAILS;
+  // A repair that changed the match after the list was read requires a
+  // fresh selection. Never attach its score or proof to this recording.
+  if (!details || (featured?.matchId && details.matchId && details.matchId !== featured.matchId))
+    throw new Error("The published match changed. Refresh the edition.");
   const isToday =
     edition != null &&
     drop?.status === "published" &&
@@ -644,6 +672,7 @@ export async function getPublicVariant(
   if (!selected) return null;
   const { variant, drop } = selected;
   const details = await safeEditionDetails(variant);
+  if (!details || (!details.matchId && drop.coverage_date < PREMIER_LEAGUE_ONLY_SINCE)) return null;
   return {
     coverageDate: drop.coverage_date,
     state: "published" as const,
@@ -658,7 +687,18 @@ export async function getPublicVariant(
   };
 }
 
-export type ReporterFeedItem = PublicVariant & {
+export type ReporterFeedItem = Pick<
+  PublicVariant,
+  | "drop_id"
+  | "pundit_id"
+  | "title"
+  | "description"
+  | "audio_url"
+  | "audio_bytes"
+  | "audio_duration_sec"
+  | "share_image_url"
+  | "published_at"
+> & {
   daily_drops: { coverage_date: string; published_at: string | null } | null;
 };
 
@@ -667,16 +707,44 @@ export async function getReporterFeed(limit = 100) {
   const now = new Date();
   const filter = releasedDropFilter(currentCoverageDate(now), now, "daily_drops.");
   const rows = await publicRest<ReporterFeedItem[]>(
-    `pundit_variants?pundit_id=eq.zen&status=eq.published&${filter}&published_at=lte.${now.toISOString()}&select=${VARIANT_SELECT},daily_drops!inner(coverage_date,published_at)&order=published_at.desc,id.desc&limit=${safeLimit}`,
+    `pundit_variants?pundit_id=eq.zen&status=eq.published&${filter}&published_at=lte.${now.toISOString()}&select=${mediaColumns},title,description,share_image_url,daily_drops!inner(coverage_date,published_at)&order=daily_drops(coverage_date).desc,published_at.desc,id.desc&limit=${safeLimit}`,
   );
-  return rows.filter(
+  const released = rows.filter(
     (row) =>
       row.pundit_id === "zen" &&
+      isValidDropId(row.drop_id) &&
       row.daily_drops &&
       completedMatchDay(row.daily_drops.coverage_date, now) &&
       hasReleasedAt(row.daily_drops.published_at, now, row.daily_drops.coverage_date) &&
       hasReleasedAudio(row, now, row.daily_drops.coverage_date),
   );
+  if (!released.length) return [];
+
+  // One bounded league lookup for the entire feed. If this check fails
+  // the handler returns a temporary error so readers can keep the last feed.
+  const ids = released.map((row) => row.drop_id).join(",");
+  const packs = await evidenceRead<
+    Array<
+      Pick<PackMatchRow, "drop_id" | "match_id"> & {
+        match: { id: string; league_id: string | null } | null;
+      }
+    >
+  >(
+    `evidence_packs?drop_id=in.(${ids})&sealed_at=not.is.null&select=drop_id,match_id,match:matches(id,league_id)&limit=1000`,
+  );
+  if (packs.length >= 1000) throw new Error("Could not verify all podcast matches.");
+  const fixtures = matchByDrop(packs);
+  const eligible = new Set(
+    packs
+      .filter(
+        ({ match, match_id, drop_id }) =>
+          match?.id === match_id &&
+          isPremierLeague(match.league_id) &&
+          fixtures.get(drop_id) === match_id,
+      )
+      .map(({ drop_id }) => drop_id),
+  );
+  return released.filter((row) => eligible.has(row.drop_id));
 }
 
 export type PublicPrediction = {

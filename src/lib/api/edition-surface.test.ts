@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getPublicVariant, getReporterFeed } from "./editorial-public.server";
+import { getPublicToday, getPublicVariant, getReporterFeed } from "./editorial-public.server";
 
 const dropId = "66100000-0000-4000-8000-100000000001";
 const sample = {
@@ -67,6 +67,87 @@ describe("edition links and podcast feed require their released parent", () => {
     expect(await getPublicVariant(dropId, "zen")).toBeNull();
     expect(request).toHaveBeenCalledTimes(1);
   });
+  const pack = {
+    id: "verified",
+    drop_id: dropId,
+    match_id: "home",
+    match: { id: "home", league_id: "af_39" },
+    facts: [],
+    derivations: [],
+  };
+  it.each([
+    [{ ...pack, match: null }],
+    [{ ...pack, match: { id: "home", league_id: "af_140" } }],
+    [pack, { ...pack, id: "other", match_id: "other", match: { ...pack.match, id: "other" } }],
+  ])("omits an ambiguous or out-of-scope edition on both surfaces (%#)", async (...records) => {
+    const respond = () =>
+      request
+        .mockResolvedValueOnce(Response.json([sample]))
+        .mockResolvedValueOnce(Response.json(records));
+    respond();
+    expect(await getPublicVariant(dropId, "zen")).toBeNull();
+    respond();
+    expect(await getReporterFeed()).toEqual([]);
+  });
+  it("does not rely on a calendar fallback for an older share when proof is unavailable", async () => {
+    request
+      .mockResolvedValueOnce(
+        Response.json([
+          { ...sample, daily_drops: { ...sample.daily_drops, coverage_date: "2026-08-31" } },
+        ]),
+      )
+      .mockResolvedValueOnce(Response.json([]));
+    expect(await getPublicVariant(dropId, "zen")).toBeNull();
+  });
+  it("keeps a verified historical match after repairs to the same fixture", async () => {
+    request
+      .mockResolvedValueOnce(
+        Response.json([
+          { ...sample, daily_drops: { ...sample.daily_drops, coverage_date: "2026-08-18" } },
+        ]),
+      )
+      .mockResolvedValueOnce(Response.json([pack, { ...pack, id: "earlier" }]));
+    expect(await getPublicVariant(dropId, "zen")).toMatchObject({
+      matchId: "home",
+      coverageDate: "2026-08-18",
+    });
+  });
+  it("does not silently replace the last good feed with an empty catalogue on a league outage", async () => {
+    request
+      .mockResolvedValueOnce(Response.json([sample]))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }));
+    await expect(getReporterFeed()).rejects.toThrow();
+  });
+  it("rejects a different match returned between the list and the selected show", async () => {
+    request.mockImplementation(async (input) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith("/daily_drops")) return Response.json([sample.daily_drops]);
+      if (url.pathname.endsWith("/pundit_variants")) return Response.json([sample]);
+      if (url.pathname.endsWith("/evidence_packs")) {
+        const row = url.searchParams.get("drop_id")?.startsWith("in.")
+          ? pack
+          : { ...pack, match_id: "second", match: { ...pack.match, id: "second" } };
+        return Response.json([row]);
+      }
+      throw new Error("Unexpected query");
+    });
+    await expect(getPublicToday("zen")).rejects.toThrow(/published match changed/);
+  });
+  it("withholds the match even when the separate claim lookup fails", async () => {
+    request
+      .mockResolvedValueOnce(Response.json([{ ...sample, thesis: { selectedClaimIds: [dropId] } }]))
+      .mockResolvedValueOnce(
+        Response.json([{ ...pack, match: { ...pack.match, league_id: "af_2" } }]),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 503 }));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(await getPublicVariant(dropId, "zen")).toBeNull();
+      expect(log).toHaveBeenCalledWith(expect.stringContaining("public_claims_unavailable"));
+    } finally {
+      log.mockRestore();
+    }
+  });
   it("never derives the coverage day from the release time", async () => {
     request.mockResolvedValueOnce(Response.json([]));
     expect(await getPublicVariant(dropId, "zen")).toBeNull();
@@ -82,9 +163,18 @@ describe("edition links and podcast feed require their released parent", () => {
         { ...sample, daily_drops: null },
       ]),
     );
+    request.mockResolvedValueOnce(Response.json([pack]));
     expect(await getReporterFeed(120)).toEqual([sample]);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(request.mock.calls[1][0]).toContain("match:matches(");
     const url = new URL(String(request.mock.calls[0][0]));
     expect(url.searchParams.get("limit")).toBe("100");
+    expect(url.searchParams.get("order")).toBe(
+      "daily_drops(coverage_date).desc,published_at.desc,id.desc",
+    );
+    expect(url.searchParams.get("select")).not.toMatch(
+      /display_script|transcript|performance_plan|thesis/,
+    );
     expect(url.searchParams.get("daily_drops.status")).toBe("eq.published");
     expect(url.searchParams.get("daily_drops.coverage_date")).toBe("lte.2026-11-20");
   });

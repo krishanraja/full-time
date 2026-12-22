@@ -275,7 +275,6 @@ export async function runDropPromiseChecks(input: {
       audio_bytes: reporter.audio_bytes,
       audio_duration_sec: reporter.audio_duration_sec,
       share_image_url: reporter.share_image_url,
-      transcript: reporter.transcript,
       published_at: publishedAt,
       daily_drops: { coverage_date: input.coverageDate, published_at: publishedAt },
     };

@@ -219,6 +219,18 @@ describe("Today shows Premier League matches, one at a time, newest first", () =
     expect(assembled.map((match) => match.dropId)).not.toContain("d-0831");
   });
 
+  it("withholds conflicting fixture identities even when the newest pack belongs to this league", () => {
+    const conflicting = [
+      { ...packs[0], match_id: "af_1570354", sealed_at: "2026-09-21T16:00:00Z" },
+      ...packs,
+    ];
+    expect(
+      assemblePremierLeagueMatches({ drops, variants, matches, packs: conflicting }).map(
+        (item) => item.dropId,
+      ),
+    ).toEqual(["d-0919"]);
+  });
+
   it("leaves out a match nobody published a show for", () => {
     expect(assembled.map((match) => match.dropId)).not.toContain("d-empty");
   });
