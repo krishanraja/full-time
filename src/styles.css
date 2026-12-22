@@ -179,7 +179,9 @@
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    /* Giving every element a nonzero duration animates layout properties
+       that were previously instant, including the two scoreboard views. */
+    transition: none !important;
   }
 }
 
