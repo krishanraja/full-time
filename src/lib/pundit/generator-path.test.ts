@@ -1,3 +1,4 @@
+import { onStepMeter, recordSpend } from "./model-cost";
 import * as models from "./model-stub.server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildEvidencePack, type StructuredMatchInput } from "./evidence";
@@ -140,6 +141,27 @@ describe("the writing and judging path, end to end and free", () => {
     } finally {
       responses.mockRestore();
       vi.unstubAllEnvs();
+    }
+  });
+
+  it("counts all six editions once and keeps the shared claim out of their individual totals", async () => {
+    const original = models.stubResponse;
+    const responses = vi.spyOn(models, "stubResponse").mockImplementation((...args) => {
+      recordSpend("claude-opus-4-8", { output_tokens: 40 }); // virtual $0.001
+      return original(...args);
+    });
+    try {
+      const { costUsd, result } = await onStepMeter(async () => {
+        const claims = await generateClaimLaboratory(pack);
+        return Promise.all(PUNDIT_IDS.map((punditId) =>
+          generatePunditVariant({ punditId, pack, claims, maxAttempts: 1 }),
+        ));
+      });
+      expect(responses).toHaveBeenCalledTimes(1 + 6 * 15);
+      expect(costUsd).toBeCloseTo(0.091, 7);
+      for (const edition of result) expect(edition.costUsd).toBeCloseTo(0.015, 7);
+    } finally {
+      responses.mockRestore();
     }
   });
 

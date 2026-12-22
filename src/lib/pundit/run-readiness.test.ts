@@ -86,6 +86,7 @@ beforeEach(() => {
   ])
     vi.stubEnv(name, "fake-private-sentinel");
   for (const name of [
+    "PUNDIT_MAX_STEP_COST_USD",
     "PUNDIT_MODEL_STUB",
     "PUNDIT_WRITER_MODEL",
     "PUNDIT_JUDGE_MODEL",
@@ -129,6 +130,9 @@ describe("no model work before a viable run", () => {
   it.each([
     ["writer missing", () => vi.stubEnv("ANTHROPIC_API_KEY", undefined)],
     ["judge missing", () => vi.stubEnv("PUNDIT_JUDGE_MODEL", "gpt-5-mini")],
+    ["disabled ceiling", () => vi.stubEnv("PUNDIT_MAX_STEP_COST_USD", "0")],
+    ["invalid ceiling", () => vi.stubEnv("PUNDIT_MAX_STEP_COST_USD", "1.5USD")],
+    ["negative ceiling", () => vi.stubEnv("PUNDIT_MAX_STEP_COST_USD", "-2")],
     ["empty model", () => vi.stubEnv("PUNDIT_WRITER_MODEL", " ")],
     ["speech missing", () => vi.stubEnv("ELEVENLABS_API_KEY", " ")],
     [

@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
+import { onStepMeter } from "./model-cost";
+import { requireWritingModels } from "./model-selection.server";
 import { buildEvidencePack } from "./evidence";
 import { validateEvaluationManifest, type EvaluationMatch } from "./evaluation";
-import { generateAllPundits, generateClaimLaboratory } from "./pundit-generator.server";
+import { generateAllPundits } from "./pundit-generator.server";
 import { serviceRest } from "./service-rest.server";
 import { loadStructuredMatch } from "./structured-match.server";
 
@@ -35,6 +37,12 @@ async function loadManifest() {
 }
 
 export async function runEvaluationBatch(options: { matchId?: string; limit?: number } = {}) {
+  requireWritingModels();
+  // One request still shares one ceiling across all selected matches.
+  return (await onStepMeter(() => evaluate(options))).result;
+}
+
+async function evaluate(options: { matchId?: string; limit?: number }) {
   const manifest = await loadManifest();
   const completed = await serviceRest<Array<{ match_id: string; pundit_id: string }>>(
     "evaluation_runs?harness_version=eq.pundit-v1&select=match_id,pundit_id",
@@ -51,8 +59,7 @@ export async function runEvaluationBatch(options: { matchId?: string; limit?: nu
   for (const target of targets) {
     const { input } = await loadStructuredMatch(target.matchId);
     const pack = buildEvidencePack(input);
-    const claims = await generateClaimLaboratory(pack);
-    const variants = await generateAllPundits({ pack, claims });
+    const variants = await generateAllPundits({ pack });
     await serviceRest<null>(
       "evaluation_runs?on_conflict=match_id,pundit_id,harness_version,spec_version",
       {

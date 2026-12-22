@@ -58,16 +58,20 @@ export async function prepareEditorialStep(
     requireConfirmation,
   );
   const pack = buildEvidencePack(structured.input);
-  const [claims, originalityCorpus, recentLines] = await Promise.all([
-    generateClaimLaboratory(pack),
+  const [originalityCorpus, recentLines] = await Promise.all([
     loadRightsClearedOriginalityCorpus(),
     // What this product published in the last fortnight. The corpus above asks
     // whether a script is too close to someone else's writing; this asks
     // whether it is too close to ours, which nothing has ever asked.
     loadRecentlyPublishedLines(structured.coverageDate),
   ]);
+  const { onStepMeter } = await import("@/lib/pundit/model-cost");
+  const { result: claims, costUsd: claimCostUsd } = await onStepMeter(() =>
+    generateClaimLaboratory(pack),
+  );
   return {
     coverageDate: structured.coverageDate,
+    claimCostUsd,
     entities: structured.entities,
     pack,
     claims,

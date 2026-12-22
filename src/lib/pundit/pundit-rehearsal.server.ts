@@ -1,3 +1,5 @@
+import { onStepMeter } from "./model-cost";
+import { loadRightsClearedOriginalityCorpus } from "./research-originality.server";
 import { requireWritingModels } from "./model-selection.server";
 import { buildEvidencePack } from "./evidence";
 import { generateAllPundits, generateClaimLaboratory } from "./pundit-generator.server";
@@ -35,8 +37,15 @@ export async function runPrivatePunditRehearsal(
     requireWritingModels();
   }
   const pack = buildEvidencePack(input);
-  const claims = await generateClaimLaboratory(pack);
-  const variants = await generateAllPundits({ pack, claims });
+  const originalityCorpus = await loadRightsClearedOriginalityCorpus();
+  // The synchronous rehearsal is one step. Each edition also gets an individual
+  // reading that excludes the shared claim laboratory and the other writers.
+  const { result } = await onStepMeter(async () => {
+    const claims = await generateClaimLaboratory(pack);
+    const variants = await generateAllPundits({ pack, claims, originalityCorpus });
+    return { claims, variants };
+  });
+  const { claims, variants } = result;
   const persisted = await persistEditorialRehearsal({
     coverageDate,
     pack,

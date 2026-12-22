@@ -121,7 +121,13 @@ The bill is **output tokens, not input**. A judge reads ~7,200 cached tokens for
 
 The model names in this table are unverified against the environment that produced it: the bench that actually published this product's first show was later measured to be Haiku 4.5, not Sonnet 4-6 as assumed here (`00952d4`, 2026-09-21). Treat the $2.14 total as a real measurement and the per-model breakdown as unconfirmed until it is re-measured against the configured environment rather than the code default. Quote the estimate and the logged actual for every run from here on (`AGENTS.md`, "Quote the model spend, every time").
 
-Since 2026-09-22 a run no longer needs to be reconstructed from log lines that age out of the window: `editorial_runs.promise_checks.spend` records the total, the cost and attempt count per pundit, and which pundits were written but never narrated, on every terminal path (`2294b4b`). The judge fan-out also no longer starves its own cache: judging fourteen dimensions at once meant none of them could read the shared evidence-pack cache the others were still writing, because a cache is populated by a request that has completed. One judge now runs alone first to warm it, measured against a 2026-09-21 session where that gap cost $14.91 of input on `gpt-5.6-terra` (1.2% cache hit) where $2.86 would have done on `claude-haiku-4-5` (92.2% cache hit). See `AGENTS.md` for the full measured cost table and the cheapest-first order of instruments.
+### Local cost checks · 22 December
+
+The recording operator compares the approved estimate, `model_cache_usage` entries and returned receipts before retrying a failed run. Keep speech, transcription and other service costs separate. Usage at the checked-in token rates is an estimate. Reconcile it with provider records when authorised. A missing response can still incur a charge.
+
+The daily workflow measures the shared claim step and each edition independently, including requests that overlap on one worker. A synchronous rehearsal or evaluation batch still has one shared ceiling. `PUNDIT_MAX_STEP_COST_USD` defaults to 1.5 when absent. An invalid setting blocks preparation. Reaching a ceiling prevents the next request. Calls already in flight can take the final amount above it. Keep the cost estimate within the authorised budget and leave headroom for in-flight work. The optional local `withDiagnosticBudget` helper reserves funds before each call. The ordinary daily route and its private subset do not invoke it.
+
+`PUNDIT_MODEL_CONCURRENCY` defaults to six simultaneous calls per process, up to twelve. A lower request limit applies only to its group and its children. Neither the cost counter nor the request limit spans separate machines. One judge still finishes first to warm the prompt cache. Check the cache counters when investigating spend.
 
 Levers in order of size:
 

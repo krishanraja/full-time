@@ -1,3 +1,5 @@
+import { stepCeilingUsd } from "./model-cost";
+
 // One source for generation, the stored judge name and the pre-spend check.
 // Never expose credential values in a readiness report.
 export function modelNames() {
@@ -23,7 +25,14 @@ const key: Record<Provider, string> = {
 
 export function modelRequirements() {
   const models = Object.values(modelNames());
+  let budgetValid = true;
+  try {
+    stepCeilingUsd();
+  } catch {
+    budgetValid = false;
+  }
   return {
+    budgetValid,
     valid: models.every((id) => id !== "" && !/\s/.test(id)),
     keys: [...new Set(models.map((model) => key[providerFor(model)]))],
   };
@@ -32,6 +41,7 @@ export function modelRequirements() {
 export function requireWritingModels() {
   if (process.env.PUNDIT_MODEL_STUB === "true") return;
   const requirements = modelRequirements();
+  if (!requirements.budgetValid) throw new Error("Invalid model spend ceiling.");
   if (!requirements.valid) throw new Error("Invalid writer or judge setting.");
   for (const name of requirements.keys)
     if (!process.env[name]?.trim()) throw new Error(`${name} is not configured.`);

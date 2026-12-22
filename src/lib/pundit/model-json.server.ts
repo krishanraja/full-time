@@ -1,7 +1,9 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { z } from "zod";
 import { providerFor, type Provider } from "./model-selection.server";
 import {
   assertWithinBudget,
+  onStepMeter,
   recordSpend,
   spentThisStepUsd,
   type CallUsage,
@@ -60,52 +62,51 @@ const sleep = (milliseconds: number) => new Promise((resolve) => setTimeout(reso
 
 type ReleasePermit = () => void;
 
+type RequestWindow = { limit: number; active: number };
+type QueuedRequest = {
+  windows: RequestWindow[];
+  grant: (release: ReleasePermit) => void;
+};
+
+const requestWindows = new AsyncLocalStorage<RequestWindow[]>();
 let activeRequests = 0;
-const permitQueue: Array<(release: ReleasePermit) => void> = [];
+const permitQueue: QueuedRequest[] = [];
 
-let concurrencyOverride: number | null = null;
-
-/** Run `body` with a lower simultaneous-call limit than the environment's.
- *
- *  Providers rate-limit differently and a ceiling that suits one starves
- *  another. On 2026-09-21 a Gemini calibration at the default six returned
- *  three judgements and eleven failures in nineteen seconds - not a verdict on
- *  the script, an outage wearing one, which is the exact confusion the catch
- *  block in the generator was written about.
- *
- *  It may only LOWER the limit, never raise it, so a diagnostic cannot quietly
- *  make the daily run more aggressive than it was configured to be. */
+/** A lower limit belongs to the caller and its children. Other jobs can use
+ * the remaining capacity without weakening the process or parent limit. */
 export async function withConcurrency<T>(limit: number | undefined, body: () => Promise<T>) {
   if (!limit || !Number.isFinite(limit)) return body();
-  const previous = concurrencyOverride;
-  concurrencyOverride = Math.max(1, Math.min(modelConcurrency(), Math.floor(limit)));
-  try {
-    return await body();
-  } finally {
-    concurrencyOverride = previous;
-  }
+  const window = { limit: Math.max(1, Math.floor(limit)), active: 0 };
+  return requestWindows.run([...(requestWindows.getStore() ?? []), window], body);
 }
 
 function modelConcurrency(): number {
-  if (concurrencyOverride !== null) return concurrencyOverride;
   const configured = Number.parseInt(process.env.PUNDIT_MODEL_CONCURRENCY ?? "6", 10);
   return Number.isFinite(configured) ? Math.min(12, Math.max(1, configured)) : 6;
 }
 
-function releasePermit(): void {
-  activeRequests = Math.max(0, activeRequests - 1);
-  const next = permitQueue.shift();
-  if (!next) return;
-  activeRequests += 1;
-  next(releasePermit);
+function grantPermits(): void {
+  while (activeRequests < modelConcurrency()) {
+    const index = permitQueue.findIndex(({ windows }) =>
+      windows.every((window) => window.active < window.limit),
+    );
+    if (index < 0) return;
+    const [{ windows, grant }] = permitQueue.splice(index, 1);
+    activeRequests++;
+    for (const window of windows) window.active++;
+    grant(() => {
+      activeRequests--;
+      for (const window of windows) window.active--;
+      grantPermits();
+    });
+  }
 }
 
-async function acquirePermit(): Promise<ReleasePermit> {
-  if (activeRequests < modelConcurrency()) {
-    activeRequests += 1;
-    return releasePermit;
-  }
-  return new Promise((resolve) => permitQueue.push(resolve));
+function acquirePermit(): Promise<ReleasePermit> {
+  return new Promise((grant) => {
+    permitQueue.push({ windows: requestWindows.getStore() ?? [], grant });
+    grantPermits();
+  });
 }
 
 type ContentBlock = {
@@ -133,6 +134,7 @@ type DiagnosticBudget = {
   closed: boolean;
 };
 
+const diagnosticOwner = new AsyncLocalStorage<DiagnosticBudget>();
 let diagnosticBudget: DiagnosticBudget | null = null;
 
 /** Opt-in private diagnostic only. A whole claim/writer/judge sequence shares
@@ -154,15 +156,13 @@ export async function withDiagnosticBudget<T>(
   const budget: DiagnosticBudget = { ...limits, reservedUsd: 0, calls: 0, closed: false };
   diagnosticBudget = budget;
   try {
-    const result = await withConcurrency(1, work);
+    const { result } = await diagnosticOwner.run(budget, () =>
+      onStepMeter(() => withConcurrency(1, work)),
+    );
     return { result, reservedUsd: budget.reservedUsd, calls: budget.calls };
-  } catch (error) {
-    // A Promise.all of judges can reject while other calls still wait for the
-    // permit. Deny those queued calls and keep the guard installed until every
-    // in-flight modelJson has observed it.
-    budget.closed = true;
-    throw error;
   } finally {
+    // Reject queued or detached work, even if the caller returned successfully.
+    budget.closed = true;
     while (activeRequests || permitQueue.length) await sleep(10);
     diagnosticBudget = null;
   }
@@ -259,11 +259,11 @@ async function reserveDiagnosticCall(
   input: { system: string; user: string; model: string; maxTokens: number },
   cachedContext: readonly unknown[],
 ): Promise<void> {
-  const budget = diagnosticBudget;
+  const budget = diagnosticOwner.getStore();
   if (!budget) return;
   if (budget.closed) throw new Error("Diagnostic run stopped after an earlier failure.");
   const price = DIAGNOSTIC_PRICES[input.model];
-  if (!price || !Number.isSafeInteger(input.maxTokens) || input.maxTokens <= 0) {
+  if (!Object.hasOwn(DIAGNOSTIC_PRICES, input.model) || !Number.isSafeInteger(input.maxTokens) || input.maxTokens <= 0) {
     throw new Error("Diagnostic budget accepts only the pinned Claude models and positive token limits.");
   }
   if (budget.calls >= budget.maxCalls) throw new Error("Diagnostic model call limit reached.");
@@ -282,6 +282,7 @@ async function reserveDiagnosticCall(
   });
   if (!response.ok) throw new Error(`Diagnostic token count failed (${response.status}).`);
   const counted = (await response.json()) as { input_tokens?: unknown };
+  if (budget.closed) throw new Error("Diagnostic run stopped during the token count.");
   const inputTokens = counted.input_tokens;
   if (!Number.isSafeInteger(inputTokens) || Number(inputTokens) < 0) {
     throw new Error("Diagnostic token count returned an invalid value.");
@@ -468,10 +469,16 @@ export async function modelJson<T>(input: {
     );
   }
 
+  const owner = diagnosticOwner.getStore();
+  if (owner?.closed) throw new Error("Diagnostic run closed.");
+  if (diagnosticBudget !== null && diagnosticBudget !== owner) {
+    throw new Error("An exclusive diagnostic is in progress.");
+  }
+
   const release = await acquirePermit();
   try {
     let lastError: unknown;
-    const maxAttempts = diagnosticBudget ? 1 : 3;
+    const maxAttempts = owner ? 1 : 3;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       // Checked before every request, including retries, so a loop that keeps
       // failing cannot keep spending.
@@ -545,7 +552,7 @@ export async function modelJson<T>(input: {
   } catch (error) {
     // Mark failure before releasing the permit: otherwise a queued judge can
     // start its next paid request before Promise.all reaches the outer guard.
-    if (diagnosticBudget) diagnosticBudget.closed = true;
+    if (owner) owner.closed = true;
     throw error;
   } finally {
     release();

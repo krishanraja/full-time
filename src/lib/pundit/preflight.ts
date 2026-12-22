@@ -15,7 +15,7 @@ export type PreflightReadings = {
   configured: Record<string, boolean>;
   coverageDate: string;
   mode: "publication" | "full_rehearsal";
-  models: { valid: boolean; keys: string[] };
+  models: { valid: boolean; budgetValid?: boolean; keys: string[] };
   privateRehearsalsEnabled: boolean;
   prelaunchMode: boolean;
   publicationEnabled: boolean;
@@ -72,6 +72,7 @@ export function assessPreflight(
   const blockers: string[] = [];
   const warnings: string[] = [];
 
+  if (readings.models.budgetValid === false) blockers.push("Invalid model spend ceiling.");
   if (!readings.models.valid) blockers.push("Invalid writer or judge setting.");
   for (const name of [...REQUIRED_SETTINGS, ...readings.models.keys]) {
     if (!readings.configured[name]) blockers.push(`${name} is not configured.`);

@@ -4,7 +4,7 @@ import { DIMENSION_STANDARDS, SCORE_ANCHORS, SCORING_INSTRUCTION } from "./dimen
 import { dedupeClaims, licenseClaims } from "./claim-lab";
 import { modelNames } from "./model-selection.server";
 import { modelJson } from "./model-json.server";
-import { BudgetExceededError, spentThisStepUsd } from "./model-cost";
+import { BudgetExceededError, onStepMeter, spentThisStepUsd } from "./model-cost";
 import {
   publicationDecision,
   requestedRepairs,
@@ -734,6 +734,7 @@ async function judgeHardOne(
       }),
     });
   } catch (error: unknown) {
+    if (error instanceof BudgetExceededError) throw error;
     // The gate stays closed when the judge cannot be read, but it says so
     // rather than failing the whole run.
     return {
@@ -758,6 +759,15 @@ async function judgeHardOne(
       : (output.requestedRepair ?? "Repair only the identified failed beats."),
     failedBeats: output.passed ? undefined : output.failedBeats,
   };
+}
+
+/** Let pending usage settle before taking a snapshot or exiting the owner. */
+async function finishCalls<T>(calls: Promise<T>[]) {
+  const outcomes = await Promise.allSettled(calls);
+  return outcomes.map((outcome) => {
+    if (outcome.status === "rejected") throw outcome.reason;
+    return outcome.value;
+  });
 }
 
 /** One full judging pass over one script: two fail-closed hard judges and the
@@ -796,16 +806,15 @@ export async function judgeCandidate(subject: JudgeSubject): Promise<HarnessResu
   // other thirteen reading instead of writing.
   const [firstHard, ...restHard] = ["factual_entailment", "humour_safety_semantic"] as const;
   const warmed = await judgeHardOne(firstHard, subject);
-  const [hardJudges, independent] = await Promise.all([
-    Promise.all(restHard.map((harness) => judgeHardOne(harness, subject))).then((rest) => [
-      warmed,
-      ...rest,
-    ]),
-    Promise.all(harnessNames.map((harness) => judgeOne(harness, subject))),
+  const remaining = await finishCalls([
+    ...restHard.map((harness) => judgeHardOne(harness, subject)),
+    ...harnessNames.map((harness) => judgeOne(harness, subject)),
   ]);
+  const independent = remaining.slice(restHard.length);
   return [
     // The September listening experiment cannot authorise a new script.
-    ...hardJudges,
+    warmed,
+    ...remaining.slice(0, restHard.length),
     ...validateQualitativeScores(
       subject.candidate.punditId,
       Object.fromEntries(independent.map((item) => [item.harness, item])),
@@ -826,7 +835,7 @@ export type GeneratedPunditVariant = {
   status: "approved" | "quarantined";
 };
 
-export async function generatePunditVariant(input: {
+type WritingInput = {
   punditId: PunditId;
   pack: EvidencePack;
   claims: AnalysisClaim[];
@@ -838,7 +847,13 @@ export async function generatePunditVariant(input: {
   predictionTiming?: { lockedAt: string; kickoffAt: string };
   /** Fewer repair rounds than the environment allows, never more. */
   maxAttempts?: number;
-}): Promise<GeneratedPunditVariant> {
+};
+
+export async function generatePunditVariant(input: WritingInput): Promise<GeneratedPunditVariant> {
+  return (await onStepMeter(() => writeAndJudge(input))).result;
+}
+
+async function writeAndJudge(input: WritingInput): Promise<GeneratedPunditVariant> {
   let prior: PunditVariantCandidate | undefined;
   let failures: ReturnType<typeof requestedRepairs> | undefined;
   let latestResults: HarnessResult[] = [];
@@ -934,9 +949,9 @@ export async function generateAllPundits(input: {
   originalityCorpus?: string[];
   predictionTiming?: { lockedAt: string; kickoffAt: string };
 }) {
-  const claims = input.claims ?? (await generateClaimLaboratory(input.pack));
   const originalityCorpus = input.originalityCorpus ?? (await loadRightsClearedOriginalityCorpus());
-  return Promise.all(
+  const claims = input.claims ?? (await generateClaimLaboratory(input.pack));
+  return finishCalls(
     (Object.keys(PUNDIT_SPECS) as PunditId[]).map((punditId) =>
       generatePunditVariant({
         punditId,
