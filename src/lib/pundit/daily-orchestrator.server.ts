@@ -6,6 +6,7 @@ import { serviceRest, serviceRpc } from "./service-rest.server";
 export type RunMode = "full_rehearsal" | "publication";
 
 type EditorialRunRow = {
+  claim_token: string;
   id: string;
   status: string;
 };
@@ -28,6 +29,8 @@ export async function claimRun(input: {
     target_harness_version: "pundit-v1",
     target_request_id: input.requestId ?? null,
   });
+  if (rows[0] && !rows[0].claim_token)
+    throw new Error("Editorial claim is missing its owner token.");
   return rows[0] ?? null;
 }
 
@@ -69,23 +72,29 @@ export async function selectFeatureMatch(coverageDate: string, requireConfirmati
 }
 
 export async function finishRun(input: {
+  claimToken: string;
   runId: string;
-  status: "passed" | "quarantined" | "failed";
+  status: "passed" | "quarantined" | "failed" | "narration_review";
   matchId?: string;
   promiseChecks?: unknown;
   failure?: string;
 }) {
-  await serviceRest<null>(`editorial_runs?id=eq.${encodeURIComponent(input.runId)}`, {
-    method: "PATCH",
-    prefer: "return=minimal",
-    body: {
-      status: input.status,
-      match_id: input.matchId,
-      promise_checks: input.promiseChecks ?? {},
-      failure: input.failure ?? null,
-      finished_at: new Date().toISOString(),
+  const rows = await serviceRest<{ id: string }[]>(
+    `editorial_runs?id=eq.${encodeURIComponent(input.runId)}&claim_token=eq.${encodeURIComponent(input.claimToken)}&status=eq.running&select=id`,
+    {
+      method: "PATCH",
+      prefer: "return=representation",
+      body: {
+        status: input.status,
+        match_id: input.matchId,
+        promise_checks: input.promiseChecks ?? {},
+        failure: input.failure ?? null,
+        finished_at: new Date().toISOString(),
+      },
     },
-  });
+  );
+  if (rows.length !== 1 || rows[0].id !== input.runId)
+    throw new Error("The editorial run changed before completion.");
 }
 
 export async function recordRehearsal(input: {
@@ -130,6 +139,7 @@ export async function runDailyPunditPipeline(input: {
     const { runPrivatePunditRehearsal } = await import("./pundit-rehearsal.server");
     const result = await runPrivatePunditRehearsal(matchId, {
       includeAudio: true,
+      claimToken: run.claim_token,
       requireConfirmation: input.mode === "publication",
     });
     const successfulVariants = result.variants.filter(
@@ -138,6 +148,7 @@ export async function runDailyPunditPipeline(input: {
     const passed = result.status === "approved" && result.promise?.passed === true;
     if (!passed) {
       await finishRun({
+        claimToken: run.claim_token,
         runId: run.id,
         status: "quarantined",
         matchId,
@@ -162,6 +173,7 @@ export async function runDailyPunditPipeline(input: {
       publication = await serviceRpc("publish_daily_drop", { target_drop_id: result.dropId });
     }
     await finishRun({
+      claimToken: run.claim_token,
       runId: run.id,
       status: "passed",
       matchId,
@@ -180,7 +192,13 @@ export async function runDailyPunditPipeline(input: {
     return { ...result, published: input.mode === "publication", publication };
   } catch (error) {
     const failure = error instanceof Error ? error.message : String(error);
-    await finishRun({ runId: run.id, status: "failed", matchId, failure });
+    await finishRun({
+      claimToken: run.claim_token,
+      runId: run.id,
+      status: "failed",
+      matchId,
+      failure,
+    });
     if (input.mode === "full_rehearsal") {
       await recordRehearsal({
         runId: run.id,

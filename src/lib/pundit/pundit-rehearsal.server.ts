@@ -21,7 +21,7 @@ async function mapLimit<T, R>(items: T[], limit: number, run: (item: T) => Promi
 
 export async function runPrivatePunditRehearsal(
   matchId: string,
-  options: { includeAudio?: boolean; requireConfirmation?: boolean } = {},
+  options: { includeAudio?: boolean; requireConfirmation?: boolean; claimToken?: string } = {},
 ) {
   const { input, entities, coverageDate } = await loadStructuredMatch(matchId, {
     forShow: true,
@@ -40,6 +40,7 @@ export async function runPrivatePunditRehearsal(
     claims,
     variants,
     publicationRequested: options.requireConfirmation === true,
+    claimToken: options.claimToken,
   });
   if (!options.includeAudio || persisted.status !== "narration_review") {
     return {

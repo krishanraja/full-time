@@ -69,22 +69,15 @@ try {
     report.published = true;
     report.reused = true;
   } else {
-    if (!["approved", "quarantined"].includes(v.status))
-      throw Error("Variant cannot resume production.");
-    if (v.status === "quarantined")
-      await serviceRest(`pundit_variants?id=eq.${id}&status=eq.quarantined`, {
-        method: "PATCH",
-        prefer: "return=minimal",
-        body: { status: "approved" },
-      });
+    if (v.status !== "approved")
+      throw Error("Only a current approved revision may resume. Review the quarantine first.");
     report.production = await runtime("/api/internal/produce-variant", {
       variantId: id,
-      maxNarrationTakes: 2,
+      maxNarrationTakes: 1,
     });
     if (!(report.production as { passed: boolean }).passed)
       throw Error("Audio production refused the edition.");
-    report.publication = await runtime(`/api/internal/publish-drop?dropId=${manifest.dropId}`, {});
-    report.published = true;
+    report.awaitingListeningReview = true;
   }
 } catch (error) {
   report.failure = error instanceof Error ? error.message : "Production failed closed.";

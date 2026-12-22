@@ -171,6 +171,7 @@ export async function persistEditorialRehearsal(input: {
   claims: AnalysisClaim[];
   variants: GeneratedPunditVariant[];
   publicationRequested?: boolean;
+  claimToken?: string;
 }) {
   const dropId = await createDrop(input.coverageDate);
   await assertSingleMatchRehearsalSlot(dropId, input.pack.matchId);
@@ -200,6 +201,7 @@ export async function persistEditorialRehearsal(input: {
     p_cost: Number(generationCostUsd.toFixed(4)),
     p_scripts: input.variants.map(serializeVariant),
     p_publication: input.publicationRequested === true,
+    p_owner: input.claimToken ?? null,
   });
   if (
     !revision ||

@@ -47,6 +47,7 @@ const report: Record<string, unknown> = {
   published: false,
 };
 let runId: string | undefined;
+const claimToken = crypto.randomUUID();
 async function runtime(path: string, body?: unknown) {
   const response = await fetch(base + path, {
     method: body === undefined ? "GET" : "POST",
@@ -137,7 +138,8 @@ try {
     body: {
       idempotency_key: `approved-recovery:${dropId}:${hash(candidate.displayScript)}`,
       coverage_date: coverageDate,
-      mode: "publication",
+      mode: "editorial",
+      claim_token: claimToken,
       status: "running",
       harness_version: "pundit-v1",
       match_id: manifest.matchId,
@@ -159,6 +161,7 @@ try {
   const attempts = [...new Set(prior.map((row) => row.attempt))];
   const attempt = Math.max(0, ...attempts) + 1;
   const persisted = await persistEditorialRehearsal({
+    claimToken,
     coverageDate,
     pack,
     claims,
@@ -186,9 +189,10 @@ try {
   report.production = await runtime("/api/internal/produce-variant", { variantId });
   if (!(report.production as { passed: boolean }).passed)
     throw Error("Audio production refused the edition.");
-  report.publication = await runtime(`/api/internal/publish-drop?dropId=${dropId}`, {});
-  report.published = true;
+  report.revision = persisted.revision;
+  report.awaitingListeningReview = true;
   await finishRun({
+    claimToken,
     runId,
     status: "passed",
     matchId: manifest.matchId,
@@ -202,6 +206,7 @@ try {
   report.failure = error instanceof Error ? error.message : "Recovery failed closed.";
   if (runId)
     await finishRun({
+      claimToken,
       runId,
       status: "quarantined",
       matchId: manifest.matchId,

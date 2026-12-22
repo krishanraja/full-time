@@ -103,6 +103,7 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
       ),
     );
     const persisted = await persistEditorialStep({
+      claimToken: run.claim_token,
       coverageDate,
       prepared,
       variants,
@@ -119,6 +120,7 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
         `No pundit script passed its independent editorial harnesses.${shared}`,
       );
       await completeRunStep({
+        claimToken: run.claim_token,
         runId: run.id,
         coverageDate,
         mode: input.mode,
@@ -189,6 +191,7 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
     const successfulVariants = production.filter((item) => item.passed).length;
     if (!promise.passed) {
       await completeRunStep({
+        claimToken: run.claim_token,
         runId: run.id,
         coverageDate,
         mode: input.mode,
@@ -204,6 +207,7 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
 
     const publication = input.mode === "publication" ? await publishDropStep(dropId) : null;
     await completeRunStep({
+      claimToken: run.claim_token,
       runId: run.id,
       coverageDate,
       mode: input.mode,
@@ -223,6 +227,7 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
   } catch (error) {
     const failure = error instanceof Error ? error.message : String(error);
     await completeRunStep({
+      claimToken: run.claim_token,
       runId: run.id,
       coverageDate,
       mode: input.mode,

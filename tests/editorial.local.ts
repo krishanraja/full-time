@@ -64,7 +64,7 @@ it("keeps script, attempt history, evidence and audio on one revision", async ()
   await expect(save(unrelated)).rejects.toThrow(/licensed/);
   await expect(
     persistEditorialRehearsal({ ...base, variants: [B], publicationRequested: true }),
-  ).rejects.toThrow(/script/);
+  ).rejects.toThrow(/claim/);
   expect((await read())[0]).toEqual(old);
   const next = await save(B);
   expect(next.revision).not.toBe(first.revision);
@@ -96,4 +96,46 @@ it("keeps script, attempt history, evidence and audio on one revision", async ()
     voice_candidate_id: null,
   });
   expect(fresh.harness_runs).toHaveLength(26);
+});
+
+it("elects one writer and refuses stale script, receipt and completion writes", async () => {
+  const { claimRun, finishRun } = await import("@/lib/pundit/daily-orchestrator.server");
+  const { base, variant } = await syntheticDraft("2026-12-05");
+  const candidates = await Promise.all(
+    Array.from({ length: 20 }, (_, i) =>
+      claimRun({
+        coverageDate: base.coverageDate,
+        mode: "full_rehearsal",
+        requestId: "test-" + i,
+      }),
+    ),
+  );
+  const owners = candidates.filter((item) => item !== null);
+  expect(owners).toHaveLength(1);
+  const first = owners[0];
+  expect(first.claim_token).toBeTruthy();
+  await serviceRest("editorial_runs?id=eq." + first.id, {
+    method: "PATCH",
+    body: { started_at: "2026-01-01T00:00:00Z" },
+  });
+  const current = await claimRun({
+    coverageDate: base.coverageDate,
+    mode: "full_rehearsal",
+    requestId: "replacement",
+  });
+  expect(current?.id).toBe(first.id);
+  expect(current?.claim_token).not.toBe(first.claim_token);
+  const save = async (claimToken: string) =>
+    persistEditorialRehearsal({
+      ...base,
+      variants: [await variant("Controlled replay.")],
+      claimToken,
+    });
+  await expect(save(first.claim_token)).rejects.toThrow(/superseded/);
+  expect((await save(current!.claim_token)).revision).toBeTruthy();
+  const close = (claimToken: string) =>
+    finishRun({ runId: first.id, claimToken, status: "failed" });
+  await expect(close(first.claim_token)).rejects.toThrow(/changed/);
+  await close(current!.claim_token);
+  await expect(close(current!.claim_token)).rejects.toThrow(/changed/);
 });

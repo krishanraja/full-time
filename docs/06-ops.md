@@ -181,6 +181,10 @@ All six failing together is a fact about the shared input, not about six writers
 
 Before diagnosing quality, run the judge calibration above. A bar that rejects the show it published is not measuring the writing.
 
+### Editorial run ownership
+
+The local claim serialises requests for a London coverage date. A queued, failed or quarantined run can be reclaimed after the operator has checked cause, rights, version and spend. A running claim is stale after three hours. Passed and listening-review records never age back into work. If a run is replaced, the previous owner cannot persist a script or a terminal decision. Do not log claim tokens. A separately authorised manuscript recovery or technical narration ends in private review. It cannot reapprove a quarantine or publish. Apply the local migrations together with this worker in a disposable environment first. Never pair an older worker with a partial upgrade.
+
 ## Audio runbook
 
 The local branch requires a pre-existing private Supabase Storage bucket. The release and storage owners must verify its policies in isolation before setting the server variable `FT_REVIEW_BUCKET` and the corresponding approved recording workflow variable. Never choose `episodes` or `share`. Test a disposable canary using the service, signed-out and ordinary signed-in roles. Only the service may read or write. Confirm the provider allows non-overwriting writes and returns the precise type and byte length. Check the object read after a duplicate attempt. Refuse redirects, public buckets, mismatched objects and access by either listener role. The software reads the bucket flag, which alone does not establish its policies. No live bucket has been verified by this local exercise.

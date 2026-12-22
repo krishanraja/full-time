@@ -103,6 +103,7 @@ export async function generatePunditStep(input: {
 generatePunditStep.maxRetries = 0;
 
 export async function persistEditorialStep(input: {
+  claimToken: string;
   publicationRequested: boolean;
   coverageDate: string;
   prepared: Awaited<ReturnType<typeof prepareEditorialStep>>;
@@ -148,6 +149,7 @@ export async function persistEditorialStep(input: {
     claims: input.prepared.claims,
     variants: input.variants,
     publicationRequested: input.publicationRequested,
+    claimToken: input.claimToken,
   });
 }
 
@@ -251,6 +253,7 @@ export async function publishDropStep(dropId: string) {
 }
 
 export async function completeRunStep(input: {
+  claimToken: string;
   runId: string;
   coverageDate: string;
   mode: DailyRunMode;
@@ -264,6 +267,7 @@ export async function completeRunStep(input: {
   "use step";
   const { finishRun, recordRehearsal } = await import("@/lib/pundit/daily-orchestrator.server");
   await finishRun({
+    claimToken: input.claimToken,
     runId: input.runId,
     status: input.status,
     matchId: input.matchId,

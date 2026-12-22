@@ -1,5 +1,7 @@
 -- One edition is written against one sealed pack. A technical retry can
 -- address only that edition. Existing historical rows remain unversioned.
+alter table public.editorial_runs add column claim_token uuid;
+
 alter table public.daily_drops
   add column editorial_revision uuid,
   add column review_pack_id uuid references public.evidence_packs(id),
@@ -38,7 +40,8 @@ create trigger check_edition_revision before update on public.pundit_variants
 -- No grant or policy on existing tables changes. A withheld draft can be
 -- replaced, but no older audio, quality flag or promise follows it.
 create function public.store_editorial_draft(
-  p_drop_id uuid, p_pack_id uuid, p_scripts jsonb, p_cost numeric, p_publication boolean
+  p_drop_id uuid, p_pack_id uuid, p_scripts jsonb, p_cost numeric, p_publication boolean,
+  p_owner uuid default null
 ) returns jsonb language plpgsql security invoker set search_path = '' as $$
 declare
   parent public.daily_drops;
@@ -53,6 +56,18 @@ begin
   if parent.status = 'published' or parent.published_at is not null then
     raise exception 'A published drop is immutable';
   end if;
+  if parent.publication_requested and parent.status in ('approved','narration_review') then
+    raise exception 'Release review in progress';
+  end if;
+  if p_owner is not null then
+    perform from public.editorial_runs
+      where coverage_date=parent.coverage_date and claim_token=p_owner and status='running'
+        and (mode='publication')=p_publication for update;
+    if not found then raise exception 'Editorial run has been superseded'; end if;
+  elsif p_publication or exists (
+    select from public.editorial_runs where coverage_date=parent.coverage_date
+    and status in ('running','narration_review')
+  ) then raise exception 'An active editorial claim is required'; end if;
   select * into strict pack from public.evidence_packs
     where id = p_pack_id and drop_id = parent.id and sealed_at is not null;
   if exists (select from public.evidence_packs
@@ -116,6 +131,9 @@ begin
     saved := saved || jsonb_build_object('variantId', v.id, 'punditId', v.pundit_id);
   end loop;
 
+  update public.pundit_variants set status='quarantined'
+    where drop_id=parent.id and editorial_revision is distinct from revision_id and status='approved';
+
   update public.daily_drops set
     status = case when ready then 'narration_review' else 'quarantined' end,
     approved_at = null, promise_checks = '{}'::jsonb, promise_checked_at = null,
@@ -125,5 +143,5 @@ begin
   return jsonb_build_object('revision',revision_id,'variantIds',saved);
 end;
 $$;
-revoke all on function public.store_editorial_draft(uuid,uuid,jsonb,numeric,boolean) from public, anon, authenticated;
-grant execute on function public.store_editorial_draft(uuid,uuid,jsonb,numeric,boolean) to service_role;
+revoke all on function public.store_editorial_draft(uuid,uuid,jsonb,numeric,boolean,uuid) from public, anon, authenticated;
+grant execute on function public.store_editorial_draft(uuid,uuid,jsonb,numeric,boolean,uuid) to service_role;
