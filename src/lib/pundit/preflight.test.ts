@@ -19,7 +19,7 @@ const ready = (): PreflightReadings => ({
     gatesVerifiedAt: "2026-09-04T21:39:26Z",
     snapshotBacked: true,
   },
-  punditsWithSelectedVoice: [],
+  punditsWithSelectedVoice: [...PUNDIT_IDS],
   punditsWithConfiguredVoice: [...PUNDIT_IDS],
   existingDrop: null,
   match: { id: "af_1557393", found: true, finished: true, events: 15, hasStats: true },
@@ -39,8 +39,8 @@ describe("deciding whether a run is worth paying for", () => {
   // The fault this exists to catch: voice_candidates was empty, six voices are
   // required by the publish gate, and a run would have paid for six scripts and
   // six narrations before finding out.
-  it("refuses when a pundit has no voice from either source", () => {
-    const report = assess({ punditsWithConfiguredVoice: ["zen", "gaffer"] });
+  it("refuses when only configuration supplies a voice", () => {
+    const report = assess({ punditsWithSelectedVoice: ["zen", "gaffer"] });
     expect(report.ready).toBe(false);
     expect(report.blockers.join(" ")).toContain("stats");
   });
@@ -55,8 +55,9 @@ describe("deciding whether a run is worth paying for", () => {
 
   it("refuses a fail-closed release state when publishing", () => {
     expect(
-      assess({ release: { publicLaunchEnabled: false, gatesVerifiedAt: null, snapshotBacked: false } })
-        .blockers,
+      assess({
+        release: { publicLaunchEnabled: false, gatesVerifiedAt: null, snapshotBacked: false },
+      }).blockers,
     ).toContain("Public launch is fail-closed in release_state.");
   });
 

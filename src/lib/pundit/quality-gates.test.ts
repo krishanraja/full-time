@@ -25,6 +25,25 @@ describe("launch evaluation gates", () => {
       synthesisArtifacts: false,
     };
     expect(evaluateAudioQuality(metrics, punditId).passed).toBe(true);
+    for (const invalid of [
+      { properNamesTotal: -1, properNamesVerified: -1 },
+      { properNamesTotal: 0 },
+      { properNamesVerified: 11 },
+      { properNamesVerified: 10.5 },
+      { properNamesVerified: NaN },
+      { speakingRateWpm: NaN },
+      { truePeakDb: -Infinity },
+      { integratedLufs: NaN },
+      { dynamicRangeDb: Infinity },
+      { pauseVariationMs: NaN },
+      { repeatedPhrases: undefined },
+      { performanceProfileVerified: 1 },
+    ]) {
+      expect(
+        evaluateAudioQuality({ ...metrics, ...invalid } as typeof metrics, punditId).passed,
+        JSON.stringify(invalid),
+      ).toBe(false);
+    }
     for (const durationSec of [120, 180]) {
       expect(evaluateAudioQuality({ ...metrics, durationSec }, punditId).passed).toBe(true);
     }

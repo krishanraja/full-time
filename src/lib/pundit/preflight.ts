@@ -21,9 +21,7 @@ export type PreflightReadings = {
     gatesVerifiedAt: string | null;
     snapshotBacked: boolean;
   };
-  /** Pundits with a selected voice already recorded, and pundits whose voice
-   *  reference is configured in the environment. A run seeds the first from
-   *  the second, so either one is enough. */
+  /** A configured identifier alone cannot establish permission or listening review. */
   punditsWithSelectedVoice: string[];
   punditsWithConfiguredVoice: string[];
   /** A drop already covering the requested date. One drop per date is a unique
@@ -69,14 +67,11 @@ export function assessPreflight(
     if (!readings.configured[name]) blockers.push(`${name} is not configured.`);
   }
 
-  const voiced = new Set([
-    ...readings.punditsWithSelectedVoice,
-    ...readings.punditsWithConfiguredVoice,
-  ]);
+  const voiced = new Set(readings.punditsWithSelectedVoice);
   const voiceless = pundits.filter((pundit) => !voiced.has(pundit));
   if (voiceless.length) {
     blockers.push(
-      `No voice is available for ${voiceless.join(", ")}. Publication requires six distinct licensed voices.`,
+      `No licensed and reviewed voice is selected for ${voiceless.join(", ")}. Check the rights record and full audition for each requested AI Pundit.`,
     );
   }
 

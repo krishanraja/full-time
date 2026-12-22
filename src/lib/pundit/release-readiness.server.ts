@@ -1,3 +1,9 @@
+import {
+  clearedVoices,
+  hasVoiceRights,
+  voiceReviewFields,
+  type VoiceReview,
+} from "./voice-clearance.server";
 import { createHash } from "node:crypto";
 import { validateEvaluationManifest, type EvaluationMatch } from "./evaluation";
 import { extractSourceLanguageSpans } from "./research-originality.server";
@@ -116,22 +122,7 @@ export async function evaluateReleaseReadiness(revision: string) {
     serviceRest<EvaluationReview[]>(
       "evaluation_reviews?select=evaluation_run_id,reviewer_panel,persona_guess,main_claim_understood,preferred_over_current,preferred_over_generic,humour_approved",
     ),
-    serviceRest<
-      Array<{
-        pundit_id: PunditId;
-        candidate_label: string;
-        provider: string;
-        provider_voice_ref: string;
-        status: string;
-        full_length_sample_url: string | null;
-        commercial_use_approved: boolean;
-        rights_confirmed_at: string | null;
-        founder_approved: boolean;
-        blind_metrics: Record<string, unknown>;
-      }>
-    >(
-      "voice_candidates?select=pundit_id,candidate_label,provider,provider_voice_ref,status,full_length_sample_url,commercial_use_approved,rights_confirmed_at,founder_approved,blind_metrics",
-    ),
+    serviceRest<VoiceReview[]>(`voice_candidates?select=${voiceReviewFields}`),
     serviceRest<AudioReview[]>(
       "audio_reviews?select=variant_id,sample_seconds,persona_guess,authority_rating,naturalness_rating,timing_rating,listenability_rating,pronunciation_errors,clipped_words,repeated_phrases,misplaced_emphasis,monotone,overacted_punchlines,synthesis_artifacts,approved",
     ),
@@ -326,36 +317,13 @@ export async function evaluateReleaseReadiness(revision: string) {
     (pundit) =>
       new Set(
         voices
-          .filter(
-            (voice) =>
-              voice.pundit_id === pundit &&
-              voice.full_length_sample_url &&
-              voice.commercial_use_approved &&
-              voice.rights_confirmed_at,
-          )
+          .filter((voice) => voice.pundit_id === pundit && hasVoiceRights(voice))
           .map((voice) => `${voice.provider}:${voice.provider_voice_ref}`),
       ).size >= 2,
   );
-  const requiredVoiceChecks = [
-    "performanceProfileVerified",
-    "clippingVerified",
-    "emphasisVerified",
-    "punchlineTimingVerified",
-    "synthesisArtifactsVerified",
-  ];
   const licensedSelected =
-    selectedVoices.length === 6 &&
-    new Set(selectedVoices.map((voice) => voice.pundit_id)).size === 6 &&
-    new Set(selectedVoices.map((voice) => `${voice.provider}:${voice.provider_voice_ref}`)).size ===
-      6 &&
-    selectedVoices.every(
-      (voice) =>
-        voice.commercial_use_approved &&
-        voice.founder_approved &&
-        Boolean(voice.rights_confirmed_at) &&
-        Boolean(voice.full_length_sample_url) &&
-        requiredVoiceChecks.every((check) => voice.blind_metrics[check] === true),
-    );
+    selectedVoices.length === PUNDIT_IDS.length &&
+    clearedVoices(selectedVoices).length === PUNDIT_IDS.length;
   gates.push(
     gate(
       "voice_auditions",

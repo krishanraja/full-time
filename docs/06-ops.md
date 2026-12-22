@@ -183,7 +183,7 @@ Before diagnosing quality, run the judge calibration above. A bar that rejects t
 
 ## Audio runbook
 
-- Require the selected voice for the exact pundit. When no `voice_candidates` row is selected, the pipeline records one from the configured `ELEVENLABS_VOICE_*` value with a founder attestation; never substitute another pundit's voice.
+- Read the selected `voice_candidates` row for the exact AI Pundit. In the local revision a configured voice ID grants nothing. Check the commercial basis, dated rights and founder review, full sample, five performance decisions and distinct provider identity. A missing, shared, ambiguous or September override record cannot stand in for review of a new performance. No automated approval is created. Retain historical rows and escalate to the rights and editorial owners before any new recording. A voice audition does not approve a take.
 - Use human-verified pronunciation dictionary entries when they exist. Proper-name accuracy is measured against the verified transcript and must reach 99 percent.
 - Keep each sentence-safe TTS request at or below 4,500 characters.
 - Use no more than three pronunciation dictionaries per request.

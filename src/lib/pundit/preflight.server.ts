@@ -1,3 +1,4 @@
+import { readClearedVoices } from "./voice-clearance.server";
 import { showBlocker, type ShowMatch } from "./show-eligibility";
 import { selectFeatureMatch } from "./daily-orchestrator.server";
 import { getPunditSpec } from "./specs";
@@ -12,7 +13,6 @@ type ReleaseRow = {
   gate_snapshot_hash: string | null;
 };
 type GateRunRow = { revision: string; snapshot_hash: string; passed: boolean };
-type VoiceRow = { pundit_id: string };
 type DropRow = { id: string; status: string };
 type MatchRow = ShowMatch & { stats: { match_id: string } | null };
 
@@ -47,7 +47,7 @@ export async function evaluatePreflight(input: {
     serviceRest<ReleaseRow[]>(
       "release_state?singleton=eq.true&select=public_launch_enabled,gates_verified_at,verified_revision,gate_snapshot_hash",
     ),
-    serviceRest<VoiceRow[]>("voice_candidates?status=eq.selected&select=pundit_id"),
+    readClearedVoices(),
     serviceRest<DropRow[]>(
       `daily_drops?coverage_date=eq.${encodeURIComponent(input.coverageDate)}&select=id,status&limit=1`,
     ),

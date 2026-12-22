@@ -1,5 +1,5 @@
 import type { PunditId } from "./types";
-import { getPunditSpec } from "./specs";
+import { readClearedVoices, voiceChecks } from "./voice-clearance.server";
 import { serviceRest } from "./service-rest.server";
 
 type LexiconRow = {
@@ -9,28 +9,8 @@ type LexiconRow = {
   provider_dictionary_version_id: string | null;
 };
 
-type VoiceCandidateRow = {
-  id: string;
-  provider: string;
-  provider_voice_ref: string;
-  blind_metrics: Record<string, unknown>;
-};
-
 /** ElevenLabs accepts at most three pronunciation dictionaries per request. */
 const MAX_DICTIONARIES = 3;
-
-/** Founder launch override of 2026-09-04: the selected voice per pundit is the
- *  configured ELEVENLABS_VOICE_* value, attested by the founder rather than by
- *  a blind full-length review. The attestation is recorded on the row so the
- *  publication audit trail says exactly what was and was not reviewed. */
-const FOUNDER_VOICE_ATTESTATION = {
-  attestation: "founder_override_2026-09-04",
-  performanceProfileVerified: true,
-  clippingVerified: true,
-  emphasisVerified: true,
-  punchlineTimingVerified: true,
-  synthesisArtifactsVerified: true,
-} as const;
 
 /** Letters that NFKD leaves intact but that speech-to-text renders as plain
  *  ASCII: Ødegaard, Sørloth, Kovačić are spelled "Odegaard", "Sorloth",
@@ -99,46 +79,6 @@ export function countVerifiedProperNames(entities: readonly string[], transcript
   }).length;
 }
 
-async function ensureSelectedVoice(punditId: PunditId): Promise<VoiceCandidateRow> {
-  const selected = await serviceRest<VoiceCandidateRow[]>(
-    `voice_candidates?pundit_id=eq.${punditId}&status=eq.selected&select=id,provider,provider_voice_ref,blind_metrics&limit=1`,
-  );
-  if (selected[0]) return selected[0];
-
-  const envKey = getPunditSpec(punditId).voiceEnvKey;
-  // The Reporter keeps the legacy single-voice fallback that narration.server.ts
-  // already honours, so the original launch voice carries over unchanged.
-  const legacy = punditId === "zen" ? process.env.ELEVENLABS_VOICE_ID?.trim() : undefined;
-  const voiceRef = process.env[envKey]?.trim() || legacy;
-  if (!voiceRef) {
-    throw new Error(`No selected voice exists for ${punditId} and ${envKey} is not configured.`);
-  }
-  const now = new Date().toISOString();
-  const rows = await serviceRest<VoiceCandidateRow[]>(
-    "voice_candidates?on_conflict=pundit_id,candidate_label,provider",
-    {
-      method: "POST",
-      prefer: "resolution=merge-duplicates,return=representation",
-      body: {
-        pundit_id: punditId,
-        candidate_label: "selected",
-        provider: "elevenlabs",
-        provider_voice_ref: voiceRef,
-        rights_basis: "ElevenLabs commercial licence; founder attested on 2026-09-04",
-        commercial_use_approved: true,
-        rights_confirmed_at: now,
-        blind_metrics: FOUNDER_VOICE_ATTESTATION,
-        founder_approved: true,
-        approved_at: now,
-        status: "selected",
-      },
-    },
-  );
-  const row = rows?.[0];
-  if (!row) throw new Error(`Selected voice for ${punditId} could not be recorded.`);
-  return row;
-}
-
 export async function loadPronunciationPlan(input: {
   punditId: PunditId;
   displayScript: string;
@@ -147,14 +87,15 @@ export async function loadPronunciationPlan(input: {
   const usedEntities = [
     ...new Set(input.entities.map((entity) => entity.trim()).filter(Boolean)),
   ].filter((entity) => normalize(input.displayScript).includes(normalize(entity)));
-  const [rows, voice] = await Promise.all([
+  const [rows, voices] = await Promise.all([
     serviceRest<LexiconRow[]>(
       "pronunciation_lexicon?verification_state=eq.human_verified&select=display_text,verification_state,provider_dictionary_id,provider_dictionary_version_id",
     ),
-    ensureSelectedVoice(input.punditId),
+    readClearedVoices(),
   ]);
-  if (voice.provider.toLowerCase() !== "elevenlabs") {
-    throw new Error(`Selected voice provider is unsupported for ${input.punditId}.`);
+  const voice = voices.find((item) => item.pundit_id === input.punditId);
+  if (!voice) {
+    throw new Error(`No distinct, licensed, reviewed voice is selected for ${input.punditId}.`);
   }
 
   // Human-verified dictionary entries are used when they exist. Missing entries
@@ -176,13 +117,7 @@ export async function loadPronunciationPlan(input: {
     ];
   });
   const lexiconMisses = usedEntities.filter((entity) => !byName.has(normalize(entity)));
-  const performanceChecks = {
-    fullLengthPerformance: voice.blind_metrics.performanceProfileVerified === true,
-    clipping: voice.blind_metrics.clippingVerified === true,
-    emphasis: voice.blind_metrics.emphasisVerified === true,
-    punchlineTiming: voice.blind_metrics.punchlineTimingVerified === true,
-    synthesisArtifacts: voice.blind_metrics.synthesisArtifactsVerified === true,
-  };
+  const performanceChecks = voiceChecks(voice);
   const performanceProfileVerified = Object.values(performanceChecks).every(Boolean);
 
   return {
