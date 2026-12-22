@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import type { PublicToday } from "./api/editorial-public.server";
 import type { PunditId } from "./pundit/types";
 import { parseToday, showFrom } from "./today-show-model";
 
@@ -25,4 +26,32 @@ export function forgetWithdrawn(client: QueryClient, drop: string, pundit: Pundi
   client.removeQueries({ queryKey: ["show", drop, pundit], exact: true });
   // A cached preference or shared link must not restore this take on return.
   client.removeQueries({ queryKey: ["today"], type: "inactive" });
+  // A failed refresh leaves the last success in an active query. Retire
+  // only the confirmed recording and its proof, even if that list is down.
+  client.setQueriesData<PublicToday>({ queryKey: ["today"], type: "active" }, (data) => {
+    if (!data) return;
+    const take = showFrom(data)?.variant;
+    const selected = take?.drop_id === drop && take.pundit_id === pundit;
+    const listed = data.matches.some((m) => m.dropId === drop && m.pundits.includes(pundit));
+    if (!selected && !listed) return;
+    const matches = data.matches.flatMap((match) => {
+      if (match.dropId !== drop) return [match];
+      const pundits = match.pundits.filter((id) => id !== pundit);
+      const canonicalPundit = match.canonicalPundit === pundit ? null : match.canonicalPundit;
+      return pundits.length ? [{ ...match, pundits, canonicalPundit }] : [];
+    });
+    if (!selected) return { ...data, matches };
+    return {
+      coverageDate: data.coverageDate,
+      state: "variant_unavailable",
+      drop: null,
+      variant: null,
+      latest: null,
+      matchId: null,
+      teamIds: [],
+      fixture: null,
+      proofCards: [],
+      matches,
+    };
+  });
 }

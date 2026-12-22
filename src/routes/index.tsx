@@ -167,9 +167,9 @@ function Home() {
     // slower refresh for new coverage even before the first play.
     refetchInterval: (query) => {
       const data = query.state.data;
-      if (!due || !data || useFixture || query.state.status === "error") return false;
+      if (!due || useFixture) return false;
       if (selection && status === "playing") return 60_000;
-      if (search.drop) return false;
+      if (!data || query.state.status === "error" || search.drop) return false;
       const newest = data.matches[0]?.coverageDate;
       return !newest || newest < due ? 5 * 60_000 : false;
     },
@@ -289,17 +289,17 @@ function Home() {
     setSwitchError(null);
   }, [selection, pending, status, latest, search.drop, useFixture]);
 
-  // Playback pins a recording, never an outdated proof card. After a new
-  // successful read, refresh that exact take. A changed preference, missing
-  // list row or a failed request does not mean the take was withdrawn.
+  // When Today cannot establish availability, check the recording itself.
+  // An outage may affect only the match list. Neither an old cached row nor
+  // a list failure can settle whether a specific take is still published.
   useEffect(() => {
     // Returning from another tab can show the latest match with a different
     // paused take still on the lock screen. Check it without selecting it.
     const last = playerStore.get().episode;
     const tracked =
       selection ?? (last && last.id === committed?.show.variant.id ? committed : null);
-    const checked = today.dataUpdatedAt;
-    if (!tracked || pending || useFixture || !today.isSuccess || checked <= tracked.checked) return;
+    const checked = today.isError ? today.errorUpdatedAt : today.dataUpdatedAt;
+    if (!tracked || pending || useFixture || checked <= tracked.checked) return;
     const { id, drop_id: drop, pundit_id: pundit } = tracked.show.variant;
     const key = ["show", drop, pundit];
     const accept = (fresh: TodayShow) => {
@@ -309,7 +309,7 @@ function Home() {
       committed = { ...tracked, show, checked };
       if (selection) setSelection(committed);
     };
-    if (incoming?.variant.id === id) {
+    if (today.isSuccess && incoming?.variant.id === id) {
       accept(incoming);
       queryClient.removeQueries({ queryKey: key, exact: true });
       return;
@@ -317,7 +317,7 @@ function Home() {
     // A switch and its preference refresh can finish together. A newly
     // verified take still listed on Today doesn't need another fetch.
     const listed = data?.matches.some((row) => row.dropId === drop && row.pundits.includes(pundit));
-    if (listed && checked - tracked.checked < 60_000) return;
+    if (today.isSuccess && listed && checked - tracked.checked < 60_000) return;
     const controller = new AbortController();
     void fetchShow(drop, pundit, controller.signal)
       .then((result) => {
@@ -348,6 +348,8 @@ function Home() {
     pending,
     useFixture,
     today.isSuccess,
+    today.isError,
+    today.errorUpdatedAt,
     today.dataUpdatedAt,
     incoming,
     data,
