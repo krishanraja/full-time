@@ -9,7 +9,6 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
-import { MotionConfig } from "framer-motion";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -17,7 +16,6 @@ import { BottomNav } from "../components/BottomNav";
 import { AppHeader } from "../components/AppHeader";
 import { SiteFooter } from "../components/CompanyNote";
 import { MiniPlayer } from "../components/MiniPlayer";
-import { CompletionToast } from "../components/CompletionToast";
 import { supabase } from "@/integrations/supabase/client";
 import { hasClientSupabaseConfig } from "@/lib/supabase-availability";
 import { SITE_URL, DEFAULT_COVER_IMAGE_URL, LOGO_URL, SOCIAL_IMAGE } from "@/lib/site-url";
@@ -259,60 +257,57 @@ function RootComponent() {
   }, [router, queryClient]);
 
   return (
-    <MotionConfig reducedMotion="user">
-      <QueryClientProvider client={queryClient}>
-        <CompletionToast />
-        {/* One screen, no page scroll. The screen region can still scroll as
+    <QueryClientProvider client={queryClient}>
+      {/* One screen, no page scroll. The screen region can still scroll as
             a last resort, for legal text or when a listener zooms in, but no
             tab is allowed to need it at a phone's default size. */}
-        <div className="app-frame relative">
-          {/* Behind everything: a screen's light (the floodlit match on Today,
+      <div className="app-frame relative">
+        {/* Behind everything: a screen's light (the floodlit match on Today,
               the followed clubs on Teams) draws here, so it reaches the top. */}
-          <div
-            id="app-backdrop"
-            className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
-            aria-hidden
-          />
-          <a
-            href="#screen"
-            className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-sm focus:bg-card focus:px-4 focus:py-3"
-          >
-            Skip to content
-          </a>
-          <AppHeader />
-          {/* Full width, so a legacy page that does need the last-resort
+        <div
+          id="app-backdrop"
+          className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+          aria-hidden
+        />
+        <a
+          href="#screen"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-sm focus:bg-card focus:px-4 focus:py-3"
+        >
+          Skip to content
+        </a>
+        <AppHeader />
+        {/* Full width, so a legacy page that does need the last-resort
               scroll scrolls wherever the pointer is; the column sits inside. */}
+        <div
+          id="screen"
+          tabIndex={-1}
+          className="relative z-[1] flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-contain"
+        >
           <div
-            id="screen"
-            tabIndex={-1}
-            className="relative z-[1] flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-contain"
+            className={`mx-auto flex w-full flex-1 flex-col px-4 ${
+              wideLayout
+                ? "max-w-5xl"
+                : readingLayout
+                  ? "max-w-2xl"
+                  : pathname === "/settings"
+                    ? "settings-column max-w-md"
+                    : "max-w-md"
+            }`}
           >
-            <div
-              className={`mx-auto flex w-full flex-1 flex-col px-4 ${
-                wideLayout
-                  ? "max-w-5xl"
-                  : readingLayout
-                    ? "max-w-2xl"
-                    : pathname === "/settings"
-                      ? "settings-column max-w-md"
-                      : "max-w-md"
-              }`}
-            >
-              {pathname === "/" ? (
+            {pathname === "/" ? (
+              <Outlet />
+            ) : (
+              <main className="flex flex-1 flex-col">
                 <Outlet />
-              ) : (
-                <main className="flex flex-1 flex-col">
-                  <Outlet />
-                </main>
-              )}
-              {!oneScreenTab && <SiteFooter />}
-            </div>
+              </main>
+            )}
+            {!oneScreenTab && <SiteFooter />}
           </div>
-          <MiniPlayer onToday={pathname === "/"} />
-          <BottomNav />
-          <div className="app-grain" aria-hidden />
         </div>
-      </QueryClientProvider>
-    </MotionConfig>
+        <MiniPlayer onToday={pathname === "/"} />
+        <BottomNav />
+        <div className="app-grain" aria-hidden />
+      </div>
+    </QueryClientProvider>
   );
 }

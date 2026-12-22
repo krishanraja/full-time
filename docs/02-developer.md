@@ -36,7 +36,7 @@ Do not weaken a gate, enable a production flag, or copy live secrets into `.env.
 | Application  | TanStack Start, React 19, TypeScript                      |
 | Routing      | TanStack file routes under `src/routes`                   |
 | Build        | Vite 8, Nitro, Node 24                                    |
-| UI           | Tailwind CSS 4, shadcn/ui, Radix, Lucide, Framer Motion   |
+| UI           | Tailwind CSS 4, shadcn/ui, Radix, Lucide, CSS transitions   |
 | Client data  | TanStack Query and small `useSyncExternalStore` stores    |
 | Database     | Supabase Postgres, Auth, Storage, Realtime, RLS           |
 | Editorial AI | Anthropic-compatible structured generation                |

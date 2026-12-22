@@ -1,5 +1,4 @@
 import { useHydrated } from "@tanstack/react-router";
-import { motion, AnimatePresence } from "framer-motion";
 import { Pause, Play } from "lucide-react";
 import type { Episode } from "../data/mockEpisodes";
 import { canPause, playerStore, usePlayer } from "../lib/player-store";
@@ -28,10 +27,7 @@ export function AudioCard({
   const playing = active && canPause({ status });
 
   return (
-    <motion.div
-      layout
-      animate={{ y: 0 }}
-      transition={{ type: "spring", stiffness: 320, damping: 28 }}
+    <div
       className={cn(
         "surface relative [overflow-wrap:anywhere] overflow-hidden rounded-[var(--radius-2xl)] p-5 transition-shadow",
         hero && "min-h-[260px] p-6",
@@ -115,39 +111,21 @@ export function AudioCard({
               playing && "glow-lime",
             )}
           >
-            <AnimatePresence mode="wait" initial={false}>
-              {playing ? (
-                <motion.span
-                  key="pause"
-                  initial={{ scale: 0.6, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  exit={{ scale: 0.6, opacity: 0 }}
-                  transition={{ duration: 0.12 }}
-                >
-                  <Pause className="h-5 w-5" fill="currentColor" />
-                </motion.span>
-              ) : (
-                <motion.span
-                  key="play"
-                  initial={{ scale: 0.6, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  exit={{ scale: 0.6, opacity: 0 }}
-                  transition={{ duration: 0.12 }}
-                >
-                  <Play className="h-5 w-5 translate-x-[1px]" fill="currentColor" />
-                </motion.span>
-              )}
-            </AnimatePresence>
+            {playing ? (
+              <Pause className="size-5" fill="currentColor" />
+            ) : (
+              <Play className="size-5 translate-x-[1px]" fill="currentColor" />
+            )}
           </HapticButton>
 
           <div className="min-w-28 flex-1">
             <div className="relative h-[3px] w-full overflow-hidden rounded-full bg-white/8">
-              <motion.div
-                initial={false}
-                className="h-full rounded-full bg-[var(--lime)]"
-                style={{ boxShadow: playing ? "0 0 12px var(--lime)" : undefined }}
-                animate={{ width: `${(active ? progress : 0) * 100}%` }}
-                transition={{ ease: "linear", duration: 0.25 }}
+              <div
+                className="h-full origin-left rounded-full bg-[var(--lime)] motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-linear"
+                style={{
+                  boxShadow: playing ? "0 0 12px var(--lime)" : undefined,
+                  transform: `scaleX(${active ? progress : 0})`,
+                }}
               />
             </div>
             <div className="text-mono mt-2 flex flex-wrap justify-between text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
@@ -164,6 +142,6 @@ export function AudioCard({
           {error}
         </p>
       )}
-    </motion.div>
+    </div>
   );
 }

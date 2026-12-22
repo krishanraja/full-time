@@ -1,5 +1,4 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { AnimatePresence } from "framer-motion";
 import { useHydrated } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, Gauge, Pause, Play, RefreshCw, X } from "lucide-react";
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -187,9 +186,7 @@ const Board = memo(function Board({ fixture, seed }: { fixture: PublicFixture; s
           compact && "invisible overflow-clip",
         )}
       >
-        <div
-          className="relative grid w-full grid-cols-[minmax(0,1fr)_var(--seal)_minmax(0,1fr)] items-start px-0 [--club:clamp(17px,calc(var(--seal)*0.102),21px)] [--crest-gap:clamp(7px,1.3dvh,11px)] [--crest:max(44px,calc(var(--seal)*0.3))] [--seal:min(47vw,88cqh,248px)]"
-        >
+        <div className="relative grid w-full grid-cols-[minmax(0,1fr)_var(--seal)_minmax(0,1fr)] items-start px-0 [--club:clamp(17px,calc(var(--seal)*0.102),21px)] [--crest-gap:clamp(7px,1.3dvh,11px)] [--crest:max(44px,calc(var(--seal)*0.3))] [--seal:min(47vw,88cqh,248px)]">
           <Side name={fixture.homeTeam} crest={fixture.homeCrest} lost={known && home! < away!} />
           <div ref={seal} className="relative">
             <MatchSeal
@@ -746,9 +743,11 @@ export function TodayShowPlayer({
                 ? `Pause ${shown.name} on ${matchLabel(fixture) ?? "this match"}`
                 : active && player.status === "error"
                   ? `Retry ${shown.name} on ${matchLabel(fixture) ?? "this match"}`
-                  : resume > 0
-                    ? `Resume ${shown.name} from ${fmt(resume)}`
-                    : `Play ${shown.name} on ${matchLabel(fixture) ?? "this match"}`
+                  : active && player.status === "ended"
+                    ? `Replay ${shown.name} on ${matchLabel(fixture) ?? "this match"}`
+                    : resume > 0
+                      ? `Resume ${shown.name} from ${fmt(resume)}`
+                      : `Play ${shown.name} on ${matchLabel(fixture) ?? "this match"}`
           }
         >
           {pause ? (
@@ -810,21 +809,17 @@ export function TodayShowPlayer({
             <Gauge className="size-4" aria-hidden />
             {player.playbackRate}×
           </Dialog.Trigger>
-          <AnimatePresence>
-            {expanded && (
-              <ExpandedPlayer
-                key={episode.id}
-                preview={{
-                  episode,
-                  resume,
-                  start: (at) => {
-                    onPlay(show);
-                    playerStore.play(episode, [episode], at);
-                  },
-                }}
-              />
-            )}
-          </AnimatePresence>
+          <ExpandedPlayer
+            key={episode.id}
+            preview={{
+              episode,
+              resume,
+              start: (at) => {
+                onPlay(show);
+                playerStore.play(episode, [episode], at);
+              },
+            }}
+          />
         </Dialog.Root>
       </div>
       <div className="today-spacer shrink-0 basis-[clamp(4px,2dvh,18px)] [@media(max-height:600px)]:basis-1" />

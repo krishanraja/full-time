@@ -183,6 +183,38 @@
   }
 }
 
+/* Native Radix presence follows the animation, including focus restoration. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes player-slide {
+    from {
+      transform: translateY(100%);
+    }
+    to {
+      transform: translateY(0);
+    }
+  }
+  @keyframes player-dismiss {
+    to {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes player-finished {
+    from {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+  }
+  .player-sheet[data-state="open"] {
+    animation: player-slide 230ms cubic-bezier(0.2, 0.75, 0.25, 1);
+  }
+  .player-sheet[data-state="closed"] {
+    animation: player-dismiss 150ms ease-in;
+  }
+  .player-complete {
+    animation: player-finished 150ms ease-out;
+  }
+}
+
 /* ---- Utilities --------------------------------------------------------- */
 
 @utility tap {
@@ -308,6 +340,46 @@
   appearance: none;
   cursor: pointer;
   background: transparent;
+}
+
+.completion-slot {
+  container-type: inline-size;
+}
+
+@container (width < 88px) {
+  .player-complete [aria-hidden] {
+    display: none;
+  }
+}
+
+.player-complete {
+  display: block;
+}
+
+/* The 44px target reaches behind the elapsed time. Ring the track so a
+   keyboard focus outline can never obscure a digit or the playback status. */
+.today-progress:focus-visible {
+  outline: none;
+}
+
+.today-progress:focus-visible::-webkit-slider-runnable-track {
+  outline: 2px solid var(--ink);
+  outline-offset: 8px;
+}
+
+.today-progress:focus-visible::-moz-range-track {
+  outline: 2px solid var(--ink);
+  outline-offset: 8px;
+}
+
+@media (forced-colors: active) {
+  .today-progress {
+    appearance: auto;
+  }
+  .today-progress:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -10px;
+  }
 }
 
 .today-progress:disabled {

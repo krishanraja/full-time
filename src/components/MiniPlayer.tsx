@@ -1,5 +1,4 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { AnimatePresence } from "framer-motion";
 import { Pause, Play } from "lucide-react";
 import { useEffect, useState } from "react";
 import { canPause, playerStore, usePlayer } from "../lib/player-store";
@@ -93,7 +92,15 @@ export function MiniPlayer({ onToday = false }: { onToday?: boolean }) {
               e.stopPropagation();
               playerStore.toggle();
             }}
-            aria-label={canPause({ status }) ? "Pause" : status === "error" ? "Retry" : "Play"}
+            aria-label={
+              canPause({ status })
+                ? "Pause"
+                : status === "error"
+                  ? "Retry"
+                  : status === "ended"
+                    ? "Replay"
+                    : "Play"
+            }
             className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--lime)] text-[var(--primary-foreground)]"
           >
             {canPause({ status }) ? (
@@ -105,7 +112,7 @@ export function MiniPlayer({ onToday = false }: { onToday?: boolean }) {
         </div>
       </div>
 
-      <AnimatePresence>{expanded && <ExpandedPlayer />}</AnimatePresence>
+      <ExpandedPlayer />
     </Dialog.Root>
   );
 }

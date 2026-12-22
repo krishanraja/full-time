@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { CompletionToast } from "./CompletionToast";
 import { Wordmark } from "./Wordmark";
 
 /**
@@ -19,10 +20,15 @@ export function AppHeader() {
       style={{ paddingTop: "max(env(safe-area-inset-top), 6px)" }}
     >
       <div className="mx-auto flex h-[clamp(44px,7.4dvh,52px)] w-full max-w-5xl items-center justify-between px-4">
-        <Link to="/" aria-label="Full Time home" className="tap inline-flex items-center gap-2">
+        <Link
+          to="/"
+          aria-label="Full Time home"
+          className="tap inline-flex min-h-11 shrink-0 items-center gap-2"
+        >
           <img src="/icon-192.png" alt="" aria-hidden className="h-7 w-7" draggable={false} />
           <Wordmark className="h-[20px] w-auto" />
         </Link>
+        <CompletionToast />
         <nav
           aria-label="Primary"
           className="hidden items-center gap-1 md:flex [@media(min-width:500px)_and_(max-height:440px)]:flex"
