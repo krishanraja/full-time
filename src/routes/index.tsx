@@ -107,9 +107,9 @@ function Home() {
     }
     lastDay.current = due;
   }, [due, queryClient, useFixture]);
-  const preference = usePunditPreference(auth, initial?.device);
+  const preference = usePunditPreference(auth, initial?.device, !useFixture);
   const [explicitChoice, setExplicitChoice] = useState<PersonalityId>();
-  const preferred = explicitChoice ?? search.pundit ?? preference.choice;
+  const preferred = explicitChoice ?? search.pundit ?? (useFixture ? "zen" : preference.choice);
   // What is on screen once the listener has moved: another pundit or another
   // match. Null means "whatever the Today response opened on".
   const [selection, setSelection] = useState(pinnedShow);

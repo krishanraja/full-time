@@ -19,8 +19,10 @@ function render(path: string) {
   return { requests, product: context.window.productLoaded };
 }
 
-describe("no third-party analytics scripts while returning to an account", () => {
+describe("analytics on private return links and local previews", () => {
   it.each([
+    "/?fixture=today",
+    "/?pundit=gaffer&fixture=today",
     "/settings?code=fake",
     "/?utm_source=beta#refresh_token=fake",
     "/archive#access_token=fake",

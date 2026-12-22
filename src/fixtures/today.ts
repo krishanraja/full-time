@@ -11,10 +11,8 @@ import { editionPunditFor } from "@/lib/edition-pundit";
 /** Development-only data for `/?fixture=today`: three Premier League matches,
  *  one with all six AI Pundits, two with some of them, so the rail, the
  *  match stepping and the "no show for this match" state can all be seen
- *  without a database. The crest URLs follow the provider's public pattern. */
-
-const crest = (providerTeamId: number) =>
-  `https://media.api-sports.io/football/teams/${providerTeamId}.png`;
+ *  without a database. Let CrestDisc use the club's initials so this
+ *  preview also works without a third-party asset connection. */
 
 type FixtureMatch = PublicMatch & {
   fixture: PublicFixture;
@@ -31,8 +29,6 @@ const MATCHES: FixtureMatch[] = [
       homeScore: 5,
       awayScore: 3,
       competition: "Premier League",
-      homeCrest: crest(50),
-      awayCrest: crest(746),
     },
     pundits: ["zen", "gaffer", "stats", "romantic", "doomer", "banter"],
     canonicalPundit: "zen",
@@ -47,8 +43,6 @@ const MATCHES: FixtureMatch[] = [
       homeScore: 2,
       awayScore: 3,
       competition: "Premier League",
-      homeCrest: crest(47),
-      awayCrest: crest(66),
     },
     pundits: ["gaffer", "romantic"],
     canonicalPundit: "zen",
@@ -63,8 +57,6 @@ const MATCHES: FixtureMatch[] = [
       homeScore: 1,
       awayScore: 1,
       competition: "Premier League",
-      homeCrest: crest(42),
-      awayCrest: crest(49),
     },
     pundits: ["zen", "stats", "doomer"],
     canonicalPundit: "zen",

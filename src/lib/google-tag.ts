@@ -2,6 +2,7 @@
 // loading either third-party script on that document, even before hydration
 // and on the plain-HTML error page. Keep the decision for this document
 // after an email grant has been removed from the browser's address.
+// Local test editions also stay out of both measurement systems.
 export function guardAnalytics(script: string) {
   return `(function(){
   if (window.__ftPrivateReturn) return;
@@ -9,7 +10,7 @@ export function guardAnalytics(script: string) {
   try {
     var params = new URLSearchParams(location.search);
     var fragment = new URLSearchParams(location.hash.slice(1));
-    if (params.get('link') === 'failed' ||
+    if (${import.meta.env.DEV ? "params.get('fixture') === 'today' || " : ""}params.get('link') === 'failed' ||
         Array.from(params.keys()).some(k=>privateKey.test(k)) ||
         Array.from(fragment.keys()).some(k=>privateKey.test(k))) {
       window.__ftPrivateReturn = true;

@@ -29,6 +29,14 @@ git diff --check
 
 Do not weaken a gate, enable a production flag, or copy live secrets into `.env.local` merely to make local work pass.
 
+### Check playback without an account
+
+Run `pnpm run test:listener` with an installed Chromium or Chrome. Set `FT_TEST_CHROMIUM` to the full executable path if it is outside the usual locations. Leave `127.0.0.1:3480` free. The command uses a temporary copy under `.tanstack` without project credentials or `.env` files. It needs no database, browser download or scheduled workflow. It blocks unexpected browser requests and fails if it sees one.
+
+The browser holds the initial script, checks the disabled Play button and presses Enter as soon as the player is ready. It checks actual unmuted playback, pause, the written show, proof, speed, seeking, keyboard focus and an earlier two-voice match. Four viewport checks force separate paints as the HTML arrives. Keep the provisional row sizes in `src/styles.css` aligned with Today when the controls change.
+
+To inspect the same guest journey, use a development server and open `/?fixture=today`. The dates, teams, evidence and scores are examples. The player makes a twelve-second tone. This check cannot establish the quality of a recording, the signed-in return count or the freshness of public coverage.
+
 ## Stack
 
 | Layer        | Choice                                                    |
@@ -44,7 +52,7 @@ Do not weaken a gate, enable a production flag, or copy live secrets into `.env.
 | Durable work | Vercel Workflow SDK                                       |
 | Hosting      | Vercel, configured in `vercel.ts`                         |
 | Payments     | Stripe code retained; new checkout disabled in the live beta |
-| Tests        | Vitest, TypeScript, ESLint, production build              |
+| Tests        | Vitest, TypeScript, ESLint, Playwright Core, production build |
 
 ## Repository map
 

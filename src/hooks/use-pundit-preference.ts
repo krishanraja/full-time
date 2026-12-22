@@ -20,6 +20,7 @@ export function usePunditPreference(
     loading: boolean;
   },
   openingDevice?: PersonalityId | null,
+  enabled = true,
 ) {
   const account =
     session && !session.user.is_anonymous
@@ -31,17 +32,17 @@ export function usePunditPreference(
     queryFn: () => loadPreference(account, openingDevice),
     staleTime: 60_000,
     retry: false,
-    enabled: !loading,
+    enabled: enabled && !loading,
     networkMode: "always",
     refetchOnWindowFocus: false,
   });
   const [fallback, setFallback] = useState<PersonalityId>();
   const ready = !loading && !!preference.data;
   useEffect(() => {
-    if (ready) return;
+    if (!enabled || ready) return;
     const timer = window.setTimeout(() => setFallback(devicePundit() ?? "zen"), 1_000);
     return () => window.clearTimeout(timer);
-  }, [ready]);
+  }, [enabled, ready]);
   const choice = preference.data?.pundit ?? fallback ?? "zen";
   const warning = preference.data?.warning;
   return {
