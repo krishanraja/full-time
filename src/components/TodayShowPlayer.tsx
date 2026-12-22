@@ -1,5 +1,5 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { useHydrated } from "@tanstack/react-router";
+import { Link, useHydrated } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, Gauge, Pause, Play, RefreshCw, X } from "lucide-react";
 import {
   memo,
@@ -488,6 +488,9 @@ function MatchDate({
 export function TodayShowPlayer({
   show: currentShow,
   opening = false,
+  missingMatch = false,
+  requested,
+  refreshFailed = false,
   matches,
   state,
   due,
@@ -504,6 +507,9 @@ export function TodayShowPlayer({
 }: {
   show: TodayShow | null;
   opening?: boolean;
+  missingMatch?: boolean;
+  requested?: PunditId;
+  refreshFailed?: boolean;
   matches: PublicMatch[];
   state: PublicToday["state"];
   due: string | null;
@@ -577,7 +583,15 @@ export function TodayShowPlayer({
     () => (ready && episode && player.episode?.id !== episode.id ? resumeSeconds(episode) : 0),
     () => 0,
   );
-  useEffect(() => setNotice(null), [show?.variant.id]);
+  const play = useRef<HTMLButtonElement>(null);
+  const focusAfterCheck = useRef(false);
+  useEffect(() => {
+    setNotice(null);
+    if (show?.variant.id && ready && focusAfterCheck.current) {
+      if (document.activeElement === document.body) play.current?.focus();
+      focusAfterCheck.current = false;
+    }
+  }, [show?.variant.id, ready]);
   useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => setNotice(null), 6000);
@@ -585,27 +599,58 @@ export function TodayShowPlayer({
   }, [notice]);
 
   if (!show || !episode) {
-    const empty = emptyStateCopy(state);
+    const empty = missingMatch
+      ? { title: "Match unavailable", body: "We couldn’t find a checked show for this link." }
+      : emptyStateCopy(state);
     return (
-      <main className="flex min-h-0 flex-1 flex-col justify-center py-4">
-        <p className="eyebrow">
-          Premier League ·{" "}
-          <time dateTime={coverageDate}>
-            {coverageDateShortLabel(coverageDate)} {coverageDate.slice(0, 4)}
-          </time>
-        </p>
-        <h1 className="serif mt-2 max-w-[14ch] text-[clamp(38px,11vw,50px)] leading-[0.98]">
+      <main className="flex min-h-0 flex-1 flex-col justify-center py-4 [@media(max-height:440px)]:py-0">
+        {!missingMatch && (
+          <p className="eyebrow">
+            Premier League ·{" "}
+            <time dateTime={coverageDate}>
+              {coverageDateShortLabel(coverageDate)} {coverageDate.slice(0, 4)}
+            </time>
+          </p>
+        )}
+        <h1 className="serif mt-2 max-w-[14ch] text-[clamp(38px,11vw,50px)] leading-[0.98] [@media(max-height:440px)]:max-w-full [@media(max-height:440px)]:text-[32px]">
           {empty.title}
         </h1>
-        <p className="mt-4 max-w-[34ch] text-[15px] leading-relaxed text-ink-2">{empty.body}</p>
-        <button
-          type="button"
-          className="mt-5 min-h-11 self-start font-semibold underline underline-offset-4 disabled:opacity-70"
-          onClick={onCheck}
-          disabled={checking}
-        >
-          {checking ? "Checking…" : "Check again"}
-        </button>
+        <p className="mt-4 max-w-[34ch] text-[15px] leading-relaxed text-ink-2 [@media(max-height:440px)]:mt-1 [@media(max-height:440px)]:max-w-full">
+          {empty.body}
+        </p>
+        <div className="mt-5 flex flex-wrap items-center gap-x-5 [@media(max-height:440px)]:mt-1">
+          {missingMatch && (
+            <Link
+              to="/"
+              search={{ pundit: requested }}
+              className="inline-flex min-h-11 items-center rounded-[3px] bg-[var(--lime)] px-4 font-semibold text-[var(--primary-foreground)]"
+            >
+              {matches.length ? "Open latest show" : "Go to Today"}
+            </Link>
+          )}
+          <button
+            type="button"
+            className="min-h-11 font-semibold underline underline-offset-4 aria-disabled:opacity-70"
+            onClick={async (event) => {
+              if (checking) return;
+              focusAfterCheck.current = document.activeElement === event.currentTarget;
+              const button = event.currentTarget;
+              const message = await onCheck();
+              if (button.isConnected) setNotice(message);
+            }}
+            onBlur={(event) => {
+              if (event.relatedTarget) focusAfterCheck.current = false;
+            }}
+            aria-disabled={checking}
+            aria-busy={checking}
+            disabled={!ready}
+          >
+            {checking ? "Checking…" : "Check again"}
+          </button>
+        </div>
+        <p role="status" className="mt-2 min-h-5 text-sm text-ink-2">
+          {checking ? "" : refreshFailed ? "Couldn’t refresh matches." : notice}
+        </p>
       </main>
     );
   }
@@ -669,7 +714,10 @@ export function TodayShowPlayer({
   ) : pending ? (
     `Loading ${personality(pending.pundit).name}...`
   ) : (
-    (notice ?? shown.tag)
+    (notice ??
+    (requested && !match.pundits.includes(requested)
+      ? `No show from ${personality(requested).name} for this match.`
+      : shown.tag))
   );
 
   const partial = match.pundits.length < PERSONALITIES.length;
@@ -736,8 +784,8 @@ export function TodayShowPlayer({
           id="pundit-rail-label"
           className="serif mb-[clamp(8px,1.4dvh,12px)] text-[clamp(17px,2.6dvh,20px)] italic"
         >
-          Pick your AI Pundit
-          {partial && (
+          {match.pundits.length === 1 ? "This match’s AI Pundit" : "Pick your AI Pundit"}
+          {partial && match.pundits.length > 1 && (
             <span className="text-[#b3a690] [word-spacing:0.1em]">
               {" · "}
               {match.pundits.length} on this match
@@ -822,6 +870,7 @@ export function TodayShowPlayer({
         className="today-transport mt-[clamp(10px,3dvh,26px)] flex shrink-0 items-center gap-4 [@media(max-height:600px)]:mt-2"
       >
         <HapticButton
+          ref={play}
           hapticPattern="success"
           onClick={toggle}
           disabled={!ready}

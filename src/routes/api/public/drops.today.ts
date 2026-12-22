@@ -7,13 +7,12 @@ export const Route = createFileRoute("/api/public/drops/today")({
       GET: async ({ request }) => {
         const params = new URL(request.url).searchParams;
         const pundit = parsePunditId(params.get("pundit")) ?? "zen";
-        // A shared link opens on its own match, when that match is still one
-        // Today can show. Anything else falls back to the newest one.
+        // Valid links select their own match only. Ignore a malformed ID.
         const drop = params.get("drop");
         try {
           const response = await getPublicToday(
             pundit,
-            drop && isValidDropId(drop) ? drop : undefined,
+            drop && isValidDropId(drop) ? drop.toLowerCase() : undefined,
           );
           return Response.json(response, {
             headers: { "Cache-Control": "public, max-age=30, s-maxage=60" },

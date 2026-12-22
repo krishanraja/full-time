@@ -118,6 +118,29 @@ describe("edition links and podcast feed require their released parent", () => {
       .mockResolvedValueOnce(new Response(null, { status: 503 }));
     await expect(getReporterFeed()).rejects.toThrow();
   });
+  it("does not send a substitute edition when a valid shared match is missing", async () => {
+    const absent = "aaaa0000-0000-4000-8000-100000000003";
+    request.mockImplementation(async (input) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith("/daily_drops")) {
+        return Response.json(url.searchParams.has("id") ? [] : [sample.daily_drops]);
+      }
+      if (url.pathname.endsWith("/pundit_variants")) return Response.json([sample]);
+      if (url.pathname.endsWith("/evidence_packs")) return Response.json([pack]);
+      throw new Error("Unexpected query");
+    });
+    expect(await getPublicToday("zen", absent)).toMatchObject({
+      matches: [{ dropId }],
+      variant: null,
+      latest: null,
+      fixture: null,
+      proofCards: [],
+    });
+    expect(request.mock.calls.some(([url]) => String(url).includes("daily_drops!inner"))).toBe(
+      false,
+    );
+  });
+
   it("rejects a different match returned between the list and the selected show", async () => {
     request.mockImplementation(async (input) => {
       const url = new URL(String(input));

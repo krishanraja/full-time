@@ -81,7 +81,7 @@ export const Route = createFileRoute("/")({
   loader: ({ deps }) => firstMatch(deps),
   validateSearch: (search: Record<string, unknown>): HomeSearch => ({
     pundit: validPundit(search.pundit),
-    drop: isValidDropId(search.drop) ? search.drop : undefined,
+    drop: isValidDropId(search.drop) ? search.drop.toLowerCase() : undefined,
     fixture: import.meta.env.DEV && search.fixture === "today" ? "today" : undefined,
   }),
   head: () =>
@@ -338,10 +338,15 @@ function Home() {
   }
 
   const refreshFailed = !useFixture && today.isError;
+  // Also protect against an older cached API response containing a fallback.
+  const missingMatch = !!search.drop && !view && show?.variant.drop_id !== search.drop;
 
   return (
     <TodayShowPlayer
-      show={show}
+      show={missingMatch ? null : show}
+      missingMatch={missingMatch}
+      requested={explicitChoice ?? search.pundit}
+      refreshFailed={refreshFailed}
       opening={!useFixture && !view && !openingPundit}
       matches={matches}
       due={due}
@@ -351,6 +356,8 @@ function Home() {
       onCheck={async () => {
         const next = await today.refetch();
         if (next.isError) return "Couldn’t refresh matches.";
+        if (missingMatch && (!next.data || showFrom(next.data)?.variant.drop_id !== search.drop))
+          return "This match is still unavailable.";
         return (next.data?.matches[0]?.coverageDate ?? "") > (latest ?? "")
           ? "A newer match is available."
           : "No newer show yet.";

@@ -609,7 +609,9 @@ export async function getPublicToday(
       (daily.status === "published" && hasReleasedAt(daily.published_at, now, daily.coverage_date)))
       ? daily
       : null;
-  const featured = (dropId && matches.find((match) => match.dropId === dropId)) || matches[0];
+  // Keep the public list as an explicit way back. An unavailable shared
+  // match cannot silently borrow another game's recording or evidence.
+  const featured = dropId ? matches.find((match) => match.dropId === dropId) : matches[0];
   const editionPundit = featured ? editionPunditFor(featured, pundit) : null;
   let edition: PublicEdition | null = null;
   if (featured && editionPundit) {
