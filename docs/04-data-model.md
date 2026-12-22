@@ -100,6 +100,8 @@ The proposed `20261222104500_editorial_revision.sql` binds a draft to one sealed
 
 A publication request must include a script verdict for each of the six AI Pundits. Each listener hears one solo edition. Failed editions can be withheld individually. A small diagnostic stays private. All existing publications retain their historical identifiers. Never run a legacy writer against a partially upgraded release.
 
+The proposed review transaction locks the selected pack’s claims before release. The release retains its evidence, coverage date, revision and publication time through withdrawal. A published take protects the claims it used against edits, deletion and reinstatement. A service operator can quarantine a disputed line while preserving its original wording. A material issue with the recording still requires the [content incident procedure](06-ops.md#content-incident).
+
 ### Operational release gates
 
 | Table                | Responsibility                                                |

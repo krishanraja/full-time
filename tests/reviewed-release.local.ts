@@ -401,7 +401,44 @@ it.runIf(reviewer)(
       };
       expect(await visibility()).toEqual([true, true, true, 200, 200]);
       const publicData = JSON.stringify(await getPublicVariant(dropId, "zen"));
-      expect(publicData).not.toMatch(/estimateSource|rights_basis|unlicensed/);
+      expect(publicData).not.toMatch(/estimateSource|rights_basis|unlicensed|review_pack_id/);
+      await expect(patch(parent, { review_pack_id: null })).rejects.toThrow(/released evidence/);
+      const proof = async () =>
+        (await getPublicVariant(dropId, "zen"))?.proofCards.map((item) => item.claim);
+      expect(await proof()).toEqual([base.claims[0].thesis]);
+      const selected = column("analysis_claims", base.claims[0].id);
+      const edited = await patch(selected, { thesis: "South City won by seven goals." }).then(
+        () => true,
+        () => false,
+      );
+      expect.soft(edited).toBe(false);
+      expect.soft(await proof()).toEqual([base.claims[0].thesis]);
+      if (edited) await patch(selected, { thesis: base.claims[0].thesis });
+      // A later repair can create another sealed version. A quarantined
+      // claim must disappear without attaching the repair to the audio.
+      await serviceRest("evidence_packs", {
+        method: "POST",
+        body: {
+          drop_id: dropId,
+          match_id: base.pack.matchId,
+          version: 999,
+          content_hash: await sha256Hex("Unpublished alternate " + dropId),
+          facts: base.pack.facts.map((row) =>
+            row.id === "match.home_score" ? { ...row, value: 7 } : row,
+          ),
+          provenance: [],
+          sealed_at: new Date().toISOString(),
+        },
+      });
+      expect.soft((await getPublicVariant(dropId, "zen"))?.fixture?.homeScore).toBe(1);
+      await patch(selected, { status: "quarantined", rejection_reason: "Synthetic review hold" });
+      expect.soft(await proof()).toEqual([]);
+      expect.soft((await getPublicVariant(dropId, "zen"))?.fixture?.homeScore).toBe(1);
+      expect.soft((await getPublicToday("zen", dropId)).fixture?.homeScore).toBe(1);
+      await expect.soft(patch(selected, { status: "licensed" })).rejects.toThrow(/released claim/);
+      await expect
+        .soft(serviceRest(selected, { method: "DELETE" }))
+        .rejects.toThrow(/released claim/);
       const [fixture] = await serviceRest<Record<string, unknown>[]>(
         "matches?id=eq." +
           base.pack.matchId +

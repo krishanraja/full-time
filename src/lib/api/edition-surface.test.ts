@@ -171,6 +171,39 @@ describe("edition links and podcast feed require their released parent", () => {
       log.mockRestore();
     }
   });
+  it("keeps the exact recorded score during a claim outage and omits the internal pack ID", async () => {
+    const reviewed = "77200000-0000-4000-8000-100000000003";
+    const edition = {
+      ...sample,
+      daily_drops: { ...sample.daily_drops, review_pack_id: reviewed },
+      thesis: { selectedClaimIds: [dropId] },
+    };
+    const facts = (value: number) => [
+      { id: "match.home_team", value: "North Town" },
+      { id: "match.away_team", value: "South City" },
+      { id: "match.home_score", value },
+      { id: "match.away_score", value: 0 },
+    ];
+    const repair = { ...pack, facts: facts(7) };
+    const read = (packs: unknown[]) =>
+      request
+        .mockResolvedValueOnce(Response.json([edition]))
+        .mockResolvedValueOnce(Response.json(packs))
+        .mockResolvedValueOnce(new Response(null, { status: 503 }));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      read([repair, { ...pack, id: reviewed, facts: facts(1) }]);
+      const result = await getPublicVariant(dropId, "zen");
+      expect(result?.fixture?.homeScore).toBe(1);
+      expect(result?.proofCards).toEqual([]);
+      expect(JSON.stringify(result)).not.toContain(reviewed);
+      expect(request.mock.calls[1][0]).toContain(`&id=eq.${reviewed}&`);
+      read([repair]);
+      expect(await getPublicVariant(dropId, "zen")).toBeNull();
+    } finally {
+      log.mockRestore();
+    }
+  });
   it("never derives the coverage day from the release time", async () => {
     request.mockResolvedValueOnce(Response.json([]));
     expect(await getPublicVariant(dropId, "zen")).toBeNull();

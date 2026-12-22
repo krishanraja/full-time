@@ -93,6 +93,45 @@ revoke all on function public.queue_listening_review(uuid,uuid,uuid,uuid,jsonb) 
 grant execute on function public.queue_listening_review(uuid,uuid,uuid,uuid,jsonb) to service_role;
 
 
+-- Keep a release attached to the pack that was heard. Taking a show down
+-- changes its status, never its date, publication time, or evidence.
+create function public.keep_released_evidence()
+returns trigger language plpgsql security invoker set search_path = '' as $$
+begin
+  if old.published_at is not null and old.review_pack_id is not null and
+    (new.review_pack_id,new.editorial_revision,new.coverage_date,new.published_at)
+    is distinct from (old.review_pack_id,old.editorial_revision,old.coverage_date,old.published_at)
+    then raise exception 'Cannot replace released evidence'; end if;
+  return new;
+end;
+$$;
+revoke all on function public.keep_released_evidence() from public, anon, authenticated;
+create trigger keep_released_evidence before update on public.daily_drops
+  for each row execute function public.keep_released_evidence();
+
+-- A licensed claim is a part of the edition the listener received. A
+-- disputed line can disappear immediately while the original stays intact.
+create function public.keep_released_claim()
+returns trigger language plpgsql security invoker set search_path = '' as $$
+begin
+  if exists (
+    select from public.evidence_packs p
+    join public.pundit_variants v on v.drop_id=p.drop_id and v.status='published'
+    where p.id=old.evidence_pack_id and (v.thesis->'selectedClaimIds') ? old.id::text
+  ) then
+    if tg_op='UPDATE' and (new is not distinct from old or (
+        old.status='licensed' and new.status='quarantined'
+        and (to_jsonb(new)-'status'-'rejection_reason')=(to_jsonb(old)-'status'-'rejection_reason')
+      )) then return new; end if;
+    raise exception 'Cannot replace a released claim';
+  end if;
+  return case when tg_op='DELETE' then old else new end;
+end;
+$$;
+revoke all on function public.keep_released_claim() from public, anon, authenticated;
+create trigger keep_released_claim before update or delete on public.analysis_claims
+  for each row execute function public.keep_released_claim();
+
 create function public.publish_reviewed_drop(
   target_drop_id uuid, target_revision uuid, target_review_ids uuid[]
 ) returns jsonb language plpgsql security invoker set search_path = '' as $$
@@ -185,6 +224,9 @@ begin
   if exists (select from public.prediction_ledger where status in ('correct','partly_correct','wrong') and receipt is null)
     then raise exception 'Missing prediction receipt'; end if;
 
+  -- An editor can withdraw proof. Serialize any corrections with this
+  -- release so a selected claim cannot change after its final check.
+  perform from public.analysis_claims where evidence_pack_id=pack.id order by id for share;
   perform from public.pundit_variants where drop_id=d.id for update;
   if exists (select from public.pundit_variants where drop_id=d.id and status='published')
     then raise exception 'Unexpected released child'; end if;

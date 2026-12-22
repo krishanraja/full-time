@@ -308,11 +308,18 @@ export function editionPack<T extends { id: string }>(
   );
 }
 
-async function editionDetails(variant: PublicVariant, signal?: AbortSignal) {
+async function editionDetails(
+  variant: PublicVariant,
+  reviewed: string | null,
+  signal?: AbortSignal,
+) {
+  // New releases pin one sealed version even when a claim is withdrawn or
+  // the proof projection times out. Only historical editions need a vote.
+  const version = reviewed ? `&id=eq.${encodeURIComponent(reviewed)}` : "";
   const ids = selectedClaimIds(variant);
   const [packs, claims] = await Promise.all([
     evidenceRead<EvidencePackRow[]>(
-      `evidence_packs?drop_id=eq.${encodeURIComponent(variant.drop_id)}&sealed_at=not.is.null&select=id,match_id,match:matches(id,league_id,home_team_id,away_team_id,home:home_team_id(crest_url),away:away_team_id(crest_url)),facts,derivations,unavailable_evidence,sealed_at&order=sealed_at.desc,id.desc&limit=8`,
+      `evidence_packs?drop_id=eq.${encodeURIComponent(variant.drop_id)}${version}&sealed_at=not.is.null&select=id,match_id,match:matches(id,league_id,home_team_id,away_team_id,home:home_team_id(crest_url),away:away_team_id(crest_url)),facts,derivations,unavailable_evidence,sealed_at&order=sealed_at.desc,id.desc&limit=8`,
       signal,
     ),
     ids.length
@@ -333,8 +340,8 @@ async function editionDetails(variant: PublicVariant, signal?: AbortSignal) {
         })
       : Promise.resolve([]),
   ]);
-  const pack = editionPack(packs, claims);
-  if (!pack) return NO_DETAILS;
+  const pack = reviewed ? packs.find((entry) => entry.id === reviewed) : editionPack(packs, claims);
+  if (!pack) return reviewed ? null : NO_DETAILS;
 
   const match = pack.match;
   if (
@@ -407,9 +414,13 @@ function withCrests(
   };
 }
 
-async function safeEditionDetails(variant: PublicVariant, signal?: AbortSignal) {
+async function safeEditionDetails(
+  variant: PublicVariant,
+  reviewed: string | null,
+  signal?: AbortSignal,
+) {
   try {
-    return await editionDetails(variant, signal);
+    return await editionDetails(variant, reviewed, signal);
   } catch (error) {
     signal?.throwIfAborted();
     console.error(
@@ -475,7 +486,7 @@ export function assemblePremierLeagueMatches(input: {
 export { editionPunditFor };
 
 const mediaColumns = "drop_id,pundit_id,published_at,audio_url,audio_bytes,audio_duration_sec";
-const dropColumns = "id,coverage_date,canonical_pundit,status,published_at";
+const dropColumns = "id,coverage_date,canonical_pundit,status,published_at,review_pack_id";
 
 function releasedDropFilter(through: string, now: Date, prefix = "") {
   return `${prefix}status=eq.published&${prefix}coverage_date=lte.${through}&${prefix}published_at=lte.${now.toISOString()}`;
@@ -503,7 +514,8 @@ async function releasedVoices(drops: DropSummaryRow[], now: Date, signal?: Abort
 async function publishedEdition(dropId: string, pundit: PunditId, now: Date, signal?: AbortSignal) {
   if (!isValidDropId(dropId)) return null;
   const filter = releasedDropFilter(currentCoverageDate(now), now, "daily_drops.");
-  const rows = await publicRest<Array<PublicVariant & { daily_drops: PublicDrop | null }>>(
+  type Release = PublicDrop & { review_pack_id: string | null };
+  const rows = await publicRest<Array<PublicVariant & { daily_drops: Release | null }>>(
     `pundit_variants?drop_id=eq.${dropId}&pundit_id=eq.${pundit}&status=eq.published&${filter}&select=${VARIANT_SELECT},daily_drops!inner(${dropColumns})&limit=1`,
     signal,
   );
@@ -519,7 +531,8 @@ async function publishedEdition(dropId: string, pundit: PunditId, now: Date, sig
     !hasReleasedAudio(variant, now, drop.coverage_date)
   )
     return null;
-  return { drop, variant };
+  const { review_pack_id, ...summary } = drop;
+  return { drop: summary, variant, reviewed: review_pack_id };
 }
 
 async function premierLeagueMatches(
@@ -630,13 +643,18 @@ export async function getPublicToday(
   // match cannot silently borrow another game's recording or evidence.
   const featured = dropId ? matches.find((match) => match.dropId === dropId) : matches[0];
   const editionPundit = featured ? editionPunditFor(featured, pundit) : null;
-  let edition: PublicEdition | null = null;
-  if (featured && editionPundit) {
-    const selected = await publishedEdition(featured.dropId, editionPundit, now, signal);
-    if (selected && featured.coverageDate === selected.drop.coverage_date)
-      edition = { coverageDate: selected.drop.coverage_date, variant: selected.variant };
-  }
-  const details = edition ? await safeEditionDetails(edition.variant, signal) : NO_DETAILS;
+  const selected =
+    featured && editionPundit
+      ? await publishedEdition(featured.dropId, editionPundit, now, signal)
+      : null;
+  const edition: PublicEdition | null =
+    selected && featured?.coverageDate === selected.drop.coverage_date
+      ? { coverageDate: selected.drop.coverage_date, variant: selected.variant }
+      : null;
+  const details =
+    edition && selected
+      ? await safeEditionDetails(edition.variant, selected.reviewed, signal)
+      : NO_DETAILS;
   // A repair that changed the match after the list was read requires a
   // fresh selection. Never attach its score or proof to this recording.
   if (!details || (featured?.matchId && details.matchId && details.matchId !== featured.matchId))
@@ -675,7 +693,7 @@ export async function getPublicVariant(
   const selected = await publishedEdition(dropId, pundit, new Date());
   if (!selected) return null;
   const { variant, drop } = selected;
-  const details = await safeEditionDetails(variant);
+  const details = await safeEditionDetails(variant, selected.reviewed);
   if (!details || (!details.matchId && drop.coverage_date < PREMIER_LEAGUE_ONLY_SINCE)) return null;
   return {
     coverageDate: drop.coverage_date,

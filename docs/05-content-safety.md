@@ -54,6 +54,8 @@ Ruling (Krish, 2026-09-21): licence it, do not open it.
 
 ## Public proof cards
 
+New releases carry the exact reviewed pack. Withdrawing a claim removes that line from the public reader. The scoreboard continues to use the version the recording describes, even when a later repair exists or the claim lookup fails. For earlier editions without a stored review reference, licensed claims still identify the pack where possible.
+
 `Show me why` is a deterministic projection from licensed claims and sealed evidence. A public card contains a plain claim, one to three supporting fact lines, and an evidence boundary. It never exposes raw provider payloads, private research, internal prompts, or a request-time model explanation. A claim with no supporting referenced evidence produces no card.
 
 The local 22 December change formats the existing sealed rows for supporters. An event names the minute including any added time, the club and the players whose roles the row supports. A substitution and an own goal preserve direction. A running score must match the linked goal's time and both scores in the label. An ambiguous identifier, inconsistent event or impossible date contributes no line. Earlier results carry a date and keep the named side's score first for form. The display cannot amend a pack, supply missing evidence or clear a review.
