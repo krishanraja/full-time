@@ -34,6 +34,7 @@ function token(role) {
 }
 const keys = {
   FT_TEST_URL: url,
+  FT_TEST_DISPOSABLE_STATE: "true",
   FT_TEST_ANON_KEY: token("anon"),
   FT_TEST_SERVICE_KEY: token("service_role"),
   FT_TEST_REVIEWER: randomUUID(),

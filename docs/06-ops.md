@@ -332,6 +332,14 @@ Reconcile the 60 founder-approved matches with six current AI Pundit scripts eac
 
 Check the seven most recent rehearsal dates for six successes and the recorded completion time against 06:45 London the following morning. Check calibration and both held-out Brier scores, the actual source spans available to the originality check, nonempty receipts, the dated signoffs on the exact revision, both prelaunch switches and both billing switches. The report checks exact row counts across pages. Keep the source data stable while reviewing it. An insertion, deletion or repeated page can invalidate the read. Separate requests cannot guarantee one instant across all the tables. A missing view, unavailable database or failed inspection means the operator cannot confirm readiness. Preserve the old records, reconcile the schema and repeat the read. Do not turn a declaration of readiness into a release decision. The September exception is recorded separately.
 
+### Recording a readiness check
+
+The release operator can use an authorised `GET /api/internal/release-readiness?revision=…` for a read-only survey. Use the internal bearer. A report for a named revision evaluates the current evidence against the signoffs for that revision. It cannot reproduce an old database. Inspect the sample, source agreement, blind conditions and signoff evidence in person.
+
+Leave `ENABLE_RELEASE_SNAPSHOT_WRITE` off. For an explicitly approved save during a private window, an authorised POST to that path accepts an empty request or `{}`. The only accepted revision is the running full commit in `VERCEL_GIT_COMMIT_SHA`, falling back to `GITHUB_SHA` where Vercel is absent. The handler also checks the switch, the survey, and an unchanged `prelaunch` or `launch_ready` row with public access and billing off and all six free. A saved report sets `launch_ready`. It never switches publication or billing on or off. A live or paused beta cannot be replaced this way. Preserve the existing founder decision.
+
+For a 409 or lost reply, stop and compare the revision, timestamp, snapshot hash and complete survey in `release_gate_runs` with the selected `release_state` row. A recorded evaluation can remain unselected if the operator paused or edited the state during the check. A lost response can also follow a committed selection. Preserve both rows and resolve any discrepancy before another save. Keep the switches off and escalate unexpected changes to the release operator. Exercise `tests/release-state.local.ts` only inside the disposable operations runner.
+
 ## Judge calibration
 
 Before diagnosing a failed run as six bad scripts, establish that the bar is one good writing can clear. Twelve dimensions gate publication at four out of five, and those floors were written from what the judges were already rejecting, so they record the judges' opinion until something independent is measured against them.

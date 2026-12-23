@@ -19,6 +19,7 @@ import {
   isFullAlphaAudioReview,
   type ReleaseGate,
 } from "./release-readiness";
+import { canRecordRevision } from "./release-revision.server";
 import { serviceRest, serviceRestAll } from "./service-rest.server";
 import { PUNDIT_IDS, type PunditId, type QualitativeHarness } from "./types";
 
@@ -612,33 +613,77 @@ export async function evaluateReleaseReadiness(revision: string) {
   return { snapshot, hash };
 }
 
+type ReleaseState = {
+  status: "prelaunch" | "launch_ready" | "paused" | "live";
+  updated_at: string;
+  public_launch_enabled: boolean;
+  billing_enabled: boolean;
+  all_six_free: boolean;
+  verified_revision: string | null;
+  gate_snapshot_hash: string | null;
+  gate_snapshot: unknown;
+  gates_verified_at: string | null;
+};
+
+const privateState =
+  "release_state?singleton=eq.true&public_launch_enabled=is.false&billing_enabled=is.false&all_six_free=is.true";
+
 export async function persistPassingReleaseSnapshot(revision: string) {
+  if (!canRecordRevision(revision)) throw new Error("Cannot record this revision.");
+  // Read before evaluation. The operator can pause or change this state during
+  // the survey. Keep conditional filters on the actual update as well.
+  const [before] = await serviceRest<Pick<ReleaseState, "status" | "updated_at">[]>(
+    privateState + "&select=status,updated_at",
+  );
+  if (!before?.updated_at || !["prelaunch", "launch_ready"].includes(before.status)) {
+    throw new Error("Release state is unavailable for a private snapshot.");
+  }
   const result = await evaluateReleaseReadiness(revision);
-  if (!result.snapshot.passed)
-    throw new Error("Release gates are incomplete; snapshot was not promoted.");
-  await serviceRest<null>("release_gate_runs?on_conflict=revision,snapshot_hash", {
-    method: "POST",
-    prefer: "resolution=ignore-duplicates,return=minimal",
-    body: {
-      revision,
-      snapshot: result.snapshot,
-      snapshot_hash: result.hash,
-      passed: true,
-    },
-  });
-  await serviceRest<null>("release_state?singleton=eq.true", {
+  if (!result.snapshot.passed || !canRecordRevision(revision)) {
+    throw new Error("Release checks are incomplete.");
+  }
+
+  // Keep an independent record of a passing evaluation even if the operator
+  // subsequently denies its use. Only a confirmed row can back the state.
+  const audit = { revision, snapshot: result.snapshot, snapshot_hash: result.hash, passed: true };
+  const rows = await serviceRest<Array<typeof audit>>(
+    "release_gate_runs?select=revision,snapshot_hash,snapshot,passed",
+    { method: "POST", prefer: "return=representation", body: audit },
+  );
+  if (rows.length !== 1 || stable(rows[0]) !== stable(audit)) {
+    throw new Error("Unconfirmed release evidence.");
+  }
+  const selected =
+    privateState +
+    "&status=eq." +
+    before.status +
+    "&updated_at=eq." +
+    encodeURIComponent(before.updated_at);
+  const saved = await serviceRest<ReleaseState[]>(selected, {
     method: "PATCH",
-    prefer: "return=minimal",
+    prefer: "return=representation",
     body: {
       status: "launch_ready",
-      public_launch_enabled: false,
-      billing_enabled: false,
-      all_six_free: true,
       gate_snapshot: result.snapshot,
       gate_snapshot_hash: result.hash,
       gates_verified_at: result.snapshot.evaluatedAt,
       verified_revision: revision,
     },
   });
+  const [row] = saved;
+  if (
+    saved.length !== 1 ||
+    row.status !== "launch_ready" ||
+    row.public_launch_enabled !== false ||
+    row.billing_enabled !== false ||
+    row.all_six_free !== true ||
+    row.verified_revision !== revision ||
+    row.gate_snapshot_hash !== result.hash ||
+    !row.gates_verified_at ||
+    Date.parse(row.gates_verified_at) !== Date.parse(result.snapshot.evaluatedAt) ||
+    stable(row.gate_snapshot) !== stable(result.snapshot)
+  ) {
+    throw new Error("Release state changed or could not be confirmed.");
+  }
   return result;
 }
