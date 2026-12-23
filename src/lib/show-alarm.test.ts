@@ -226,11 +226,88 @@ describe("the alarm verifies the newest edition", () => {
 });
 
 describe("bounded audio readback", () => {
-  const bytes = () =>
-    new Response(new Uint8Array([73, 68, 51, 4, 0, 0]), {
+  const sample = (size = 32) => {
+    const result = new Uint8Array(size);
+    result.set([73, 68, 51]);
+    return result;
+  };
+  const partial = (size = 32, range = "bytes 0-31/9000", length?: string) =>
+    new Response(sample(size), {
       status: 206,
-      headers: { "Content-Type": "audio/mpeg", "Content-Range": "bytes 0-5/9000" },
+      headers: {
+        "Content-Type": "audio/mpeg",
+        "Content-Range": range,
+        ...(length === undefined ? {} : { "Content-Length": length }),
+      },
     });
+  const bytes = () => partial();
+
+  it.each([
+    () => partial(3),
+    () => partial(31, "bytes 0-30/9000", "31"),
+    () => partial(33),
+    () => partial(32, "bytes 0-9999/9000"),
+    () => partial(32, "bytes 1-32/9000"),
+    () => partial(32, "bytes 0-31/9000", "3"),
+    () => partial(32, "bytes 0-31/9000", "32.0"),
+    () => partial(32, "bytes 0-31/9000", ""),
+    () =>
+      new Response(sample(3), {
+        headers: { "Content-Type": "audio/mpeg", "Content-Length": "9000" },
+      }),
+    () =>
+      new Response(sample(), {
+        headers: {
+          "Content-Type": "audio/mpeg",
+          "Content-Length": "9000",
+          "Content-Range": "bytes 0-31/9000",
+        },
+      }),
+  ])("rejects a misleading MP3 response %#", async (response) => {
+    await expect(checkPublicAudio(variant, async () => response())).rejects.toThrow(/audio/i);
+  });
+  it("checks all 32 bytes across stream boundaries, including the end of a partial response", async () => {
+    const chunk = sample();
+    const response = (extra: boolean) =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            for (const buffer of [chunk.slice(0, 1), chunk.slice(1, 4), chunk.slice(4)])
+              controller.enqueue(buffer);
+            if (extra) controller.enqueue(new Uint8Array([1]));
+            controller.close();
+          },
+        }),
+        { status: 206, headers: partial().headers },
+      );
+    await checkPublicAudio(variant, async () => response(false));
+    await expect(checkPublicAudio(variant, async () => response(true))).rejects.toThrow(/audio/i);
+    await checkPublicAudio(variant, async () => partial(32, "bytes 0-31/9000", "32"));
+  });
+  it("allows a full response with the expected length and cancels after sampling", async () => {
+    let cancelled = false;
+    await checkPublicAudio(
+      variant,
+      async () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(sample(128));
+            },
+            cancel() {
+              cancelled = true;
+            },
+          }),
+          { headers: { "Content-Type": "audio/mpeg", "Content-Length": "9000" } },
+        ),
+    );
+    expect(cancelled).toBe(true);
+  });
+  it("rejects an impossible advertised total even if it matches Today", async () => {
+    await expect(
+      checkPublicAudio({ ...variant, audio_bytes: 3 }, async () => partial(32, "bytes 0-31/3")),
+    ).rejects.toThrow(/audio/i);
+  });
   it("samples only a reviewed digest for this drop and pundit on the app origin", async () => {
     const url = `https://fulltime.fm/api/public/media/${variant.drop_id}/${variant.pundit_id}/${"a".repeat(64)}.mp3`;
     let reads = 0;

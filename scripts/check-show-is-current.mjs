@@ -111,25 +111,39 @@ export async function checkPublicAudio(variant, transport = fetch) {
   });
   const reader = response.body?.getReader();
   try {
-    const range = /^bytes 0-\d+\/(\d+)$/.exec(response.headers.get("content-range") ?? "");
-    const bytes =
-      response.status === 206 ? Number(range?.[1]) : Number(response.headers.get("content-length"));
+    const length = response.headers.get("content-length");
+    const partial = response.status === 206;
+    const range = response.headers.get("content-range");
+    const validSize =
+      Number.isSafeInteger(variant.audio_bytes) &&
+      variant.audio_bytes >= 32 &&
+      (partial
+        ? range === `bytes 0-31/${variant.audio_bytes}` && (length === null || length === "32")
+        : response.status === 200 && range === null && length === String(variant.audio_bytes));
     if (
       !reader ||
-      ![200, 206].includes(response.status) ||
-      bytes !== variant.audio_bytes ||
+      !validSize ||
       !/^audio\/(mpeg|mp3)(?:;|$)/i.test(response.headers.get("content-type") ?? "")
     )
       throw new Error(`Audio readback failed (HTTP ${response.status}, type or length mismatch).`);
-    const prefix = [];
-    while (prefix.length < 3) {
+
+    // A partial response must end at byte 31. When a host ignores Range,
+    // stop at the sample instead of downloading an entire programme.
+    const prefix = new Uint8Array(32);
+    let count = 0;
+    while (partial || count < prefix.length) {
       const { done, value } = await reader.read();
       if (done) break;
-      prefix.push(...value.subarray(0, 3 - prefix.length));
+      if (count + value.length > (partial ? prefix.length : variant.audio_bytes))
+        throw new Error("Audio response exceeds the advertised length.");
+      const sample = value.subarray(0, prefix.length - count);
+      prefix.set(sample, count);
+      count += sample.length;
     }
+    if (count !== prefix.length) throw new Error("Incomplete audio sample.");
     const id3 = prefix[0] === 73 && prefix[1] === 68 && prefix[2] === 51;
     const frame = prefix[0] === 255 && (prefix[1] & 224) === 224;
-    if (prefix.length < 3 || (!id3 && !frame)) throw new Error("Audio has no MP3 header.");
+    if (!id3 && !frame) throw new Error("Audio has no MP3 header.");
   } finally {
     await reader?.cancel();
   }
