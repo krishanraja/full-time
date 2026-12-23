@@ -3,7 +3,7 @@
 - **Status:** Current
 - **Owner:** Engineering
 - **Purpose:** Explain TanStack Start file routing and identify the exact public, compatibility, crawler, and operator surfaces.
-- **Last reviewed:** 2026-12-22
+- **Last reviewed:** 2026-12-23
 
 TanStack Start generates routes from files in this directory. Do not create `src/pages`, `app`, or a second root layout. [`__root.tsx`](./__root.tsx) owns the document shell, the no-scroll frame, Today/Teams/Settings navigation, providers, shared player, and error boundaries. Never edit generated `routeTree.gen.ts`.
 
@@ -52,6 +52,8 @@ A starting or playing edition keeps its controls on return from another tab. On 
 The initial Today document may contain one already-public projection. The server waits up to 450 ms for the database reads, cancels them on timeout, and falls back to the normal browser query. A shared link and a validated voice cookie are hints for that first view. Account preferences are fetched in the browser. Do not personalise the server query with an account, put account parameters in the loader key or cache the HTML. A server can group simultaneous opens of the latest match for one AI Pundit and London coverage day for five milliseconds before reading the database. As soon as that read begins, a new caller gets a fresh publication check. The public JSON and RSS endpoints follow the same rule, including for conditional requests. See `src/lib/api/today-opening.server.ts`.
 
 Today refreshes on the London date change. While visible with no current edition it checks every five minutes. A failed background check keeps the last usable show and offers Retry. On the newest archived match, the date doubles as a manual refresh control. Explicit match links stay on their requested match. If it cannot be opened, the listener can check again or choose the latest show. A missing requested AI Pundit is explained on that same match. A manual check on an empty day reports the result and returns keyboard focus to Play if a recording arrives. A successful profile retry restores the account pick. Returning to a tab under the same account keeps pending club and voice choices intact.
+
+Switching matches or AI Pundits checks that exact edition again. A confirmed unavailable voice drops out of the current choices. Retry checks immediately, even after an earlier refusal. The original show and the saved pick stay in place until a new recording is ready. Resume and Replay keep any availability check in progress. A preloaded bookmark still offers Resume in both players.
 
 While a daily recording plays, the visible tab checks availability every minute. A successful Today refresh updates proof for that recording even in an open drawer. When the recording no longer appears or the list fails to load, recheck the exact match and voice. Continue the one-minute check during visible playback, even after a failed request. Only a direct `404` with `code=variant_unavailable` clears the matching recording and system metadata. An inconclusive check leaves the player usable. The mini player on Teams or Settings also checks on stale returns. A confirmed removal replaces it with a message. If focus was inside the player, it moves to Dismiss and then back to the screen. A listener editing a different control keeps focus there. The offline fixture skips release checks.
 

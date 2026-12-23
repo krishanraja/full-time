@@ -67,6 +67,9 @@ function PlayerControls({ preview }: { preview?: Preview }) {
   };
   const status =
     waiting || (player.status === "paused" && !player.started) ? "idle" : player.status;
+  const bookmark = waiting
+    ? waiting.resume > 0 && position > 0
+    : status === "idle" && player.progress > 0;
   const isPlaying = !waiting && player.isPlaying;
   const elapsed = waiting ? position : player.progress * episode.durationSec;
   const progress = episode.durationSec > 0 ? elapsed / episode.durationSec : 0;
@@ -103,9 +106,11 @@ function PlayerControls({ preview }: { preview?: Preview }) {
                   ? "FINISHED"
                   : status === "error"
                     ? "RETRY"
-                    : status === "idle"
-                      ? "READY"
-                      : "PAUSED"}
+                    : bookmark
+                      ? "RESUME"
+                      : status === "idle"
+                        ? "READY"
+                        : "PAUSED"}
           </div>
           <div className="h-11 w-11" />
         </div>
@@ -216,7 +221,15 @@ function PlayerControls({ preview }: { preview?: Preview }) {
             </HapticButton>
             <HapticButton
               onClick={toggle}
-              aria-label={canPause({ status }) ? "Pause" : status === "error" ? "Retry" : "Play"}
+              aria-label={
+                canPause({ status })
+                  ? "Pause"
+                  : status === "error"
+                    ? "Retry"
+                    : bookmark
+                      ? "Resume"
+                      : "Play"
+              }
               className="transport-button grid h-[clamp(60px,12dvh,80px)] w-[clamp(60px,12dvh,80px)] place-items-center rounded-full bg-[var(--lime)] text-[var(--primary-foreground)]"
             >
               {canPause({ status }) ? (

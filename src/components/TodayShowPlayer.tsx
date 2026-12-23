@@ -681,15 +681,20 @@ export function TodayShowPlayer({
 
   const madeBy = show.variant.pundit_id;
   const index = matches.findIndex((match) => match.dropId === show.variant.drop_id);
-  const match: PublicMatch =
-    matches[index] ??
-    ({
-      dropId: show.variant.drop_id,
-      coverageDate: show.coverageDate,
-      fixture: show.fixture,
-      pundits: [madeBy],
-      canonicalPundit: null,
-    } satisfies PublicMatch);
+  const listed = matches[index];
+  // A fresh direct response can restore the selected voice before the
+  // match list catches up. Keep the pressed cover and its name consistent.
+  const match: PublicMatch = listed
+    ? listed.pundits.includes(madeBy)
+      ? listed
+      : { ...listed, pundits: [...listed.pundits, madeBy] }
+    : ({
+        dropId: show.variant.drop_id,
+        coverageDate: show.coverageDate,
+        fixture: show.fixture,
+        pundits: [madeBy],
+        canonicalPundit: null,
+      } satisfies PublicMatch);
   const fixture = show.fixture ?? match.fixture;
   const earlier = index >= 0 ? matches[index + 1] : undefined;
   const later =
@@ -704,7 +709,7 @@ export function TodayShowPlayer({
   );
   const active = player.episode?.id === episode.id;
   const pause = active && canPause(player);
-  const resume = active ? 0 : saved;
+  const resume = active ? player.bookmark : saved;
   const busy = pending !== null || !ready;
   const shown = personality(madeBy);
   const setVisible = (name: Panel) => (open: boolean) => {

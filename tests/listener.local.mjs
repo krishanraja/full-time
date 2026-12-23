@@ -1,7 +1,8 @@
 // Run with pnpm run test:listener. Use a separate dev root so Vite cannot
 // inject real .env values or rewrite the working tree's generated routes.
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { isolateListener, launchBrowser, observeAudio } from "./browser.local.mjs";
@@ -11,8 +12,7 @@ const today = origin + "/?fixture=today";
 
 async function startFixture(t) {
   const root = process.cwd();
-  mkdirSync(".tanstack", { recursive: true });
-  const directory = mkdtempSync(join(root, ".tanstack", "listener-"));
+  const directory = mkdtempSync(join(tmpdir(), "full-time-listener-"));
   let server;
   t.after(async () => {
     try {
@@ -25,13 +25,23 @@ async function startFixture(t) {
   for (const entry of ["src", "public", "tsconfig.json", "vite.config.ts", "package.json"]) {
     cpSync(entry, join(directory, entry), { recursive: true });
   }
+  // A tsconfig in the active source tree would reload a developer’s
+  // running app during this test. Only share the installed dependencies.
+  const packages = join(root, "node_modules");
+  symlinkSync(packages, join(directory, "node_modules"), "junction");
   isolateListener();
   process.chdir(directory);
   const { createServer } = await import("vite");
   server = await createServer({
     logLevel: "error",
     envFile: false,
-    server: { host: "127.0.0.1", port: 3480, strictPort: true, hmr: false },
+    server: {
+      host: "127.0.0.1",
+      port: 3480,
+      strictPort: true,
+      hmr: false,
+      fs: { allow: [directory, packages] },
+    },
   });
   await server.listen();
 }
@@ -157,7 +167,7 @@ async function releasePage(context) {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(today);
   await button(page, /^Play The Reporter/).waitFor();
-  const { first, next, wave } = await page.evaluate(async () => {
+  const { first, next, alternate, wave } = await page.evaluate(async () => {
     const { todayFixture, fixtureVariant } = await import("/src/fixtures/today.ts");
     const { editionEpisode } = await import("/src/lib/today-show-model.ts");
     const [latest, , earlier] = todayFixture("zen").matches;
@@ -172,39 +182,115 @@ async function releasePage(context) {
       reader.onerror = reject;
       tone.blob().then((blob) => reader.readAsDataURL(blob), reject);
     });
-    return { first, next, wave };
+    const alternate = fixtureVariant(earlier.dropId, "stats");
+    return { first, next, alternate, wave };
   });
   const body = Buffer.from(wave, "base64");
   const media = origin + "/local-tone.wav";
-  for (const data of [first, next]) {
+  for (const data of [first, next, alternate]) {
     Object.assign(data.variant, {
       audio_url: media,
       audio_bytes: body.length,
       published_at: "2026-09-20T23:00:00.000Z",
     });
   }
-  first.variant.published_at = "2026-09-15T06:00:00.000Z";
-  await page.route(media, (r) => r.fulfill({ contentType: "audio/wav", body }));
+  first.variant.published_at = alternate.variant.published_at = "2026-09-15T06:00:00.000Z";
+  // Chromium can restart at zero on a seek if the test transport ignores
+  // Range. Give the tone the same single-range support as released media.
+  await page.route(media, (route) => {
+    const range = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range ?? "");
+    const start = Number(range?.[1] ?? 0);
+    const end = Math.min(Number(range?.[2] || body.length - 1), body.length - 1);
+    const headers = { "Accept-Ranges": "bytes" };
+    if (range) headers["Content-Range"] = `bytes ${start}-${end}/${body.length}`;
+    return route.fulfill({
+      status: range ? 206 : 200,
+      contentType: "audio/wav",
+      headers,
+      body: body.subarray(start, end + 1),
+    });
+  });
   const feed = { current: first };
   await page.route(origin + "/api/public/drops/today?*", (r) => r.fulfill({ json: feed.current }));
   const exact = origin + "/api/public/drops/" + first.drop.id + "/variants/zen";
   await observeAudio(page);
   // The second page exercises ordinary Today without the preview flag.
-  // Keep both providers off and supply an empty, read-only guest preference.
+  // Keep both providers off. Simulate the guest preference in memory.
   await page.addInitScript(() => {
     window.__ftPrivateReturn = true;
   });
-  await page.route(origin + "/api/profile/pundit", (route) =>
-    route.request().method() === "GET"
-      ? route.fulfill({ json: { pundit: null, source: null } })
-      : route.fallback(),
-  );
+  const choices = [];
+  await page.route(origin + "/api/profile/pundit", (route) => {
+    const request = route.request();
+    if (request.method() === "GET")
+      return route.fulfill({ json: { pundit: choices.at(-1) ?? null, source: null } });
+    if (request.method() !== "PUT") return route.fallback();
+    const { pundit } = request.postDataJSON();
+    choices.push(pundit);
+    return route.fulfill({ json: { ok: true, pundit } });
+  });
   await page.clock.install({ time: new Date("2026-09-20T22:58:00.000Z") });
   await page.goto(origin + "/?pundit=zen", { waitUntil: "domcontentloaded" });
-  return { page, first, next, errors, exact, feed };
+  return { page, first, next, alternate, errors, exact, feed, choices };
 }
 
 const audible = () => window.sounds.some((a) => !a.paused && !a.muted && a.currentTime > 0.1);
+
+async function retryVoice(context) {
+  const { page, first, alternate, errors, exact, choices } = await releasePage(context);
+  let checks = 0;
+  await page.route(exact, (r) => r.fulfill({ json: first }));
+  await page.route(exact.replace(/zen$/, "stats"), (r) => {
+    checks++;
+    return checks === 1
+      ? r.fulfill({ status: 404, json: { code: "variant_unavailable" } })
+      : r.fulfill({ json: alternate });
+  });
+  const reporter = button(page, "The Reporter");
+  await button(page, "The Numbers Guy").press("Enter");
+  await button(page, "Retry").waitFor({ timeout: 5000 });
+  assert.equal(await reporter.getAttribute("aria-pressed"), "true");
+  assert.deepEqual(choices, []);
+  const saved = page.waitForRequest((r) => r.method() === "PUT", { timeout: 5000 });
+  await button(page, "Retry").press("Enter");
+  await saved;
+  await button(page, /^Play The Numbers Guy/).waitFor({ timeout: 5000 });
+  assert.deepEqual(choices, ["stats"]);
+  assert.equal(checks, 2);
+  assert.equal(await button(page, "The Numbers Guy").getAttribute("aria-disabled"), "false");
+  assert(await page.evaluate(() => window.sounds.every((a) => a.paused)));
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+
+async function resumeBookmark(context) {
+  const { page, first, alternate, errors, exact } = await releasePage(context);
+  await page.route(exact, (r) => r.fulfill({ json: first }));
+  await page.route(exact.replace(/zen$/, "stats"), (r) => r.fulfill({ json: alternate }));
+  await button(page, /^Play The Reporter/).press("Enter");
+  await page.waitForFunction(audible);
+  await button(page, /^Pause The Reporter/).press("Space");
+  await page.getByRole("slider").fill("6");
+  await page.waitForFunction(
+    () => window.sounds[0].currentTime === 6 && !window.sounds[0].seeking,
+    undefined,
+    { timeout: 4000 },
+  );
+  await button(page, "The Numbers Guy").press("Enter");
+  await button(page, /^Play The Numbers Guy/).waitFor({ timeout: 5000 });
+  await button(page, "The Reporter").press("Enter");
+  await button(page, /^Resume The Reporter from 0:06/).waitFor({ timeout: 5000 });
+  await button(page, /playback speed and skip/i).press("Enter");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByText("RESUME", { exact: true }).waitFor({ timeout: 5000 });
+  assert.equal(await dialog.getByRole("slider").inputValue(), "6");
+  await button(dialog, "Resume").press("Enter");
+  await page.waitForFunction(() =>
+    window.sounds.some((a) => !a.paused && !a.muted && a.currentTime >= 6),
+  );
+  assert.deepEqual(errors, []);
+  await page.close();
+}
 
 async function resumeDuringCheck(context) {
   const { page, next, errors, exact, feed } = await releasePage(context);
@@ -401,6 +487,8 @@ test(
       await t.test("resuming audio preserves a pending availability check", () =>
         resumeDuringCheck(context),
       );
+      await t.test("Retry checks a restored voice immediately", () => retryVoice(context));
+      await t.test("a preloaded bookmark still offers Resume", () => resumeBookmark(context));
       const response = await fetch(today, { redirect: "error" });
       assert.equal(response.status, 200);
       const html = (await response.text())

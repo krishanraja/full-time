@@ -52,10 +52,17 @@ function prevInQueue(): Episode | null {
 }
 // Only timelines need every media tick. Keep the last control snapshot
 // stable until a button, speed, episode or playback state can change.
-let controls: Omit<State, "progress"> = state;
+function controlState({ progress, ...player }: State) {
+  const bookmark =
+    player.status === "paused" && !player.started && player.episode
+      ? progress * player.episode.durationSec
+      : 0;
+  return { ...player, bookmark };
+}
+let controls = controlState(state);
 
 function emit(change: "progress" | "controls" = "controls") {
-  if (change === "controls") controls = state;
+  if (change === "controls") controls = controlState(state);
   listeners.forEach((l) => l());
 }
 

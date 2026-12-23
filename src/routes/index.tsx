@@ -242,17 +242,27 @@ function Home() {
       setFailed(null);
       setSwitchError(null);
       try {
+        // A deliberate switch or retry needs its own release decision. An
+        // earlier confirmation (or absence) can change before the next tap.
         const response = useFixture
           ? fixtureVariant(dropId, pundit)
-          : await queryClient.fetchQuery({
-              queryKey: ["show", dropId, pundit],
-              queryFn: () => fetchShow(dropId, pundit),
-              staleTime: 60_000,
-              networkMode: "always",
-              retry: false,
-            });
+          : await fetchShow(dropId, pundit, controller.signal);
         if (controller.signal.aborted) return;
-        const found = response ? showFrom(response) : null;
+        if (!response) {
+          if (!useFixture) {
+            forgetWithdrawn(queryClient, dropId, pundit);
+            const last = committed?.show.variant;
+            if (last?.drop_id === dropId && last.pundit_id === pundit) {
+              playerStore.withdrawDaily(last.id);
+              committed = null;
+            }
+          }
+          setFailed({ dropId, pundit, remember });
+          setSwitchError("Show unavailable.");
+          return;
+        }
+        const checked = Date.now();
+        const found = showFrom(response);
         if (!found || found.variant.drop_id !== dropId || found.variant.pundit_id !== pundit)
           throw new Error("That show is not available.");
         // The variant endpoint loses the fixture when its pack lookup fails;
@@ -263,9 +273,6 @@ function Home() {
               ...found,
               fixture: matchesRef.current.find((match) => match.dropId === dropId)?.fixture ?? null,
             };
-        const checked = useFixture
-          ? Date.now()
-          : (queryClient.getQueryState(["show", dropId, pundit])?.dataUpdatedAt ?? 0);
         // Already loaded: keep its place rather than restart it from 0:00.
         if (playerStore.get().episode?.id !== next.variant.id) {
           await playerStore.switchEpisode(editionEpisode(next, next.fixture), {
@@ -276,6 +283,14 @@ function Home() {
         }
         if (controller.signal.aborted) return;
         setView(next, checked);
+        if (!useFixture) {
+          queryClient.setQueryData(["show", dropId, pundit], response, { updatedAt: checked });
+          // A recovered voice may have been removed by the previous 404.
+          if (
+            !matchesRef.current.some((row) => row.dropId === dropId && row.pundits.includes(pundit))
+          )
+            void queryClient.invalidateQueries({ queryKey: ["today"] });
+        }
         if (remember) {
           setExplicitChoice(pundit);
           if (!useFixture) persistPreference(pundit);
