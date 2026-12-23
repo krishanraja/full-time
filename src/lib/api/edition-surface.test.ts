@@ -128,12 +128,204 @@ describe("edition links and podcast feed require their released parent", () => {
       .mockResolvedValueOnce(new Response(null, { status: 503 }));
     await expect(getReporterFeed()).rejects.toThrow();
   });
+  const listing = {
+    ...sample.daily_drops,
+    canonical_pundit: "zen",
+    voices: [{ ...sample, status: "published" }],
+  };
+  const evidence = { id: dropId, packs: [pack] };
+  const isEvidence = (url: URL) => url.searchParams.get("select")?.includes("packs:");
+
+  it("starts both scoped reads together, then checks the selected public release", async () => {
+    let release!: () => void;
+    const ready = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const began: string[] = [];
+    request.mockImplementation(async (input, init) => {
+      const url = new URL(String(input));
+      const key = new Headers(init?.headers).get("apikey");
+      if (url.pathname.endsWith("/daily_drops")) {
+        const privateData = isEvidence(url);
+        began.push(privateData ? "evidence" : "public");
+        expect(key).toBe(privateData ? "local-service" : "local-test");
+        expect(Number(url.searchParams.get("limit"))).toBeLessThanOrEqual(13);
+        expect(url.searchParams.get("select")).not.toMatch(/display_script|transcript|facts/);
+        if (privateData) {
+          expect(url.searchParams.get("status")).toBe("eq.published");
+          expect(url.searchParams.get("packs.sealed_at")).toBe("not.is.null");
+        } else expect(url.searchParams.get("voices.status")).toBe("eq.published");
+        await ready;
+        return Response.json([privateData ? evidence : listing]);
+      }
+      if (url.pathname.endsWith("/pundit_variants")) {
+        expect(key).toBe("local-test");
+        expect(url.searchParams.get("select")).toContain("daily_drops!inner");
+        return Response.json([sample]);
+      }
+      if (url.pathname.endsWith("/evidence_packs")) return Response.json([pack]);
+      throw new Error("Unexpected query");
+    });
+    const response = getPublicToday("zen");
+    await Promise.resolve();
+    const first = [...began];
+    release();
+    const today = await response;
+    expect(first.sort()).toEqual(["evidence", "public"]);
+    expect(request).toHaveBeenCalledTimes(4);
+    expect(today).toMatchObject({
+      state: "published",
+      variant: { id: sample.id },
+      matches: [{ dropId }],
+    });
+    expect(today.drop).not.toHaveProperty("voices");
+    expect(JSON.stringify(today)).not.toContain("packs");
+  });
+
+  it.each(["missing", "different", "cross-league", "held", "future", "wrong child"])(
+    "requires compatible public and evidence snapshots (%s)",
+    async (reason) => {
+      const visible = structuredClone(listing);
+      const mapped = structuredClone(evidence);
+      if (reason === "different") mapped.id = sample.id;
+      if (reason === "cross-league") mapped.packs[0].match.league_id = "af_140";
+      if (reason === "held") visible.status = "quarantined";
+      if (reason === "future") visible.voices[0].published_at = "2026-11-21T05:30:00Z";
+      if (reason === "wrong child") visible.voices[0].drop_id = sample.id;
+      request.mockImplementation(async (input) => {
+        const url = new URL(String(input));
+        if (!url.pathname.endsWith("/daily_drops")) throw new Error("Unexpected read");
+        return Response.json(isEvidence(url) ? (reason === "missing" ? [] : [mapped]) : [visible]);
+      });
+      const today = await getPublicToday("zen");
+      expect(today).toMatchObject({ matches: [], variant: null, latest: null });
+      expect(request).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it("keeps the public release check authoritative after a hold between reads", async () => {
+    request.mockImplementation(async (input) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith("/daily_drops"))
+        return Response.json([isEvidence(url) ? evidence : listing]);
+      if (url.pathname.endsWith("/pundit_variants")) return Response.json([]);
+      throw new Error("Unexpected proof read");
+    });
+    const today = await getPublicToday("zen");
+    expect(today).toMatchObject({ variant: null, latest: null, proofCards: [] });
+    expect(request).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps an explicit off day and never includes that day's child or evidence", async () => {
+    const previous = { ...listing, coverage_date: "2026-11-19" };
+    const day = { ...listing, status: "off_day", id: sample.id };
+    request.mockImplementation(async (input) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith("/daily_drops"))
+        return Response.json(isEvidence(url) ? [evidence] : [day, previous]);
+      if (url.pathname.endsWith("/pundit_variants"))
+        return Response.json([{ ...sample, daily_drops: previous }]);
+      if (url.pathname.endsWith("/evidence_packs")) return Response.json([pack]);
+      throw new Error("Unexpected query");
+    });
+    expect(await getPublicToday("zen")).toMatchObject({
+      state: "off_day",
+      drop: { id: sample.id },
+      matches: [{ dropId }],
+      latest: { coverageDate: "2026-11-19", variant: { id: sample.id } },
+    });
+  });
+
+  it.each([0, 7, 8, 11, 12, 13])(
+    "opens a deep link across the first page boundary (%i)",
+    async (position) => {
+      const days = Array.from({ length: 14 }, (_, index) => {
+        const id = `66100000-0000-4000-8000-${String(index + 101).padStart(12, "0")}`;
+        return {
+          ...listing,
+          id,
+          coverage_date: `2026-11-${String(20 - index).padStart(2, "0")}`,
+          voices: [{ ...listing.voices[0], drop_id: id }],
+        };
+      });
+      const selected = days[position];
+      const linked = (id: string) => ({
+        ...pack,
+        drop_id: id,
+        match_id: id,
+        match: { ...pack.match, id },
+      });
+      request.mockImplementation(async (input) => {
+        const url = new URL(String(input));
+        if (url.pathname.endsWith("/daily_drops")) {
+          const wanted = url.searchParams.get("id");
+          const range = wanted
+            ? days.filter((day) => "eq." + day.id === wanted)
+            : days.slice(0, Number(url.searchParams.get("limit")));
+          return Response.json(
+            isEvidence(url) ? range.map((day) => ({ id: day.id, packs: [linked(day.id)] })) : range,
+          );
+        }
+        if (url.pathname.endsWith("/pundit_variants"))
+          return Response.json([{ ...sample, drop_id: selected.id, daily_drops: selected }]);
+        if (url.pathname.endsWith("/evidence_packs")) return Response.json([linked(selected.id)]);
+        throw new Error("Unexpected query");
+      });
+      const today = await getPublicToday("zen", selected.id);
+      expect(today.matches).toHaveLength(position < 8 ? 8 : 9);
+      expect(today.matches.slice(0, 8).map((m) => m.dropId)).toEqual(
+        days.slice(0, 8).map((day) => day.id),
+      );
+      expect((today.variant ?? today.latest?.variant)?.drop_id).toBe(selected.id);
+    },
+  );
+
+  it("cannot use evidence as release authority when the public listing fails", async () => {
+    request.mockImplementation(async (input) =>
+      isEvidence(new URL(String(input)))
+        ? Response.json([evidence])
+        : new Response(null, { status: 403 }),
+    );
+    await expect(getPublicToday("zen")).rejects.toThrow(/Editorial API 403/);
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["2026-08-31", "2026-09-01"])(
+    "keeps the historical league cutoff when evidence fails (%s)",
+    async (coverage_date) => {
+      const published = { ...listing, coverage_date };
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      request.mockImplementation(async (input) => {
+        const url = new URL(String(input));
+        if (isEvidence(url) || url.pathname.endsWith("/evidence_packs"))
+          return new Response(null, { status: 503 });
+        if (url.pathname.endsWith("/daily_drops")) return Response.json([published]);
+        if (url.pathname.endsWith("/pundit_variants"))
+          return Response.json([{ ...sample, daily_drops: published }]);
+        throw new Error("Unexpected query");
+      });
+      try {
+        const response = await getPublicToday("zen");
+        expect(response.matches.length).toBe(coverage_date === "2026-09-01" ? 1 : 0);
+        expect(response.latest?.variant.id).toBe(
+          coverage_date === "2026-09-01" ? sample.id : undefined,
+        );
+        expect(response.fixture).toBeNull();
+        expect(response.proofCards).toEqual([]);
+      } finally {
+        log.mockRestore();
+      }
+    },
+  );
+
   it("does not send a substitute edition when a valid shared match is missing", async () => {
     const absent = "aaaa0000-0000-4000-8000-100000000003";
     request.mockImplementation(async (input) => {
       const url = new URL(String(input));
       if (url.pathname.endsWith("/daily_drops")) {
-        return Response.json(url.searchParams.has("id") ? [] : [sample.daily_drops]);
+        return Response.json(
+          url.searchParams.has("id") ? [] : [isEvidence(url) ? evidence : listing],
+        );
       }
       if (url.pathname.endsWith("/pundit_variants")) return Response.json([sample]);
       if (url.pathname.endsWith("/evidence_packs")) return Response.json([pack]);
@@ -154,7 +346,8 @@ describe("edition links and podcast feed require their released parent", () => {
   it("rejects a different match returned between the list and the selected show", async () => {
     request.mockImplementation(async (input) => {
       const url = new URL(String(input));
-      if (url.pathname.endsWith("/daily_drops")) return Response.json([sample.daily_drops]);
+      if (url.pathname.endsWith("/daily_drops"))
+        return Response.json([isEvidence(url) ? evidence : listing]);
       if (url.pathname.endsWith("/pundit_variants")) return Response.json([sample]);
       if (url.pathname.endsWith("/evidence_packs")) {
         const row = url.searchParams.get("drop_id")?.startsWith("in.")

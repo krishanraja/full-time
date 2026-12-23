@@ -487,27 +487,11 @@ export function assemblePremierLeagueMatches(input: {
 export { editionPunditFor };
 
 const mediaColumns = "drop_id,pundit_id,published_at,audio_url,audio_bytes,audio_duration_sec";
-const dropColumns = "id,coverage_date,canonical_pundit,status,published_at,review_pack_id";
+const listingColumns = "id,coverage_date,canonical_pundit,status,published_at";
+const dropColumns = `${listingColumns},review_pack_id`;
 
 function releasedDropFilter(through: string, now: Date, prefix = "") {
   return `${prefix}status=eq.published&${prefix}coverage_date=lte.${through}&${prefix}published_at=lte.${now.toISOString()}`;
-}
-
-async function releasedVoices(drops: DropSummaryRow[], now: Date, signal?: AbortSignal) {
-  const ids = drops.map((drop) => drop.id).join(",");
-  const rows = await publicRest<(VariantPresenceRow & PublishedMedia)[]>(
-    `pundit_variants?drop_id=in.(${ids})&status=eq.published&select=${mediaColumns}`,
-    signal,
-  );
-  const releases = new Map(drops.map((drop) => [drop.id, drop]));
-  return rows.filter((row) => {
-    const drop = releases.get(row.drop_id);
-    return (
-      drop &&
-      hasReleasedAt(drop.published_at ?? null, now, drop.coverage_date) &&
-      hasReleasedAudio(row, now, drop.coverage_date)
-    );
-  });
 }
 
 // Read both publication states in a single database snapshot. A published
@@ -536,38 +520,84 @@ async function publishedEdition(dropId: string, pundit: PunditId, now: Date, sig
   return { drop: summary, variant, reviewed: review_pack_id };
 }
 
-async function premierLeagueMatches(
-  now: Date,
-  include?: string,
-  signal?: AbortSignal,
-): Promise<PublicMatch[]> {
-  const eligible = releasedDropFilter(currentCoverageDate(now), now);
-  const drops = await publicRest<DropSummaryRow[]>(
-    `daily_drops?${eligible}&select=id,coverage_date,canonical_pundit,published_at&order=coverage_date.desc&limit=${MATCH_LIMIT + 4}`,
-    signal,
-  );
-  if (include && isValidDropId(include) && !drops.some((drop) => drop.id === include)) {
-    drops.push(
-      ...(await publicRest<DropSummaryRow[]>(
-        `daily_drops?id=eq.${encodeURIComponent(include)}&${eligible}&select=id,coverage_date,canonical_pundit,published_at&limit=1`,
-        signal,
-      )),
-    );
-  }
-  if (!drops.length) return [];
-  const dropIds = drops.map((drop) => drop.id).join(",");
-  const [variants, packs] = await Promise.all([
-    releasedVoices(drops, now, signal),
-    evidenceRead<Array<PackMatchRow & { match: MatchSummaryRow | null }>>(
-      `evidence_packs?drop_id=in.(${dropIds})&sealed_at=not.is.null&select=drop_id,match_id,sealed_at,match:matches(id,league_id,home_score,away_score,home:home_team_id(name,crest_url),away:away_team_id(name,crest_url),league:league_id(name))&order=sealed_at.desc,id.desc`,
+type PublicListing = PublicDrop & {
+  voices: Array<VariantPresenceRow & PublishedMedia & { status: string }>;
+};
+type EvidenceListing = {
+  id: string;
+  packs: Array<PackMatchRow & { match: MatchSummaryRow | null }>;
+};
+
+// Fetch two bounded lists in parallel. The public role alone determines
+// release and availability. The evidence read can only narrow that result.
+// Recheck the chosen take with its parent before sending any script or URL.
+async function releaseWindow(now: Date, signal?: AbortSignal, id?: string) {
+  const through = currentCoverageDate(now);
+  const size = MATCH_LIMIT + 4;
+  const published = releasedDropFilter(through, now);
+  const scope = id ? `id=eq.${id}&limit=1` : `order=coverage_date.desc&limit=${size}`;
+  // An explicit off day may take the first row. Leave room for it without
+  // reducing the number of published dates available to the selector.
+  const listing = id
+    ? `${published}&${scope}`
+    : `or=(and(status.eq.published,coverage_date.lte.${through},published_at.lte.${now.toISOString()}),and(status.eq.off_day,coverage_date.eq.${through}))&order=coverage_date.desc&limit=${size + 1}`;
+  const [rows, evidence] = await Promise.all([
+    publicRest<PublicListing[]>(
+      `daily_drops?${listing}&select=${listingColumns},voices:pundit_variants(status,${mediaColumns})&voices.status=eq.published`,
       signal,
     ),
+    evidenceRead<EvidenceListing[]>(
+      `daily_drops?${published}&${scope}&select=id,packs:evidence_packs!evidence_packs_drop_id_fkey(drop_id,match_id,sealed_at,match:matches(id,league_id,home_score,away_score,home:home_team_id(name,crest_url),away:away_team_id(name,crest_url),league:league_id(name)))&packs.sealed_at=not.is.null`,
+      signal,
+    ).catch((error: unknown) => {
+      signal?.throwIfAborted();
+      console.error(
+        JSON.stringify({
+          level: "error",
+          message: "public_today_matches_failed",
+          error: error instanceof Error ? error.name : "Unknown",
+        }),
+      );
+      return null;
+    }),
   ]);
+  const drops = rows
+    .filter(
+      (row) =>
+        (!id || row.id === id) &&
+        row.status === "published" &&
+        hasReleasedAt(row.published_at, now, row.coverage_date),
+    )
+    .slice(0, size);
+  const daily =
+    rows.find((row) => row.status === "off_day" && row.coverage_date === through) ??
+    drops.find((row) => row.coverage_date === through);
+  const drop: PublicDrop | null = daily
+    ? {
+        id: daily.id,
+        coverage_date: daily.coverage_date,
+        canonical_pundit: daily.canonical_pundit,
+        status: daily.status,
+        published_at: daily.published_at,
+      }
+    : null;
+  const variants = drops.flatMap((row) =>
+    row.voices.filter(
+      (voice) =>
+        voice.drop_id === row.id &&
+        voice.status === "published" &&
+        hasReleasedAudio(voice, now, row.coverage_date),
+    ),
+  );
+  // The spare row for a possible off day can be another published date.
+  // Only dates covered by both query limits can count as already considered.
+  const seen = new Set(drops.map((row) => row.id));
+  if (!evidence) return { drop, seen, matches: unverifiedMatches(drops, variants) };
+  const packs = evidence.flatMap((row) =>
+    seen.has(row.id) ? row.packs.filter((pack) => pack.drop_id === row.id) : [],
+  );
   const matches = packs.flatMap(({ match }) => (match ? [match] : []));
-  const assembled = assemblePremierLeagueMatches({ drops, variants, packs, matches });
-  const shown = assembled.slice(0, MATCH_LIMIT);
-  const extra = include ? assembled.find((match) => match.dropId === include) : undefined;
-  return extra && !shown.includes(extra) ? [...shown, extra] : shown;
+  return { drop, seen, matches: assemblePremierLeagueMatches({ drops, variants, packs, matches }) };
 }
 
 /** Every published drop covering this date or later is a Premier League
@@ -583,13 +613,8 @@ const PREMIER_LEAGUE_ONLY_SINCE = "2026-09-01";
  *  match is not. Without this, a service-role outage turned Today into a 503
  *  although every show was still playable. The league is taken on trust from
  *  the date, the scoreboard waits for the pack, and the show still plays. */
-async function unverifiedMatches(now: Date, signal?: AbortSignal): Promise<PublicMatch[]> {
-  const drops = await publicRest<DropSummaryRow[]>(
-    `daily_drops?${releasedDropFilter(currentCoverageDate(now), now)}&coverage_date=gte.${PREMIER_LEAGUE_ONLY_SINCE}&select=id,coverage_date,canonical_pundit,published_at&order=coverage_date.desc&limit=${MATCH_LIMIT}`,
-    signal,
-  );
-  if (!drops.length) return [];
-  const variants = await releasedVoices(drops, now, signal);
+function unverifiedMatches(rows: PublicListing[], variants: VariantPresenceRow[]): PublicMatch[] {
+  const drops = rows.filter((row) => row.coverage_date >= PREMIER_LEAGUE_ONLY_SINCE);
   return drops.flatMap((drop): PublicMatch[] => {
     const published = new Set(
       variants.filter((row) => row.drop_id === drop.id).map((row) => row.pundit_id),
@@ -616,30 +641,15 @@ export async function getPublicToday(
 ): Promise<PublicToday> {
   const now = new Date();
   const coverageDate = currentCoverageDate(now);
-  const [drops, matches] = await Promise.all([
-    publicRest<PublicDrop[]>(
-      `daily_drops?coverage_date=eq.${encodeURIComponent(coverageDate)}&select=id,coverage_date,canonical_pundit,status,published_at&limit=1`,
-      signal,
-    ),
-    premierLeagueMatches(now, dropId, signal).catch((error: unknown) => {
-      signal?.throwIfAborted();
-      console.error(
-        JSON.stringify({
-          level: "error",
-          message: "public_today_matches_failed",
-          error: error instanceof Error ? error.name : "Unknown",
-        }),
-      );
-      return unverifiedMatches(now, signal);
-    }),
-  ]);
-  const daily = drops[0];
-  const drop =
-    daily &&
-    (daily.status === "off_day" ||
-      (daily.status === "published" && hasReleasedAt(daily.published_at, now, daily.coverage_date)))
-      ? daily
-      : null;
+  const page = await releaseWindow(now, signal);
+  const { drop } = page;
+  const matches = page.matches.slice(0, MATCH_LIMIT);
+  if (isValidDropId(dropId) && !matches.some((row) => row.dropId === dropId)) {
+    const extra = page.seen.has(dropId)
+      ? page.matches.find((row) => row.dropId === dropId)
+      : (await releaseWindow(now, signal, dropId)).matches[0];
+    if (extra) matches.push(extra);
+  }
   // Keep the public list as an explicit way back. An unavailable shared
   // match cannot silently borrow another game's recording or evidence.
   const featured = dropId ? matches.find((match) => match.dropId === dropId) : matches[0];
