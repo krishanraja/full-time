@@ -215,16 +215,19 @@ type MatchSummaryRow = {
 };
 
 const VARIANT_SELECT =
-  "id,drop_id,pundit_id,spec_version,proof_ids:thesis->selectedClaimIds,title,description,display_script,audio_url,audio_bytes,audio_duration_sec,share_image_url,published_at";
+  "id,drop_id,pundit_id,spec_version,title,description,display_script,audio_url,audio_bytes,audio_duration_sec,share_image_url,published_at";
 
-type RecordingRow = Omit<PublicVariant, "performance_plan" | "transcript" | "thesis"> & {
+type RecordingRow = Omit<PublicVariant, "performance_plan" | "transcript" | "thesis">;
+type ProofSource = Pick<RecordingRow, "id" | "drop_id" | "pundit_id" | "published_at"> & {
   proof_ids: unknown;
+  daily_drops: Pick<PublicDrop, "id" | "published_at" | "coverage_date"> & {
+    review_pack_id: string | null;
+  };
 };
 type ReleasedEdition = {
   drop: PublicDrop;
   variant: PublicVariant;
-  reviewed: string | null;
-  claimIds: string[];
+  proof: ProofSource | undefined;
 };
 
 // A vendor transcript can disagree with the approved words. A performance
@@ -340,10 +343,10 @@ export function editionPack<T extends { id: string }>(
   );
 }
 
-async function editionDetails(
-  { variant, reviewed, claimIds: ids }: ReleasedEdition,
-  signal?: AbortSignal,
-) {
+async function editionDetails({ variant, proof }: ReleasedEdition, signal?: AbortSignal) {
+  if (!proof) throw new Error("Review references unavailable.");
+  const reviewed = proof.daily_drops.review_pack_id;
+  const ids = selectedClaimIds(proof.proof_ids);
   // New releases pin one sealed version even when a claim is withdrawn or
   // the proof projection times out. Only historical editions need a vote.
   const version = reviewed ? `&id=eq.${encodeURIComponent(reviewed)}` : "";
@@ -513,21 +516,38 @@ export { editionPunditFor };
 
 const mediaColumns = "drop_id,pundit_id,published_at,audio_url,audio_bytes,audio_duration_sec";
 const listingColumns = "id,coverage_date,canonical_pundit,status,published_at";
-const dropColumns = `${listingColumns},review_pack_id`;
 
 function releasedDropFilter(through: string, now: Date, prefix = "") {
   return `${prefix}status=eq.published&${prefix}coverage_date=lte.${through}&${prefix}published_at=lte.${now.toISOString()}`;
 }
 
+// A JSON path still requires public access to its entire source column.
+// Keep the claim IDs and the review pointer in the private evidence read.
+// Only the public role can supply a recording, reading script or player URL.
+function proofSource(query: string, signal?: AbortSignal) {
+  return evidenceRead<ProofSource[]>(
+    `${query}&select=id,drop_id,pundit_id,published_at,proof_ids:thesis->selectedClaimIds,daily_drops!inner(id,coverage_date,published_at,review_pack_id)`,
+    signal,
+  ).catch(() => undefined);
+}
+
 // Read both publication states in a single database snapshot. A published
 // variant alone is insufficient if its parent was held or was an off day.
-async function publishedEdition(dropId: string, pundit: PunditId, now: Date, signal?: AbortSignal) {
+async function publishedEdition(
+  dropId: string,
+  pundit: PunditId,
+  now: Date,
+  listed?: { signal: AbortSignal },
+): Promise<ReleasedEdition | null> {
   if (!isValidDropId(dropId)) return null;
   const filter = releasedDropFilter(currentCoverageDate(now), now, "daily_drops.");
-  type Release = PublicDrop & { review_pack_id: string | null };
-  const rows = await publicRest<Array<RecordingRow & { daily_drops: Release | null }>>(
-    `pundit_variants?drop_id=eq.${dropId}&pundit_id=eq.${pundit}&status=eq.published&${filter}&select=${VARIANT_SELECT},daily_drops!inner(${dropColumns})&limit=1`,
-    signal,
+  const query = `pundit_variants?drop_id=eq.${dropId}&pundit_id=eq.${pundit}&status=eq.published&published_at=lte.${now.toISOString()}&${filter}&limit=1`;
+  // Today already checked the public list. Overlap its final public check and
+  // evidence references. A direct link must pass the public check first.
+  const pending = listed ? proofSource(query, listed.signal) : undefined;
+  const rows = await publicRest<Array<RecordingRow & { daily_drops: PublicDrop | null }>>(
+    `${query}&select=${VARIANT_SELECT},daily_drops!inner(${listingColumns})`,
+    listed?.signal,
   );
   if (!rows[0]) return null;
   const { daily_drops: drop, ...variant } = rows[0];
@@ -541,12 +561,24 @@ async function publishedEdition(dropId: string, pundit: PunditId, now: Date, sig
     !hasReleasedAudio(variant, now, drop.coverage_date)
   )
     return null;
-  return {
-    drop: publicDay(drop),
-    variant: listenerVariant(variant),
-    reviewed: drop.review_pack_id,
-    claimIds: selectedClaimIds(variant.proof_ids),
-  };
+  const references = await (pending ?? proofSource(query));
+  listed?.signal.throwIfAborted();
+  const proof = references?.[0];
+  // Absence or a changed record is evidence of a race. An unavailable
+  // evidence service merely loses the cards on a single-league release.
+  if (
+    references &&
+    (!proof ||
+      proof.id !== variant.id ||
+      proof.drop_id !== dropId ||
+      proof.pundit_id !== pundit ||
+      proof.published_at !== variant.published_at ||
+      proof.daily_drops?.id !== dropId ||
+      proof.daily_drops.coverage_date !== drop.coverage_date ||
+      proof.daily_drops.published_at !== drop.published_at)
+  )
+    return null;
+  return { drop: publicDay(drop), variant: listenerVariant(variant), proof };
 }
 
 function publicDay(row: PublicDrop): PublicDrop {
@@ -707,7 +739,7 @@ async function selectEdition(
   const featured = dropId ? matches.find((match) => match.dropId === dropId) : matches[0];
   const voice = featured ? editionPunditFor(featured, pundit) : null;
   const selected =
-    featured && voice ? await publishedEdition(featured.dropId, voice, now, signal) : null;
+    featured && voice ? await publishedEdition(featured.dropId, voice, now, { signal }) : null;
   if (featured && (!selected || selected.drop.coverage_date !== featured.coverageDate)) return null;
   return { drop: page.drop, matches, featured, selected };
 }

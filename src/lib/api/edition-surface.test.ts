@@ -34,7 +34,10 @@ describe("edition links and podcast feed require their released parent", () => {
     vi.unstubAllEnvs();
   });
   it("joins availability in one public query before reading any private evidence", async () => {
-    request.mockResolvedValueOnce(Response.json([sample])).mockResolvedValueOnce(Response.json([]));
+    request
+      .mockResolvedValueOnce(Response.json([sample]))
+      .mockResolvedValueOnce(Response.json([sample]))
+      .mockResolvedValueOnce(Response.json([]));
     const edition = await getPublicVariant(dropId, "zen");
     expect(edition).toMatchObject({
       coverageDate: "2026-11-20",
@@ -47,7 +50,14 @@ describe("edition links and podcast feed require their released parent", () => {
     expect(url.searchParams.get("daily_drops.status")).toBe("eq.published");
     expect(url.searchParams.get("daily_drops.coverage_date")).toBe("lte.2026-11-20");
     expect(url.searchParams.get("daily_drops.published_at")).toBe("lte.2026-11-21T05:00:00.000Z");
-    expect(request.mock.calls[1][0]).toContain("evidence_packs?");
+    expect(url.searchParams.get("select")).not.toMatch(/thesis|review_pack_id/);
+    expect(new Headers(request.mock.calls[0][1]?.headers).get("apikey")).toBe("local-test");
+    const pointer = new URL(String(request.mock.calls[1][0]));
+    expect(pointer.searchParams.get("select")).toContain("proof_ids:thesis->selectedClaimIds");
+    expect(pointer.searchParams.get("select")).not.toMatch(/audio_url|display_script|transcript/);
+    expect(pointer.searchParams.get("daily_drops.status")).toBe("eq.published");
+    expect(new Headers(request.mock.calls[1][1]?.headers).get("apikey")).toBe("local-service");
+    expect(request.mock.calls[2][0]).toContain("evidence_packs?");
   });
   it("keeps the approved reading script without shipping worker text or extra columns", async () => {
     const marker = "Private fixture detail";
@@ -65,6 +75,7 @@ describe("edition links and podcast feed require their released parent", () => {
     };
     request
       .mockResolvedValueOnce(Response.json([exposed]))
+      .mockResolvedValueOnce(Response.json([sample]))
       .mockResolvedValueOnce(Response.json([]));
     const edition = await getPublicVariant(dropId, "zen");
     expect.soft(edition?.variant).toMatchObject({
@@ -78,7 +89,7 @@ describe("edition links and podcast feed require their released parent", () => {
     const url = new URL(String(request.mock.calls[0][0]));
     const projection = url.searchParams.get("select");
     expect.soft(projection).not.toMatch(/transcript|performance_plan|spoken_script|,thesis,/);
-    expect.soft(projection).toContain("proof_ids:thesis->selectedClaimIds");
+    expect.soft(projection).not.toMatch(/thesis|review_pack_id/);
   });
   it.each([
     { daily_drops: null },
@@ -98,6 +109,42 @@ describe("edition links and podcast feed require their released parent", () => {
     expect(await getPublicVariant(dropId, "zen")).toBeNull();
     expect(request).toHaveBeenCalledTimes(1);
   });
+  it.each([
+    { id: dropId },
+    { drop_id: sample.id },
+    { pundit_id: "gaffer" },
+    { published_at: "2026-11-21T04:31:00Z" },
+    { daily_drops: null },
+    { daily_drops: { ...sample.daily_drops, id: sample.id } },
+    { daily_drops: { ...sample.daily_drops, coverage_date: "2026-11-19" } },
+    { daily_drops: { ...sample.daily_drops, published_at: "2026-11-21T04:31:00Z" } },
+  ])("never attaches a different release's evidence to an edition (%#)", async (change) => {
+    request
+      .mockResolvedValueOnce(Response.json([sample]))
+      .mockResolvedValueOnce(Response.json([{ ...sample, ...change }]));
+    expect(await getPublicVariant(dropId, "zen")).toBeNull();
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+  it("can degrade a new release on a proof outage but cannot use a privately readable recording", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      request
+        .mockResolvedValueOnce(Response.json([sample]))
+        .mockResolvedValueOnce(new Response("private detail", { status: 503 }));
+      expect(await getPublicVariant(dropId, "zen")).toMatchObject({
+        variant: { id: sample.id },
+        proofCards: [],
+        fixture: null,
+      });
+      expect(log).toHaveBeenCalledTimes(1);
+      expect(JSON.stringify(log.mock.calls)).not.toContain("private detail");
+      request.mockClear().mockResolvedValueOnce(new Response(null, { status: 403 }));
+      await expect(getPublicVariant(dropId, "zen")).rejects.toThrow(/403/);
+      expect(request).toHaveBeenCalledTimes(1);
+    } finally {
+      log.mockRestore();
+    }
+  });
   const pack = {
     id: "verified",
     drop_id: dropId,
@@ -115,6 +162,7 @@ describe("edition links and podcast feed require their released parent", () => {
       request
         .mockResolvedValueOnce(Response.json([sample]))
         .mockResolvedValueOnce(Response.json(records));
+    request.mockResolvedValueOnce(Response.json([sample]));
     respond();
     expect(await getPublicVariant(dropId, "zen")).toBeNull();
     respond();
@@ -141,12 +189,10 @@ describe("edition links and podcast feed require their released parent", () => {
     await expect(getPublicVariant(dropId, "zen")).rejects.toThrow();
   });
   it("keeps a verified historical match after repairs to the same fixture", async () => {
+    const old = { ...sample, daily_drops: { ...sample.daily_drops, coverage_date: "2026-08-18" } };
     request
-      .mockResolvedValueOnce(
-        Response.json([
-          { ...sample, daily_drops: { ...sample.daily_drops, coverage_date: "2026-08-18" } },
-        ]),
-      )
+      .mockResolvedValueOnce(Response.json([old]))
+      .mockResolvedValueOnce(Response.json([old]))
       .mockResolvedValueOnce(Response.json([pack, { ...pack, id: "earlier" }]));
     expect(await getPublicVariant(dropId, "zen")).toMatchObject({
       matchId: "home",
@@ -190,8 +236,9 @@ describe("edition links and podcast feed require their released parent", () => {
         return Response.json([privateData ? evidence : listing]);
       }
       if (url.pathname.endsWith("/pundit_variants")) {
-        expect(key).toBe("local-test");
-        expect(url.searchParams.get("select")).toContain("daily_drops!inner");
+        const fields = url.searchParams.get("select");
+        expect(key).toBe(fields?.includes("proof_ids:") ? "local-service" : "local-test");
+        expect(fields).toContain("daily_drops!inner");
         return Response.json([sample]);
       }
       if (url.pathname.endsWith("/evidence_packs")) return Response.json([pack]);
@@ -203,7 +250,7 @@ describe("edition links and podcast feed require their released parent", () => {
     release();
     const today = await response;
     expect(first.sort()).toEqual(["evidence", "public"]);
-    expect(request).toHaveBeenCalledTimes(4);
+    expect(request).toHaveBeenCalledTimes(5);
     expect(today).toMatchObject({
       state: "published",
       variant: { id: sample.id },
@@ -243,7 +290,27 @@ describe("edition links and podcast feed require their released parent", () => {
       throw new Error("Unexpected proof read");
     });
     await expect(getPublicToday("zen")).rejects.toThrow(/release changed/);
-    expect(request).toHaveBeenCalledTimes(6);
+    expect(request).toHaveBeenCalledTimes(8);
+  });
+
+  it("a private proof response can never rescue a failed public release read", async () => {
+    const visited = new Set<string>();
+    request.mockImplementation(async (input, init) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith("/daily_drops"))
+        return Response.json([isEvidence(url) ? evidence : listing]);
+      if (url.pathname.endsWith("/pundit_variants")) {
+        const key = new Headers(init?.headers).get("apikey")!;
+        visited.add(key);
+        return key === "local-service"
+          ? Response.json([sample])
+          : new Response(null, { status: 403 });
+      }
+      throw new Error("Unexpected lookup after denial");
+    });
+    await expect(getPublicToday("zen")).rejects.toThrow(/403/);
+    expect([...visited].sort()).toEqual(["local-service", "local-test"]);
+    expect(request).toHaveBeenCalledTimes(4);
   });
 
   it.each(["sibling", "prior", "shared", "empty"])(
@@ -280,6 +347,8 @@ describe("edition links and podcast feed require their released parent", () => {
         }
         if (url.pathname.endsWith("/pundit_variants")) {
           if (held) return Response.json([replacement]);
+          if (url.searchParams.get("select")?.includes("proof_ids:"))
+            return Response.json([sample]);
           held = true;
           return Response.json([]);
         }
@@ -296,7 +365,7 @@ describe("edition links and podcast feed require their released parent", () => {
       if (next === "prior") expect(today.latest?.variant.drop_id).toBe(earlier);
       if (next === "shared" || next === "empty")
         expect(today).toMatchObject({ variant: null, latest: null, drop: null, fixture: null });
-      expect(request.mock.calls.length).toBeLessThanOrEqual(8);
+      expect(request.mock.calls.length).toBeLessThanOrEqual(10);
     },
   );
 
@@ -327,7 +396,7 @@ describe("edition links and podcast feed require their released parent", () => {
     release();
     expect((await read).latest?.variant.id).toBe(sample.id);
     expect(concurrent).toEqual(["recent", "recent", "target", "target"]);
-    expect(request).toHaveBeenCalledTimes(6);
+    expect(request).toHaveBeenCalledTimes(7);
   });
 
   it("keeps an explicit off day and never includes that day's child or evidence", async () => {
@@ -475,6 +544,7 @@ describe("edition links and podcast feed require their released parent", () => {
   });
   it("withholds the match even when the separate claim lookup fails", async () => {
     request
+      .mockResolvedValueOnce(Response.json([sample]))
       .mockResolvedValueOnce(Response.json([{ ...sample, proof_ids: [dropId] }]))
       .mockResolvedValueOnce(
         Response.json([{ ...pack, match: { ...pack.match, league_id: "af_2" } }]),
@@ -504,6 +574,7 @@ describe("edition links and podcast feed require their released parent", () => {
     const repair = { ...pack, facts: facts(7) };
     const read = (packs: unknown[]) =>
       request
+        .mockResolvedValueOnce(Response.json([sample]))
         .mockResolvedValueOnce(Response.json([edition]))
         .mockResolvedValueOnce(Response.json(packs))
         .mockResolvedValueOnce(new Response(null, { status: 503 }));
@@ -514,7 +585,7 @@ describe("edition links and podcast feed require their released parent", () => {
       expect(result?.fixture?.homeScore).toBe(1);
       expect(result?.proofCards).toEqual([]);
       expect(JSON.stringify(result)).not.toContain(reviewed);
-      expect(request.mock.calls[1][0]).toContain(`&id=eq.${reviewed}&`);
+      expect(request.mock.calls[2][0]).toContain(`&id=eq.${reviewed}&`);
       read([repair]);
       expect(await getPublicVariant(dropId, "zen")).toBeNull();
     } finally {
