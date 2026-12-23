@@ -351,3 +351,66 @@ it("keeps comparison text out of durable work and refuses a changed or expired s
     await finishRun({ runId: owner.runId, claimToken: owner.claimToken, status: "failed" });
   }
 });
+
+// Simulate an intervening editorial decision after an actual worker returns.
+// The original stub still runs, so the cost assertions cover each boundary.
+it.each([
+  ["claims", "2026-11-07", 1, 0.001],
+  ["writers", "2026-11-08", 91, 0.091],
+  ["queue", "2026-11-09", 16, 0.016],
+] as const)(
+  "holds a changed reference during %s without losing work already metered",
+  async (phase, day, expectedCalls, expectedSpend) => {
+    const { runDailyPunditPipeline } = await import("@/lib/pundit/daily-orchestrator.server");
+    const generator = await import("@/lib/pundit/pundit-generator.server");
+    const { base } = await syntheticDraft(day);
+    const calls = fixture();
+    const reference = await comparisonFixture("A private synthetic example for delayed review.");
+    try {
+      if (phase === "claims") {
+        const claim = generator.generateClaimLaboratory;
+        vi.spyOn(generator, "generateClaimLaboratory").mockImplementationOnce(async (pack) => {
+          const result = await claim(pack);
+          await reference.expire();
+          return result;
+        });
+      } else {
+        const write = generator.generateMeasuredVariant;
+        vi.spyOn(generator, "generateMeasuredVariant").mockImplementationOnce(async (...args) => {
+          const result = await write(...args);
+          await reference.edit("The wording changed while the test writer was in progress.");
+          return result;
+        });
+      }
+      const attempt =
+        phase === "queue"
+          ? dailyPunditWorkflow({ ...input, coverageDate: day, matchId: base.pack.matchId })
+          : runDailyPunditPipeline({ coverageDate: day, mode: input.mode, requestId: step.id });
+      const refusal = await attempt.then(
+        () => "",
+        (error: Error) => error.message,
+      );
+      expect.soft(refusal).toMatch(/originality/i);
+      expect.soft(calls.mock.calls.length).toBe(expectedCalls);
+      expect
+        .soft(await serviceRest("daily_drops?coverage_date=eq." + day + "&select=id"))
+        .toEqual([]);
+      const [receipt] = await serviceRest<unknown[]>(
+        "editorial_runs?coverage_date=eq." + day + "&select=status,promise_checks",
+      );
+      expect.soft(receipt).toMatchObject({
+        status: "failed",
+        promise_checks: {
+          spend: {
+            claimCostUsd: 0.001,
+            totalUsd: expectedSpend,
+            knownUsd: expectedSpend,
+            unpricedRequests: 0,
+          },
+        },
+      });
+    } finally {
+      await reference.quarantine();
+    }
+  },
+);

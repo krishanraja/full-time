@@ -2,7 +2,7 @@ import { collectWriting, modelSpend, type ModelLedger } from "@/workflows/model-
 import { PUNDIT_IDS } from "./types";
 import { startEditorialStep, type EditorialOwner } from "./editorial-step.server";
 import { measureModelStep, onStepMeter } from "./model-cost";
-import { loadRightsClearedOriginalityCorpus } from "./research-originality.server";
+import { unchangedOriginality, verifiedOriginality } from "./research-originality.server";
 import { requireWritingModels } from "./model-selection.server";
 import { buildEvidencePack } from "./evidence";
 import {
@@ -117,7 +117,7 @@ async function rehearse(
     await requireWritingSlot(coverageDate, matchId);
   }
   const pack = buildEvidencePack(input);
-  const originalityCorpus = await loadRightsClearedOriginalityCorpus();
+  const { version: originalityVersion } = await verifiedOriginality();
   // The synchronous rehearsal is one step. Each edition also gets an individual
   // reading that excludes the shared claim laboratory and the other writers.
   const { result } = await onStepMeter(async () => {
@@ -127,6 +127,7 @@ async function rehearse(
     ledger.claim = { costUsd: reading.costUsd, unpricedRequests: reading.unpricedRequests };
     if (reading.failed) throw new Error(reading.failure);
     const claims = reading.value;
+    const originalityCorpus = await unchangedOriginality(originalityVersion);
     const replies = await Promise.allSettled(
       PUNDIT_IDS.map(async (punditId) => {
         await startEditorialStep(options.owner, coverageDate, `write:${punditId}`);
@@ -138,6 +139,7 @@ async function rehearse(
   }, startedAt);
   const { claims, variants, claimCostUsd } = result;
   const persisted = await persistEditorialRehearsal({
+    originalityVersion,
     coverageDate,
     pack,
     claims,

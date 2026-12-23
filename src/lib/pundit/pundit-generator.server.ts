@@ -975,12 +975,11 @@ async function writeAndJudge(input: WritingInput): Promise<GeneratedPunditVarian
 export async function generateEvaluationPundits(input: {
   punditIds: readonly PunditId[];
   pack: EvidencePack;
-  claims?: AnalysisClaim[];
+  claims: AnalysisClaim[];
   originalityCorpus: string[];
   predictionTiming?: { lockedAt: string; kickoffAt: string };
 }) {
-  const { originalityCorpus } = input;
-  const claims = input.claims ?? (await generateClaimLaboratory(input.pack));
+  const { claims, originalityCorpus } = input;
   return finishCalls(
     input.punditIds.map((punditId) =>
       generatePunditVariant({

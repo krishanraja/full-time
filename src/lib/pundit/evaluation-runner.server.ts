@@ -2,11 +2,11 @@ import { createHash } from "node:crypto";
 import { assertWithinBudget, onStepMeter } from "./model-cost";
 import { requireWritingModels } from "./model-selection.server";
 import { stubEnabled } from "./model-stub.server";
-import { buildEvidencePack } from "./evidence";
+import { buildEvidencePack, evidenceHash } from "./evidence";
 import { validateEvaluationManifest, type EvaluationMatch } from "./evaluation";
 import { evaluationCoverage, type EvaluationSlot } from "./evaluation-coverage";
-import { generateEvaluationPundits } from "./pundit-generator.server";
-import { loadRightsClearedOriginalityCorpus } from "./research-originality.server";
+import { generateClaimLaboratory, generateEvaluationPundits } from "./pundit-generator.server";
+import { unchangedOriginality, verifiedOriginality } from "./research-originality.server";
 import { serviceRest, serviceRestAll } from "./service-rest.server";
 import { getPunditSpec } from "./specs";
 import { loadStructuredMatch } from "./structured-match.server";
@@ -133,12 +133,42 @@ async function evaluate(options: BatchOptions, harness: string) {
     }
     const pack = buildEvidencePack(input);
     const punditIds = [...voices];
-    const originalityCorpus = await loadRightsClearedOriginalityCorpus().catch(() => {
+    const { version } = await verifiedOriginality().catch(() => {
       throw new EvaluationHold("Check current source rights before reserving scripts.");
     });
+    const expected = await evidenceHash(pack);
+    // Each long step can outlast an approval, correction or permission.
+    // A hold leaves the reservation for an operator to reconcile.
+    const recheck = async () => {
+      try {
+        const [approved, current, spans] = await Promise.all([
+          loadManifest(),
+          loadStructuredMatch(matchId),
+          unchangedOriginality(version),
+        ]);
+        if (
+          approved.includes(matchId) &&
+          current.input.feedsAgree !== false &&
+          (await evidenceHash(buildEvidencePack(current.input))) === expected
+        )
+          return spans;
+      } catch {
+        // Treat unreadable inputs exactly like changes. Never log source text.
+      }
+      throw new EvaluationHold("Verify the match, approval, source rights and reserved scripts.");
+    };
     assertWithinBudget();
     const reservations = await reserve(matchId, harness, punditIds);
-    const variants = await generateEvaluationPundits({ pack, punditIds, originalityCorpus });
+    await recheck();
+    const claims = await generateClaimLaboratory(pack);
+    const originalityCorpus = await recheck();
+    const variants = await generateEvaluationPundits({
+      pack,
+      claims,
+      punditIds,
+      originalityCorpus,
+    });
+    await recheck();
     const completed = await Promise.allSettled(
       variants.map(async (variant) => {
         const row = reservations.get(variant.candidate.punditId);

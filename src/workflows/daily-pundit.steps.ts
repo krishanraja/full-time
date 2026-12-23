@@ -136,9 +136,9 @@ export async function generatePunditStep(input: {
   const { owner, originalityVersion, ...writing } = input;
   // Never put private comparison text in the queue. Each worker confirms
   // the same reviewed wording and current rights before spending.
-  const { verifiedOriginality } = await import("@/lib/pundit/research-originality.server");
-  const current = await verifiedOriginality().catch(() => null);
-  if (!current || current.version !== originalityVersion) {
+  const { unchangedOriginality } = await import("@/lib/pundit/research-originality.server");
+  const originalityCorpus = await unchangedOriginality(originalityVersion).catch(() => null);
+  if (!originalityCorpus) {
     return {
       failed: true as const,
       failure: "Originality references changed or could not be verified.",
@@ -161,10 +161,7 @@ export async function generatePunditStep(input: {
       ? linesToAvoid(input.punditId, input.recentLines, input.coverageDate)
       : undefined;
   await startEditorialStep(owner, input.coverageDate, `write:${input.punditId}`);
-  return generateMeasuredVariant(
-    { ...writing, recentlyUsedLines, originalityCorpus: current.spans },
-    startedAt,
-  );
+  return generateMeasuredVariant({ ...writing, recentlyUsedLines, originalityCorpus }, startedAt);
 }
 generatePunditStep.maxRetries = 0;
 
@@ -210,6 +207,7 @@ export async function persistEditorialStep(input: {
   }
 
   return persistEditorialRehearsal({
+    originalityVersion: input.prepared.originalityVersion,
     coverageDate: input.coverageDate,
     pack: input.prepared.pack,
     claims: input.prepared.claims,

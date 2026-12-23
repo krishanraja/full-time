@@ -2,6 +2,7 @@
 // Tests may not issue any request to a provider or production database.
 import { expect, vi } from "vitest";
 import { serviceRest, serviceRpc } from "@/lib/pundit/service-rest.server";
+import { verifiedOriginality } from "@/lib/pundit/research-originality.server";
 import { buildEvidencePack, evidenceHash } from "@/lib/pundit/evidence";
 import { compilePersonalityBaseline } from "@/lib/pundit/personality/registry";
 import { getPunditSpec } from "@/lib/pundit/specs";
@@ -171,7 +172,8 @@ export async function draftForMatch(coverageDate: string, matchId: string) {
       status: "approved",
     };
   };
-  return { base: { coverageDate, claims: [claim], pack }, variant };
+  const { version: originalityVersion } = await verifiedOriginality();
+  return { base: { coverageDate, claims: [claim], pack, originalityVersion }, variant };
 }
 
 /** An invented comparison solely for the loopback originality check. */

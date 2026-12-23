@@ -69,12 +69,18 @@ export async function verifiedOriginality() {
   return current;
 }
 
-export async function loadRightsClearedOriginalityCorpus() {
-  return (await verifiedOriginality()).spans;
+// The comparison may have changed since a worker began. Missing versions
+// (including old queued jobs) cannot silently adopt the latest material.
+export async function unchangedOriginality(version: string) {
+  const current = await verifiedOriginality();
+  if (!version || current.version !== version) {
+    throw new Error("Originality references changed during preparation.");
+  }
+  return current.spans;
 }
 
 export async function assertCurrentOriginality(scripts: readonly string[]) {
-  const spans = await loadRightsClearedOriginalityCorpus();
+  const { spans } = await verifiedOriginality();
   if (scripts.some((script) => maxSourceSimilarity(script, spans) >= 0.82)) {
     throw new Error("Script requires a new originality review.");
   }

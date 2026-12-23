@@ -42,14 +42,14 @@ it.runIf(process.env.FT_TEST_DISPOSABLE_STATE === "true")(
     vi.stubEnv("PUNDIT_MAX_ATTEMPTS", "1");
     vi.stubEnv("CRON_SECRET", "local");
     const used = idealRehearsal().evaluation_matches;
-    for (let i = 0; i < 6; i++) {
-      const draft = await syntheticDraft("2026-05-" + (18 + i));
+    for (let i = 0; i < 11; i++) {
+      const draft = await syntheticDraft("2026-05-" + (i < 6 ? 18 + i : 19 + i));
       used[i].match_id = draft.base.pack.matchId;
     }
-    const [a, b, c, d, e, f] = used.map((m) => m.match_id);
+    const [a, b, c, d, e, f, ...additional] = used.map((m) => m.match_id);
     await serviceRest("matches", {
       method: "POST",
-      body: used.slice(6).map((m) => ({
+      body: used.slice(11).map((m) => ({
         id: m.match_id,
         kickoff_at: "2026-05-17T15:00:00Z",
         season: 2026,
@@ -215,6 +215,110 @@ it.runIf(process.env.FT_TEST_DISPOSABLE_STATE === "true")(
       }),
     ).rejects.toThrow();
     expect(await serviceRest("evaluation_runs?id=eq." + prior.id)).toMatchObject([prior]);
+    // Renewing a licence or moving an approval later cannot retroactively
+    // authorise interrupted work. Each case keeps the six original reservations.
+    const generators = await import("@/lib/pundit/pundit-generator.server");
+    const cases = ["reservation", "claims", "writers", "dispute", "approval"] as const;
+    for (const [index, phase] of cases.entries()) {
+      const match = additional[index];
+      const source = await comparisonFixture("An isolated excerpt for a mid-run change.");
+      const approval = (value: boolean) =>
+        serviceRest("evaluation_matches?match_id=eq." + match, {
+          method: "PATCH",
+          body: { founder_approved: value },
+        });
+      const claim = generators.generateClaimLaboratory;
+      const writers = generators.generateEvaluationPundits;
+      const onClaim = vi.spyOn(generators, "generateClaimLaboratory");
+      const onWrite = vi.spyOn(generators, "generateEvaluationPundits");
+      const fetch = globalThis.fetch;
+      let changed = false;
+      if (phase === "reservation") {
+        vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+          const response = await fetch(input, init);
+          if (
+            !changed &&
+            init?.method === "POST" &&
+            String(input).includes("/evaluation_runs?") &&
+            response.ok
+          ) {
+            changed = true;
+            await source.expire();
+          }
+          return response;
+        });
+      } else if (phase === "claims" || phase === "dispute") {
+        onClaim.mockImplementationOnce(async (pack) => {
+          const result = await claim(pack);
+          if (phase === "claims")
+            await source.edit("An updated synthetic reference after the claims.");
+          else await agreement(match, false);
+          changed = true;
+          return result;
+        });
+      } else {
+        onWrite.mockImplementationOnce(async (options) => {
+          const result = await writers(options);
+          if (phase === "writers") await source.expire();
+          else await approval(false);
+          changed = true;
+          return result;
+        });
+      }
+      try {
+        stub.mockClear();
+        const held = await invoke(request(match));
+        expect.soft(changed, phase).toBe(true);
+        expect.soft(held.status, phase).toBe(409);
+        const expected =
+          phase === "reservation" ? 0 : phase === "claims" || phase === "dispute" ? 1 : 91;
+        expect.soft(stub.mock.calls.length, phase).toBe(expected);
+        const rows = await serviceRest(
+          "evaluation_runs?match_id=eq." + match + "&select=status,attempts",
+        );
+        expect.soft(rows, phase).toEqual(Array(6).fill({ status: "reserved", attempts: 0 }));
+        if (phase === "dispute") {
+          // Also change the result between an app check and a database write.
+          // The database must refuse both a new reservation and an in-flight completion.
+          await expect
+            .soft(
+              serviceRest("evaluation_runs", {
+                method: "POST",
+                body: {
+                  ...prior,
+                  id: randomUUID(),
+                  match_id: match,
+                  spec_version: 99,
+                  attempts: 0,
+                  status: "reserved",
+                  hard_gate_pass: false,
+                  candidate: {},
+                  qualitative_scores: {},
+                },
+              }),
+            )
+            .rejects.toThrow(/disputed/);
+          await expect
+            .soft(
+              serviceRest("evaluation_runs?match_id=eq." + match, {
+                method: "PATCH",
+                body: { status: "failed", attempts: 1 },
+              }),
+            )
+            .rejects.toThrow(/disputed/);
+        }
+      } finally {
+        vi.stubGlobal("fetch", fetch);
+        onClaim.mockRestore();
+        onWrite.mockRestore();
+        await source.quarantine();
+        if (phase === "dispute") await agreement(match, true);
+        if (phase === "approval") await approval(true);
+      }
+      stub.mockClear();
+      expect.soft((await invoke(request(match))).status, phase).toBe(409);
+      expect.soft(stub.mock.calls.length, phase).toBe(0);
+    }
     await serviceRest("evaluation_matches?match_id=eq." + f, {
       method: "PATCH",
       body: { founder_approved: false },

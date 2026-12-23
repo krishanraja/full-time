@@ -12,6 +12,8 @@ alter table public.evaluation_runs
 
 create function public.guard_evaluation_slot()
 returns trigger language plpgsql security invoker set search_path = '' as $$
+declare
+  agreement boolean;
 begin
   if tg_op = 'UPDATE' then
     if old.status <> 'reserved' or new.status = 'reserved'
@@ -27,6 +29,11 @@ begin
     perform from public.evaluation_matches
      where match_id = new.match_id and founder_approved for share;
     if not found then raise exception 'The evaluation match is not approved'; end if;
+    -- A missing confirmation may be deliberate in a poor-data exercise.
+    -- Lock the existing row through the write to reject an intervening dispute.
+    select feeds_agree into agreement from public.match_context
+     where match_id = new.match_id for share;
+    if agreement is false then raise exception 'The evaluation match is disputed'; end if;
   end if;
   return new;
 end;

@@ -10,7 +10,10 @@ import { onOwnMeter } from "../src/lib/pundit/model-cost";
 import { remainingRecoveryBudget } from "../src/lib/pundit/recovery-budget";
 import { judgeCandidate } from "../src/lib/pundit/pundit-generator.server";
 import { persistEditorialRehearsal } from "../src/lib/pundit/editorial-repository.server";
-import { loadRightsClearedOriginalityCorpus } from "../src/lib/pundit/research-originality.server";
+import {
+  verifiedOriginality,
+  unchangedOriginality,
+} from "../src/lib/pundit/research-originality.server";
 import { maxSourceSimilarity } from "../src/lib/pundit/research-originality";
 import { claimRun, finishRun } from "../src/lib/pundit/daily-orchestrator.server";
 import type { HarnessResult, PunditVariantCandidate } from "../src/lib/pundit/types";
@@ -108,7 +111,7 @@ try {
     throw Error("Production preflight is not ready.");
   const { pack, claims } = await loadSealedEvidence(dropId);
   if (pack.matchId !== manifest.matchId) throw Error("Sealed match mismatch.");
-  const originalitySources = await loadRightsClearedOriginalityCorpus();
+  const { spans: originalitySources, version: originalityVersion } = await verifiedOriginality();
   const hard = runHardGates({
     candidate,
     pack,
@@ -147,6 +150,7 @@ try {
     throw Error("The reviewed script changed before recovery.");
   const remainingUsd = await remainingBudget(runId);
   report.remainingModelBudgetBeforeUsd = remainingUsd;
+  await unchangedOriginality(originalityVersion);
   const judged = await onOwnMeter(remainingUsd, () => judgeCandidate({ candidate, pack, claims }));
   report.costUsd = judged.costUsd;
   report.editorialChecks = judged.result;
@@ -159,6 +163,7 @@ try {
   const attempts = [...new Set(prior.map((row) => row.attempt))];
   const attempt = Math.max(0, ...attempts) + 1;
   const persisted = await persistEditorialRehearsal({
+    originalityVersion,
     claimToken,
     coverageDate,
     pack,

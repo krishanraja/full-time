@@ -6,6 +6,9 @@ const state = vi.hoisted(() => ({
   baseline: undefined as string | undefined,
   produced: false,
 }));
+vi.mock("./research-originality.server", () => ({
+  unchangedOriginality: async () => [],
+}));
 vi.mock("./service-rest.server", () => ({
   serviceRpc: vi.fn(async (path: string, body: unknown) => {
     state.requests.push({ path, options: { body } });
@@ -131,6 +134,7 @@ describe("personality provenance follows the real persisted production path", ()
       status: "approved",
     };
     await persistEditorialRehearsal({
+      originalityVersion: "fixture",
       coverageDate: "2026-01-01",
       pack: {
         id: "pack-fixture",

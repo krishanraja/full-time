@@ -2,6 +2,7 @@ import { modelNames } from "./model-selection.server";
 import type { AnalysisClaim, EvidencePack, HarnessResult, PunditId } from "./types";
 import type { GeneratedPunditVariant } from "./pundit-generator.server";
 import { evidenceHash } from "./evidence";
+import { unchangedOriginality } from "./research-originality.server";
 import { serviceRest, serviceRpc } from "./service-rest.server";
 
 type IdRow = { id: string };
@@ -115,9 +116,7 @@ function serializeVariant(generated: GeneratedPunditVariant) {
       });
     return rows.map((item) => ({
       harness_name: item.harness,
-      model: item.hardGate
-        ? "deterministic-code"
-        : modelNames().judge,
+      model: item.hardGate ? "deterministic-code" : modelNames().judge,
       hard_gate: item.hardGate,
       attempt,
       score: item.score,
@@ -167,6 +166,7 @@ export function failedByEveryVariant(variants: GeneratedPunditVariant[]): string
 }
 
 export async function persistEditorialRehearsal(input: {
+  originalityVersion: string;
   coverageDate: string;
   pack: EvidencePack;
   claims: AnalysisClaim[];
@@ -179,6 +179,9 @@ export async function persistEditorialRehearsal(input: {
   if (costs.some((amount) => !Number.isFinite(amount) || amount < 0))
     throw new Error("Cannot save a draft with an invalid model estimate.");
   const generationCostUsd = costs.reduce((total, amount) => total + amount, 0);
+  // A direct rehearsal and a resumed queue must both recheck the exact
+  // reference set before creating a drop or replacing an earlier draft.
+  await unchangedOriginality(input.originalityVersion);
   const dropId = await createDrop(input.coverageDate);
   await assertSingleMatchRehearsalSlot(dropId, input.pack.matchId);
   const evidencePackId = await persistEvidence(dropId, input.pack);
