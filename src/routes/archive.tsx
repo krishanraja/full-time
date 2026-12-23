@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useLocation } from "@tanstack/react-router";
 import { londonDate } from "@/lib/london-date";
 import { pageSeo } from "@/lib/seo";
-import { readArchiveVisit, rememberArchiveVisit } from "@/lib/archive-visit";
+import { opensInPlace, readArchiveVisit, rememberArchiveVisit } from "@/lib/archive-visit";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -349,13 +349,10 @@ function ArchiveRow({
           <Link
             to="/episode/$id"
             params={{ id: ep.id }}
+            state={{ fromArchive: true }}
             id={`recap-${ep.id}`}
             onClick={(event) => {
-              if (
-                !event.defaultPrevented &&
-                !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-              )
-                onOpen(ep.id);
+              if (opensInPlace(event)) onOpen(ep.id);
             }}
             className="flex min-h-11 flex-col justify-center gap-1"
           >

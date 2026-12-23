@@ -4,14 +4,23 @@
 // generic site card. Never invents an episode: a bad/missing id 404s via
 // the shared root notFoundComponent instead of rendering placeholder data.
 
-import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Link,
+  notFound,
+  useCanGoBack,
+  useHydrated,
+  useLocation,
+  useRouter,
+} from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ComponentProps } from "react";
 import { ChevronLeft } from "lucide-react";
 import { ShareLink } from "@/components/ShareLink";
 import { coverageDateShortLabel } from "@/lib/london-date";
 import { AudioCard } from "@/components/AudioCard";
 
+import { opensInPlace } from "@/lib/archive-visit";
 import { archiveRelease, isEpisodeId } from "@/lib/archive-release";
 import type { FeedEpisode } from "@/lib/legacy-recap";
 import { SITE_URL, SOCIAL_IMAGE } from "@/lib/site-url";
@@ -138,6 +147,32 @@ export const Route = createFileRoute("/episode/$id")({
   component: EpisodePage,
 });
 
+type BackLinkProps = Pick<ComponentProps<"a">, "ref" | "className" | "aria-describedby"> & {
+  arrow?: boolean;
+};
+
+function RecapBack({ arrow, ...props }: BackLinkProps) {
+  const router = useRouter();
+  const hydrated = useHydrated();
+  const canReturn = useCanGoBack();
+  const fromArchive = useLocation({ select: (location) => location.state.fromArchive });
+  const restore = hydrated && canReturn && fromArchive === true;
+  return (
+    <Link
+      {...props}
+      to={restore ? "/archive" : "/"}
+      onClick={(event) => {
+        if (!restore || !opensInPlace(event)) return;
+        event.preventDefault();
+        router.history.back();
+      }}
+    >
+      {arrow && <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" />}
+      {restore ? "Back to Archive" : "Back to Today"}
+    </Link>
+  );
+}
+
 function ArchiveError() {
   const router = useRouter();
   return (
@@ -150,9 +185,7 @@ function ArchiveError() {
       >
         Try again
       </button>
-      <Link to="/" className="flex min-h-11 items-center text-ink-2 underline underline-offset-4">
-        Back to Today
-      </Link>
+      <RecapBack className="flex min-h-11 items-center text-ink-2 underline underline-offset-4" />
     </div>
   );
 }
@@ -185,27 +218,21 @@ function EpisodePage() {
             This recap is no longer available.
           </h1>
         </div>
-        <Link
+        <RecapBack
           ref={back}
           aria-describedby="recap-withdrawn"
-          to="/"
           className="mt-4 inline-flex min-h-11 items-center underline underline-offset-4"
-        >
-          Back to Today
-        </Link>
+        />
       </div>
     );
   }
 
   return (
     <div className="pb-6 pt-4">
-      <Link
-        to="/"
+      <RecapBack
+        arrow
         className="inline-flex min-h-11 items-center gap-1 text-sm text-ink-2 hover:text-foreground"
-      >
-        <ChevronLeft className="h-3.5 w-3.5" />
-        Back to Today
-      </Link>
+      />
 
       <div className="mt-4">
         <p className="eyebrow mb-4">

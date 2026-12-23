@@ -1,3 +1,21 @@
+import type { MouseEvent } from "react";
+
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    fromArchive?: boolean;
+  }
+}
+
+// Keep modified clicks native. Only a same-tab visit can restore
+// the signed-in search and focus on the selected recording.
+export function opensInPlace(event: MouseEvent<HTMLAnchorElement>) {
+  return (
+    event.button === 0 &&
+    !event.defaultPrevented &&
+    !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+  );
+}
+
 // Search only filters the local list. Keep one visit per browser tab.
 // Do not put a listener's query in the URL, analytics or server request.
 const key = "ft-archive-visit";
