@@ -46,6 +46,18 @@ The local build checks all three paths and UTC expressions, the emitted server's
 
 The release operator owns the 00:15 UTC ingest and the 09:47 UTC show alarm. The editorial owner handles withholding and the release owner authorises any retry affecting production. Use the London coverage date, usually yesterday, and the Vercel request ID or generated request ID. The local change in `20261222090000_atomic_match_ingest.sql` adds HTTP status and request ID to `ingest_runs`. It has not been verified in production. Every authorised, valid attempt logs `ingest_completed` and tries to write a receipt. If there is only `ingest_started`, check for a timeout. If the ledger failed, use the completion log and stored rows before deciding whether to recover.
 
+**Start with one completed London date.** After read-only authorisation, confirm the intended database and role in a protected operator terminal. Use the approved connection settings already in that shell. Keep the output private. With `DAY` set to the agreed date in `YYYY-MM-DD` format, run
+
+```sh
+psql -XqAt -v day="$DAY" -f scripts/trace-coverage-day.sql
+```
+
+This takes one read-only snapshot, using the database clock. It refuses row-filtered connections. It shows totals and the ten most recent intake rows and editorial jobs, stored Premier League results, the parent and aggregate edition statuses. A job row can include earlier attempts in the database. Use its ID for a deeper review. The output excludes raw warnings, scripts, audio addresses, claim tokens and customer data. Missing fields on an older schema stay null.
+
+1. Compare `intake` with the actual scheduler log by day, start and request ID. A missing row cannot distinguish a missed dispatch from a failed log write. A tie in start times has no reliable order. Compare `storedResults` with the confirmed results for the league before concluding the day was empty.
+2. Compare `jobs` by mode. A private rehearsal cannot establish a publication run. Check the worker or the [listening inbox](#morning-listening-handoff) if the job is waiting or missing. An `approved` parent can still be private and awaiting human review.
+3. Check `drop` against the public page, RSS and a media read. `firstPairByTarget` compares the earliest currently marked parent and child publication pair with **07:00 London the next morning**. Both timestamps must fall between the end of the coverage date and the time of the check. False means a recorded pair was late. Null means there is no qualifying pair to time. Even true establishes only a timing record. A withdrawal, broken file or missing rights decision needs separate investigation. The 09:47 UTC public alarm is too late to establish the breakfast deadline.
+
 | Signal | Operator check and action |
 | --- | --- |
 | 400 or 401 | Correct the credentials, date or season. The season starts in July for intake validation. Use `date=YYYY-MM-DD` in the manual POST query. Only `season` is also accepted. Send an empty body or `{}`. The scheduled GET defaults to yesterday in London. Never bypass the coverage check. No provider request should occur. |

@@ -1,5 +1,6 @@
 // Linux, Node 24, PostgreSQL 17 (including pgcrypto) and PostgREST 13.
 // This runner deliberately accepts no target database or connection options.
+import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
@@ -122,6 +123,49 @@ order by n.nspname, c.relname
     "Restored schema, access rules and",
     before.split("\n").length,
     "tables and sequences.",
+  );
+  checkDayTrace(copy);
+}
+
+function checkDayTrace(copy) {
+  const read = (day, role = "service_role") =>
+    sql(copy, [
+      "-At",
+      "-v",
+      "day=" + day,
+      "-c",
+      "set role " + role,
+      "-f",
+      "scripts/trace-coverage-day.sql",
+    ]);
+  sql(copy, ["-f", "tests/trace-coverage-day.fixture.sql"]);
+  const raw = read("2021-03-27");
+  assert(!raw.includes("excluded"));
+  const spring = JSON.parse(raw);
+  assert.equal(spring.intakeRows, 11);
+  assert.equal(spring.intake.length, 10);
+  assert.equal(spring.intake[0].outcome, "no_finals");
+  assert.equal(spring.intake[0].warnings, 1);
+  assert.equal(spring.jobs[0].status, "failed");
+  assert.equal(spring.target, "2021-03-28T06:00:00+00:00");
+  assert.equal(spring.firstPairByTarget, true);
+  const autumn = JSON.parse(read("2021-10-30"));
+  assert.equal(autumn.target, "2021-10-31T07:00:00+00:00");
+  assert.equal(autumn.firstPairByTarget, false);
+  const held = JSON.parse(read("2021-10-29"));
+  assert.equal(held.drop.marked_published, 1);
+  assert.equal(held.firstPairByTarget, null);
+  const legacy = JSON.parse(read("2021-03-26"));
+  assert.equal(legacy.intake[0].outcome, null);
+  assert.equal(legacy.drop, null);
+  assert.equal(legacy.firstPairByTarget, null);
+  assert.deepEqual(legacy.jobs, []);
+  for (const value of ["2021-02-30", "today", "2021-03-27' or true--", "2999-01-01"])
+    assert.throws(() => read(value), /psql failed/);
+  for (const role of ["anon", "authenticated"])
+    assert.throws(() => read("2021-03-27", role), /row-filtered connection/);
+  console.log(
+    "Read-only day trace verified both clock changes, holds, missing data, privacy and access.",
   );
 }
 
