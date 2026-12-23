@@ -136,7 +136,7 @@ function PlayerControls({ preview }: { preview?: Preview }) {
                 <div className="mt-[clamp(6px,1.5dvh,12px)] flex items-baseline gap-3">
                   <div className="serif text-[clamp(44px,9dvh,72px)] leading-none [font-variant-numeric:lining-nums]">
                     {episode.homeScore}
-                    <span className="text-muted-foreground/40">·</span>
+                    <span className="text-muted-foreground/70">·</span>
                     <span className="text-muted-foreground">{episode.awayScore}</span>
                   </div>
                 </div>

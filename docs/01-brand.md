@@ -82,7 +82,7 @@ Ruling (Krish, 2026-10-02): adopt the premium synthesis. Three pieces of procedu
 
 - **AI Pundit covers** (`src/lib/pundit-cover.ts`, `PunditCover.tsx`): a screenprint-style cover per AI Pundit, on that AI Pundit's own paper colour, with a motif that reads the match. The Reporter's cover is a printed column, The Gaffer's a tactics board with one O per goal in the scoring club's ink, The Numbers Guy a bar grid, The Romantic woven threads, The Doomer a falling line, The Wind-Up a wave. They replace the orbit avatars of `PunditAvatar.tsx`, which is no longer rendered.
 - **The match seal** (`src/lib/match-seal.ts`, `MatchSeal.tsx`): the engraved ring that holds the score on Today. A guilloche weave, like a watch dial or a banknote, in the home club's colour on the left half and the away club's on the right, around a 90-minute track that echoes the stopwatch in the mark. More goals make the weave finer, and the winner's half prints at full strength.
-- **The matchday atmosphere** (`src/lib/match-atmosphere.ts`, `MatchAtmosphere.tsx`): floodlight from each club's corner in its own colour behind the seal, a far touchline, LED boards split at halfway, and faint mown stripes. It is atmosphere, so it stays quiet and fades out before the AI Pundits.
+- **The matchday atmosphere** (`src/lib/match-atmosphere.ts`, `MatchAtmosphere.tsx`): floodlight from each club's corner in its own colour behind the seal, a far touchline, LED boards split at halfway, and faint mown stripes. The light fades out before the AI Pundits. Where the header carries the tabs, soften the top of the light and use secondary ink for inactive links. Check the brightest case with both clubs scoring in a draw and both lights cream.
 
 Club colours live in `src/lib/club-colours.ts`. Lift a colour's lightness in OKLCH and keep its hue and chroma, so claret stays claret and navy stays navy on the dark ground; HSL lightening turned them pink and periwinkle. Club crests sit on a cream disc ringed in the club's colour (`CrestDisc.tsx`), and a crest that fails to load shows the club's initials, not an empty circle.
 
@@ -125,8 +125,8 @@ Club crests are the one exception. Ruling (Krish, 2026-09-27): show club crests 
 | `--ground-2`   | `#15110d`                | Darker ground toward the tab bar; background  |
 | `--raise`      | `#261f19`                | Cards and sheets (`--card`)                   |
 | `--ink`        | `#f1e9da`                | Cream: primary text, focus ring, active state |
-| `--ink-2`      | `#b9ac98`                | Secondary text                                |
-| `--ink-3`      | `#998c7a`                | Quiet labels and inactive tabs                |
+| `--ink-2`      | `#b9ac98`                | Secondary text and inactive header tabs       |
+| `--ink-3`      | `#998c7a`                | Quiet labels and inactive bottom tabs         |
 | `--pitch-line` | `rgb(241 233 218 / 13%)` | Hairlines and dividers                        |
 | `--lime`       | `oklch(0.88 0.24 138)`   | The mark, play and pause, and progress only   |
 | `--ember`      | `oklch(0.72 0.2 35)`     | Genuine urgent or breaking state only         |

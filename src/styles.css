@@ -374,6 +374,15 @@
   outline-offset: 8px;
 }
 
+/* Above the match, the header sits directly on the club lights. Fade the
+   top of the existing SVG mask where the navigation is visible. Both
+   floodlights can be cream at full strength on a scoring draw. */
+@media (min-width: 48rem), (min-width: 500px) and (max-height: 440px) {
+  #atmFv > stop:first-child {
+    stop-opacity: 0.4;
+  }
+}
+
 @media (forced-colors: active) {
   /* Background fills and shadows disappear in a system contrast theme.
      Leave an inside mark for the current choice and the outside ring for

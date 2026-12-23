@@ -52,7 +52,7 @@ export function AppHeader() {
               to={to}
               activeOptions={{ exact: to === "/" }}
               className="group inline-flex min-h-11 items-center px-3 py-2 text-sm font-medium transition-colors hover:text-foreground"
-              inactiveProps={{ className: "text-ink-3" }}
+              inactiveProps={{ className: "text-ink-2" }}
               activeProps={{ className: "text-foreground" }}
             >
               <span className="group-aria-[current=page]:underline group-aria-[current=page]:decoration-2 group-aria-[current=page]:underline-offset-8">

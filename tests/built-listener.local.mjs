@@ -17,7 +17,7 @@ const fixture = {
   homeTeam: "North Town",
   awayTeam: "South City",
   homeScore: 1,
-  awayScore: 0,
+  awayScore: 1,
   competition: "Premier League",
 };
 
@@ -42,6 +42,39 @@ const today = {
     published_at: "2026-09-21T06:00:00.000Z",
   },
 };
+
+// A scoring draw between two unknown clubs puts both cream floodlights at
+// full strength. Contrast against the ground token alone misses this case.
+async function checkHeaderContrast(page) {
+  await page.locator("#atmLA").waitFor({ state: "attached" });
+  await page.evaluate(() => document.fonts.ready);
+  const label = page.getByRole("link", { name: "Settings", exact: true }).locator("span");
+  const background = await label.screenshot({
+    animations: "disabled",
+    style: "header nav span { -webkit-text-fill-color: transparent !important }",
+  });
+  const contrast = await label.evaluate(async (span, encoded) => {
+    const png = Uint8Array.from(atob(encoded), (ch) => ch.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([png], { type: "image/png" }));
+    const { width, height } = image;
+    const ctx = new OffscreenCanvas(width, height).getContext("2d");
+    ctx.drawImage(image, 0, 0);
+    const pixels = ctx.getImageData(0, 0, width, height).data;
+    ctx.fillStyle = getComputedStyle(span).color;
+    ctx.fillRect(0, 0, 1, 1);
+    const linear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    const luminance = (rgb, i) =>
+      0.2126 * linear(rgb[i] / 255) +
+      0.7152 * linear(rgb[i + 1] / 255) +
+      0.0722 * linear(rgb[i + 2] / 255);
+    let brightest = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      brightest = Math.max(brightest, luminance(pixels, i));
+    }
+    return (luminance(ctx.getImageData(0, 0, 1, 1).data, 0) + 0.05) / (brightest + 0.05);
+  }, background.toString("base64"));
+  assert(contrast >= 4.5, `Settings contrast was ${contrast.toFixed(2)}:1`);
+}
 
 test(
   "a production guest can play, visit Settings and return to the same recording",
@@ -136,7 +169,10 @@ test(
 
       // A failed preload can survive a normal reload. Retry against the
       // compiled page so we exercise the inline handler and real asset URLs.
-      const retry = await browser.newPage({ serviceWorkers: "block" });
+      const retry = await browser.newPage({
+        serviceWorkers: "block",
+        viewport: { width: 1024, height: 768 },
+      });
       retry.setDefaultTimeout(10000);
       let offline = true;
       const failed = new Set();
@@ -169,6 +205,7 @@ test(
       assert.equal(new Set(checked.map((item) => item.path)).size, checked.length);
       assert(checked.every(({ path, referrer }) => failed.has(path) && !referrer));
       assert.equal(plays, 0);
+      await checkHeaderContrast(retry);
       await retry.close();
 
       await page.route("**/*", respond);
