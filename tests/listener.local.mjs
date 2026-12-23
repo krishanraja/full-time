@@ -277,6 +277,58 @@ async function retryVoice(context) {
   await page.close();
 }
 
+async function sharedHistory(context) {
+  const { page, first, errors, exact } = await releasePage(context);
+  const missing = "aaaabbbb-aabb-4ccc-8ddd-12345678abce";
+  const link = origin + "/?drop=" + missing + "&pundit=zen";
+  const latest = page.getByRole("link", { name: "Open latest show" });
+  const play = button(page, /^(Play|Resume) The Reporter on Arsenal/);
+  const pause = button(page, /^Pause The Reporter/);
+  await page.route(exact, (r) => r.fulfill({ json: first }));
+  await page.route(origin + "/api/public/drops/today?*drop=" + missing, (r) =>
+    r.fulfill({
+      json: {
+        ...first,
+        state: "variant_unavailable",
+        drop: null,
+        variant: null,
+        latest: null,
+        fixture: null,
+        proofCards: [],
+      },
+    }),
+  );
+  try {
+    await page.goto(link, { waitUntil: "domcontentloaded" });
+    await latest.press("Enter");
+    await play.press("Enter");
+    await page.waitForFunction(audible);
+    await pause.press("Space");
+    await page.goBack();
+    await latest.waitFor({ timeout: 5000 });
+    assert.equal(await play.count(), 0);
+    await page.goForward();
+    await button(page, /^Resume The Reporter/).press("Space");
+    await page.waitForFunction(audible);
+    await page.goBack();
+    await page.getByText(/Pause to .*link/).waitFor({ timeout: 5000 });
+    assert(await page.evaluate(audible));
+    await pause.press("Space");
+    await latest.waitFor({ timeout: 5000 });
+    assert.equal(await play.count(), 0);
+    await page.waitForFunction(
+      () => document.activeElement?.textContent === "Open latest show",
+      undefined,
+      { timeout: 2500 },
+    );
+    assert.equal(await page.getByText("That show is no longer available.").count(), 0);
+    assert(await page.evaluate(() => window.sounds.every((a) => a.paused)));
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
+}
+
 async function resumeBookmark(context) {
   const { page, first, alternate, errors, exact } = await releasePage(context);
   await page.route(exact, (r) => r.fulfill({ json: first }));
@@ -544,6 +596,10 @@ test(
         retryVoice(context),
       );
       await t.test("a preloaded bookmark still offers Resume", () => resumeBookmark(context));
+      await t.test(
+        "Back restores a missing shared match after pause while playing stays controllable",
+        () => sharedHistory(context),
+      );
       const response = await fetch(today, { redirect: "error" });
       assert.equal(response.status, 200);
       const html = (await response.text())

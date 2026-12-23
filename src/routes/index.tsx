@@ -70,6 +70,9 @@ export const Route = createFileRoute("/")({
   // object, which can carry an email sign-in code or other private values.
   loaderDeps: ({ search: { pundit, drop, fixture } }) => ({ pundit, drop, fixture }),
   loader: ({ deps }) => firstMatch(deps),
+  // A new match or voice in browser history starts a new visit. Keep the
+  // in-page selection through ordinary refreshes of the same link.
+  remountDeps: ({ loaderDeps }) => loaderDeps,
   validateSearch: (search: Record<string, unknown>): HomeSearch => ({
     pundit: validPundit(search.pundit),
     drop: isValidDropId(search.drop) ? search.drop.toLowerCase() : undefined,
@@ -151,12 +154,14 @@ function Home() {
   // What is on screen once the listener has moved: another pundit or another
   // match. Null means "whatever the Today response opened on".
   const [selection, setSelection] = useState(pinnedShow);
+  const [carried, setCarried] = useState(() => !!pinnedShow());
   const [replacement, setReplacement] = useState<string>();
   const view = selection?.show;
   const status = useSyncExternalStore(playerStore.subscribe, playbackStatus, () => "idle");
   const matchesRef = useRef<PublicMatch[]>([]);
   const setView = useCallback((show: TodayShow, checked: number) => {
     committed = { show, matches: matchesRef.current, checked };
+    setCarried(false);
     setCheckFailed(null);
     setReplacement(undefined);
     setSelection(committed);
@@ -174,6 +179,9 @@ function Home() {
     () => () => {
       switching.current?.abort();
       switching.current = null;
+      // The incoming link may not have a player for the prepared take.
+      const current = playerStore.get().episode;
+      if (current) playerStore.discardUnplayedDaily(current);
     },
     [],
   );
@@ -230,6 +238,16 @@ function Home() {
   // last confirmed match list if it fails while this show is still here.
   const incoming = useMemo(() => (data ? showFrom(data) : null), [data]);
   const show = view ?? incoming;
+  // Only a currently audible or starting selection from a previous visit
+  // may temporarily displace the explicit match or voice in this URL.
+  const returnToLink = !!(
+    carried &&
+    view &&
+    ((search.drop && view.variant.drop_id !== search.drop) ||
+      (search.pundit &&
+        view.variant.pundit_id !== search.pundit &&
+        incoming?.variant.id !== view.variant.id))
+  );
   const visibleId = show?.variant.id;
   const persistPreference = preference.choose;
 
@@ -331,7 +349,17 @@ function Home() {
     // a new Settings choice. Bring back the controls for what is audible.
     const active = pinnedShow();
     if (active) {
-      if (active !== selection) setSelection(active);
+      if (active !== selection) {
+        setCarried(true);
+        setSelection(active);
+      }
+      return;
+    }
+    if (returnToLink) {
+      setCarried(false);
+      setSelection(null);
+      setFailed(null);
+      setSwitchError(null);
       return;
     }
     const player = playerStore.get();
@@ -354,7 +382,7 @@ function Home() {
       committed = null;
     setFailed(null);
     setSwitchError(null);
-  }, [selection, pending, status, latest, search.drop, useFixture]);
+  }, [selection, pending, status, latest, search.drop, useFixture, returnToLink]);
 
   // Transport changes on the same take must not cancel a pending check.
   useEffect(() => {
@@ -481,6 +509,7 @@ function Home() {
       <TodayShowPlayer
         show={missingMatch ? null : show}
         missingMatch={missingMatch}
+        returnToLink={returnToLink}
         replacement={!!replacement && replacement === visibleId}
         requested={explicitChoice ?? search.pundit}
         refreshFailed={refreshFailed}
@@ -516,6 +545,7 @@ function Home() {
           // Play, resume and replay are not new publication decisions.
           if (committed?.show.variant.id === played.variant.id) {
             setSelection(committed);
+            setCarried(false);
             setReplacement(undefined);
           } else setView(played, today.dataUpdatedAt || initial?.at || 0);
         }}

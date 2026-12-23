@@ -491,6 +491,7 @@ export function TodayShowPlayer({
   show: currentShow,
   opening = false,
   missingMatch = false,
+  returnToLink = false,
   replacement = false,
   requested,
   refreshFailed = false,
@@ -511,6 +512,7 @@ export function TodayShowPlayer({
   show: TodayShow | null;
   opening?: boolean;
   missingMatch?: boolean;
+  returnToLink?: boolean;
   replacement?: boolean;
   requested?: PunditId;
   refreshFailed?: boolean;
@@ -593,18 +595,23 @@ export function TodayShowPlayer({
   );
   const play = useRef<HTMLButtonElement>(null);
   const checkButton = useRef<HTMLButtonElement>(null);
+  const latestLink = useRef<HTMLAnchorElement>(null);
   const priorShow = useRef(show?.variant.id);
   const focusAfterCheck = useRef(false);
   useEffect(() => {
     const lost = priorShow.current && !show?.variant.id;
+    // Pausing a carried show can uncover an unavailable link. The retained
+    // recording is still playable and must not be announced as withdrawn.
+    const returnedToLink = missingMatch && priorShow.current === playerStore.get().episode?.id;
     priorShow.current = show?.variant.id;
-    setNotice(lost ? "That show is no longer available." : null);
-    if (lost && ready && document.activeElement === document.body) checkButton.current?.focus();
+    setNotice(lost && !returnedToLink ? "That show is no longer available." : null);
+    if (lost && ready && document.activeElement === document.body)
+      (returnedToLink ? latestLink.current : checkButton.current)?.focus();
     if (show?.variant.id && ready && focusAfterCheck.current) {
       if (document.activeElement === document.body) play.current?.focus();
       focusAfterCheck.current = false;
     }
-  }, [show?.variant.id, ready]);
+  }, [show?.variant.id, ready, missingMatch]);
   useEffect(() => {
     if (!proofGone) return;
     setNotice("This evidence is no longer available.");
@@ -639,6 +646,7 @@ export function TodayShowPlayer({
         <div className="mt-5 flex flex-wrap items-center gap-x-5 [@media(max-height:440px)]:mt-1">
           {missingMatch && (
             <Link
+              ref={latestLink}
               to="/"
               search={{ pundit: requested }}
               className="inline-flex min-h-11 items-center rounded-[3px] bg-foreground px-4 font-semibold text-[var(--ground-2)]"
@@ -742,6 +750,8 @@ export function TodayShowPlayer({
     </span>
   ) : pending ? (
     `Loading ${personality(pending.pundit).name}...`
+  ) : returnToLink ? (
+    "Pause to open the shared link."
   ) : (
     (notice ??
     (replacement
