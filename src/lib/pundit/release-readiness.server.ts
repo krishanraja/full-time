@@ -5,6 +5,7 @@ import {
   type VoiceReview,
 } from "./voice-clearance.server";
 import { createHash } from "node:crypto";
+import { evaluateAudioQuality, type AudioQualityMetrics } from "./audio-quality";
 import { validateEvaluationManifest, type EvaluationMatch } from "./evaluation";
 import { extractSourceLanguageSpans } from "./research-originality.server";
 import { PUNDIT_SPECS } from "./specs";
@@ -53,7 +54,12 @@ type EvaluationReview = {
 };
 
 type AudioReview = {
-  variant_id: string;
+  pundit_id: PunditId;
+  spec_version: number;
+  voice_candidate_id: string;
+  audio_duration_sec: number;
+  metrics: AudioQualityMetrics | null;
+  reviewer_panel: string;
   sample_seconds: number;
   persona_guess: PunditId | null;
   authority_rating: number | null;
@@ -99,7 +105,6 @@ export async function evaluateReleaseReadiness(revision: string) {
     evaluationReviews,
     voices,
     audioReviews,
-    variants,
     forecastModels,
     rehearsals,
     predictions,
@@ -124,10 +129,7 @@ export async function evaluateReleaseReadiness(revision: string) {
     ),
     serviceRest<VoiceReview[]>(`voice_candidates?select=${voiceReviewFields}`),
     serviceRest<AudioReview[]>(
-      "audio_reviews?select=variant_id,sample_seconds,persona_guess,authority_rating,naturalness_rating,timing_rating,listenability_rating,pronunciation_errors,clipped_words,repeated_phrases,misplaced_emphasis,monotone,overacted_punchlines,synthesis_artifacts,approved",
-    ),
-    serviceRest<Array<{ id: string; pundit_id: PunditId; audio_duration_sec: number | null }>>(
-      "pundit_variants?select=id,pundit_id,audio_duration_sec",
+      "current_audio_reviews?order=id.asc&select=pundit_id,spec_version,voice_candidate_id,audio_duration_sec,metrics,reviewer_panel,sample_seconds,persona_guess,authority_rating,naturalness_rating,timing_rating,listenability_rating,pronunciation_errors,clipped_words,repeated_phrases,misplaced_emphasis,monotone,overacted_punchlines,synthesis_artifacts,approved",
     ),
     serviceRest<
       Array<{
@@ -321,9 +323,9 @@ export async function evaluateReleaseReadiness(revision: string) {
           .map((voice) => `${voice.provider}:${voice.provider_voice_ref}`),
       ).size >= 2,
   );
+  const cleared = clearedVoices(selectedVoices);
   const licensedSelected =
-    selectedVoices.length === PUNDIT_IDS.length &&
-    clearedVoices(selectedVoices).length === PUNDIT_IDS.length;
+    selectedVoices.length === PUNDIT_IDS.length && cleared.length === PUNDIT_IDS.length;
   gates.push(
     gate(
       "voice_auditions",
@@ -341,11 +343,22 @@ export async function evaluateReleaseReadiness(revision: string) {
     ),
   );
 
-  const variantPundit = new Map(variants.map((variant) => [variant.id, variant.pundit_id]));
-  const variantById = new Map(variants.map((variant) => [variant.id, variant]));
-  const fullAudioReviews = audioReviews.filter((review) =>
-    isFullAlphaAudioReview(review.sample_seconds, variantById.get(review.variant_id)),
-  );
+  // SQL binds the review to the actual material in one read. Do not count a
+  // previous script, replaced voice or short sample against the current one.
+  const fullAudioReviews = audioReviews.filter((review) => {
+    const { metrics, pundit_id } = review;
+    return (
+      metrics &&
+      review.spec_version === PUNDIT_SPECS[pundit_id].version &&
+      cleared.some((v) => v.pundit_id === pundit_id && v.id === review.voice_candidate_id) &&
+      evaluateAudioQuality(metrics, pundit_id).passed &&
+      Math.round(metrics.durationSec) === review.audio_duration_sec &&
+      isFullAlphaAudioReview(review.sample_seconds, {
+        pundit_id,
+        audio_duration_sec: metrics.durationSec,
+      })
+    );
+  });
   const ratingKeys = [
     "authority_rating",
     "naturalness_rating",
@@ -353,9 +366,7 @@ export async function evaluateReleaseReadiness(revision: string) {
     "listenability_rating",
   ] as const;
   for (const punditId of PUNDIT_IDS) {
-    const reviews = fullAudioReviews.filter(
-      (review) => variantPundit.get(review.variant_id) === punditId,
-    );
+    const reviews = fullAudioReviews.filter((review) => review.pundit_id === punditId);
     const audioPersona = percentage(
       reviews
         .filter((review) => review.persona_guess !== null)

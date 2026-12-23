@@ -412,6 +412,23 @@ it
       parent,
       digest,
     } = await prepareListeningReview(change === "partial");
+    const panel = () =>
+      serviceRest<unknown[]>(column("current_audio_reviews", reviewId));
+    expect(await panel()).toMatchObject([
+      { id: reviewId, pundit_id: "zen", sample_seconds: 126, metrics: { durationSec: 125.17 } },
+    ]);
+    if (change === "score") {
+      const [row] = await panel();
+      for (const field of ["notes", "reviewer_id", "reviewed_edition_sha256", "audio_url"]) {
+        expect(row).not.toHaveProperty(field);
+      }
+      if (process.env.FT_TEST_ANON_KEY) {
+        const res = await fetch(process.env.FT_TEST_URL + "/rest/v1/current_audio_reviews", {
+          headers: { Authorization: "Bearer " + process.env.FT_TEST_ANON_KEY },
+        });
+        expect([401, 403, 404]).toContain(res.status);
+      }
+    }
     const verdict =
       "harness_runs?variant_id=eq." + variantId + "&harness_name=eq.factual_entailment";
     await patch(verdict, { failure: "ADVISORY on this bench, not blocking: factual uncertainty" });
@@ -510,6 +527,12 @@ it
         await patch(review, { reviewed_edition_sha256: altered });
         await expect(publish()).rejects.toThrow(/sealed estimate/);
         await patch(review, { reviewed_edition_sha256: reviewed });
+      }
+      if ("approved" in changed) {
+        expect(await panel()).toMatchObject([{ id: reviewId, approved: false }]);
+      }
+      if ("reviewed_revision" in changed || "transcript" in changed || "rights_basis" in changed) {
+        expect(await panel()).toEqual([]);
       }
       if ("audio_duration_sec" in changed) {
         await expect(listeningInbox(date)).rejects.toThrow(/duration/);
@@ -809,6 +832,7 @@ it
         }
       }
       expect(await visibility()).toEqual([false, false, false, 404, 404]);
+      expect(await panel()).toEqual([]);
       const incident = await listeningInbox(date);
       expect.soft(incident).toMatchObject({
         status: "content_hold",

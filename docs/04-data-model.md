@@ -131,6 +131,8 @@ The proposed review transaction locks the selected pack’s claims before releas
 | `release_state`      | Current product release mode and revision                     |
 | `release_gate_runs`  | Immutable readiness evaluations                               |
 
+The proposed `20261223001500_current_audio_reviews.sql` adds the service-only view `current_audio_reviews`. It matches each panel response to the current script revision and release digest, including the recorded take, voice and match facts. It excludes held parents, replaced recordings, stale decisions and impossible timestamps. It preserves negative ratings and keeps notes, reviewer identities and media addresses out of this read. It cannot authorise publication. The underlying audit history is unchanged.
+
 ## Database protections
 
 Key functions and triggers:

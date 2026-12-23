@@ -2654,7 +2654,47 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      current_audio_reviews: {
+        Row: {
+          approved: boolean | null
+          audio_duration_sec: number | null
+          authority_rating: number | null
+          clipped_words: boolean | null
+          id: string | null
+          listenability_rating: number | null
+          metrics: Json | null
+          misplaced_emphasis: boolean | null
+          monotone: boolean | null
+          naturalness_rating: number | null
+          overacted_punchlines: boolean | null
+          persona_guess: string | null
+          pronunciation_errors: string[] | null
+          pundit_id: string | null
+          repeated_phrases: boolean | null
+          reviewer_panel: string | null
+          sample_seconds: number | null
+          spec_version: number | null
+          synthesis_artifacts: boolean | null
+          timing_rating: number | null
+          voice_candidate_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pundit_variants_pundit_id_spec_version_fkey"
+            columns: ["pundit_id", "spec_version"]
+            isOneToOne: false
+            referencedRelation: "pundit_specs"
+            referencedColumns: ["pundit_id", "version"]
+          },
+          {
+            foreignKeyName: "pundit_variants_voice_candidate_fk"
+            columns: ["voice_candidate_id"]
+            isOneToOne: false
+            referencedRelation: "voice_candidates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       claim_editorial_run: {
