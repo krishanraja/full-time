@@ -172,6 +172,101 @@ function checkDayTrace(copy) {
   console.log(
     "Read-only day trace verified both clock changes, holds, missing data, privacy and access.",
   );
+  checkMatchMornings(copy);
+}
+
+function checkMatchMornings(copy) {
+  const calendar = Array.from({ length: 18 }, (_, i) => ({
+    date: new Date(Date.UTC(2024, 2, 20 + i)).toISOString().slice(0, 10),
+    finals: [2, 6].includes(i) ? 0 : 1,
+  }));
+  const read = (days, through = days.at(-1)?.date, role = "service_role") => {
+    const output = sql(copy, [
+      "-At",
+      "-v",
+      "through=" + through,
+      "-v",
+      "calendar=" + JSON.stringify(days),
+      "-c",
+      "set role " + role,
+      "-f",
+      "scripts/check-match-mornings.sql",
+    ]);
+    assert(!output.includes("excluded"));
+    return JSON.parse(output);
+  };
+  const rest = read([calendar[2]]);
+  assert.equal(rest.matchDays, 0);
+  assert.deepEqual(rest.days, []);
+  assert.equal(rest.timing, "insufficient");
+  const autumn = read([{ date: "2021-10-30", finals: 1 }]);
+  assert.equal(autumn.days[0].target, "2021-10-31T07:00:00+00:00");
+  assert.equal(autumn.days[0].byTarget, 0);
+  assert.equal(autumn.days[0].voices, 1);
+  const nine = read(calendar.slice(0, 11));
+  assert.equal(nine.matchDays, 9);
+  assert.equal(nine.timing, "insufficient");
+  assert.equal(nine.medianVoices, null);
+  const missed = read(calendar.slice(0, 12));
+  assert.equal(missed.timing, "missed");
+  assert.equal(missed.days[0].status, "missing");
+  assert.equal(missed.medianVoices, 3.5);
+  assert.equal(missed.rail, "below");
+  const clean = read(calendar.slice(0, 13));
+  assert.equal(clean.timing, "recorded");
+  assert.equal(clean.rail, "recorded");
+  assert.equal(clean.matchDays, 10);
+  assert.equal(clean.days[0].day, "2024-03-21");
+  assert.equal(
+    clean.days.find((row) => row.day === "2024-03-30").target,
+    "2024-03-31T06:00:00+00:00",
+  );
+  assert.equal(clean.days[0].target, "2024-03-22T07:00:00+00:00");
+  assert.equal(clean.onTimeDays, 10);
+  assert.equal(clean.medianVoices, 4);
+  assert.equal(clean.medianByTarget, 3);
+  const late = read(calendar.slice(0, 15));
+  assert.equal(late.onTimeDays, 8);
+  assert.equal(late.timing, "missed");
+  assert.equal(late.days.at(-1).byTarget, 0);
+  assert.equal(late.days.at(-2).byTarget, 0);
+  const held = read(calendar.slice(0, 17));
+  assert.equal(held.days.at(-2).status, "quarantined");
+  assert.equal(held.days.at(-2).voices, 0);
+  assert.equal(held.days.at(-1).voices, 0);
+  assert.equal(held.onTimeDays, 6);
+  const missing = read(calendar);
+  assert.equal(missing.matchDays, 10);
+  assert.equal(missing.days.at(-1).voices, 0);
+  assert.equal(missing.timing, "review");
+  assert.deepEqual(missing.conflicts, ["2024-04-06"]);
+  const wrongRest = calendar.slice(0, 13);
+  wrongRest[4] = { ...wrongRest[4], finals: 0 };
+  assert.equal(read(wrongRest).timing, "review");
+  const long = Array.from({ length: 367 }, (_, i) => ({
+    date: new Date(Date.UTC(2020, 0, 1 + i)).toISOString().slice(0, 10),
+    finals: 0,
+  }));
+  for (const invalid of [
+    [],
+    long,
+    [calendar[0], calendar[0]],
+    [{ date: "2024-03-01" }],
+    [{ date: "2024-03-01", finals: 1, extra: "no" }],
+    [...calendar, calendar[0]],
+    calendar.filter((_, i) => i !== 2),
+    [{ date: "2024-02-30", finals: 1 }],
+    [{ date: "2999-01-01", finals: 1 }],
+    ...["1", null, true, -1, 1.25, 11].map((finals) => [{ date: "2024-03-01", finals }]),
+  ])
+    assert.throws(() => read(invalid), /psql failed/);
+  assert.throws(() => read(calendar, "2024-04-07"), /psql failed/);
+  assert.throws(() => read(calendar, "2024-04-06' or true--"), /psql failed/);
+  for (const role of ["anon", "authenticated"])
+    assert.throws(() => read(calendar, undefined, role), /row-filtered connection/);
+  console.log(
+    "Match mornings verified ten dates, timely and late voices, rest days, a hold, gaps and the rolling median.",
+  );
 }
 
 function apply(folder, suffix) {

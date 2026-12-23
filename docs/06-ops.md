@@ -178,6 +178,28 @@ For a separate Supabase compatibility check, use a fresh disposable Supabase dat
 
 The other GitHub workflows that reach production are manual recovery only. Every request uses `Authorization: Bearer $CRON_SECRET`. A missing secret rejects the request.
 
+### Check ten match mornings
+
+The release operator owns the first two measures in the [beta release bar](22-vision-and-beta.md#the-december-release-bar). The alarm can clear after a gap. A new show does not erase a missed morning.
+
+1. With approval for the named database and dates, start from a separately verified Premier League calendar. Set `DAY` to the last coverage date whose 07:00 London deadline the **following morning** has passed. For a weekly reading include every intervening calendar date back through at least ten match days, up to 366 dates. A day with three finals counts once.
+2. Set `CALENDAR_FILE` to a private JSON file. Supply dates in order, with a verified final count from 0 to 10. Only use 0 for a confirmed day without a final. Never fill gaps from missing intake rows. Here is an illustrative two-day input.
+
+   ```json
+   [{"date":"2024-03-21","finals":1},{"date":"2024-03-22","finals":0}]
+   ```
+
+3. Use the approved operator connection in a protected terminal. The command runs in one read-only snapshot. It refuses a row-filtered role, missing dates, invalid counts, a wrong end date or a deadline still ahead.
+
+   ```sh
+   psql -XqAt -v through="$DAY" -v calendar="$(cat "$CALENDAR_FILE")" -f scripts/check-match-mornings.sql
+   ```
+
+4. Start with `conflicts`. A final count that differs from stored finished matches or a published drop on a reported rest day gives `review`. Reconcile every date with the [single-day trace](#match-intake-and-recovery). With fewer than ten match days, `insufficient` leaves the medians unknown.
+5. For the last ten match dates, `timing` is `recorded` only when each day has a published pair by the deadline, otherwise `missed`. `rail` is `recorded` at a median of four or more published voices, otherwise `below`. Held parents and missing shows contribute zero. The median is the average of the fifth and sixth sorted counts. `medianByTarget` shows how many were ready at breakfast, separately from `medianVoices`, which includes later releases. Keep both numbers.
+
+Each voice needs a published parent and child dated from the close of the match day through the time of this reading, positive media size and duration, and a plausible HTTPS address. The later timestamp decides readiness. An early, malformed or withdrawn row needs investigation. The query sees current publication records only. It cannot reconstruct past withdrawals, prove the audio played, certify rights or establish the other six beta measures. Preserve the date, calendar, exceptions and read time when reporting an authorised reading. If the query fails, keep the measure unknown and inspect one day. It changes no data.
+
 ## Daily rehearsal
 
 1. Confirm the London coverage date and successful ingest.

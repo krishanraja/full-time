@@ -46,4 +46,39 @@ insert into public.pundit_variants (
   '{"passed":true,"fixture":true}',now(),'trace-clock','published',
   published_at+case when coverage_date='2021-10-30' then interval '1 second' else interval '0' end
 from public.daily_drops where harness_version='trace-clock';
+
+-- Eleven match days and two rest days. Only the last ten have recordings.
+-- The following dates include late and withheld editions. An absent result
+-- in the database must not let the operator skip an official match day.
+insert into public.leagues(id,name,country) values ('af_39','Premier League','England') on conflict do nothing;
+insert into public.teams(id,name,short,league_id) values
+  ('trace_h','Trace home','HOM','af_39'),('trace_a','Trace away','AWY','af_39');
+insert into public.matches(id,league_id,home_team_id,away_team_id,kickoff_at,status)
+select 'trace_'||i,'af_39','trace_h','trace_a',timestamptz '2024-03-20 15:00+00'+i*interval '1 day',
+  case when i=2 then 'scheduled' else 'finished' end
+from generate_series(0,16) i where i<>6;
+
+insert into public.daily_drops(coverage_date,status,published_at,harness_version)
+select date '2024-03-20'+i,case when i=15 then 'quarantined' else 'published' end,
+  ((date '2024-03-21'+i+time '07:00') at time zone 'Europe/London')
+    +case when i=14 then interval '1 second' else interval '0' end,'morning-test'
+from generate_series(1,16) i where i not in (2,6);
+
+with days as (
+  select id,coverage_date-date '2024-03-20' as i,coverage_date+1 as morning
+  from public.daily_drops where harness_version='morning-test'
+)
+insert into public.pundit_variants (
+  drop_id,pundit_id,spec_version,thesis,beat_outline,title,description,display_script,
+  spoken_script,performance_plan,audio_url,audio_bytes,audio_duration_sec,share_image_url,
+  transcript,script_identity_verified,audio_quality,audio_quality_verified_at,harness_version,status,published_at
+) select d.id,v.pundit_id,1,'{}','[]','excluded','excluded','excluded','excluded','[]',
+  case when i=16 then '__fixture_audio__' else 'https://media.invalid/excluded.mp3' end,
+  1600000,136,'https://media.invalid/excluded.png','excluded',true,
+  '{"passed":true,"fixture":true}',now(),'morning-test',case when n=5 then 'draft' else 'published' end,
+  ((morning+time '07:00') at time zone 'Europe/London')
+    +case when i=13 or (n=4 and i in (8,10)) then interval '1 second' else interval '0' end
+from days d cross join unnest(array['zen','gaffer','stats','romantic','doomer'])
+  with ordinality as v(pundit_id,n)
+where n=5 or n<=case when i<=5 then 3 when i>=13 then 1 else 4 end;
 commit;
