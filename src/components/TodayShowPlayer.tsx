@@ -961,7 +961,7 @@ export function TodayShowPlayer({
       >
         <HapticButton
           ref={play}
-          hapticPattern="success"
+          hapticPattern={pause ? "soft" : "tap"}
           onClick={toggle}
           disabled={!ready}
           className="transport-button grid h-[clamp(52px,7.6dvh,58px)] w-[clamp(52px,7.6dvh,58px)] shrink-0 place-items-center rounded-full border-0 bg-[var(--lime)] text-[var(--primary-foreground)] disabled:opacity-60"

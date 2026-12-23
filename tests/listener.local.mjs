@@ -105,6 +105,15 @@ async function playToday(context) {
       errors.push(m.text());
   });
   await observeAudio(page);
+  await page.addInitScript(() => {
+    window.pulses = [];
+    Object.defineProperty(navigator, "vibrate", {
+      value: (pattern) => {
+        window.pulses.push(pattern);
+        return true;
+      },
+    });
+  });
   const entry = "**/*tanstack-start-dev-client-entry*";
   const resume = Promise.withResolvers();
   await page.route(entry, async (route) => {
@@ -125,6 +134,11 @@ async function playToday(context) {
     window.sounds.some((a) => !a.paused && !a.muted && a.currentTime > 0.2 && !a.error),
   );
   await button(page, /^Pause The Reporter/).press("Space");
+  assert.deepEqual(
+    await page.evaluate(() => window.pulses),
+    [8, 4],
+    "one tap on Play and one softer pulse on Pause",
+  );
   assert(
     await page.evaluate(
       () =>

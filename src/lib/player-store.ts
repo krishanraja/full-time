@@ -544,7 +544,8 @@ export const playerStore = {
       playbackRate: state.playbackRate,
       started: same && state.started,
     };
-    haptic("tap");
+    // The button owns touch feedback. A second vibration here replaces
+    // its pattern and also fires on queue advances and system commands.
     if (!isPreviewAudio(ep.audioUrl)) track("play_intent", { id: ep.id });
     if (typeof window === "undefined" || !ep.audioUrl) {
       failPlayback("Audio is not available for this episode yet.");
@@ -574,7 +575,6 @@ export const playerStore = {
   },
   pause() {
     if (!canPause(state)) return;
-    haptic("soft");
     markPaused();
     audioEl?.pause();
   },
@@ -584,7 +584,6 @@ export const playerStore = {
       this.play(state.episode, queue);
       return;
     }
-    haptic("tap");
     if (state.status === "ended") {
       audioEl.currentTime = 0;
       state = { ...state, progress: 0 };

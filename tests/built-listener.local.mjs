@@ -78,7 +78,7 @@ test(
       let products = 0;
       let tags = 0;
       let deferScripts;
-      await page.route("**/*", async (route) => {
+      const respond = async (route) => {
         const request = route.request();
         const { origin: host, pathname, href } = new URL(request.url());
         // Never deliver test events to the measurement services. Replaying
@@ -117,7 +117,24 @@ test(
         }
         errors.push(request.method() + " " + pathname);
         return route.abort();
+      };
+
+      // The server has no credentials and therefore no released audio.
+      // A script-free browser must see a way back, with no inert player.
+      const plain = await browser.newPage({
+        javaScriptEnabled: false,
+        serviceWorkers: "block",
+        viewport: { width: 320, height: 568 },
       });
+      await plain.route("**/*", respond);
+      await plain.goto(origin);
+      assert.equal(await plain.getByRole("main").count(), 1);
+      assert(await plain.getByRole("link", { name: "Check again" }).isVisible());
+      assert.equal(await plain.locator("audio, main button:visible").count(), 0);
+      assert.equal(plays, 0);
+      await plain.close();
+
+      await page.route("**/*", respond);
       await page.goto(origin);
       const button = (name) => page.getByRole("button", { name });
       const play = button(/^Play The Reporter/);

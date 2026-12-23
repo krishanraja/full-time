@@ -517,47 +517,60 @@
   animation: show-reload 1ms linear 12s forwards;
 }
 
-/* The browser parses the noscript controls only when scripting is off. */
-#screen:has(.native-hint) {
-  .opening-help,
-  main[aria-busy="true"],
-  main.today-screen:not(:has(.native-show)),
-  main button {
-    display: none;
+/* Only a script-free document parses these elements. Leaving the
+   descendant selectors active while listening made changing one icon
+   invalidate every cover. Older browsers keep the fallback rules. */
+@media not all and (scripting: enabled) {
+  #screen:has(.native-hint) {
+    .opening-help,
+    main[aria-busy="true"],
+    main.today-screen:not(:has(.native-show)),
+    main button {
+      display: none;
+    }
+    &:has(.native-show, main:not(.today-screen, [aria-busy="true"])) .native-hint {
+      display: none;
+    }
   }
-  &:has(.native-show, main:not(.today-screen, [aria-busy="true"])) .native-hint {
-    display: none;
+  .today-screen:has(.native-show) {
+    display: flex;
+    min-height: min-content;
+    .today-navigation {
+      justify-content: center;
+    }
+    .today-navigation > [aria-hidden],
+    .today-rail,
+    .today-transport,
+    .today-options,
+    .today-spacer {
+      display: none;
+    }
+    .today-board {
+      min-height: clamp(110px, 25dvh, 250px);
+    }
+    @media (min-width: 500px) and (max-height: 480px) {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      grid-template-areas:
+        "date rail"
+        "board rail";
+      .native-show {
+        padding-block: 0;
+      }
+      noscript {
+        grid-area: rail;
+        align-self: center;
+      }
+    }
   }
 }
-.today-screen:has(.native-show) {
-  display: flex;
-  min-height: min-content;
-  .today-navigation {
-    justify-content: center;
-  }
-  .today-navigation > [aria-hidden],
-  .today-rail,
-  .today-transport,
-  .today-options,
-  .today-spacer {
-    display: none;
-  }
-  .today-board {
-    min-height: clamp(110px, 25dvh, 250px);
-  }
-  @media (min-width: 500px) and (max-height: 480px) {
-    display: grid;
-    grid-template-rows: auto 1fr;
-    grid-template-areas:
-      "date rail"
-      "board rail";
-    .native-show {
-      padding-block: 0;
-    }
-    noscript {
-      grid-area: rail;
-      align-self: center;
-    }
+
+/* Give Today the space left by the tabs. Measuring this flex item at its
+   content minimum first resizes the score twice on every player layout.
+   The outer screen still scrolls for wrapped text and enlarged controls. */
+@media (scripting: enabled) {
+  #screen > div:has(> .today-screen) {
+    min-height: 0;
   }
 }
 
