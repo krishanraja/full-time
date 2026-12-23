@@ -183,7 +183,7 @@ export async function evaluateReleaseReadiness(revision: string) {
   );
   const coverage = evaluationCoverage(
     evaluationMatches.map((match) => match.match_id),
-    storedRuns,
+    storedRuns.filter((run) => run.status !== "reserved"),
   );
   const evaluationRuns = coverage.current;
   const complete = !coverage.duplicate && evaluationRuns.length === 360 && !coverage.missing.size;

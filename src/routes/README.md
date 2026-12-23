@@ -124,8 +124,8 @@ The direct variant path returns `400` for an unknown voice or malformed drop ID 
 | `/api/internal/produce-variant`      | Narration, mastering and share card for one AI Pundit edition (called by the workflow) |
 | `/api/internal/predictions-register` | Pre-kickoff registration                                                               |
 | `/api/internal/forecast-train`       | Held-out forecast training                                                             |
-| `/api/internal/evaluation-corpus`    | Evaluation-set construction                                                            |
-| `/api/internal/evaluation-run`       | Resumable 360-script evaluation                                                        |
+| `/api/internal/evaluation-corpus`    | Initial evaluation set only. Any existing selection stops work.                        |
+| `/api/internal/evaluation-run`       | Private evaluation of missing current scripts on approved matches                       |
 | `/api/internal/release-readiness`    | GET survey. POST records a private check for the deployed revision only                 |
 
 Internal and cron handlers use the shared timing-safe bearer validator. The release, evaluation, training and rehearsal features also have explicit controls. See [Operations](../../docs/06-ops.md).

@@ -131,6 +131,8 @@ The proposed review transaction locks the selected pack’s claims before releas
 | `release_state`      | Current product release mode and revision                     |
 | `release_gate_runs`  | Immutable readiness evaluations                               |
 
+The proposed `20261223003000_evaluation_reservations.sql` adds a `reserved` state to the private script ledger. It has zero completed attempts, an empty candidate, no scores and a failed hard gate. The existing unique key reserves a match, AI Pundit, harness and spec version. In one insert a worker acquires the entire missing subset or none of it. The database checks founder approval before reservation and completion and refuses to change the identity, retarget a review or overwrite a completed script. A pending reservation stays visible for reconciliation. The stub uses a different harness key. Old rows and their linked reviews stay intact.
+
 The proposed `20261223001500_current_audio_reviews.sql` adds the service-only view `current_audio_reviews`. It matches each panel response to the current script revision and release digest, including the recorded take, voice and match facts. It excludes held parents, replaced recordings, stale decisions and impossible timestamps. It preserves negative ratings and keeps notes, reviewer identities and media addresses out of this read. It cannot authorise publication. The underlying audit history is unchanged.
 
 ## Database protections

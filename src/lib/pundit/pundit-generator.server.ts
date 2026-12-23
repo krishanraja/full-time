@@ -18,7 +18,7 @@ import {
   runHardGates,
   validateQualitativeScores,
 } from "./harness";
-import { getPunditSpec, PUNDIT_SPECS } from "./specs";
+import { getPunditSpec } from "./specs";
 import { spokenWordRange, spokenDurationRange } from "./spoken-length";
 import { LISTENING_STANDARD_VERSION, spokenStyleBrief } from "./spoken-style";
 import { compilePersonalityBaseline, getSharedPersonality } from "./personality/registry";
@@ -677,7 +677,8 @@ async function judgeOne(
       error instanceof BudgetExceededError ||
       error instanceof UnknownUsageError ||
       error instanceof ModelDeadlineError
-    ) throw error;
+    )
+      throw error;
     // One judge that answers in a shape we cannot read must not destroy a run
     // that has already been paid for. It failed to judge, so the dimension
     // stays closed and says why, and the other eleven judges and five pundits
@@ -757,7 +758,8 @@ async function judgeHardOne(
       error instanceof BudgetExceededError ||
       error instanceof UnknownUsageError ||
       error instanceof ModelDeadlineError
-    ) throw error;
+    )
+      throw error;
     // The gate stays closed when the judge cannot be read, but it says so
     // rather than failing the whole run.
     return {
@@ -971,7 +973,8 @@ async function writeAndJudge(input: WritingInput): Promise<GeneratedPunditVarian
   };
 }
 
-export async function generateAllPundits(input: {
+export async function generateEvaluationPundits(input: {
+  punditIds: readonly PunditId[];
   pack: EvidencePack;
   claims?: AnalysisClaim[];
   originalityCorpus?: string[];
@@ -980,9 +983,12 @@ export async function generateAllPundits(input: {
   const originalityCorpus = input.originalityCorpus ?? (await loadRightsClearedOriginalityCorpus());
   const claims = input.claims ?? (await generateClaimLaboratory(input.pack));
   return finishCalls(
-    (Object.keys(PUNDIT_SPECS) as PunditId[]).map((punditId) =>
+    input.punditIds.map((punditId) =>
       generatePunditVariant({
         punditId,
+        // The evaluation ledger admits one to three attempts, regardless of
+        // the daily show's repair ceiling.
+        maxAttempts: 3,
         pack: input.pack,
         claims,
         originalityCorpus,

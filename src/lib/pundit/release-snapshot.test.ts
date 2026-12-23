@@ -158,3 +158,15 @@ it.each(["VITE_PRELAUNCH_MODE", "PRELAUNCH_MODE", "VITE_BILLING_ENABLED", "BILLI
     expect(await result()).toContain("prelaunch_truthfulness");
   },
 );
+
+it("never counts work still reserved as a completed script", async () => {
+  data.evaluation_runs[0].status = "reserved";
+  expect(await result()).toEqual(
+    expect.arrayContaining([
+      "evaluation_scripts",
+      "hard_gates",
+      "evaluation_approval",
+      "median_zen_clarity",
+    ]),
+  );
+});

@@ -137,6 +137,13 @@ function partitionFor(
 }
 
 export async function buildEvaluationCorpus() {
+  // An existing set may already have blinded reviews and founder decisions.
+  // Even a partial set needs reconciliation before any new selection.
+  const existing = await serviceRestAll<{ match_id: string }>(
+    "evaluation_matches?select=match_id",
+    { key: "match_id", take: 1 },
+  );
+  if (existing.length) return { skipped: true, reason: "existing_manifest" };
   const matches = await serviceRestAll<MatchRow>(
     "matches?status=eq.finished&season=not.is.null&home_score=not.is.null&away_score=not.is.null&select=id,kickoff_at,season,home_team_id,away_team_id,home_score,away_score&order=kickoff_at.asc",
   );
@@ -218,9 +225,9 @@ export async function buildEvaluationCorpus() {
   }));
   const validation = validateEvaluationManifest(manifest);
   if (!validation.passed) throw new Error(validation.failures.join(" "));
-  await serviceRest<null>("evaluation_matches?on_conflict=match_id", {
+  await serviceRest<null>("evaluation_matches", {
     method: "POST",
-    prefer: "resolution=merge-duplicates,return=minimal",
+    prefer: "return=minimal",
     body: manifest.map((match) => ({
       match_id: match.matchId,
       scenarios: match.scenarios,
