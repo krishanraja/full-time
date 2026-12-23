@@ -35,4 +35,3 @@ $$;
 revoke all on function public.guard_evaluation_slot() from public, anon, authenticated;
 create trigger guard_evaluation_slot before insert or update on public.evaluation_runs
   for each row execute function public.guard_evaluation_slot();
-

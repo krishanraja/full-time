@@ -7,7 +7,7 @@ This handbook is the operating contract for Full Time. It serves founders, produ
 - **Status:** Current documentation index
 - **Owner:** Founder and product
 - **Purpose:** Route every reader and autonomous agent to the right source of truth.
-- **Last reviewed:** 2026-10-19
+- **Last reviewed:** 2026-12-23
 - **Production authority:** GitHub `main` plus observed behavior on the current Vercel production deployment
 
 ## Source-of-truth order
@@ -61,6 +61,7 @@ For the current alpha sprint, read the [alpha readiness handoff](./26-alpha-read
 | [`04-data-model.md`](./04-data-model.md)                               | Current                          | Schema, ownership, RLS, immutability, and migration map                                |
 | [`05-content-safety.md`](./05-content-safety.md)                       | Current and binding              | Evidence licensing, proof cards, humour safety, disclosure, and incidents              |
 | [`06-ops.md`](./06-ops.md)                                             | Current runbook                  | Schedules, rehearsals, publication, deployment, incidents, and rollback                |
+| [`launch-checklist.md`](./launch-checklist.md)                         | Proposed release checks          | Verify the coverage gap, direct access, review decisions and two match mornings         |
 | [`07-marketing.md`](./07-marketing.md)                                 | Current pilot-beta playbook      | Audience, positioning, channel rules, proof, copy, and launch discipline               |
 | [`08-sales.md`](./08-sales.md)                                         | Current commercial posture       | What can be offered, qualified, promised, declined, or escalated                       |
 | [`09-growth.md`](./09-growth.md)                                       | Current                          | Product metrics, events, loops, and experiment policy                                  |

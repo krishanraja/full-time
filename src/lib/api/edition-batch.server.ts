@@ -22,4 +22,3 @@ export function batchEditionReads<Args extends (string | undefined)[], Value>(
     return read;
   };
 }
-
