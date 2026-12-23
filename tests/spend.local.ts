@@ -6,7 +6,7 @@ import { dailyPunditWorkflow } from "@/workflows/daily-pundit";
 import { serviceRest } from "@/lib/pundit/service-rest.server";
 import * as model from "@/lib/pundit/model-stub.server";
 import { recordSpend, recordUnknownUsage, UnknownUsageError } from "@/lib/pundit/model-cost";
-import { syntheticDraft, useLocalDatabase } from "./editorial-fixture";
+import { comparisonFixture, syntheticDraft, useLocalDatabase } from "./editorial-fixture";
 
 const step = vi.hoisted(() => ({ id: "" }));
 vi.mock("workflow", () => ({ getStepMetadata: () => ({ stepId: step.id }) }));
@@ -233,7 +233,7 @@ it("will not spend on delayed claims, scripts or recording after another worker 
         punditId,
         pack: prepared.pack,
         claims: prepared.claims,
-        originalityCorpus: prepared.originalityCorpus,
+        originalityVersion: prepared.originalityVersion,
         maxAttempts: 1,
       }),
     ),
@@ -296,4 +296,58 @@ it("reserves each paid operation once when simultaneous deliveries overlap", asy
   await expect(startEditorialStep(owner, coverageDate, "record:gaffer", revision)).rejects.toThrow(
     /claim/,
   );
+});
+
+// The comparison uses a private, invented excerpt. It may never become step
+// input, provider input or a fallback when a source loses permission.
+it("keeps comparison text out of durable work and refuses a changed or expired source before writing", async () => {
+  const { claimRun, finishRun } = await import("@/lib/pundit/daily-orchestrator.server");
+  const { prepareEditorialStep, generatePunditStep } =
+    await import("@/workflows/daily-pundit.steps");
+  const ownerRow = await claimRun({ ...input, requestId: step.id });
+  const owner = { runId: ownerRow!.id, claimToken: ownerRow!.claim_token, mode: input.mode };
+  const comparison = "An invented and private sentence for this isolated comparison";
+  const reference = await comparisonFixture(comparison);
+  const calls = fixture();
+  const prepare = () => prepareEditorialStep(input.matchId, coverageDate, owner, input.punditIds);
+  try {
+    const ready = await prepare();
+    if ("failed" in ready) throw Error(ready.failure);
+    expect.soft(JSON.stringify(ready).includes(comparison)).toBe(false);
+    expect.soft(JSON.stringify(calls.mock.calls).includes(comparison)).toBe(false);
+    expect.soft(calls.mock.calls.length).toBe(1);
+    calls.mockClear();
+    await reference.edit(comparison + " revised");
+    const write = () =>
+      generatePunditStep({
+        owner,
+        coverageDate,
+        punditId: "zen",
+        pack: ready.pack,
+        claims: ready.claims,
+        originalityVersion: ready.originalityVersion,
+        maxAttempts: 1,
+      });
+    await expect
+      .soft(write())
+      .resolves.toMatchObject({ failed: true, costUsd: 0, unpricedRequests: 0 });
+    expect.soft(calls.mock.calls.length).toBe(0);
+    await reference.edit(comparison);
+    const accepted = await write();
+    expect.soft(calls.mock.calls.length).toBe(15);
+    expect.soft(JSON.stringify(calls.mock.calls).includes(comparison)).toBe(false);
+    expect.soft(JSON.stringify(accepted).includes(comparison)).toBe(false);
+    calls.mockClear();
+    await reference.expire();
+    await expect
+      .soft(prepare())
+      .resolves.toMatchObject({ failed: true, costUsd: 0, unpricedRequests: 0 });
+    await expect
+      .soft(write())
+      .resolves.toMatchObject({ failed: true, costUsd: 0, unpricedRequests: 0 });
+    expect.soft(calls.mock.calls.length).toBe(0);
+  } finally {
+    await reference.quarantine();
+    await finishRun({ runId: owner.runId, claimToken: owner.claimToken, status: "failed" });
+  }
 });

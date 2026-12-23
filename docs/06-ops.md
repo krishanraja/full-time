@@ -324,6 +324,10 @@ These steps apply only to the proposed local revision. Release authority, provid
 
 For a dispute, disable publication, preserve all decision records and escalate to Krish. Use the incident process for already released content. For code rollback, drain workers and roll back the application and workflows together with both execution paths disabled. Keep the ledger and the refusal of the old one-argument command. Verify held editions stay inaccessible before resuming.
 
+### Originality and private wording
+
+Drain any old workflow before changing the handoff. A worker expecting a version cannot accept an old job containing raw source language. Review retention and access to any historical job payloads with the rights owner. Keep them out of diagnostics and public artifacts. On a changed fingerprint or an unavailable, expired or unapproved source, stop. Compare the accepted card, approval dates, permitted uses and internal comparison excerpt in the protected records. Do not empty the list to clear a failure. Hold affected recordings and follow the [editorial checks](05-content-safety.md#research-originality) before resuming any approved work.
+
 ### Private script evaluation
 
 Keep `ENABLE_EVALUATION_RUNS` off outside a separately approved session. Check the existing manifest before commissioning work. The construction endpoint stops at any existing set, even a partial one, so it cannot clear approvals during a repeat. Reconcile incomplete selections with the editorial lead. The founder must approve all 60 matches before evaluation. Verify the exclusions and held-out cases. Obtain a cost estimate and authorisation before any paid run.

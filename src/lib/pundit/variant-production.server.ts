@@ -10,6 +10,7 @@ import {
   loadPronunciationPlan,
   matchesPronunciation,
 } from "./pronunciation.server";
+import { assertCurrentOriginality } from "./research-originality.server";
 import { renderPunditShareCard } from "./share-card.server";
 import { serviceRest } from "./service-rest.server";
 import type { GeneratedPunditVariant } from "./pundit-generator.server";
@@ -141,6 +142,7 @@ export async function producePunditVariant(input: {
 
   try {
     await assertNarrationPersonality(candidate.punditId, candidate.personalityBaseline);
+    await assertCurrentOriginality([candidate.displayScript]);
     const entities = await checkSealedMatch(
       input.dropId,
       parent.review_pack_id,

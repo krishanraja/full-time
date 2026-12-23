@@ -165,6 +165,15 @@ export function idealRehearsal() {
         },
       },
     ],
-    research_sources: [{ id: "source", status: "approved", expires_at: null }],
+    research_sources: [
+      {
+        id: "source",
+        status: "approved",
+        expires_at: null,
+        permission_basis: "Local fixture only",
+        approved_at: approved,
+        permitted_uses: ["internal_evaluation"],
+      },
+    ],
   };
 }

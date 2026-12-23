@@ -170,3 +170,22 @@ it("never counts work still reserved as a completed script", async () => {
     ]),
   );
 });
+
+it.each([
+  { approved_at: "2026-12-23T07:05:01Z" },
+  { status: "quarantined" },
+  { expires_at: "2026-12-23T07:05:00Z" },
+  { permission_basis: " " },
+  { permitted_uses: ["abstract_concepts"] },
+  { id: "unrelated" },
+])("checks recorded permission for the specific internal use %o", async (change) => {
+  Object.assign(data.research_sources[0], change);
+  expect(await result()).toContain("research_rights");
+});
+
+it("requires an excerpt that can actually be compared", async () => {
+  data.concept_cards[0].citations.sourceLanguageSpans = [". . . . . ."];
+  expect(await result()).toContain("research_rights");
+  data.concept_cards = [];
+  expect(await result()).toContain("research_rights");
+});

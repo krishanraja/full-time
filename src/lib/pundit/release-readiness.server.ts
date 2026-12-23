@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { evaluateAudioQuality, type AudioQualityMetrics } from "./audio-quality";
 import { validateEvaluationManifest, type EvaluationMatch } from "./evaluation";
 import { evaluationCoverage, type EvaluationSlot } from "./evaluation-coverage";
-import { extractSourceLanguageSpans } from "./research-originality.server";
+import { readOriginalityState } from "./research-originality.server";
 import { PUNDIT_SPECS } from "./specs";
 import {
   areConsecutiveDates,
@@ -112,8 +112,7 @@ export async function evaluateReleaseReadiness(revision: string) {
     rehearsals,
     predictions,
     signoffs,
-    acceptedConcepts,
-    researchSources,
+    originality,
   ] = await Promise.all([
     serviceRestAll<{
       match_id: string;
@@ -165,12 +164,7 @@ export async function evaluateReleaseReadiness(revision: string) {
     }>(
       `release_signoffs?revision=eq.${encodeURIComponent(revision)}&select=id,gate,revision,status,signed_at,expires_at`,
     ),
-    serviceRestAll<{ source_ids: string[]; citations: unknown }>(
-      "concept_cards?status=eq.accepted&select=id,source_ids,citations",
-    ),
-    serviceRestAll<{ id: string; status: string; expires_at: string | null }>(
-      "research_sources?select=id,status,expires_at",
-    ),
+    readOriginalityState(),
   ]);
 
   const manifest = validateEvaluationManifest(
@@ -547,24 +541,7 @@ export async function evaluateReleaseReadiness(revision: string) {
     ),
   );
 
-  const sourceById = new Map(researchSources.map((source) => [source.id, source]));
-  const rightsSafe =
-    acceptedConcepts.length > 0 &&
-    researchSources.length > 0 &&
-    acceptedConcepts.every(
-      (card) =>
-        card.source_ids.length > 0 &&
-        extractSourceLanguageSpans(card.citations).some(
-          (span) => span.trim().split(/\s+/).length >= 5,
-        ) &&
-        card.source_ids.every((id) => {
-          const source = sourceById.get(id);
-          return Boolean(
-            source?.status === "approved" &&
-            (source.expires_at === null || Date.parse(source.expires_at) > now),
-          );
-        }),
-    );
+  const rightsSafe = Boolean(originality?.spans.length);
   const characters = Number(process.env.TTS_MONTHLY_CHARACTER_CAPACITY ?? 0);
   const prelaunch =
     process.env.PRELAUNCH_MODE !== "false" &&

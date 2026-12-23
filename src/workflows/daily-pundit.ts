@@ -119,7 +119,7 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
           punditId,
           pack: prepared.pack,
           claims: prepared.claims,
-          originalityCorpus: prepared.originalityCorpus,
+          originalityVersion: prepared.originalityVersion,
           // Narrowed to this pundit inside the step, not here. The comment at
           // the top of this file is the reason: pulling a module out of the
           // shared app graph into the workflow bundle makes Vite reuse the

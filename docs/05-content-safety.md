@@ -3,7 +3,7 @@
 - **Status:** Current and binding
 - **Owner:** Editorial, product, engineering, and legal
 - **Purpose:** Define what Full Time may claim, how humour works, what blocks publication, and how incidents are handled.
-- **Last reviewed:** 2026-12-22
+- **Last reviewed:** 2026-12-23
 
 ## Core rule
 
@@ -141,6 +141,10 @@ NotebookLM and approved video sources are research workbenches, not production w
 - Originality checks retain source-language spans so the comparison is auditable.
 - No general YouTube transcript scraper is permitted.
 - Corpus changes trigger the held-out editorial suite.
+
+The 23 December local worker checks each accepted card against its recorded source IDs. Every referenced source needs a current approval, a recorded basis and `internal_evaluation` permission. The comparison needs at least one usable five-word span on each card. The worker stops if an accepted card cannot be checked. An empty set contributes no comparison and cannot pass the launch evidence check. Nothing about this check grants quotation or public reuse.
+
+Private excerpts stay in the worker doing the comparison. The durable handoff carries a fingerprint of the comparison inputs. Each writer checks that fingerprint and the permissions before starting. A script awaiting narration, reuse or a new release is checked against the current approved material again. A new overlap at the existing 0.82 threshold or a lapsed permission stops it. Keep the sources stable through review. If a source changes during a run, hold the result and reconcile all decisions with the rights owner. Historical audit records remain private.
 
 ## Prediction integrity
 

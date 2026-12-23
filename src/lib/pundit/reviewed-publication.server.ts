@@ -3,6 +3,7 @@ import { publicationRequest } from "@/lib/api/editorial-request";
 import { fidelityNumbers, spokenIdentity, tagsAllowlisted } from "@/lib/api/narration.server";
 import { evaluateAudioQuality } from "./audio-quality";
 import { assertNarrationPersonality } from "./personality/registry";
+import { assertCurrentOriginality } from "./research-originality.server";
 import { runDropPromiseChecks } from "./promise-checks.server";
 import { matchesPronunciation, usedProperNames } from "./pronunciation.server";
 import { serviceRest, serviceRpc } from "./service-rest.server";
@@ -57,6 +58,7 @@ export async function verifyStagedEditions(
     readClearedVoices(),
     Promise.all(ids.map(readProductionRecord)),
   ]);
+  await assertCurrentOriginality(editions.map(({ stored }) => stored.display_script));
   for (const { candidate, stored, editorialPassed } of editions) {
     const metrics = stored.audio_quality?.metrics;
     if (

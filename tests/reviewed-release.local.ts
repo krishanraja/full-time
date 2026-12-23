@@ -4,7 +4,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { claimRun, queueListeningReview } from "@/lib/pundit/daily-orchestrator.server";
 import { serviceRest, serviceRpc } from "@/lib/pundit/service-rest.server";
 import { persistEditorialRehearsal } from "@/lib/pundit/editorial-repository.server";
-import { draftForMatch, syntheticDraft, useLocalDatabase } from "./editorial-fixture";
+import {
+  draftForMatch,
+  comparisonFixture,
+  syntheticDraft,
+  useLocalDatabase,
+} from "./editorial-fixture";
 import { PUNDIT_IDS } from "@/lib/pundit/types";
 import { evaluatePreflight, requireWritingSlot } from "@/lib/pundit/preflight.server";
 import { runScriptRehearsal } from "@/lib/pundit/pundit-rehearsal.server";
@@ -970,3 +975,22 @@ it.runIf(reviewer)(
     expect(await defects()).toMatchObject({ metric: 1, passed: false });
   },
 );
+
+it.runIf(reviewer)("checks current comparisons again at the final decision", async () => {
+  const { dropId, revision, reviewId } = await prepareListeningReview();
+  vi.stubEnv("PRELAUNCH_MODE", "false");
+  vi.stubEnv("PUNDIT_PUBLICATION_ENABLED", "true");
+  vi.stubEnv("PUNDIT_MODEL_STUB", "false");
+  const decide = () => publishReviewedDrop({ dropId, revision, reviewIds: [reviewId] });
+  const reference = await comparisonFixture("North Town scored the only goal.");
+  try {
+    await expect(decide()).rejects.toThrow(/originality/);
+    await reference.expire();
+    await expect(decide()).rejects.toThrow(/rights/);
+    expect(
+      await serviceRest("daily_drops?id=eq." + dropId + "&select=status,published_at"),
+    ).toEqual([{ status: "approved", published_at: null }]);
+  } finally {
+    await reference.quarantine();
+  }
+});

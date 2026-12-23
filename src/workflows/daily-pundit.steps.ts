@@ -80,7 +80,7 @@ async function loadInputs(
     { loadStructuredMatch },
     { buildEvidencePack },
     { EditorialInputError },
-    { loadRightsClearedOriginalityCorpus },
+    { verifiedOriginality },
     { loadRecentlyPublishedLines },
   ] = await Promise.all([
     import("@/lib/pundit/structured-match.server"),
@@ -101,8 +101,8 @@ async function loadInputs(
     requireConfirmation,
   );
   const pack = buildEvidencePack(structured.input);
-  const [originalityCorpus, recentLines] = await Promise.all([
-    loadRightsClearedOriginalityCorpus(),
+  const [originality, recentLines] = await Promise.all([
+    verifiedOriginality(),
     // What this product published in the last fortnight. The corpus above asks
     // whether a script is too close to someone else's writing; this asks
     // whether it is too close to ours, which nothing has ever asked.
@@ -112,7 +112,7 @@ async function loadInputs(
     coverageDate: structured.coverageDate,
     entities: structured.entities,
     pack,
-    originalityCorpus,
+    originalityVersion: originality.version,
     recentLines,
   };
 }
@@ -123,7 +123,7 @@ export async function generatePunditStep(input: {
   punditId: PunditId;
   pack: Prepared["pack"];
   claims: Prepared["claims"];
-  originalityCorpus: string[];
+  originalityVersion: string;
   /** Everything the product published in the last fortnight, for every
    *  pundit. Narrowed to this one inside the step. */
   recentLines?: Prepared["recentLines"];
@@ -133,7 +133,19 @@ export async function generatePunditStep(input: {
 }) {
   "use step";
   const startedAt = Date.now();
-  const { owner, ...writing } = input;
+  const { owner, originalityVersion, ...writing } = input;
+  // Never put private comparison text in the queue. Each worker confirms
+  // the same reviewed wording and current rights before spending.
+  const { verifiedOriginality } = await import("@/lib/pundit/research-originality.server");
+  const current = await verifiedOriginality().catch(() => null);
+  if (!current || current.version !== originalityVersion) {
+    return {
+      failed: true as const,
+      failure: "Originality references changed or could not be verified.",
+      costUsd: 0,
+      unpricedRequests: 0,
+    };
+  }
   const [{ generateMeasuredVariant }, { linesToAvoid }, { startEditorialStep }] = await Promise.all(
     [
       import("@/lib/pundit/pundit-generator.server"),
@@ -149,7 +161,10 @@ export async function generatePunditStep(input: {
       ? linesToAvoid(input.punditId, input.recentLines, input.coverageDate)
       : undefined;
   await startEditorialStep(owner, input.coverageDate, `write:${input.punditId}`);
-  return generateMeasuredVariant({ ...writing, recentlyUsedLines }, startedAt);
+  return generateMeasuredVariant(
+    { ...writing, recentlyUsedLines, originalityCorpus: current.spans },
+    startedAt,
+  );
 }
 generatePunditStep.maxRetries = 0;
 

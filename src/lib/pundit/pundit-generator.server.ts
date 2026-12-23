@@ -24,7 +24,6 @@ import { LISTENING_STANDARD_VERSION, spokenStyleBrief } from "./spoken-style";
 import { compilePersonalityBaseline, getSharedPersonality } from "./personality/registry";
 import { sha256Hex } from "./hash";
 import { maxSourceSimilarity } from "./research-originality";
-import { loadRightsClearedOriginalityCorpus } from "./research-originality.server";
 import type {
   AnalysisClaim,
   BeatName,
@@ -977,10 +976,10 @@ export async function generateEvaluationPundits(input: {
   punditIds: readonly PunditId[];
   pack: EvidencePack;
   claims?: AnalysisClaim[];
-  originalityCorpus?: string[];
+  originalityCorpus: string[];
   predictionTiming?: { lockedAt: string; kickoffAt: string };
 }) {
-  const originalityCorpus = input.originalityCorpus ?? (await loadRightsClearedOriginalityCorpus());
+  const { originalityCorpus } = input;
   const claims = input.claims ?? (await generateClaimLaboratory(input.pack));
   return finishCalls(
     input.punditIds.map((punditId) =>

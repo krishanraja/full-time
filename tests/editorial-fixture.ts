@@ -173,3 +173,45 @@ export async function draftForMatch(coverageDate: string, matchId: string) {
   };
   return { base: { coverageDate, claims: [claim], pack }, variant };
 }
+
+/** An invented comparison solely for the loopback originality check. */
+export async function comparisonFixture(line: string) {
+  const source = crypto.randomUUID(),
+    card = crypto.randomUUID();
+  const patch = (path: string, body: unknown) => serviceRest(path, { method: "PATCH", body });
+  const citations = (text: string) => ({ sourceLanguageSpans: [text] });
+  await serviceRest("research_sources", {
+    method: "POST",
+    body: {
+      id: source,
+      creator: "Fixture",
+      channel: "Fixture",
+      source_urls: ["https://example.invalid/fixture"],
+      permission_basis: "Local test",
+      permitted_uses: ["internal_evaluation"],
+      quotation_policy: "concepts_only",
+      approved_at: new Date(Date.now() - 86400_000).toISOString(),
+      status: "approved",
+    },
+  });
+  await serviceRest("concept_cards", {
+    method: "POST",
+    body: {
+      id: card,
+      source_ids: [source],
+      kind: "analytical_failure",
+      title: "Local test",
+      concept: "Local test",
+      citations: citations(line),
+      status: "accepted",
+    },
+  });
+  return {
+    edit: (text: string) => patch("concept_cards?id=eq." + card, { citations: citations(text) }),
+    expire: () =>
+      patch("research_sources?id=eq." + source, {
+        expires_at: new Date(Date.now() - 1000).toISOString(),
+      }),
+    quarantine: () => patch("concept_cards?id=eq." + card, { status: "quarantined" }),
+  };
+}

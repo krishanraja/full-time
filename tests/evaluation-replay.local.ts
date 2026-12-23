@@ -2,7 +2,7 @@
 // verdicts. All requests stay on loopback. No collection or providers.
 import { randomUUID } from "node:crypto";
 import { afterEach, expect, it, vi } from "vitest";
-import { syntheticDraft, useLocalDatabase } from "./editorial-fixture";
+import { comparisonFixture, syntheticDraft, useLocalDatabase } from "./editorial-fixture";
 import { buildEvaluationCorpus } from "@/lib/pundit/evaluation-corpus.server";
 import { idealRehearsal } from "./release-fixture";
 import { serviceRest } from "@/lib/pundit/service-rest.server";
@@ -105,6 +105,18 @@ it.runIf(process.env.FT_TEST_DISPOSABLE_STATE === "true")(
       stub.mock.calls.map(([label]) => label).filter((label) => label.startsWith("writer:"));
     const request = (id: string) => "matchId=" + id;
     const missing = "writer:" + PUNDIT_IDS.at(-1);
+    const reference = await comparisonFixture(
+      "Short reference solely for an isolated permission test.",
+    );
+    await reference.expire();
+    try {
+      const refused = await invoke(request(a));
+      expect.soft(refused.status).toBe(409);
+      expect.soft(stub.mock.calls.length).toBe(0);
+      expect.soft(await serviceRest("evaluation_runs?status=eq.reserved&select=id")).toEqual([]);
+    } finally {
+      await reference.quarantine();
+    }
     const first = await invoke(request(a));
     expect.soft(first.status).toBe(200);
     expect.soft(writers()).toEqual([missing]);

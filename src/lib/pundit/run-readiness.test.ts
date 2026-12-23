@@ -23,7 +23,7 @@ vi.mock("./evidence", () => ({ buildEvidencePack: () => ({}) }));
 vi.mock("./pundit-generator.server", () => ({ generateClaimLaboratory: local.spend }));
 vi.mock("./self-originality.server", () => ({ loadRecentlyPublishedLines: async () => [] }));
 vi.mock("./research-originality.server", () => ({
-  loadRightsClearedOriginalityCorpus: async () => [],
+  verifiedOriginality: async () => ({ spans: [], version: "local" }),
 }));
 vi.mock("./service-rest.server", () => ({
   serviceRpc: async (name: string) => name === "start_editorial_step",

@@ -6,6 +6,7 @@ import { buildEvidencePack } from "./evidence";
 import { validateEvaluationManifest, type EvaluationMatch } from "./evaluation";
 import { evaluationCoverage, type EvaluationSlot } from "./evaluation-coverage";
 import { generateEvaluationPundits } from "./pundit-generator.server";
+import { loadRightsClearedOriginalityCorpus } from "./research-originality.server";
 import { serviceRest, serviceRestAll } from "./service-rest.server";
 import { getPunditSpec } from "./specs";
 import { loadStructuredMatch } from "./structured-match.server";
@@ -127,9 +128,12 @@ async function evaluate(options: BatchOptions, harness: string) {
     const { input } = await loadStructuredMatch(matchId);
     const pack = buildEvidencePack(input);
     const punditIds = [...voices];
+    const originalityCorpus = await loadRightsClearedOriginalityCorpus().catch(() => {
+      throw new EvaluationHold("Check current source rights before reserving scripts.");
+    });
     assertWithinBudget();
     const reservations = await reserve(matchId, harness, punditIds);
-    const variants = await generateEvaluationPundits({ pack, punditIds });
+    const variants = await generateEvaluationPundits({ pack, punditIds, originalityCorpus });
     const completed = await Promise.allSettled(
       variants.map(async (variant) => {
         const row = reservations.get(variant.candidate.punditId);

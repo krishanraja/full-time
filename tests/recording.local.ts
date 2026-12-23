@@ -6,7 +6,7 @@ import {
 } from "@/lib/pundit/editorial-repository.server";
 import { producePunditVariant } from "@/lib/pundit/variant-production.server";
 import { rehydrateVariantForProduction } from "@/lib/pundit/variant-rehydrate.server";
-import { syntheticDraft, useLocalDatabase } from "./editorial-fixture";
+import { comparisonFixture, syntheticDraft, useLocalDatabase } from "./editorial-fixture";
 
 const fake = vi.hoisted(() => ({
   calls: 0,
@@ -223,4 +223,34 @@ it("counts repeated mentions and refuses an altered transcript without buying an
   });
   expect(await request()).toMatchObject({ passed: false });
   expect(fake.calls).toBe(1);
+});
+
+it("checks new overlap and lapsed comparison permission before narration and reuse", async () => {
+  const { base, variant } = await syntheticDraft("2026-05-24");
+  const script = "North Town scored the only goal.";
+  const { variantIds } = await persistEditorialRehearsal({
+    ...base,
+    variants: [await variant(script)],
+  });
+  const attempt = async () =>
+    producePunditVariant(await rehydrateVariantForProduction(variantIds[0].variantId));
+  const reference = await comparisonFixture(script);
+  try {
+    expect(await attempt()).toMatchObject({
+      passed: false,
+      failures: [expect.stringMatching(/originality/)],
+    });
+    expect(fake.calls).toBe(0);
+    await reference.edit("Different text is used for the next local check.");
+    expect(await attempt()).toMatchObject({ passed: true });
+    expect(fake.calls).toBe(1);
+    await reference.expire();
+    expect(await attempt()).toMatchObject({
+      passed: false,
+      failures: [expect.stringMatching(/rights/)],
+    });
+    expect(fake.calls).toBe(1);
+  } finally {
+    await reference.quarantine();
+  }
 });
