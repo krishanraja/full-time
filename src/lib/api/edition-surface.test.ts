@@ -203,7 +203,7 @@ describe("edition links and podcast feed require their released parent", () => {
     },
   );
 
-  it("keeps the public release check authoritative after a hold between reads", async () => {
+  it("allows one fresh selection if the listing keeps disagreeing with the take", async () => {
     request.mockImplementation(async (input) => {
       const url = new URL(String(input));
       if (url.pathname.endsWith("/daily_drops"))
@@ -211,9 +211,92 @@ describe("edition links and podcast feed require their released parent", () => {
       if (url.pathname.endsWith("/pundit_variants")) return Response.json([]);
       throw new Error("Unexpected proof read");
     });
-    const today = await getPublicToday("zen");
-    expect(today).toMatchObject({ variant: null, latest: null, proofCards: [] });
-    expect(request).toHaveBeenCalledTimes(3);
+    await expect(getPublicToday("zen")).rejects.toThrow(/release changed/);
+    expect(request).toHaveBeenCalledTimes(6);
+  });
+
+  it.each(["sibling", "prior", "shared", "empty"])(
+    "discards a listing withdrawn during selection (%s)",
+    async (next) => {
+      const earlier = "66100000-0000-4000-8000-100000000005";
+      const after = next === "sibling" ? dropId : earlier;
+      const voice = next === "sibling" ? "gaffer" : "zen";
+      const parent = {
+        ...sample.daily_drops,
+        coverage_date: next === "sibling" ? "2026-11-20" : "2026-11-19",
+        id: after,
+      };
+      const replacement = {
+        ...sample,
+        daily_drops: parent,
+        id: earlier,
+        drop_id: after,
+        pundit_id: voice,
+        status: "published",
+      };
+      const repaired = { ...pack, drop_id: after };
+      let held = false;
+      request.mockImplementation(async (input) => {
+        const url = new URL(String(input));
+        if (url.pathname.endsWith("/daily_drops")) {
+          if (!held) return Response.json([isEvidence(url) ? evidence : listing]);
+          if (next === "empty" || url.searchParams.has("id")) return Response.json([]);
+          return Response.json([
+            isEvidence(url)
+              ? { id: after, packs: [repaired] }
+              : { ...parent, voices: [replacement] },
+          ]);
+        }
+        if (url.pathname.endsWith("/pundit_variants")) {
+          if (held) return Response.json([replacement]);
+          held = true;
+          return Response.json([]);
+        }
+        if (url.pathname.endsWith("/evidence_packs")) return Response.json([repaired]);
+        throw new Error("Unexpected query");
+      });
+      const today = await getPublicToday("zen", next === "shared" ? dropId : undefined);
+      expect(held).toBe(true);
+      expect(today.matches).toMatchObject(
+        next === "empty" ? [] : [{ dropId: after, pundits: [voice] }],
+      );
+      expect(JSON.stringify(today)).not.toContain(sample.id);
+      if (next === "sibling") expect(today.latest?.variant.pundit_id).toBe("gaffer");
+      if (next === "prior") expect(today.latest?.variant.drop_id).toBe(earlier);
+      if (next === "shared" || next === "empty")
+        expect(today).toMatchObject({ variant: null, latest: null, drop: null, fixture: null });
+      expect(request.mock.calls.length).toBeLessThanOrEqual(8);
+    },
+  );
+
+  it("starts a targeted read in time when a shared list is unusually slow", async () => {
+    let release!: () => void;
+    const waiting = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const seen: string[] = [];
+    request.mockImplementation(async (input) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith("/daily_drops")) {
+        const target = url.searchParams.has("id");
+        seen.push(target ? "target" : "recent");
+        if (!target) {
+          await waiting;
+          return Response.json([]);
+        }
+        return Response.json([isEvidence(url) ? evidence : listing]);
+      }
+      if (url.pathname.endsWith("/pundit_variants")) return Response.json([sample]);
+      if (url.pathname.endsWith("/evidence_packs")) return Response.json([pack]);
+      throw new Error("Unexpected query");
+    });
+    const read = getPublicToday("zen", dropId);
+    await vi.advanceTimersByTimeAsync(1100);
+    const concurrent = [...seen];
+    release();
+    expect((await read).latest?.variant.id).toBe(sample.id);
+    expect(concurrent).toEqual(["recent", "recent", "target", "target"]);
+    expect(request).toHaveBeenCalledTimes(6);
   });
 
   it("keeps an explicit off day and never includes that day's child or evidence", async () => {

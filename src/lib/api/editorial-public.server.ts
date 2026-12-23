@@ -634,34 +634,73 @@ function unverifiedMatches(rows: PublicListing[], variants: VariantPresenceRow[]
   });
 }
 
-export async function getPublicToday(
-  pundit: PunditId,
-  dropId?: string,
-  signal?: AbortSignal,
-): Promise<PublicToday> {
-  const now = new Date();
-  const coverageDate = currentCoverageDate(now);
-  const page = await releaseWindow(now, signal);
-  const { drop } = page;
-  const matches = page.matches.slice(0, MATCH_LIMIT);
-  if (isValidDropId(dropId) && !matches.some((row) => row.dropId === dropId)) {
-    const extra = page.seen.has(dropId)
-      ? page.matches.find((row) => row.dropId === dropId)
-      : (await releaseWindow(now, signal, dropId)).matches[0];
-    if (extra) matches.push(extra);
+// Most links are already in the recent list. If that initial lookup is
+// unusually slow, overlap the exact lookup with it. Otherwise a valid older
+// link could take three five-second reads plus two seconds of evidence.
+async function sharedMatch(
+  recent: ReturnType<typeof releaseWindow>,
+  id: string | undefined,
+  now: Date,
+  signal: AbortSignal,
+) {
+  if (!isValidDropId(id)) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const page = await Promise.race([
+      recent,
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), 1000);
+      }),
+    ]);
+    if (page?.seen.has(id)) return page.matches.find((match) => match.dropId === id);
+    signal.throwIfAborted();
+    return (await releaseWindow(now, signal, id)).matches[0];
+  } finally {
+    clearTimeout(timer);
   }
+}
+
+async function selectEdition(
+  pundit: PunditId,
+  dropId: string | undefined,
+  now: Date,
+  signal: AbortSignal,
+) {
+  signal.throwIfAborted();
+  const recent = releaseWindow(now, signal);
+  const [page, extra] = await Promise.all([recent, sharedMatch(recent, dropId, now, signal)]);
+  const matches = page.matches.slice(0, MATCH_LIMIT);
+  if (extra && !matches.some((row) => row.dropId === extra.dropId)) matches.push(extra);
   // Keep the public list as an explicit way back. An unavailable shared
   // match cannot silently borrow another game's recording or evidence.
   const featured = dropId ? matches.find((match) => match.dropId === dropId) : matches[0];
-  const editionPundit = featured ? editionPunditFor(featured, pundit) : null;
+  const voice = featured ? editionPunditFor(featured, pundit) : null;
   const selected =
-    featured && editionPundit
-      ? await publishedEdition(featured.dropId, editionPundit, now, signal)
-      : null;
-  const edition: PublicEdition | null =
-    selected && featured?.coverageDate === selected.drop.coverage_date
-      ? { coverageDate: selected.drop.coverage_date, variant: selected.variant }
-      : null;
+    featured && voice ? await publishedEdition(featured.dropId, voice, now, signal) : null;
+  if (featured && (!selected || selected.drop.coverage_date !== featured.coverageDate)) return null;
+  return { drop: page.drop, matches, featured, selected };
+}
+
+export async function getPublicToday(
+  pundit: PunditId,
+  dropId?: string,
+  opening?: AbortSignal,
+): Promise<PublicToday> {
+  const now = new Date();
+  const coverageDate = currentCoverageDate(now);
+  // Leave time inside the browser's 15-second deadline. The shorter
+  // opening-document budget and any cancellation still take precedence.
+  const budget = AbortSignal.timeout(13_500);
+  const signal = opening ? AbortSignal.any([opening, budget]) : budget;
+  const select = () => selectEdition(pundit, dropId, now, signal);
+  // A hold can commit between a listing and its joined release check. Retry
+  // that entire selection once. Never send stale controls on a second change.
+  const selection = (await select()) ?? (await select());
+  if (!selection) throw new Error("The release changed. Refresh the edition.");
+  const { drop, matches, featured, selected } = selection;
+  const edition: PublicEdition | null = selected
+    ? { coverageDate: selected.drop.coverage_date, variant: selected.variant }
+    : null;
   const details =
     edition && selected
       ? await safeEditionDetails(edition.variant, selected.reviewed, signal)
