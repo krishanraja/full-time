@@ -10,7 +10,7 @@ import { evaluatePreflight } from "@/lib/pundit/preflight.server";
 import { projectProofCards } from "@/lib/api/editorial-public.server";
 import { licenseClaim } from "@/lib/pundit/claim-lab";
 import { buildEvidencePack } from "@/lib/pundit/evidence";
-import { serviceRest } from "@/lib/pundit/service-rest.server";
+import { serviceRest, serviceRpc } from "@/lib/pundit/service-rest.server";
 import { config } from "../vercel";
 
 vi.mock("@/lib/sources/fotmob.server", () => ({
@@ -56,6 +56,8 @@ type Mode =
   | "disagree"
   | "complete"
   | "incomplete"
+  | "malformed_neighbor"
+  | "changed_neighbor"
   | "secondary_partial"
   | "changed_partial"
   | "changed_empty"
@@ -66,7 +68,8 @@ type Mode =
   | "cup";
 type Cycle = { date: string; fixture: number; mode: Mode; sequence: number };
 function provider(url: URL, { date, fixture: id, mode }: Cycle) {
-  const score = mode === "changed_partial" ? 2 : mode === "changed_empty" ? 0 : 1;
+  const conflict = mode === "malformed_neighbor" || mode === "changed_neighbor";
+  const score = conflict || mode === "changed_partial" ? 2 : mode === "changed_empty" ? 0 : 1;
   const fixture = {
     fixture: { id, date: date + "T15:00:00Z", status: { short: "FT" } },
     teams: { home, away },
@@ -109,6 +112,15 @@ function provider(url: URL, { date, fixture: id, mode }: Cycle) {
       if (mode === "expired") {
         vi.setSystemTime(Date.now() + 736_000);
         return answer([]);
+      }
+      if (conflict) {
+        const other = {
+          ...fixture,
+          fixture: { ...fixture.fixture, id: 810026 },
+          teams: { home: clubs[2], away: clubs[3] },
+          goals: { home: mode === "malformed_neighbor" ? null : 1, away: 0 },
+        };
+        return answer(mode === "malformed_neighbor" ? [fixture, other] : [other, fixture]);
       }
       return answer(mode === "empty" ? [] : [fixture]);
     case "/fixtures/events":
@@ -345,10 +357,54 @@ it("runs the scheduled intake, a refused date, a recovery, repeated and concurre
     cycle.mode = "incomplete";
     expect(await dispatch("POST", 502)).toMatchObject({ ok: false, enriched: 0 });
     expect(await evidence()).toBe(goal);
-    for (const change of ["changed_partial", "changed_empty", "secondary_partial"] as const) {
+    await serviceRpc("observe_finished_scores", {
+      p_started_at: new Date().toISOString(),
+      p_results: [
+        {
+          id: "af_810026",
+          league_id: "af_39",
+          season: 2026,
+          home_team_id: "af_800004",
+          away_team_id: "af_800003",
+          home_score: 1,
+          away_score: 0,
+          kickoff_at: cycle.date + "T15:00:00Z",
+        },
+      ],
+    });
+    for (const change of [
+      "changed_partial",
+      "changed_empty",
+      "secondary_partial",
+      "malformed_neighbor",
+      "changed_neighbor",
+    ] as const) {
       cycle.mode = change;
       vi.setSystemTime(Date.now() + 1_000);
-      const attempt = await dispatch("POST", change === "changed_empty" ? 500 : 502);
+      const neighbor = change === "malformed_neighbor" || change === "changed_neighbor";
+      const clips = neighbor
+        ? await serviceRest<{ id: string }[]>("episodes", {
+            method: "POST",
+            prefer: "return=representation",
+            body: {
+              match_id: mid,
+              title: "Old score",
+              hook: "Prior result",
+              script: "One nil.",
+              status: "published",
+            },
+          })
+        : [];
+      const attempt = await dispatch(
+        "POST",
+        change === "changed_empty" || change === "changed_neighbor" ? 500 : 502,
+      );
+      if (neighbor) {
+        expect.soft(attempt).toMatchObject({ heldContent: 1, calls: 2 });
+        const path = "episodes?id=eq." + clips[0].id;
+        expect.soft(await serviceRest(path + "&select=status")).toEqual([{ status: "held" }]);
+        await serviceRest(path, { method: "DELETE" });
+      }
       expect(attempt).toMatchObject({ ok: false, enriched: 0 });
       expect
         .soft(attempt.warnings)

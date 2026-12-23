@@ -75,38 +75,67 @@ export function upcomingFixtures(
   });
 }
 
+// A bad score or missing name must not conceal a second row for the
+// same game. Read identifiers independently, even on rejected rows. A
+// partial identity can rule out a candidate, never establish one.
+const reference = z.object({ id: z.coerce.number().int().positive() }).catch({ id: 0 });
+const references = z.object({
+  fixture: reference,
+  teams: z.object({ home: reference, away: reference }).catch({ home: { id: 0 }, away: { id: 0 } }),
+});
+
 export function finishedFixtures(input: unknown, date: string, season: number) {
-  const parsed = z.array(fixture).safeParse(input);
-  if (!parsed.success) return null;
-  const seen = new Set<number>();
-  const playing = new Set<number>();
-  const finished = [];
-  for (const f of parsed.data) {
-    const { home, away } = f.teams;
+  if (!Array.isArray(input)) return { valid: false, finished: [] };
+  const ids = new Map<number, number>();
+  const teams = new Map<number, number>();
+  const count = (counts: Map<number, number>, id: number) => {
+    if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+  };
+  const candidates = [];
+  let valid = true;
+  for (const row of input) {
+    const parsed = fixture.safeParse(row);
+    const identity = references.safeParse(row);
+    if (identity.success) {
+      const item = identity.data;
+      count(ids, item.fixture.id);
+      if (!parsed.success || parsed.data.fixture.status.short === "FT") {
+        count(teams, item.teams.home.id);
+        count(teams, item.teams.away.id);
+      }
+    }
+    if (!parsed.success) {
+      valid = false;
+      continue;
+    }
+    const f = parsed.data;
     if (
       f.league.season !== season ||
       londonDate(new Date(f.fixture.date)) !== date ||
-      home.id === away.id ||
-      seen.has(f.fixture.id)
-    )
-      return null;
-    seen.add(f.fixture.id);
+      f.teams.home.id === f.teams.away.id
+    ) {
+      valid = false;
+      continue;
+    }
     if (f.fixture.status.short !== "FT") continue;
-    if (
-      f.goals.home == null ||
-      f.goals.away == null ||
-      playing.has(home.id) ||
-      playing.has(away.id)
-    )
-      return null;
-    playing.add(home.id);
-    playing.add(away.id);
-    finished.push({ ...f, goals: { home: f.goals.home, away: f.goals.away } });
+    if (f.goals.home == null || f.goals.away == null) {
+      valid = false;
+      continue;
+    }
+    candidates.push({ ...f, goals: { home: f.goals.home, away: f.goals.away } });
   }
-  return finished;
+  // Exclude both sides of an ambiguity, regardless of provider order.
+  const finished = candidates.filter(
+    (f) =>
+      ids.get(f.fixture.id) === 1 &&
+      teams.get(f.teams.home.id) === 1 &&
+      teams.get(f.teams.away.id) === 1,
+  );
+  if ([...ids.values(), ...teams.values()].some((n) => n > 1)) valid = false;
+  return { valid, finished };
 }
 
-export type FinishedFixture = NonNullable<ReturnType<typeof finishedFixtures>>[number];
+export type FinishedFixture = ReturnType<typeof finishedFixtures>["finished"][number];
 
 const participant = z.object({ id: id.nullish(), name: name.nullish() });
 const events = z.array(

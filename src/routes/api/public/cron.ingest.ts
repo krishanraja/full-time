@@ -316,23 +316,13 @@ async function runIngest(run: IngestRun, deadline: number): Promise<IngestOutcom
   const warningsBefore = warnings.length;
   for (const lg of live) {
     const fixtures = await af(`/fixtures?league=${lg.afId}&season=${SEASON}&date=${DATE}`);
-    const finished = finishedFixtures(fixtures, DATE, SEASON);
-    if (!finished || finished.length > TOP_N) {
+    const { finished, valid } = finishedFixtures(fixtures, DATE, SEASON);
+    if (!valid || finished.length > TOP_N)
       warnings.push("Invalid or duplicate fixture for the requested league, season or date.");
-      break;
-    }
     scheduled += fixtures.length;
-    for (const f of finished) all.push({ lg, f });
+    if (finished.length <= TOP_N) for (const f of finished) all.push({ lg, f });
   }
-  if (warnings.length > warningsBefore) {
-    return {
-      status: 502,
-      body: { ok: false, aborted: "the match data provider did not answer the fixtures request" },
-    };
-  }
-  if (!all.length) {
-    return { status: 200, body: { ok: true, result: scheduled ? "no_finals" : "no_fixtures" } };
-  }
+  const invalidDay = warnings.length > warningsBefore;
   run.finished = all.length;
 
   // Commit the provider's explicit result before a secondary request or
@@ -347,17 +337,17 @@ async function runIngest(run: IngestRun, deadline: number): Promise<IngestOutcom
     away_score: f.goals.away,
     kickoff_at: f.fixture.date,
   });
-  async function observe(fixtures: FinishedFixture[], dispute = false) {
-    const results = fixtures.map(resultFor);
+  async function observeOne(fixture: FinishedFixture, dispute: boolean) {
+    const result = resultFor(fixture);
     const response = await serviceRpc<unknown>(
       "observe_finished_scores",
-      { p_results: results, p_started_at: run.startedAt, p_secondary_dispute: dispute },
+      { p_results: [result], p_started_at: run.startedAt, p_secondary_dispute: dispute },
       requestTimeout(deadline),
     );
-    const ids = z.array(z.string().refine((id) => results.some((row) => row.id === id)));
+    const ids = z.array(z.literal(result.id)).max(1);
     const receipt = z
       .object({
-        count: z.literal(results.length),
+        count: z.literal(1),
         alerts: ids,
         superseded: ids,
         held: z.number().int().nonnegative(),
@@ -366,18 +356,35 @@ async function runIngest(run: IngestRun, deadline: number): Promise<IngestOutcom
     if (!receipt.success) throw new Error("Unconfirmed result observations.");
     const { alerts, held, superseded } = receipt.data;
     if (alerts.length)
-      warnings.push(
-        `Conflicting final score for ${alerts.join(", ")}. Recheck the source and timeline.`,
-      );
+      warnings.push(`Conflicting final score for ${result.id}. Recheck the source and timeline.`);
     run.heldContent += held;
     if (held)
       warnings.push(`Content incident. Held ${held} published item(s) for editorial review.`);
     if (superseded.length)
-      throw new Error(
-        `Newer result observation for ${superseded.join(", ")}. Review the latest intake.`,
-      );
+      throw new Error(`Newer result observation for ${result.id}. Review the latest intake.`);
   }
+
+  async function observe(fixtures: FinishedFixture[], dispute = false) {
+    // Commit each final separately. One fixture may have changed identity
+    // since the last intake. It cannot roll back a hold on another game.
+    // Wait for every receipt before recording failure or starting enrichment.
+    const replies = await Promise.allSettled(fixtures.map((f) => observeOne(f, dispute)));
+    const failures = replies.filter((reply) => reply.status === "rejected");
+    for (const failure of failures.slice(1))
+      warnings.push(`Result observation failed: ${messageOf(failure.reason)}`);
+    if (failures.length) throw failures[0].reason;
+  }
+
   await observe(all.map(({ f }) => f));
+  if (invalidDay) {
+    return {
+      status: 502,
+      body: { ok: false, aborted: "the match data provider did not answer the fixtures request" },
+    };
+  }
+  if (!all.length) {
+    return { status: 200, body: { ok: true, result: scheduled ? "no_finals" : "no_fixtures" } };
+  }
 
   // Check every validated final before the teams write or rich fetch.
   // A broken timeline is precisely when the last complete snapshot might

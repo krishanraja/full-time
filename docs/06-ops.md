@@ -3,7 +3,7 @@
 - **Status:** Current runbook
 - **Owner:** Release operator and on-call
 - **Purpose:** Operate rehearsals, publication, incidents, secrets, deployments, and rollback safely.
-- **Last reviewed:** 2026-12-22
+- **Last reviewed:** 2026-12-23
 
 ## Default posture
 
@@ -100,7 +100,9 @@ where m.league_id='af_39' and (m.kickoff_at at time zone 'Europe/London')::date=
 group by m.id,c.feeds_agree,c.updated_at;
 ```
 
-Check the independent result for every validated final before writing teams or fetching timelines. The `crosscheck` counts describe all these finals, including any whose timelines fail. A new conflicting score is recorded before the timeline request. A transport failure alone leaves the last checked score eligible. A changed score or an explicit disagreement blocks it, even when the detail request later fails. Compare the observation with the last accepted match and both sources. Never set `feeds_agree` manually. A later complete and confirmed snapshot may restore eligibility. If a 0–0 reply would remove an earlier timeline, investigate the correction and retain the hold until the conflict can be resolved without losing evidence. Two different scores with the same start time require a later observation.
+Treat a failed day as a possible correction. A missing score in one game must not leave another game’s corrected result public. The intake checks fixture and club IDs across the whole response, including recognisable IDs in malformed rows. It records each unambiguous final in a separate database transaction. A duplicate fixture or team cannot establish a result. A bad batch returns 502, or 500 for a rejected database write, without writing new timelines. Check the warnings and `heldContent` even when the run failed. An oversized set of finals is refused. Compare it with the official day before attempting recovery.
+
+For a valid day, check the independent result for every validated final before writing teams or fetching timelines. The `crosscheck` counts describe all these finals, including any whose timelines fail. A new conflicting score is recorded before the timeline request. A transport failure alone leaves the last checked score eligible. A changed score or an explicit disagreement blocks it, even when the detail request later fails. Compare the observation with the last accepted match and both sources. Never set `feeds_agree` manually. A later complete and confirmed snapshot may restore eligibility. If a 0–0 reply would remove an earlier timeline, investigate the correction and retain the hold until the conflict can be resolved without losing evidence. Two different scores with the same start time require a later observation.
 
 Treat a changed or removed cited estimate as an incident. Compare the model, both values and the rights basis in `match_estimate_changes` with the sealed pack and source register. A label such as “licensed” needs its own verification. A source returning no numbers is optional. A revised answer without a confirmed write returns a failed intake. If a concurrent direct correction fails to acquire the release lock, stop and inspect the committed recording and source before retrying. An edit that did not commit cannot have placed a hold.
 

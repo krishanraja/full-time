@@ -254,6 +254,44 @@ describe("what the ingest says about a day", () => {
     expect(db.calls).toEqual([]);
   });
 
+  it.each(["before", "after"])(
+    "preserves a confirmed correction %s a malformed final",
+    async (order) => {
+      const bad = {
+        ...fixture,
+        fixture: { ...fixture.fixture, id: 8 },
+        teams: { home: { id: 3, name: "East" }, away: { id: 4, name: "West" } },
+        goals: { home: null, away: 0 },
+      };
+      provider["/fixtures"] = { response: order === "before" ? [fixture, bad] : [bad, fixture] };
+      rest.observe.mockResolvedValueOnce({ count: 1, alerts: ["af_7"], superseded: [], held: 2 });
+      const { status, body } = await ingest();
+      expect(status).toBe(502);
+      expect(body).toMatchObject({ ok: false, enriched: 0, finished: 1, heldContent: 2, calls: 2 });
+      expect(rest.observe).toHaveBeenCalledTimes(1);
+      expect(rest.observe.mock.calls[0][1].p_results).toEqual([
+        expect.objectContaining({ id: "af_7" }),
+      ]);
+      expect(ledger()[0].warnings).toContainEqual(expect.stringMatching(/Conflicting final score/));
+      expect(db.calls).toEqual([]);
+      expect(rest.rpc).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    { ...fixture, goals: null },
+    { ...fixture, fixture: { ...fixture.fixture, id: 8 } },
+    { ...fixture, fixture: { ...fixture.fixture, id: 8 }, goals: { home: null, away: 1 } },
+    { ...fixture, fixture: { ...fixture.fixture, id: 8 }, teams: { home: fixture.teams.away } },
+  ])("refuses to infer a correction from an ambiguous fixture or team", async (other) => {
+    provider["/fixtures"] = { response: [fixture, other] };
+    const { status, body } = await ingest();
+    expect(status).toBe(502);
+    expect(body).toMatchObject({ ok: false, finished: 0, enriched: 0, calls: 2 });
+    expect(rest.observe).not.toHaveBeenCalled();
+    expect(db.calls).toEqual([]);
+  });
+
   it.each([
     null,
     { count: 0, alerts: [], superseded: [], held: 0 },
@@ -551,23 +589,13 @@ describe("a refused database write", () => {
           score: { fullTime: { home: 1, away: f === fixture ? 1 : 0 } },
         })),
       };
-      rest.observe
-        .mockResolvedValueOnce({
-          count: finals.length,
-          alerts: [],
-          superseded: [],
-          held: 0,
-        })
-        .mockResolvedValueOnce({
-          count: 1,
-          alerts: ["af_7"],
-          superseded: [],
-          held: 1,
-        });
+      for (const _fixture of finals)
+        rest.observe.mockResolvedValueOnce({ count: 1, alerts: [], superseded: [], held: 0 });
+      rest.observe.mockResolvedValueOnce({ count: 1, alerts: ["af_7"], superseded: [], held: 1 });
       const { status, body } = await ingest();
       expect(status).toBe(issue === "teams write failed" ? 500 : 502);
       expect(rest.observe).toHaveBeenNthCalledWith(
-        2,
+        finals.length + 1,
         "observe_finished_scores",
         expect.objectContaining({
           p_secondary_dispute: true,
