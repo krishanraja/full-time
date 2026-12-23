@@ -14,6 +14,12 @@ The product is meant to feel brilliant because it is AI, not like a cheaper imit
 
 Full Time is a B2C product for football fans, in a pilot beta. Public release was targeted for December 2026; that date will be missed, because the written bar has not been met and does not relax. Why it exists, where it is going, and the bar the release has to clear are in [`docs/22-vision-and-beta.md`](./docs/22-vision-and-beta.md). Testers: tell us what you think at **krish@fulltime.fm**, or tap **Send feedback** in Settings.
 
+## Restoring daily coverage
+
+Start with the [engineering closeout](docs/19-release-state.md#match-mornings-engineering-closeout) and the [release checklist](docs/launch-checklist.md). The last recorded public check found coverage through 19 October. A local test listener returned on a second morning. The live return count still needs a fresh reading.
+
+Operators should [trace one missing match day](docs/06-ops.md) before retrying a job. Keep paid generation, new checkout and show publication on hold pending review.
+
 ## Current state
 
 | Surface     | Repository and public site read on 2026-12-21; details in [`docs/19-release-state.md`](./docs/19-release-state.md) |
@@ -27,7 +33,7 @@ Full Time is a B2C product for football fans, in a pilot beta. Public release wa
 | Visuals     | A screenprint cover per AI Pundit and an engraved match seal in the two clubs' colours, generated as stable SVG                         |
 | Feedback    | Settings, **Send feedback**: an email to krish@fulltime.fm with the three beta questions written in                                     |
 | Feed        | `/feed` redirects to Today; the Reporter RSS endpoint remains available                                                                 |
-| Publication | The 04:45 UTC workflow is built to publish every edition that passes the automated checks. **No show has published since the one covering 19 October 2026.** Cause and next step: [`NOW.md`](./NOW.md) |
+| Publication | The local workflow holds each edition for [listening review](./docs/06-ops.md#review-and-release). The last recorded public match covered 19 October 2026. Check [NOW](./NOW.md) before investigating. |
 | Billing     | New checkout is disabled; existing subscribers retain billing management                                                                |
 
 One secondary surface still carries legacy behavior: `/receipts` has no in-app entry and still renders the older searchable prediction ledger. This and the other known gaps are recorded in [`docs/product-state.json`](./docs/product-state.json) and must not be marketed as complete.

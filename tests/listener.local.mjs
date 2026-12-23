@@ -1,0 +1,654 @@
+// Run with pnpm run test:listener. Use a separate dev root so Vite cannot
+// inject real .env values or rewrite the working tree's generated routes.
+import assert from "node:assert/strict";
+import { cpSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { isolateListener, launchBrowser, observeAudio } from "./browser.local.mjs";
+
+const origin = "http://127.0.0.1:3480";
+const today = origin + "/?fixture=today";
+
+async function startFixture(t) {
+  const root = process.cwd();
+  const directory = mkdtempSync(join(tmpdir(), "full-time-listener-"));
+  let server;
+  t.after(async () => {
+    try {
+      await server?.close();
+    } finally {
+      process.chdir(root);
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+  for (const entry of ["src", "public", "tsconfig.json", "vite.config.ts", "package.json"]) {
+    cpSync(entry, join(directory, entry), { recursive: true });
+  }
+  // A tsconfig in the active source tree would reload a developer’s
+  // running app during this test. Only share the installed dependencies.
+  const packages = join(root, "node_modules");
+  symlinkSync(packages, join(directory, "node_modules"), "junction");
+  isolateListener();
+  process.chdir(directory);
+  const { createServer } = await import("vite");
+  server = await createServer({
+    logLevel: "error",
+    envFile: false,
+    // The dependency directory above is a symlink. Do not replace the
+    // running developer server's optimised modules (or let it replace ours).
+    cacheDir: join(directory, ".vite"),
+    server: {
+      host: "127.0.0.1",
+      port: 3480,
+      strictPort: true,
+      hmr: false,
+      fs: { allow: [directory, packages] },
+    },
+  });
+  await server.listen();
+}
+
+const button = (p, name) => p.getByRole("button", { name, exact: typeof name === "string" });
+
+async function keyboardDrawer(page, trigger, check) {
+  const dialog = page.getByRole("dialog");
+  await trigger.press("Enter");
+  await dialog.waitFor();
+  await page.waitForFunction(() => !!document.activeElement?.closest("[role=dialog]"));
+  await check(dialog);
+  for (let i = 0; i < 8; i++) {
+    await page.keyboard.press("Tab");
+    assert(
+      await dialog.evaluate((el) => el.contains(document.activeElement)),
+      "focus left the dialog",
+    );
+  }
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  assert(
+    await trigger.evaluate((el) => el === document.activeElement),
+    "focus did not return to the opener",
+  );
+}
+
+async function reloadPlayer(context) {
+  const page = await context.newPage();
+  const entry = "**/*tanstack-start-dev-client-entry*";
+  await page.route(entry, (route) => route.abort());
+  await Promise.all([page.waitForRequest(entry), page.goto(today)]);
+  const help = page.locator(".opening-help");
+  const reload = page.getByRole("link", { name: "Reload page" });
+  await help.waitFor({ state: "attached" });
+  assert(await help.isHidden(), "no error before the player has had time to start");
+  // Advance only this reveal, including when reduced motion is enabled.
+  await help.evaluate((element) => {
+    for (const animation of element.getAnimations()) animation.finish();
+  });
+  await reload.waitFor();
+  assert.equal(await reload.evaluate((link) => link.href), today);
+  await page.unroute(entry);
+  await Promise.all([page.waitForEvent("domcontentloaded"), reload.press("Enter")]);
+  await button(page, /^Play The Reporter/).waitFor();
+  assert.equal(page.url(), today);
+  await help.waitFor({ state: "detached" });
+  assert.equal(await page.locator("audio").count(), 0);
+  await page.close();
+}
+
+async function playToday(context) {
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    if (/hydrat|did not match/i.test(m.text()) && ["error", "warning"].includes(m.type()))
+      errors.push(m.text());
+  });
+  await observeAudio(page);
+  await page.addInitScript(() => {
+    window.pulses = [];
+    Object.defineProperty(navigator, "vibrate", {
+      value: (pattern) => {
+        window.pulses.push(pattern);
+        return true;
+      },
+    });
+  });
+  const entry = "**/*tanstack-start-dev-client-entry*";
+  const resume = Promise.withResolvers();
+  await page.route(entry, async (route) => {
+    await resume.promise;
+    await route.continue();
+  });
+  try {
+    await Promise.all([page.waitForRequest(entry), page.goto(today, { waitUntil: "commit" })]);
+    const pending = button(page, "Loading player");
+    await pending.waitFor();
+    assert(await pending.isDisabled());
+    assert.equal(await page.evaluate(() => window.sounds.length), 0);
+  } finally {
+    resume.resolve();
+  }
+  await button(page, /^Play The Reporter/).press("Enter");
+  await page.waitForFunction(() =>
+    window.sounds.some((a) => !a.paused && !a.muted && a.currentTime > 0.2 && !a.error),
+  );
+  await button(page, /^Pause The Reporter/).press("Space");
+  assert.deepEqual(
+    await page.evaluate(() => window.pulses),
+    [8, 4],
+    "one tap on Play and one softer pulse on Pause",
+  );
+  assert(
+    await page.evaluate(
+      () =>
+        window.sounds.length === 1 &&
+        window.sounds[0].paused &&
+        window.sounds[0].src.startsWith("blob:") &&
+        window.sounds[0].duration === 12,
+    ),
+  );
+  await keyboardDrawer(page, button(page, "Read show"), async (dialog) => {
+    await dialog.getByText(/local preview plays a test tone/i).waitFor();
+  });
+  await keyboardDrawer(page, button(page, "Show me why"), async (dialog) => {
+    await dialog.getByText(/Shots after 60 minutes: 7/).waitFor();
+    await button(dialog, "Next").press("Space");
+    await dialog.getByText(/Timing alone cannot tell us/).waitFor();
+  });
+  await keyboardDrawer(page, button(page, /playback speed and skip/i), async (dialog) => {
+    const speed = button(dialog, "1.5x");
+    await speed.press("Space");
+    assert.equal(await speed.getAttribute("aria-pressed"), "true");
+    const progress = dialog.getByRole("slider");
+    const before = Number(await progress.inputValue());
+    await progress.press("ArrowRight");
+    assert.equal(Number(await progress.inputValue()), before + 1);
+  });
+  await button(page, "The Gaffer").press("Enter");
+  await button(page, /^Play The Gaffer/).waitFor();
+  await button(page, /^Earlier match:/).press("Enter");
+  await button(page, /^The Reporter, no show/).waitFor();
+  assert.equal(await button(page, "The Gaffer").getAttribute("aria-pressed"), "true");
+  assert.equal(await page.locator(".today-rail [aria-disabled=false]").count(), 2);
+  assert(await page.evaluate(() => window.sounds.every((a) => a.paused)));
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+
+// Read the same synthetic audio the preview plays. Serve it on loopback
+// so the ordinary release reader and the replay transport both run.
+async function releasePage(context, now = "2026-09-20T22:58:00.000Z") {
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(today);
+  await button(page, /^Play The Reporter/).waitFor();
+  const { first, next, alternate, wave } = await page.evaluate(async () => {
+    const { todayFixture, fixtureVariant } = await import("/src/fixtures/today.ts");
+    const { editionEpisode } = await import("/src/lib/today-show-model.ts");
+    const [latest, , earlier] = todayFixture("zen").matches;
+    const first = fixtureVariant(earlier.dropId, "zen");
+    const next = fixtureVariant(latest.dropId, "zen");
+    first.matches = [earlier];
+    next.matches = [latest, earlier];
+    const tone = await fetch(editionEpisode(first, earlier.fixture).audioUrl);
+    const reader = new FileReader();
+    const wave = await new Promise((resolve, reject) => {
+      reader.onload = () => resolve(reader.result.split(",")[1]);
+      reader.onerror = reject;
+      tone.blob().then((blob) => reader.readAsDataURL(blob), reject);
+    });
+    const alternate = fixtureVariant(earlier.dropId, "stats");
+    return { first, next, alternate, wave };
+  });
+  const body = Buffer.from(wave, "base64");
+  const media = origin + "/local-tone.wav";
+  for (const data of [first, next, alternate]) {
+    Object.assign(data.variant, {
+      audio_url: media,
+      audio_bytes: body.length,
+      published_at: "2026-09-20T23:00:00.000Z",
+    });
+  }
+  first.variant.published_at = alternate.variant.published_at = "2026-09-15T06:00:00.000Z";
+  // Chromium can restart at zero on a seek if the test transport ignores
+  // Range. Give the tone the same single-range support as released media.
+  await page.route(media, (route) => {
+    const range = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range ?? "");
+    const start = Number(range?.[1] ?? 0);
+    const end = Math.min(Number(range?.[2] || body.length - 1), body.length - 1);
+    const headers = { "Accept-Ranges": "bytes" };
+    if (range) headers["Content-Range"] = `bytes ${start}-${end}/${body.length}`;
+    return route.fulfill({
+      status: range ? 206 : 200,
+      contentType: "audio/wav",
+      headers,
+      body: body.subarray(start, end + 1),
+    });
+  });
+  const feed = { current: first };
+  await page.route(origin + "/api/public/drops/today?*", (r) => r.fulfill({ json: feed.current }));
+  const exact = origin + "/api/public/drops/" + first.drop.id + "/variants/zen";
+  await observeAudio(page);
+  // The second page exercises ordinary Today without the preview flag.
+  // Keep both providers off. Simulate the guest preference in memory.
+  await page.addInitScript(() => {
+    window.__ftPrivateReturn = true;
+  });
+  const choices = [];
+  await page.route(origin + "/api/profile/pundit", (route) => {
+    const request = route.request();
+    if (request.method() === "GET")
+      return route.fulfill({ json: { pundit: choices.at(-1) ?? null, source: null } });
+    if (request.method() !== "PUT") return route.fallback();
+    const { pundit } = request.postDataJSON();
+    choices.push(pundit);
+    return route.fulfill({ json: { ok: true, pundit } });
+  });
+  await page.clock.install({ time: new Date(now) });
+  await page.goto(origin + "/?pundit=zen", { waitUntil: "domcontentloaded" });
+  return { page, first, next, alternate, errors, exact, feed, choices };
+}
+
+const audible = () => window.sounds.some((a) => !a.paused && !a.muted && a.currentTime > 0.1);
+
+async function retryVoice(context) {
+  const { page, first, alternate, errors, exact, choices } = await releasePage(context);
+  let checks = 0;
+  await page.route(exact, (r) => r.fulfill({ json: first }));
+  await page.route(exact.replace(/zen$/, "stats"), (r) => {
+    checks++;
+    return checks === 1
+      ? r.fulfill({ status: 404, json: { code: "variant_unavailable" } })
+      : r.fulfill({ json: alternate });
+  });
+  const reporter = button(page, "The Reporter");
+  await button(page, "The Numbers Guy").press("Enter");
+  await button(page, "Retry").waitFor({ timeout: 5000 });
+  assert.equal(await reporter.getAttribute("aria-pressed"), "true");
+  assert.deepEqual(choices, []);
+  const saved = page.waitForRequest((r) => r.method() === "PUT", { timeout: 5000 });
+  await button(page, "Retry").press("Enter");
+  await saved;
+  await button(page, /^Play The Numbers Guy/).waitFor({ timeout: 5000 });
+  assert.deepEqual(choices, ["stats"]);
+  assert.equal(checks, 2);
+  assert.equal(await button(page, "The Numbers Guy").getAttribute("aria-disabled"), "false");
+  assert(await page.evaluate(() => window.sounds.some((a) => a.paused && a.hasAttribute("src"))));
+  await page.getByRole("link", { name: "Teams", exact: true }).press("Enter");
+  await page.waitForURL(origin + "/following");
+  await page.waitForFunction(
+    () =>
+      window.sounds.every((a) => a.paused && !a.hasAttribute("src")) &&
+      !navigator.mediaSession.metadata,
+    undefined,
+    { timeout: 5000 },
+  );
+  assert.equal(await button(page, /^Open player for/).count(), 0);
+  assert.deepEqual(choices, ["stats"]);
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+
+async function sharedHistory(context) {
+  const { page, first, errors, exact } = await releasePage(context);
+  const missing = "aaaabbbb-aabb-4ccc-8ddd-12345678abce";
+  const link = origin + "/?drop=" + missing + "&pundit=zen";
+  const latest = page.getByRole("link", { name: "Open latest show" });
+  const play = button(page, /^(Play|Resume) The Reporter on Arsenal/);
+  const pause = button(page, /^Pause The Reporter/);
+  await page.route(exact, (r) => r.fulfill({ json: first }));
+  await page.route(origin + "/api/public/drops/today?*drop=" + missing, (r) =>
+    r.fulfill({
+      json: {
+        ...first,
+        state: "variant_unavailable",
+        drop: null,
+        variant: null,
+        latest: null,
+        fixture: null,
+        proofCards: [],
+      },
+    }),
+  );
+  try {
+    await page.goto(link, { waitUntil: "domcontentloaded" });
+    await latest.press("Enter");
+    await play.press("Enter");
+    await page.waitForFunction(audible);
+    await pause.press("Space");
+    await page.goBack();
+    await latest.waitFor({ timeout: 5000 });
+    assert.equal(await play.count(), 0);
+    await page.goForward();
+    await button(page, /^Resume The Reporter/).press("Space");
+    await page.waitForFunction(audible);
+    await page.goBack();
+    await page.getByText(/Pause to .*link/).waitFor({ timeout: 5000 });
+    assert(await page.evaluate(audible));
+    await pause.press("Space");
+    await latest.waitFor({ timeout: 5000 });
+    assert.equal(await play.count(), 0);
+    await page.waitForFunction(
+      () => document.activeElement?.textContent === "Open latest show",
+      undefined,
+      { timeout: 2500 },
+    );
+    assert.equal(await page.getByText("That show is no longer available.").count(), 0);
+    assert(await page.evaluate(() => window.sounds.every((a) => a.paused)));
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
+}
+
+async function resumeBookmark(context) {
+  const { page, first, alternate, errors, exact } = await releasePage(context);
+  await page.route(exact, (r) => r.fulfill({ json: first }));
+  await page.route(exact.replace(/zen$/, "stats"), (r) => r.fulfill({ json: alternate }));
+  await button(page, /^Play The Reporter/).press("Enter");
+  await page.waitForFunction(audible);
+  await button(page, /^Pause The Reporter/).press("Space");
+  await page.getByRole("slider").fill("6");
+  await page.waitForFunction(
+    () => window.sounds[0].currentTime === 6 && !window.sounds[0].seeking,
+    undefined,
+    { timeout: 4000 },
+  );
+  await button(page, "The Numbers Guy").press("Enter");
+  await button(page, /^Play The Numbers Guy/).waitFor({ timeout: 5000 });
+  await button(page, "The Reporter").press("Enter");
+  await button(page, /^Resume The Reporter from 0:06/).waitFor({ timeout: 5000 });
+  await button(page, /playback speed and skip/i).press("Enter");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByText("RESUME", { exact: true }).waitFor({ timeout: 5000 });
+  assert.equal(await dialog.getByRole("slider").inputValue(), "6");
+  await button(dialog, "Resume").press("Enter");
+  await page.waitForFunction(() =>
+    window.sounds.some((a) => !a.paused && !a.muted && a.currentTime >= 6),
+  );
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+
+async function resumeDuringCheck(context) {
+  // Start after London midnight. The next edition is already eligible,
+  // so this exercises the timer independently of the calendar change.
+  const { page, next, errors, exact, feed } = await releasePage(context, "2026-09-20T23:01:00Z");
+  await button(page, /^Play The Reporter on Arsenal/).press("Enter");
+  await page.waitForFunction(audible);
+  await button(page, /^Pause The Reporter/).press("Space");
+  const resume = button(page, /^Resume The Reporter/);
+  await resume.waitFor();
+
+  const pending = Promise.withResolvers();
+  let checks = 0;
+  await page.route(exact, async (route) => {
+    checks++;
+    await pending.promise;
+    await route.fulfill({ status: 404, json: { code: "variant_unavailable" } });
+  });
+  feed.current = { ...next, matches: next.matches.slice(0, 1) };
+  try {
+    const check = page.waitForRequest(exact, { timeout: 5000 });
+    // No focus or visibility event. A previously buffered recording can
+    // otherwise be resumed indefinitely while this tab stays in view.
+    await page.clock.fastForward(62_000);
+    await check;
+    await resume.press("Enter");
+    await page.waitForFunction(audible);
+  } finally {
+    pending.resolve();
+  }
+  await button(page, /^Play The Reporter on Man City/).waitFor({ timeout: 5000 });
+  assert.equal(checks, 1);
+  assert(
+    await page.evaluate(
+      () => window.sounds.every((a) => a.paused) && !navigator.mediaSession.metadata,
+    ),
+  );
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+
+async function withdrawPausedMiniPlayer(context) {
+  const { page, first, exact, errors } = await releasePage(context);
+  let held = false;
+  await page.route(exact, (route) =>
+    held
+      ? route.fulfill({ status: 404, json: { code: "variant_unavailable" } })
+      : route.fulfill({ json: first }),
+  );
+  try {
+    await button(page, /^Play The Reporter on Arsenal/).press("Enter");
+    await page.waitForFunction(audible);
+    await button(page, /^Pause The Reporter/).press("Space");
+    await page.getByRole("link", { name: "Teams", exact: true }).press("Enter");
+    const mini = button(page, /^Open player for/);
+    await mini.waitFor();
+    await mini.focus();
+    held = true;
+    await page.clock.fastForward(62_000);
+    await page.getByText("That show is no longer available.").waitFor({ timeout: 5000 });
+    assert.equal(await mini.count(), 0);
+    assert(
+      await page.evaluate(
+        () =>
+          window.sounds.every((a) => a.paused && !a.hasAttribute("src")) &&
+          !navigator.mediaSession.metadata,
+      ),
+    );
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
+}
+
+async function replayAfterMidnight(context) {
+  const { page, first, next, errors, exact, feed } = await releasePage(context);
+  let withdrawn = false;
+  await page.route(exact, (r) =>
+    withdrawn
+      ? r.fulfill({ status: 404, json: { code: "variant_unavailable" } })
+      : r.fulfill({ json: first }),
+  );
+  await button(page, /^Play The Reporter on Arsenal/).press("Enter");
+  await page.waitForFunction(audible);
+  await page.evaluate(() => {
+    const a = window.sounds[0];
+    a.currentTime = a.duration - 0.1;
+  });
+  await button(page, /^Replay The Reporter/).waitFor();
+  feed.current = next;
+  await page.clock.fastForward(15 * 60_000);
+  const latest = button(page, /^Play The Reporter on Man City/);
+  await latest.waitFor();
+  await page.getByRole("link", { name: "Teams", exact: true }).press("Enter");
+  await button(page, "Replay").press("Enter");
+  await page.waitForFunction(audible);
+  await page.getByRole("link", { name: "Today", exact: true }).press("Enter");
+  const pause = button(page, /^Pause The Reporter on Arsenal/);
+  await pause.waitFor({ timeout: 5000 });
+  await pause.press("Space");
+  await button(page, /^Resume The Reporter on Arsenal/).press("Enter");
+  await page.waitForFunction(audible);
+  withdrawn = true;
+  next.matches = next.matches.slice(0, 1);
+  // A corrected device clock must not keep the old release green.
+  await page.clock.setSystemTime(new Date("2026-09-20T23:02:00.000Z"));
+  await page.clock.fastForward(62000);
+  await latest.waitFor({ timeout: 5000 });
+  await page
+    .locator('[aria-live="polite"]')
+    .getByText(/previous show is no longer available/i)
+    .waitFor({ timeout: 5000 });
+  assert(await page.evaluate(() => window.sounds.every((a) => a.paused)));
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+
+// Force a paint between server-rendered sections. Ordinary localhost loads
+// can deliver the whole document in one frame and hide a 200+ px jump.
+async function streamedLayout(context, width, height, html) {
+  const page = await context.newPage();
+  await page.setViewportSize({ width, height });
+  await page.route(origin + "/blank", (r) =>
+    r.fulfill({ contentType: "text/html", body: "<!doctype html>" }),
+  );
+  await page.goto(origin + "/blank");
+  await page.evaluate(() => {
+    document.open();
+  });
+  const stops = [
+    '<section aria-labelledby="pundit-rail-label"',
+    '<section aria-label="Player"',
+    '<div class="today-options',
+    '<div class="today-spacer',
+    '<nav aria-label="Primary"',
+    null,
+  ];
+  const rows = [];
+  let start = 0;
+  for (const marker of stops) {
+    const end = marker ? html.indexOf(marker, start) : html.length;
+    assert(end > start, `missing SSR marker ${marker}`);
+    await page.evaluate(
+      (part) => {
+        document.write(part);
+      },
+      html.slice(start, end),
+    );
+    if (!start) {
+      await page.waitForFunction(
+        () => getComputedStyle(document.querySelector(".app-frame")).display === "flex",
+      );
+      await page.evaluate(() =>
+        Promise.all(
+          [
+            "400 20px Instrument Serif",
+            "italic 400 18px Instrument Serif",
+            "400 20px Schibsted Grotesk",
+          ].map((font) => document.fonts.load(font)),
+        ),
+      );
+    }
+    if (!marker) await page.evaluate(() => document.close());
+    rows.push(
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const graphic = document.querySelector(".today-graphic");
+        const score =
+          graphic && getComputedStyle(graphic).visibility === "hidden"
+            ? ".today-board > p"
+            : ".today-graphic > div";
+        return [score, ".today-rail", ".today-transport"].map(
+          (q) => document.querySelector(q)?.getBoundingClientRect().top ?? null,
+        );
+      }),
+    );
+    start = end;
+  }
+  // An enabled browser can be waiting for its scripts, or never get them.
+  // In a narrow landscape column the two crests can cover the score and a
+  // long club name can shrink below seven pixels until ResizeObserver runs.
+  if (width === 500 || width === 568) {
+    assert.equal(await page.locator(".today-graphic").isVisible(), false);
+    const score = page.locator(".today-board > p");
+    assert(await score.isVisible(), "show the plain score even before the player starts");
+    assert.match(await score.innerText(), /Sunderland/);
+  } else {
+    assert(await page.locator(".today-graphic").isVisible(), "keep the full match seal");
+  }
+  const final = rows.at(-1);
+  assert(final.every(Number.isFinite));
+  for (const [i, row] of rows.entries()) {
+    row.forEach((y, j) => {
+      if (y !== null)
+        assert(
+          Math.abs(y - final[j]) <= 4,
+          `stage ${i}, panel ${j} moved from ${y} to ${final[j]}`,
+        );
+    });
+  }
+  assert(
+    await page
+      .locator("#screen")
+      .evaluate((el) => el.clientWidth === el.scrollWidth && el.clientHeight === el.scrollHeight),
+    "unexpected scrolling",
+  );
+  await page.close();
+}
+
+test(
+  "a guest can open the development edition without a connection to any service",
+  { timeout: 120000 },
+  async (t) => {
+    await startFixture(t);
+    const browser = await launchBrowser();
+    try {
+      const context = await browser.newContext({
+        serviceWorkers: "block",
+        reducedMotion: "reduce",
+        viewport: { width: 390, height: 844 },
+      });
+      context.setDefaultTimeout(45000);
+      const unexpected = [];
+      await context.route("**/*", (route) => {
+        const request = route.request();
+        const url = new URL(request.url());
+        if (
+          url.origin === origin &&
+          request.method() === "GET" &&
+          !url.pathname.startsWith("/api/")
+        )
+          return route.continue();
+        unexpected.push(request.method() + " " + url.pathname);
+        return route.abort();
+      });
+      await t.test("first enabled Play, pause, keyboard dialogs and a match with two voices", () =>
+        playToday(context),
+      );
+      await t.test("a blocked script has a keyboard route back to the same match", () =>
+        reloadPlayer(context),
+      );
+      await t.test("replaying yesterday restores Pause and still respects withdrawal", () =>
+        replayAfterMidnight(context),
+      );
+      await t.test("a visible paused mini player respects a hold without refocusing", () =>
+        withdrawPausedMiniPlayer(context),
+      );
+      await t.test("resuming audio preserves a pending availability check", () =>
+        resumeDuringCheck(context),
+      );
+      await t.test("Retry restores a voice and leaving Today releases its silent preload", () =>
+        retryVoice(context),
+      );
+      await t.test("a preloaded bookmark still offers Resume", () => resumeBookmark(context));
+      await t.test(
+        "Back restores a missing shared match after pause while playing stays controllable",
+        () => sharedHistory(context),
+      );
+      const response = await fetch(today, { redirect: "error" });
+      assert.equal(response.status, 200);
+      const html = (await response.text())
+        .replace(/<script[ >].*?<\/script>/gs, "")
+        .replace(/<link [^>]*rel="modulepreload"[^>]*>/g, "");
+      for (const [width, height] of [
+        [320, 568],
+        [390, 844],
+        [500, 440],
+        [568, 320],
+        [1440, 900],
+      ]) {
+        await t.test(`stable before hydration at ${width}x${height}`, () =>
+          streamedLayout(context, width, height, html),
+        );
+      }
+      assert.deepEqual(unexpected, []);
+    } finally {
+      await browser.close();
+    }
+  },
+);

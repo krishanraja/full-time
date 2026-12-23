@@ -21,6 +21,19 @@ const nitroProductionOptions = {
   vercel: { functions: { maxDuration: 800 } },
 } as object;
 
+// Keep the query hooks with their observer in the initial browser imports.
+// Otherwise Today discovers the observer after the main scripts have loaded,
+// adding another round trip before a first tap. Leave the server graph alone.
+const queryChunk = {
+  name: "query",
+  test: /[\\/]@tanstack[\\/](?:react-query|query-core)[\\/]/,
+  includeDependenciesRecursively: false,
+};
+
+// Keep common browser modules with their dependencies. Splitting each
+// small shared import into its own file made Today wait for 25 scripts.
+const sharedChunk = { name: "shared", minShareCount: 3 };
+
 export default defineConfig({
   // Lovable appends custom plugins after its internal TanStack/Nitro plugins.
   // Workflow directives must transform first or the build silently registers
@@ -28,6 +41,13 @@ export default defineConfig({
   plugins: workflowPlugins,
   vite: {
     server: { allowedHosts: [".vercel.run"] },
+    environments: {
+      client: {
+        build: {
+          rolldownOptions: { output: { codeSplitting: { groups: [queryChunk, sharedChunk] } } },
+        },
+      },
+    },
     // The package is optional because it has no Windows ARM64 binary. Keep it
     // external so Linux production installs can supply it while unsupported
     // runtimes fail closed through FFMPEG_PATH validation.

@@ -1,30 +1,35 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { isCronAuthorized } from "@/lib/cron-auth";
+import { readPublicationRequest } from "@/lib/api/editorial-request";
 
-// Publication normally happens at the end of a run. It needs a door of its own
-// for the case where a drop reached the bar but its run did not carry it over
-// the line: a run that died after production, or a variant narrated on its own
-// after a fault was fixed.
-//
-// This adds no authority. It calls the same fail-closed gate, which refuses
-// unless the release state is backed by a passing snapshot and at least one
-// variant passed every one of its own checks. A drop that should not publish
-// still cannot.
 async function handle({ request }: { request: Request }) {
   if (!isCronAuthorized(request)) return new Response("Unauthorized", { status: 401 });
-  const dropId = new URL(request.url).searchParams.get("dropId");
-  if (!dropId) return Response.json({ error: "dropId is required." }, { status: 400 });
-  try {
-    const { serviceRpc } = await import("@/lib/pundit/service-rest.server");
-    const checks = await serviceRpc("publish_daily_drop", { target_drop_id: dropId });
-    console.log(
-      JSON.stringify({ level: "info", message: "drop_published", dropId, checks }),
-    );
-    return Response.json({ published: true, dropId, checks });
-  } catch (error) {
+  const input = await readPublicationRequest(request);
+  if (!input)
     return Response.json(
-      { error: error instanceof Error ? error.message : String(error) },
-      { status: 409 },
+      { error: "Specify the exact drop, revision and listening decisions." },
+      { status: 400 },
+    );
+  const { publicationEnabled, publishReviewedDrop } =
+    await import("@/lib/pundit/reviewed-publication.server");
+  if (!publicationEnabled())
+    return Response.json({ error: "Publication is disabled." }, { status: 409 });
+  try {
+    const receipt = await publishReviewedDrop(input);
+    console.log(JSON.stringify({ level: "info", message: "drop_published", ...receipt }));
+    return Response.json(receipt, { headers: { "Cache-Control": "private, no-store" } });
+  } catch {
+    console.error(
+      JSON.stringify({
+        level: "error",
+        message: "publication_unconfirmed",
+        dropId: input.dropId,
+        revision: input.revision,
+      }),
+    );
+    return Response.json(
+      { error: "Release unconfirmed. Check this exact revision before retrying." },
+      { status: 409, headers: { "Cache-Control": "private, no-store" } },
     );
   }
 }

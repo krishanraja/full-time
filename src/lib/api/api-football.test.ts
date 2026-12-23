@@ -141,3 +141,130 @@ describe("one client, two failure policies", () => {
     await expect(client.get("/fixtures")).rejects.toThrow(/API_FOOTBALL_KEY/);
   });
 });
+
+describe("provider outage handling", () => {
+  it("does not treat a partial or mismatched response count as rest", async () => {
+    for (const body of [
+      { results: 1, response: [] },
+      { results: "0", response: [] },
+      { response: [], paging: { current: 1, total: 2 } },
+    ]) {
+      const client = apiFootballClient({
+        onError: "throw",
+        fetchImpl: stubFetch([json(body)]).impl,
+        sleepImpl: recordingSleep().impl,
+      });
+      await expect(client.get("/fixtures")).rejects.toThrow(/incomplete/);
+    }
+  });
+  it("keeps optional transport failures soft and excludes secrets from warnings", async () => {
+    const warnings: string[] = [];
+    const client = apiFootballClient({
+      onError: "empty",
+      onWarning: (message) => warnings.push(message),
+      fetchImpl: async () => {
+        throw new Error("test-key upstream");
+      },
+      sleepImpl: recordingSleep().impl,
+    });
+    expect(await client.get("/fixtures/statistics")).toEqual([]);
+    expect(warnings[0]).toMatch(/unreachable/);
+    expect(warnings[0]).not.toContain("test-key");
+    const other = apiFootballClient({
+      onError: "empty",
+      onWarning: (message) => warnings.push(message),
+      fetchImpl: stubFetch([json({ errors: { plan: "test-key " + "x".repeat(1000) } })]).impl,
+      sleepImpl: recordingSleep().impl,
+    });
+    await other.get("/leagues");
+    expect(warnings[1]).not.toContain("test-key");
+    expect(warnings[1].length).toBeLessThan(500);
+  });
+  it("shares at most two retries across HTTP and JSON rate limits", async () => {
+    const sleep = recordingSleep();
+    const client = apiFootballClient({
+      onError: "empty",
+      rateLimitRetries: 20,
+      fetchImpl: stubFetch([
+        new Response(null, { status: 429, headers: { "retry-after": "2" } }),
+        json({ errors: { rateLimit: "pause" } }),
+        json({ response: [1] }),
+        new Response(null, { status: 429 }),
+      ]).impl,
+      sleepImpl: sleep.impl,
+    });
+    expect(await client.get("/leagues")).toEqual([1]);
+    expect(await client.get("/fixtures")).toEqual([]);
+    expect(client.calls()).toBe(4);
+    expect(sleep.waited).toEqual([300, 2000, 300, 25000, 300, 300]);
+  });
+  it("does not retry earlier than a long Retry-After or wait beyond the budget", async () => {
+    const sleep = recordingSleep();
+    const client = apiFootballClient({
+      onError: "throw",
+      fetchImpl: stubFetch([new Response(null, { status: 429, headers: { "retry-after": "90" } })])
+        .impl,
+      sleepImpl: sleep.impl,
+    });
+    await expect(client.get("/fixtures")).rejects.toThrow(/429/);
+    expect(sleep.waited).toEqual([300]);
+  });
+});
+
+describe("limits apply to the run", () => {
+  it.each(["90", "garbage", "-4", ""])(
+    "respects a refused window across optional calls (%s)",
+    async (header) => {
+      const sleep = recordingSleep();
+      const { impl, paths } = stubFetch([
+        new Response(null, { status: 429, headers: { "Retry-After": header } }),
+        json({ response: [1] }),
+      ]);
+      const warnings: string[] = [];
+      const client = apiFootballClient({
+        onError: "empty",
+        fetchImpl: impl,
+        sleepImpl: sleep.impl,
+        onWarning: (message) => warnings.push(message),
+      });
+      expect(await client.get("/statistics")).toEqual([]);
+      expect(await client.get("/lineups")).toEqual([]);
+      expect(paths).toHaveLength(1);
+      expect(sleep.waited).toEqual([300]);
+      expect(warnings).toEqual([expect.stringContaining("429"), expect.stringMatching(/cooldown/)]);
+    },
+  );
+
+  it("does not turn an exhausted JSON rate limit into an immediate call to a new endpoint", async () => {
+    const { impl, paths } = stubFetch([
+      json({ errors: { rateLimit: "pause" } }),
+      json({ response: [1] }),
+    ]);
+    const client = apiFootballClient({
+      onError: "throw",
+      rateLimitRetries: 0,
+      fetchImpl: impl,
+      sleepImpl: recordingSleep().impl,
+    });
+    await expect(client.get("/statistics")).rejects.toThrow(/rateLimit/);
+    await expect(client.get("/lineups")).rejects.toThrow(/cooldown/);
+    expect(paths).toHaveLength(1);
+  });
+
+  it("stops before sleeping past the deadline, even on the soft policy", async () => {
+    const sleep = recordingSleep();
+    const { impl, paths } = stubFetch([
+      new Response(null, { status: 429 }),
+      json({ response: [1] }),
+    ]);
+    const client = apiFootballClient({
+      onError: "empty",
+      fetchImpl: impl,
+      sleepImpl: sleep.impl,
+      deadline: Date.now() + 5_000,
+    });
+    await expect(client.get("/events")).rejects.toThrow(/deadline/i);
+    expect(paths).toHaveLength(1);
+    expect(sleep.waited).toEqual([300]);
+  });
+});

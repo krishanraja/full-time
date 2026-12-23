@@ -1,6 +1,6 @@
 // Web Push client helpers. VAPID public key is fetched from the server.
-import { supabase } from "@/integrations/supabase/client";
-import { savePushSubscription, deletePushSubscription, getVapidPublicKey } from "./api/push.functions";
+import { PRELAUNCH_MODE } from "./launch-config";
+import { savePushSubscription, deletePushSubscription, getRecapStatus } from "./api/push.functions";
 import { track } from "./analytics";
 
 function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
@@ -12,66 +12,60 @@ function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
   return buf;
 }
 
-async function getRegistration(): Promise<ServiceWorkerRegistration | null> {
-  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return null;
-  try {
-    const reg = await navigator.serviceWorker.register("/sw.js");
-    return reg;
-  } catch (err) {
-    console.warn("[push] SW registration failed", err);
-    return null;
-  }
-}
+export type Recap = {
+  key: string | null;
+  subscription: PushSubscription | null;
+  subscribed: boolean;
+};
 
-export async function isPushSubscribed(): Promise<boolean> {
-  if (typeof window === "undefined" || !("serviceWorker" in navigator)) return false;
+export async function readRecap(owner: string): Promise<Recap> {
+  const paused = { key: null, subscription: null, subscribed: false };
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window))
+    return paused;
   const reg = await navigator.serviceWorker.getRegistration("/sw.js");
-  if (!reg) return false;
-  const sub = await reg.pushManager.getSubscription();
-  return !!sub;
+  const subscription = (await reg?.pushManager?.getSubscription()) ?? null;
+  if (PRELAUNCH_MODE && !subscription) return paused;
+  const { subscribed, key } = await getRecapStatus({
+    data: { owner, endpoint: subscription?.endpoint ?? null },
+    signal: AbortSignal.timeout(5_000),
+  });
+  // An unrecognised device subscription must not be overwritten, or
+  // unsubscribed, from a different account.
+  if (subscription && !subscribed) return paused;
+  return { key: PRELAUNCH_MODE ? null : key, subscription, subscribed };
 }
 
-export async function subscribeToPush(): Promise<boolean> {
-  if (typeof window === "undefined" || !("PushManager" in window)) {
-    console.warn("[push] not supported");
-    return false;
-  }
-  const { data: session } = await supabase.auth.getSession();
-  if (!session.session) return false;
-
-  const { key } = await getVapidPublicKey();
-  if (!key) {
-    alert("Push notifications are not configured yet. Ask the admin to add VAPID keys.");
-    return false;
-  }
-
+export async function subscribeToPush(owner: string, key: string): Promise<Recap> {
+  if (PRELAUNCH_MODE || !key) throw new Error("Recaps are paused.");
   const permission = await Notification.requestPermission();
-  if (permission !== "granted") return false;
-
-  const reg = await getRegistration();
-  if (!reg) return false;
-
-  const sub = await reg.pushManager.subscribe({
+  if (permission !== "granted") throw new Error("Permission required.");
+  const reg = await navigator.serviceWorker.register("/sw.js");
+  const subscription = await reg.pushManager.subscribe({
     userVisibleOnly: true,
     applicationServerKey: urlBase64ToUint8Array(key),
   });
-  const json = sub.toJSON();
+  const { keys } = subscription.toJSON();
   await savePushSubscription({
     data: {
-      endpoint: sub.endpoint,
-      p256dh: json.keys?.p256dh ?? "",
-      auth: json.keys?.auth ?? "",
+      owner,
+      endpoint: subscription.endpoint,
+      p256dh: keys?.p256dh ?? "",
+      auth: keys?.auth ?? "",
     },
+    signal: AbortSignal.timeout(6_000),
   });
   track("push_opt_in");
-  return true;
+  return { key, subscription, subscribed: true };
 }
 
-export async function unsubscribeFromPush(): Promise<void> {
-  const reg = await navigator.serviceWorker.getRegistration("/sw.js");
-  if (!reg) return;
-  const sub = await reg.pushManager.getSubscription();
-  if (!sub) return;
-  await deletePushSubscription({ data: { endpoint: sub.endpoint } });
-  await sub.unsubscribe();
+export async function unsubscribeFromPush(owner: string, sub: PushSubscription): Promise<void> {
+  await deletePushSubscription({
+    data: { owner, endpoint: sub.endpoint },
+    signal: AbortSignal.timeout(6_000),
+  });
+  if (!(await sub.unsubscribe())) {
+    const reg = await navigator.serviceWorker.getRegistration("/sw.js");
+    if ((await reg?.pushManager.getSubscription())?.endpoint === sub.endpoint)
+      throw new Error("Device subscription removal unconfirmed.");
+  }
 }

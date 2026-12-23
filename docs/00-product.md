@@ -3,7 +3,7 @@
 - **Status:** Current
 - **Owner:** Founder and product
 - **Purpose:** Define the product, its user promise, evidence boundary, and launch standard.
-- **Last reviewed:** 2026-10-16
+- **Last reviewed:** 2026-12-22
 
 ## Product in one sentence
 
@@ -49,7 +49,7 @@ Club crests come from the data provider's public imagery, and the trademark expo
 
 `/feed` redirects to Today. `/receipts` remains an unlisted compatibility route with no in-app entry. The Reporter RSS endpoint remains an acquisition surface.
 
-The exact implemented state and known gaps live in [`product-state.json`](./product-state.json). In particular, the simplified settled-only `/receipts` experience is not yet complete and cannot be promised.
+The exact implemented state and known gaps live in [`product-state.json`](./product-state.json). Forecasts and a public track record are outside the launch promise.
 
 ## AI Pundit contract
 
@@ -103,7 +103,7 @@ The simple public form is: **The data shows what happened, but not always why.**
 2. up to three recorded facts or derivations supporting it;
 3. a short boundary saying what the facts cannot prove.
 
-Cards come only from a sealed evidence pack and licensed claim IDs selected by the published edition. The pack is chosen deterministically: the one the licensed claims name, else the latest sealed pack. The request does not ask a model to improvise an explanation. Missing support removes the card.
+Cards come from a sealed evidence pack and licensed claim IDs selected by the published edition. The 22 December local release process fixes that edition to the reviewed pack. Historical editions use the pack identified by licensed claims or the latest eligible sealed pack. Missing support removes the card. A recording with a factual error needs a separate hold.
 
 ## Switching and fallback
 
@@ -123,7 +123,7 @@ Accountability supports the show; it is not the front door and it is never a bet
 
 Predictions lock before kickoff when that system is enabled. Settlement uses the original test. Wrong calls remain part of the record. Primary public copy should say what the AI Pundit said, what happened, and what it missed. Internal metrics such as calibration, Brier score, and log loss belong behind optional detail and only after release evidence allows them to be public.
 
-The current direct `/receipts` route still exposes the older searchable ledger. Today no longer carries the quiet entry: it was removed on 2026-09-27, and it had never rendered in production because the prediction ledger is empty and registration is disabled. `/receipts` has no in-app entry. Replacing the compatibility route remains product work.
+The 22 December local branch gives the unlisted `/receipts` route a settled-only view. It pairs the original result call and recorded test with the outcome, including losses and partial misses. The current registration process tests shot count or expected goals. A conflicting record waits for review. Each share link identifies one call. Today’s entry was removed on 27 September and stays absent. Registration remains off. The direct database policy and legacy predictions API require a separate review before activation.
 
 ## Beta and personalization
 

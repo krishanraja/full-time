@@ -51,6 +51,17 @@ export const MIN_DYNAMIC_RANGE_DB = 2.5;
 
 export function evaluateAudioQuality(metrics: AudioQualityMetrics, punditId?: PunditId) {
   const failures: string[] = [];
+  if (
+    ![
+      metrics.integratedLufs,
+      metrics.truePeakDb,
+      metrics.speakingRateWpm,
+      metrics.pauseVariationMs,
+      metrics.dynamicRangeDb,
+    ].every(Number.isFinite)
+  ) {
+    failures.push("Every audio measurement must be a finite number.");
+  }
   if (Math.abs(metrics.integratedLufs - -16) > 1) failures.push("Loudness must be -16 LUFS +/-1.");
   if (metrics.truePeakDb > -1) failures.push("True peak must not exceed -1 dBTP.");
   const rate = spokenRateRange(punditId);
@@ -69,12 +80,22 @@ export function evaluateAudioQuality(metrics: AudioQualityMetrics, punditId?: Pu
   ) {
     failures.push(`Narration must run for ${duration.min / 60} to ${duration.max / 60} minutes.`);
   }
-  const pronunciationRate =
-    metrics.properNamesTotal === 0 ? 1 : metrics.properNamesVerified / metrics.properNamesTotal;
+  const { properNamesTotal, properNamesVerified } = metrics;
+  const validCount =
+    Number.isSafeInteger(properNamesTotal) &&
+    Number.isSafeInteger(properNamesVerified) &&
+    properNamesVerified >= 0 &&
+    properNamesVerified <= properNamesTotal;
+  const pronunciationRate = !validCount
+    ? 0
+    : properNamesTotal === 0
+      ? 1
+      : properNamesVerified / properNamesTotal;
   if (pronunciationRate < 0.99) failures.push("Proper-name verification is below 99%.");
-  if (!metrics.transcriptVerified) failures.push("Audio transcript was not verified.");
-  if (!metrics.numbersVerified) failures.push("Audio numbers do not match the approved script.");
-  if (!metrics.performanceProfileVerified) {
+  if (metrics.transcriptVerified !== true) failures.push("Audio transcript was not verified.");
+  if (metrics.numbersVerified !== true)
+    failures.push("Audio numbers do not match the approved script.");
+  if (metrics.performanceProfileVerified !== true) {
     failures.push("The selected voice has not passed a full-length performance review.");
   }
   for (const [failed, message] of [
@@ -85,7 +106,7 @@ export function evaluateAudioQuality(metrics: AudioQualityMetrics, punditId?: Pu
     [metrics.overactedPunchlines, "Punchline delivery is overacted."],
     [metrics.synthesisArtifacts, "Audio contains synthesis artifacts."],
   ] as const) {
-    if (failed) failures.push(message);
+    if (failed !== false) failures.push(message);
   }
   return { passed: failures.length === 0, failures, pronunciationRate };
 }

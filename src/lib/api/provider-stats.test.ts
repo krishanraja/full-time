@@ -152,3 +152,16 @@ describe("noticing that a statistic stopped arriving", () => {
     expect(alarms).toEqual([]);
   });
 });
+
+it.each(["", " ", "10%0", "1e2", "%", "-2", -1, 8.5, "60%", true, [], "0x20"])(
+  "rejects impossible counting values (%j)",
+  (value) => {
+    expect(statNumber([{ type: "Total Shots", value }], "Total Shots")).toBeNull();
+  },
+);
+
+it("distinguishes zero, percentages and impossible possession", () => {
+  expect(statNumber([{ type: "Ball Possession", value: "101%" }], "Ball Possession")).toBeNull();
+  expect(statNumber([{ type: "Ball Possession", value: "52.5%" }], "Ball Possession")).toBeNull();
+  expect(statNumber([{ type: "Total Shots", value: "0" }], "Total Shots")).toBe(0);
+});

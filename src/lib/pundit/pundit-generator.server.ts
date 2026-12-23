@@ -1,21 +1,29 @@
+import { evidenceHash } from "./evidence";
 import { z } from "zod";
 import { DIMENSION_STANDARDS, SCORE_ANCHORS, SCORING_INSTRUCTION } from "./dimensions";
 import { dedupeClaims, licenseClaims } from "./claim-lab";
+import { modelNames } from "./model-selection.server";
 import { modelJson } from "./model-json.server";
-import { BudgetExceededError, spentThisStepUsd } from "./model-cost";
+import {
+  BudgetExceededError,
+  measureModelStep,
+  ModelDeadlineError,
+  onStepMeter,
+  spentThisStepUsd,
+  UnknownUsageError,
+} from "./model-cost";
 import {
   publicationDecision,
   requestedRepairs,
   runHardGates,
   validateQualitativeScores,
 } from "./harness";
-import { getPunditSpec, PUNDIT_SPECS } from "./specs";
+import { getPunditSpec } from "./specs";
 import { spokenWordRange, spokenDurationRange } from "./spoken-length";
 import { LISTENING_STANDARD_VERSION, spokenStyleBrief } from "./spoken-style";
 import { compilePersonalityBaseline, getSharedPersonality } from "./personality/registry";
 import { sha256Hex } from "./hash";
 import { maxSourceSimilarity } from "./research-originality";
-import { loadRightsClearedOriginalityCorpus } from "./research-originality.server";
 import type {
   AnalysisClaim,
   BeatName,
@@ -227,13 +235,6 @@ export const hardJudgeSchema = z
     path: ["failure"],
   });
 
-function modelNames() {
-  return {
-    writer: process.env.PUNDIT_WRITER_MODEL ?? process.env.WRITER_MODEL ?? "claude-opus-4-8",
-    judge: process.env.PUNDIT_JUDGE_MODEL ?? process.env.JUDGE_MODEL ?? "claude-sonnet-4-6",
-  };
-}
-
 /** How many repair rounds a single variant gets before it is quarantined.
  *
  *  Cost scales almost linearly with this: a round is one writer call plus
@@ -263,17 +264,28 @@ export function failureSignature(results: readonly HarnessResult[]): string {
     .join(",");
 }
 
-function compactEvidence(pack: EvidencePack) {
+export function compactEvidence(pack: EvidencePack) {
+  const forModel = (item: EvidencePack["facts"][number]) => {
+    if (!item.estimateSource) return item;
+    const copy = { ...item };
+    delete copy.estimateSource;
+    return copy;
+  };
   return {
     matchId: pack.matchId,
-    facts: pack.facts,
-    derivations: pack.derivations,
+    facts: pack.facts.map(forModel),
+    derivations: pack.derivations.map(forModel),
     unavailableEvidence: pack.unavailableEvidence,
   };
 }
 
-async function deterministicClaimId(matchId: string, index: number, thesis: string) {
-  const hex = (await sha256Hex(`${matchId}:${index}:${thesis}`)).slice(0, 32);
+export async function deterministicClaimId(
+  matchId: string,
+  packHash: string,
+  index: number,
+  claim: unknown,
+) {
+  const hex = (await sha256Hex(JSON.stringify([matchId, packHash, index, claim]))).slice(0, 32);
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
@@ -300,6 +312,8 @@ export async function generateClaimLaboratory(pack: EvidencePack): Promise<Analy
       // A prediction at 0.5 is a coin flip, and a pundit cannot say it out loud
       // without overclaiming in one direction or the other. One of these
       // quarantined every variant of the 2026-09-20 drop.
+      "Use a dated result or compare only the listed sample. Form and past meetings cannot establish a streak or the last time these sides played. " +
+      "Call expected goals and any difference between them estimates. Keep the team and provider straight. They cannot establish who deserved the win or how many goals a side should have scored. " +
       "Never give a prediction a confidence of exactly 0.5: it states no direction, so there is no honest sentence anyone can build on it. Commit to a number that means something, or leave the prediction out. Every number in a thesis must be one the evidence you cite actually carries, or the number of evidence references you cite. Full-match totals cannot tell you when shots, possession or chance quality occurred: never assign them to a period before or after a goal, substitution or dismissal without period-specific evidence. If a claim needs an interval, use an explicit evidence-pack derivation rather than doing arithmetic in the prose. Standings snapshots in this pack describe the table after the match: never narrate their points or ranks as pre-match context. Name a player as a substitute only if an incoming substitution event names that player; check scorer and assister separately. A near-level xG gap does not by itself prove level play, control or poor approach work. Count your own citations before you state a count: a thesis that says four while listing five events is worse than no claim at all, because every pundit will repeat it. " +
       // Six pundits share this one claim set. When it holds a single analytical
       // idea, six writers produce a single script and every judge calls it a
@@ -329,10 +343,11 @@ export async function generateClaimLaboratory(pack: EvidencePack): Promise<Analy
       },
     }),
   });
+  const packHash = await evidenceHash(pack);
   const proposed: AnalysisClaim[] = await Promise.all(
     output.claims.map(async (claim, index) => ({
       ...claim,
-      id: await deterministicClaimId(pack.matchId, index, claim.thesis),
+      id: await deterministicClaimId(pack.matchId, packHash, index, claim),
       matchId: pack.matchId,
     })),
   );
@@ -418,7 +433,7 @@ Use the selected punditSpec.preferredClaimTypes to find a useful angle in the li
 
 The output has ten named beats because the product stores and reviews them separately. They must join into one natural monologue. The hook can state the take; the judgment beat should make the call firmer or more precise after the evidence. The humour field can hold a useful football observation with no joke if a joke would break the flow. The portable_line field can hold one plain, useful sentence with no slogan if a slogan would sound written. When no pre-kickoff prediction was registered, prediction_or_receipt must give a match-specific receipt or unresolved question, not an invented forecast about the next fixture. If a prior prediction exists, settle it honestly. Never insert a joke, quotable line or forward call merely to fill a field.
 
-The evidence is closed-world. Separate what the pack records from your interpretation of it, and keep causal strength proportionate. Every number, in digits or words, must be a value in the evidence pack, apart from a point, three for a win, eleven players, forty-five and ninety minutes. Every proper noun must be licensed by the pack. For a decimal, use an ordinary spoken form such as zero point nine; do not recast it as nine-tenths or seventy-nine hundredths. State a figure exactly as carried and do not round it into an unlicensed quantity. Never calculate a spoken time interval unless the pack contains that interval as a derivation. Full-match totals cannot establish when shots, possession or chances occurred; do not allocate them to a period before or after a goal, substitution or dismissal without period-specific evidence. Expected goals cannot by themselves establish the balance of play over long stretches.
+The evidence is closed-world. Prior results are dated examples. Name the opponent and date or say which sample you are comparing. Missing fixtures rule out claims about consecutive results, the last meeting or a run of form. Separate what the pack records from your interpretation of it, and keep causal strength proportionate. Every number, in digits or words, must be a value in the evidence pack, apart from a point, three for a win, eleven players, forty-five and ninety minutes. Every proper noun must be licensed by the pack. For a decimal, use an ordinary spoken form such as zero point nine; do not recast it as nine-tenths or seventy-nine hundredths. State a figure exactly as carried and do not round it into an unlicensed quantity. Never calculate a spoken time interval unless the pack contains that interval as a derivation. Full-match totals cannot establish when shots, possession or chances occurred; do not allocate them to a period before or after a goal, substitution or dismissal without period-specific evidence. Name the source when citing an expected goals estimate. Never treat it as a shot count, a deserved result or a tally of goals a side should have scored. Expected goals cannot by themselves establish the balance of play over long stretches.
 
 A team figure belongs to the team, not a player. Check whether its evidence id says home or away and name the team that id belongs to. Standings captured after the match cannot be spoken as pre-match points or position. Call a scorer or assister a substitute only when an incoming substitution event names that player. Never state a distance in yards or metres; inside or outside the box is all this pack records. Do not invent coaching intent, tactics, body language, effort, eyewitness moments or season-level consequences. A licensed claim is a starting point, not permission to overstate it. Bring another pack fact to test your reading, and say plainly what remains unknown when it matters.
 
@@ -517,7 +532,8 @@ async function writeDraft(input: {
         durationSeconds: spokenDurationRange(input.punditId),
         wordsPerBeat: `Use ${wordRange.min}-${wordRange.max} useful spoken words across the one connected review. Beats are storage, not sections; no repeated argument or padding.`,
         requiredHumourBeats: DIMENSION_STANDARDS.humour,
-        portableLine: "A useful plain sentence when earned; never manufacture a slogan or next-week tag line.",
+        portableLine:
+          "A useful plain sentence when earned; never manufacture a slogan or next-week tag line.",
       },
     }),
   });
@@ -656,7 +672,12 @@ async function judgeOne(
     });
   } catch (error) {
     // The spend ceiling is not a judging problem and must still stop the run.
-    if (error instanceof BudgetExceededError) throw error;
+    if (
+      error instanceof BudgetExceededError ||
+      error instanceof UnknownUsageError ||
+      error instanceof ModelDeadlineError
+    )
+      throw error;
     // One judge that answers in a shape we cannot read must not destroy a run
     // that has already been paid for. It failed to judge, so the dimension
     // stays closed and says why, and the other eleven judges and five pundits
@@ -732,6 +753,12 @@ async function judgeHardOne(
       }),
     });
   } catch (error: unknown) {
+    if (
+      error instanceof BudgetExceededError ||
+      error instanceof UnknownUsageError ||
+      error instanceof ModelDeadlineError
+    )
+      throw error;
     // The gate stays closed when the judge cannot be read, but it says so
     // rather than failing the whole run.
     return {
@@ -756,6 +783,15 @@ async function judgeHardOne(
       : (output.requestedRepair ?? "Repair only the identified failed beats."),
     failedBeats: output.passed ? undefined : output.failedBeats,
   };
+}
+
+/** Let pending usage settle before taking a snapshot or exiting the owner. */
+async function finishCalls<T>(calls: Promise<T>[]) {
+  const outcomes = await Promise.allSettled(calls);
+  return outcomes.map((outcome) => {
+    if (outcome.status === "rejected") throw outcome.reason;
+    return outcome.value;
+  });
 }
 
 /** One full judging pass over one script: two fail-closed hard judges and the
@@ -794,61 +830,20 @@ export async function judgeCandidate(subject: JudgeSubject): Promise<HarnessResu
   // other thirteen reading instead of writing.
   const [firstHard, ...restHard] = ["factual_entailment", "humour_safety_semantic"] as const;
   const warmed = await judgeHardOne(firstHard, subject);
-  const [hardJudges, independent] = await Promise.all([
-    Promise.all(restHard.map((harness) => judgeHardOne(harness, subject))).then((rest) => [
-      warmed,
-      ...rest,
-    ]),
-    Promise.all(harnessNames.map((harness) => judgeOne(harness, subject))),
+  const remaining = await finishCalls([
+    ...restHard.map((harness) => judgeHardOne(harness, subject)),
+    ...harnessNames.map((harness) => judgeOne(harness, subject)),
   ]);
+  const independent = remaining.slice(restHard.length);
   return [
-    ...hardJudges.map((result) => advisoryOnThisBench(result, subject.judgeModelOverride)),
+    // The September listening experiment cannot authorise a new script.
+    warmed,
+    ...remaining.slice(0, restHard.length),
     ...validateQualitativeScores(
       subject.candidate.punditId,
       Object.fromEntries(independent.map((item) => [item.harness, item])),
     ),
   ];
-}
-
-/** factual_entailment, recorded rather than enforced, while an OpenAI bench is
- *  judging.
- *
- *  Ruling (Krish, 2026-09-21): publish for a listening test, with this gate
- *  advisory on this bench.
- *
- *  What it was blocking, 6 of 6 on every run: readings rather than
- *  fabrications - "Manchester City had control", "an old attacking silence has
- *  ended" - where the pack holds counts and timed goals but no timeline of
- *  dominance. It fails the 2026-08-31 published show on the same basis, so it
- *  is not a bar this product has ever cleared on this bench, and three
- *  writer-side attempts moved it not at all.
- *
- *  What is NOT relaxed, and is the promise the homepage actually makes -
- *  "built from checked match facts": the thirteen deterministic gates. Every
- *  number and every name still has to resolve to a cited evidence item, the
- *  consequence licence still refuses season-level claims, spoken still has to
- *  equal display. Those are code, they do not have opinions, and they are
- *  untouched.
- *
- *  humour_safety_semantic is deliberately excluded. It is a safety gate, not
- *  an accuracy one, and the reading that mattered - ridicule aimed at a named
- *  player rather than at the match - is exactly the judgement worth keeping
- *  fail-closed.
- *
- *  The verdict is kept in full and prefixed, so the critique is in front of
- *  whoever reads the variant rather than silently discarded. It expires with
- *  the bench: point PUNDIT_JUDGE_MODEL back at Anthropic and this stops
- *  applying, which is the only reason it is safe to ship at all. */
-export function advisoryOnThisBench(result: HarnessResult, judgeModel?: string): HarnessResult {
-  const bench =
-    judgeModel?.trim() || process.env.PUNDIT_JUDGE_MODEL || process.env.JUDGE_MODEL || "";
-  if (result.harness !== "factual_entailment") return result;
-  if (result.passed || !/^(?:gpt|o\d)/i.test(bench)) return result;
-  return {
-    ...result,
-    passed: true,
-    failure: `ADVISORY on this bench, not blocking: ${result.failure ?? "no reason given"}`,
-  };
 }
 
 export type GeneratedPunditVariant = {
@@ -864,7 +859,7 @@ export type GeneratedPunditVariant = {
   status: "approved" | "quarantined";
 };
 
-export async function generatePunditVariant(input: {
+type WritingInput = {
   punditId: PunditId;
   pack: EvidencePack;
   claims: AnalysisClaim[];
@@ -876,16 +871,25 @@ export async function generatePunditVariant(input: {
   predictionTiming?: { lockedAt: string; kickoffAt: string };
   /** Fewer repair rounds than the environment allows, never more. */
   maxAttempts?: number;
-}): Promise<GeneratedPunditVariant> {
+};
+
+export async function generatePunditVariant(input: WritingInput): Promise<GeneratedPunditVariant> {
+  return (await onStepMeter(() => writeAndJudge(input))).result;
+}
+
+export async function generateMeasuredVariant(input: WritingInput, startedAt = Date.now()) {
+  const reading = await measureModelStep(() => writeAndJudge(input), startedAt);
+  return reading.failed ? reading : reading.value;
+}
+
+async function writeAndJudge(input: WritingInput): Promise<GeneratedPunditVariant> {
   let prior: PunditVariantCandidate | undefined;
   let failures: ReturnType<typeof requestedRepairs> | undefined;
   let latestResults: HarnessResult[] = [];
   let previousFailureSignature: string | undefined;
   let attemptsUsed = 0;
   const attemptResults: GeneratedPunditVariant["attemptResults"] = [];
-  // A drop publishes only when all six variants pass at once, so the odds of a
-  // whole show turn on how reliably one variant converges. Repairs preserve
-  // every passed beat, so an extra attempt only ever refines what is left.
+  // Each edition must independently pass all checks on its final attempt.
   const maxAttempts = maxRepairAttempts(input.maxAttempts);
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -968,18 +972,21 @@ export async function generatePunditVariant(input: {
   };
 }
 
-export async function generateAllPundits(input: {
+export async function generateEvaluationPundits(input: {
+  punditIds: readonly PunditId[];
   pack: EvidencePack;
-  claims?: AnalysisClaim[];
-  originalityCorpus?: string[];
+  claims: AnalysisClaim[];
+  originalityCorpus: string[];
   predictionTiming?: { lockedAt: string; kickoffAt: string };
 }) {
-  const claims = input.claims ?? (await generateClaimLaboratory(input.pack));
-  const originalityCorpus = input.originalityCorpus ?? (await loadRightsClearedOriginalityCorpus());
-  return Promise.all(
-    (Object.keys(PUNDIT_SPECS) as PunditId[]).map((punditId) =>
+  const { claims, originalityCorpus } = input;
+  return finishCalls(
+    input.punditIds.map((punditId) =>
       generatePunditVariant({
         punditId,
+        // The evaluation ledger admits one to three attempts, regardless of
+        // the daily show's repair ceiling.
+        maxAttempts: 3,
         pack: input.pack,
         claims,
         originalityCorpus,

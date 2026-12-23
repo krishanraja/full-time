@@ -8,6 +8,8 @@ export function Wordmark({ className = "" }: { className?: string }) {
   return (
     <img
       src={wordmarkUrl}
+      width={1940}
+      height={430}
       alt="Full Time"
       className={className}
       draggable={false}

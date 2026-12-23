@@ -5,6 +5,9 @@ import {
   crestUrl,
   currentSeasonClubIds,
   currentSeasonClubs,
+  clubSeason,
+  leagueSeasonFor,
+  tableClubIds,
   isPremierLeague,
 } from "./premier-league";
 
@@ -100,5 +103,39 @@ describe("currentSeasonClubIds", () => {
   it("falls back to the fullest season when none has twenty", () => {
     expect(currentSeasonClubIds([...season(2027, 4, 200), ...season(2026, 10)])).toHaveLength(10);
     expect(currentSeasonClubIds([])).toEqual([]);
+  });
+});
+
+describe("Teams roster reliability", () => {
+  const rows = Array.from({ length: 20 }, (_, index) => ({ team_id: "af_" + (index + 1) }));
+  it("uses the intake boundary for the London day", () => {
+    expect(leagueSeasonFor("2026-06-30")).toBe(2025);
+    expect(leagueSeasonFor("2026-07-01")).toBe(2026);
+    expect(leagueSeasonFor("2027-02-02")).toBe(2026);
+  });
+  it("requires exactly twenty unique provider ids in the standings", () => {
+    expect(tableClubIds(rows)).toHaveLength(20);
+    for (const value of [
+      null,
+      rows.slice(1),
+      [...rows, rows[0]],
+      [...rows.slice(1), rows[1]],
+      [...rows.slice(1), { team_id: "a,b" }],
+    ]) {
+      expect(tableClubIds(value)).toEqual([]);
+    }
+  });
+  it("names the chosen season and skips a corrupt roster with extra teams", () => {
+    const full = Array.from({ length: 10 }, (_, i) => ({
+      season: 2025,
+      home_team_id: "h" + i,
+      away_team_id: "a" + i,
+    }));
+    const extra = [
+      ...full.map((m) => ({ ...m, season: 2026 })),
+      { season: 2026, home_team_id: "new", away_team_id: "a0" },
+    ];
+    expect(clubSeason([...extra, ...full])).toMatchObject({ season: 2025 });
+    expect(clubSeason(extra)).toEqual({ season: null, ids: [] });
   });
 });

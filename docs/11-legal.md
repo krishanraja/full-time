@@ -3,7 +3,7 @@
 - **Status:** Current operating posture; final launch requires qualified counsel
 - **Owner:** Founder and legal
 - **Purpose:** Record data, rights, disclosure, billing, processor, and incident requirements.
-- **Last reviewed:** 2026-12-04
+- **Last reviewed:** 2026-12-22
 
 > This document is an internal operating record, not legal advice.
 
@@ -20,6 +20,12 @@ The public pages are:
 
 Any change to collection, retention, processors, billing, rights, or disclosure updates this document and the public pages in the same release.
 
+## Local account corrections · 22 December 2026
+
+The revised notices describe the beta, guest storage, account choices, the launch email and existing billing. They are local drafts for the founder and counsel. No sign-off or change in the production privacy posture is implied. The header skips both analytics loaders on documents returning sign-in tokens, errors or checkout session IDs. This addresses a specific disclosure risk. The consent, retention and processor work below remains open.
+
+The account link restores sign-in. A separate button records consent to the launch note. A failed status check offers Retry. A confirmed member can still see confirmation without a queue position when the count cannot be verified. An existing browser subscription can be removed while the legacy recap sender is paused. Settings displays only the active account’s own subscription for this endpoint. Preserve the configured deletion and withdrawal contact.
+
 ## Data inventory
 
 | Data                           | Purpose                                | Default retention posture                                               |
@@ -27,7 +33,8 @@ Any change to collection, retention, processors, billing, rights, or disclosure 
 | Email and auth identifiers     | Account and magic-link sign-in         | Until verified deletion request                                         |
 | Optional display name          | Profile                                | Until deletion                                                          |
 | AI Pundit preference           | Personalization                        | Local device; synced profile when signed in                             |
-| Follows                        | Club and league ordering               | Until deletion                                                          |
+| Follows                        | Remember selected clubs               | Until deletion                                                          |
+| Last archive filter, recording ID, account ID and history key | Return to the selected recording | A single tab session. Clear on sign-out, owner change or clearing the search. |
 | Push endpoint and keys         | Opt-in notification delivery           | Until unsubscribe or deletion                                           |
 | Waitlist/launch-note record    | Launch communication and attribution   | Until fulfilled, withdrawn, or deleted                                  |
 | Listen and completion events   | Product reliability and usage analysis | Define and publish a bounded retention period before launch             |
@@ -45,7 +52,7 @@ Do not collect card data, contacts, microphone, camera, precise location, or cro
 - document controller identity and contact route (named on 2026-10-19: the privacy page says Mindmaker LLC and Mindmaker Ltd are responsible and gives krish@fulltime.fm; no controller split, company numbers or registered addresses are published yet);
 - confirm UK/EU legal bases and consent behavior with counsel;
 - configure and record PostHog region, retention, cookie behavior, and opt-out;
-- configure and record Google Analytics consent mode, retention, and cookie behavior (tag `G-W2QL8RKFJ1`, loaded on every page since 2026-09-27);
+- configure and record Google Analytics consent mode, retention, and cookie behavior (tag `G-W2QL8RKFJ1`, introduced 2026-09-27, with the local callback exception above);
 - document international transfers and processor agreements;
 - publish deletion, access, correction, portability, and objection procedures;
 - test account export and deletion end to end;
@@ -70,6 +77,8 @@ Two consequences follow in the code rather than only here:
 - a number from one of these sources enters the evidence pack as an estimate with its model named, never as a counted fact, because who may use a number and what the number is are separate questions;
 - every such source is fail-soft, so nothing a listener hears depends on one being reachable, and every line derived from one is individually identifiable for removal if the posture changes.
 
+The 22 December local branch preserves the scope and risk of that decision. The listening inbox shows the model and declared basis for each supplemental expected goals source in the pack. A change of basis stops release against the old evidence. Verify the current terms and scope with legal before any broader use. An attribution or an internal database label grants no additional rights.
+
 The product:
 
 - uses structured match facts and original prose;
@@ -86,7 +95,7 @@ NotebookLM is an internal research workbench. It is not a production writer or a
 
 Ruling (Krish, 2026-09-27): show club crests from the provider's public imagery, accepting the trademark exposure. This replaces the earlier rule that no club crest is used without recorded permission.
 
-What that means in plain terms. A club crest is the club's mark. No club granted permission and none was sought. The image is API-Football's team logo, stored by the ingest as `teams.crest_url` and rendered by `src/components/ClubCrest.tsx` beside the club's name on Today and Teams. It is decorative, carries no alt text, and a crest that fails to load leaves an empty square. `crestUrl` in `src/lib/premier-league.ts` passes only an https URL to an image tag.
+What that means in plain terms. A club crest is the club's mark. No club granted permission and none was sought. The image is API-Football's team logo, stored by the ingest as `teams.crest_url` and rendered by `src/components/ClubCrest.tsx` beside the club's name on Today and Teams. It is decorative, carries no alt text, and a crest that fails to load leaves initials where the page supplies them. `crestUrl` in `src/lib/premier-league.ts` passes only an https URL to an image tag.
 
 What stays prohibited. League marks, the Premier League logo included, and broadcaster marks are still not used; the competition is named in text only. If the posture changes, crests are removed in one place, because every crest on screen goes through `ClubCrest`.
 

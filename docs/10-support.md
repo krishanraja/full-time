@@ -3,7 +3,7 @@
 - **Status:** Current
 - **Owner:** Support and product
 - **Purpose:** Provide plain, accurate user answers, first-line diagnosis, and escalation paths.
-- **Last reviewed:** 2026-10-16
+- **Last reviewed:** 2026-12-22
 
 ## Tone
 
@@ -15,7 +15,7 @@ Answer from the product inbox, krish@fulltime.fm, and sign as **Full Time**. Do 
 
 ### What is Full Time?
 
-Full Time takes one set of checked football facts and gives it to six AI Pundits. Each one makes a complete show with a different brain, humour, and argument.
+Full Time takes one set of checked football facts and gives it to six AI Pundits. Each has its own voice and argument. The available recordings vary by match.
 
 ### Did AI make this?
 
@@ -23,23 +23,25 @@ Yes. AI writes each show from checked structured match data, and the voice is sy
 
 ### Where is today's show?
 
-Today shows a checked edition for the selected AI Pundit. If today's edition is unavailable, it may offer that same AI Pundit's latest checked show with the real date. If neither exists, the screen says nothing is ready. It never relabels an old show as today.
+Check the date and name above the player. Today offers a released match and identifies the AI Pundit you can hear. When no show is ready, use **Check again**. A connection problem has its own retry. It never relabels an old show as today.
 
 ### Why did I get an older show?
 
-Today's edition for that AI Pundit did not clear every check. Full Time kept the latest approved one and showed its real date instead.
+That date is the day of the match. There may have been no game, a delay getting the facts or a recording still under review. We can check the day for you. If a link names a match we no longer have, you can open the latest show separately.
+
+Support should check [the intake and review receipts](./06-ops.md#match-intake-and-recovery) before giving a reason. Treat a stale date presented as current as a P1.
 
 ### Can I choose another AI Pundit?
 
-Yes. All six are free. Open the AI Pundit picker on Today. If the new edition loads, it starts from the beginning. If it fails, your old show stays ready and you can retry.
+Yes. All six are free. On Today tap an available cover for this match. Dimmed covers have no show for it. If a switch fails, your old show stays ready and you can retry. Settings lets you choose a preferred AI Pundit even if there is no recording for the current match.
 
 ### Why did the show start again after I switched?
 
-Each AI Pundit makes a complete edition, not a different voice over the same track. Switching starts the new edition from the beginning.
+Each AI Pundit makes a separate show. A new edition starts at the beginning. This device can remember your place in one unfinished daily show for up to seven days. Look for **Resume**. Previews and short starts do not save a place.
 
 ### Why does each AI Pundit look different today?
 
-Each edition gets a fresh abstract avatar made from the show and AI Pundit IDs. It stays the same for that edition and changes with a new one. It is not a real person or a copied likeness.
+Each AI Pundit has an illustrated cover drawn from match details. The design stays the same for that edition. It does not depict a real person.
 
 ### What does Show me why do?
 
@@ -51,7 +53,7 @@ That is deliberate. Match data can show recorded events and numbers. It cannot a
 
 ### What is How did they do?
 
-It is a check on a settled AI Pundit call: what they said, what happened, and what they missed. Today no longer links to it (removed 2026-09-27), and the direct track-record page still uses an older prediction-ledger layout.
+It shows an AI Pundit’s original call and the result. Today no longer links to it. The revised direct page only shows settled calls it can check against a finished match. A result can be unavailable while it is checked. Do not quote an overall accuracy score.
 
 ### Is this for betting?
 
@@ -59,11 +61,11 @@ No. Full Time is football commentary, not betting advice. Public forecast scores
 
 ### Which leagues are available?
 
-Premier League only, since 2026-09-27. Teams lists the twenty clubs of the current Premier League season; there are no other leagues and none coming later. Older follows from other leagues stay saved but do not count.
+Premier League only. Teams says when clubs are missing or the list comes from last season. Older follows from other leagues stay saved but do not count.
 
 ### What does following a team change?
 
-The app saves the preference. It does not yet build a private personal show or club playlist. Do not promise that a followed club will appear unless exact match metadata and approved content support it.
+Everyone gets the same match. Following saves your choice on this device as a guest. Sign in and follow the club to keep that choice with your account. Signing in leaves the choices already saved there alone.
 
 ### Is Full Time free?
 
@@ -75,11 +77,11 @@ Email krish@fulltime.fm, or tap **Send feedback** in Settings. It opens an email
 
 ### I already subscribed. How do I cancel?
 
-Existing subscribers can open Settings and use the billing-management link. Never ask for card details.
+Open Settings and choose **Manage billing** on the account linked to your subscription. If the link is missing or fails, retry the account check and contact support. Never send card details or a sign-in link.
 
 ### Why will the audio not play?
 
-Full Time uses real audio only. Retry once. If it still fails, send the page URL, selected AI Pundit, device, browser, exact message, and time.
+Choose **Retry** once. If the player is still loading, use the audio link or **Read show** when available. If the recording has been withdrawn, choose an available show and press Play. For help, send the match, AI Pundit, device, browser, exact message and time. Leave out sign-in links, tokens and private audio links.
 
 ### Can I install it?
 
@@ -97,8 +99,10 @@ Record the authenticated email and send the request to the privacy owner. Never 
 
 | Report                          | Check first                                          | Escalate with                                   |
 | ------------------------------- | ---------------------------------------------------- | ----------------------------------------------- |
-| Blank or broken page            | URL, device, browser, hard refresh, screenshot       | Timestamp and console or request ID             |
-| Audio unavailable               | Edition, audio URL, network, browser policy          | Variant ID, AI Pundit, page, exact message      |
+| Blank or broken page            | Path only, device, browser, reload, redacted screenshot | Timestamp and safe request ID               |
+| Email link failed               | Successful tab, sign-in status, retry with fresh link | Browser, time, error without the link or tokens |
+| Older recording withdrawn       | Fresh public request and foreground refresh          | Day, edition, time and last confirmed status    |
+| Audio unavailable               | Edition, network, browser policy                     | Variant ID, AI Pundit, page, exact message      |
 | Wrong fact                      | Match, exact sentence, proof card, transcript        | Evidence pack and variant ID                    |
 | Unsupported why claim           | Claim, proof boundary, available evidence            | Claim ID, evidence refs, variant ID             |
 | Wrong pronunciation             | Name, timestamp, expected pronunciation              | Variant ID and lexicon entry                    |

@@ -3,7 +3,22 @@
 - **Status:** Current release source of truth
 - **Owner:** Founder and release operator
 - **Purpose:** Record what is live, what is disabled, what remains inconsistent, and what must happen next.
-- **Last verified:** 2026-09-27
+- **Last reviewed:** 2026-12-23
+
+## Match mornings engineering closeout
+
+The code at `72ceed9` was tested against a disposable database. On 23 December, before merging, the public Today endpoint returned HTTP 200, no drop for 22 December and a latest edition covering 19 October. Playback was not checked. A GitHub merge alone establishes neither the running revision nor the schema on Supabase.
+
+| Evidence | Result | What remains open |
+| --- | --- | --- |
+| Intake and recovery | The rehearsal distinguished a refused season from a rest day, held a disputed score and replayed recovery without duplication. | The operator needs to trace the first missing match day after 19 October from the scheduled run through public delivery. |
+| Listening and return | A saved voice followed a test account across browsers. Two synthetic mornings counted one returning listener. Withdrawal removed access through the app. | Verify real playback, a second distinct listening day and the next alarm before reporting recovery. |
+| Database and access | The local restore covered 55 tables. Direct reads still exposed held material on the tested schema. | Review the 16 migrations added since `1cdd416` and prove direct reads deny held content and hidden forecasts for each listener role. |
+| Editorial and billing | Local tests exercised withholding and existing subscriber access. | Krish retains factual, rights and listening approval. Willingness to pay remains unproven. Keep new checkout closed. |
+
+**Reproduce the checks.** Use Node 24 and pnpm 11.20.0 on a clean checkout. Follow the [verification baseline](06-ops.md#verification-baseline) and run `pnpm run test:listener`, `pnpm run test:operations` and, after building, `pnpm run test:bundle`. The engineering run passed 1,970 tests with two private-corpus skips. Record any skipped checks separately.
+
+**Release decision.** Follow the [release checklist](launch-checklist.md) in order. Record the exact deployment, schema revision, evidence for two match mornings and owner decisions here before declaring coverage restored. If the deployed code and schema disagree, stop recovery attempts and follow the [rollback runbook](06-ops.md#rollback).
 
 ## Public readback, 2026-12-21
 

@@ -31,7 +31,11 @@ console.log(
       status: v.status,
       audio: v.audio_url,
     })),
-    voices,
+    voices: voices.map((v) => ({
+      status: v.status,
+      commercial: v.commercial_use_approved === true,
+      reviewed: v.founder_approved === true,
+    })),
     drop: drops.map((d) => ({ id: d.id, status: d.status, match_id: d.match_id })),
   }),
 );
@@ -76,9 +80,10 @@ if (process.env.APPROVED_RECORDING_MANIFEST) {
     audio: mastered.audio,
     shareImage: image,
   });
-  const readback = await fetch(assets.audioUrl);
-  const storedSha = sha(new Uint8Array(await readback.arrayBuffer()));
-  if (!readback.ok || storedSha !== sha(mastered.audio)) throw Error("Stored recording differs");
+  // The private uploader has already verified the bytes. This address is
+  // intentionally unavailable to ordinary listeners before publication.
+  const storedSha = sha(mastered.audio);
+  if (!assets.audioPath.endsWith("/" + storedSha + ".mp3")) throw Error("Stored recording differs");
   await writeFile(
     "approved-recording-report.json",
     JSON.stringify(

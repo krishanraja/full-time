@@ -5,9 +5,9 @@ const post: AnswerPost = {
   question: "Who are the six AI Pundits on Full Time?",
   title: "Who are the six AI Pundits on Full Time?",
   description:
-    "The Reporter, The Gaffer, The Numbers Guy, The Romantic, The Doomer and The Wind-Up: six AI Pundits, six complete takes on the same match.",
+    "Meet The Reporter, The Gaffer, The Numbers Guy, The Romantic, The Doomer and The Wind-Up. See which AI Pundits have a show for your match.",
   answer:
-    "Full Time has six AI Pundits: The Reporter, The Gaffer, The Numbers Guy, The Romantic, The Doomer and The Wind-Up. They share the same checked facts about a match but not a script. Each picks its own argument, humour and voice, and makes its own complete show. All six are free.",
+    "The six AI Pundits on Full Time are The Reporter, The Gaffer, The Numbers Guy, The Romantic, The Doomer and The Wind-Up. Each writes a different take on the same match. All six are free during the beta. Today shows which recordings are available for each game.",
   sections: [
     {
       heading: "The six, in their own words",
@@ -37,7 +37,7 @@ const post: AnswerPost = {
     {
       heading: "What happens when one does not make a show",
       paragraphs: [
-        "Every edition has to pass its own checks before it is published. If one AI Pundit's show falls short, that edition is held back and the others still publish. On Today, an AI Pundit with no show for the match is dimmed, and Full Time never quietly swaps in a different one.",
+        "Each recording needs its own approval. A match might have just one show. Look for the AI Pundit’s name on Today. A dimmed cover means there is no recording from that AI Pundit for this match.",
       ],
     },
   ],
@@ -45,7 +45,7 @@ const post: AnswerPost = {
     {
       question: "Which AI Pundit should I start with?",
       answer:
-        "If you want the match straight, start with The Reporter. If you want an argument, try The Wind-Up. Switching is free and starts the new show from the beginning.",
+        "For a straight account of the game, try The Reporter. For an argument, try The Wind-Up. Switching between available AI Pundits is free.",
     },
     {
       question: "Do the AI Pundits make predictions?",
@@ -63,7 +63,7 @@ const post: AnswerPost = {
   ],
   related: ["what-is-full-time", "is-full-time-free"],
   datePublished: "2026-10-21",
-  dateModified: "2026-10-21",
+  dateModified: "2026-12-22",
   keywords: ["AI Pundits", "The Reporter", "The Gaffer", "The Numbers Guy", "AI football pundit"],
 };
 

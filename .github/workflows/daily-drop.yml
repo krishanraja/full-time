@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       recordingAction:
-        description: "inspect or publish the already approved Reporter recording"
+        description: "inspect or stage the already approved Reporter recording. Never publishes."
         required: false
       recordingManifest:
         description: "Base64 frozen approved recording manifest"
@@ -16,13 +16,16 @@ on:
         description: "SHA-256 of the exact approved listening-review display script"
         required: false
       date:
-        description: "YYYY-MM-DD coverage date (default: yesterday, London time)"
+        description: "Required for a daily run. Use a completed London date (YYYY-MM-DD). Leave blank for other actions."
         required: false
       matchId:
         description: "Produce this exact match instead of the day's most important one"
         required: false
+      pundit:
+        description: "Private diagnostic for one of zen, gaffer, stats, romantic, doomer, banter. Leave blank for all six."
+        required: false
       attempts:
-        description: "Repair rounds per pundit (default 2). 1 halves the cost of a diagnostic run; it can only lower the environment's ceiling, never raise it"
+        description: "A value makes this a private diagnostic. 1 to 10, capped by the configured limit."
         required: false
       recoveryCandidate:
         description: "Reviewed recovery manifest under scripts/editorial-recovery/. One judging pass; no writer or claim generation."
@@ -33,33 +36,111 @@ on:
 
 jobs:
   drop:
-    if: ${{ !inputs.recoveryCandidate && !inputs.productionVariant && !inputs.reviewSubject && !inputs.recordingAction }}
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    concurrency:
+      group: manual-daily-drop
+      cancel-in-progress: false
+    outputs:
+      action: ${{ steps.check.outputs.action }}
     steps:
-      - name: Trigger daily drop
+      - name: Check that exactly one action was requested
+        id: check
+        env:
+          RECORDING_ACTION: ${{ inputs.recordingAction }}
+          HAS_MANIFEST: ${{ inputs.recordingManifest != '' }}
+          HAS_REVIEW: ${{ inputs.reviewSubject != '' }}
+          HAS_SHA: ${{ inputs.reviewScriptSha != '' }}
+          HAS_RECOVERY: ${{ inputs.recoveryCandidate != '' }}
+          HAS_VARIANT: ${{ inputs.productionVariant != '' }}
+          DATE_IN: ${{ inputs.date }}
+          MATCH_IN: ${{ inputs.matchId }}
+          ATTEMPTS_IN: ${{ inputs.attempts }}
+          PUNDIT_IN: ${{ inputs.pundit }}
         run: |
           set -euo pipefail
-          QS=""
-          if [ -n "${DATE_IN:-}" ]; then QS="?date=${DATE_IN}"; fi
-          if [ -n "${MATCH_IN:-}" ]; then
-            if [ -z "$QS" ]; then QS="?matchId=${MATCH_IN}"; else QS="${QS}&matchId=${MATCH_IN}"; fi
+          choice=drop
+          choose() {
+            if [[ "$choice" != drop || -n "${DATE_IN}${MATCH_IN}${ATTEMPTS_IN}${PUNDIT_IN}" ]]; then
+              echo "::error::Select one recovery action without daily options."
+              exit 2
+            fi
+            choice="$1"
+          }
+          if [[ -n "$RECORDING_ACTION" || "$HAS_MANIFEST" == true ]]; then
+            choose recording
+            [[ "$RECORDING_ACTION" == inspect && "$HAS_MANIFEST" == false ||
+               "$RECORDING_ACTION" == stage && "$HAS_MANIFEST" == true ]] || exit 2
           fi
-          if [ -n "${ATTEMPTS_IN:-}" ]; then
-            if [ -z "$QS" ]; then QS="?attempts=${ATTEMPTS_IN}"; else QS="${QS}&attempts=${ATTEMPTS_IN}"; fi
+          if [[ "$HAS_REVIEW" == true || "$HAS_SHA" == true ]]; then
+            choose review
+            [[ "$HAS_REVIEW" == true && "$HAS_SHA" == true ]] || exit 2
           fi
-          curl --fail --silent --show-error \
-            -X POST "${FULL_TIME_URL}/api/internal/daily-rehearsal${QS}" \
-            -H "Content-Type: application/json" \
-            -H "Authorization: Bearer ${CRON_SECRET}" \
-            -d '{}'
+          if [[ "$HAS_RECOVERY" == true ]]; then choose recover; fi
+          if [[ "$HAS_VARIANT" == true ]]; then choose recover; fi
+          if [[ "$choice" == drop ]]; then
+            if ! [[ "$DATE_IN" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ &&
+                    "$DATE_IN" < "$(TZ=Europe/London date +%F)" &&
+                    "$(date -u -d "$DATE_IN" +%F 2>/dev/null)" == "$DATE_IN" ]]; then
+              echo "::error::Enter the original completed London coverage date (YYYY-MM-DD)."
+              exit 2
+            fi
+          fi
+          [[ -z "$MATCH_IN" || "$MATCH_IN" =~ ^[a-zA-Z0-9_-]{1,100}$ ]] || exit 2
+          [[ -z "$ATTEMPTS_IN" || "$ATTEMPTS_IN" =~ ^([1-9]|10)$ ]] || exit 2
+          [[ -z "$PUNDIT_IN" || "$PUNDIT_IN" =~ ^(zen|gaffer|stats|romantic|doomer|banter)$ ]] || exit 2
+          echo "action=$choice" >> "$GITHUB_OUTPUT"
+      - name: Dispatch once and check the terminal result
+        if: ${{ steps.check.outputs.action == 'drop' }}
+        run: |
+          set -euo pipefail
+          # A re-run of this job must not start another paid writing pass.
+          [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ ]] || exit 2
+          args=(--url-query "token=gh-$GITHUB_RUN_ID" --url-query "date=$DATE_IN")
+          if [[ -n "$MATCH_IN" ]]; then args+=(--url-query "matchId=$MATCH_IN"); fi
+          if [[ -n "$ATTEMPTS_IN" ]]; then args+=(--url-query "attempts=$ATTEMPTS_IN"); fi
+          if [[ -n "$PUNDIT_IN" ]]; then args+=(--url-query "pundits=$PUNDIT_IN"); fi
+          url="${FULL_TIME_URL%/}/api/internal/daily-rehearsal"
+          options=(--fail --silent --show-error --connect-timeout 10 --max-time 30 -H "Authorization: Bearer $CRON_SECRET")
+          curl "${options[@]}" -X POST "$url" "${args[@]}" -H "Content-Type: application/json" -d '{}' -o accepted.json
+          id=$(jq -er 'select(.accepted == true) | .runId | strings | select(test("^[a-zA-Z0-9_-]{1,160}$"))' accepted.json)
+          mode=$(jq -er '.mode | select(. == "full_rehearsal" or . == "publication")' accepted.json)
+          echo "Queued $mode $id"
+          if [[ -n "${PUNDIT_IN}${ATTEMPTS_IN}" && "$mode" != full_rehearsal ]]; then exit 1; fi
+          for i in {1..40}; do
+            curl "${options[@]}" "$url" --url-query "runId=$id" -o status.json
+            status=$(jq -er --arg id "$id" 'select(.runId == $id) | .status | strings' status.json)
+            case "$status" in
+              pending|running) sleep 20 ;;
+              completed)
+                jq -c '{runId,status,outcome}' status.json
+                if jq -e '.outcome == "awaiting_review"' status.json >/dev/null; then
+                  echo "::error::Held for full listening review. Check the private receipt before any release. Do not rerun generation."
+                  exit 1
+                fi
+                jq -e --arg mode "$mode" '
+                  ($mode == "publication" and .outcome == "published") or
+                  ($mode == "full_rehearsal" and .outcome == "private_pass")
+                ' status.json >/dev/null || {
+                  echo "::error::Review the run receipt and gates. A finished workflow may still withhold a show."
+                  exit 1
+                }
+                exit 0 ;;
+              *) echo "::error::Run failed or status unknown. Check $id before any further action."; exit 1 ;;
+            esac
+          done
+          echo "::error::Polling limit reached. Check $id and do not dispatch a second run."
+          exit 1
         env:
           FULL_TIME_URL: ${{ secrets.FULL_TIME_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           DATE_IN: ${{ inputs.date }}
           MATCH_IN: ${{ inputs.matchId }}
           ATTEMPTS_IN: ${{ inputs.attempts }}
+          PUNDIT_IN: ${{ inputs.pundit }}
   recover:
-    if: ${{ (inputs.recoveryCandidate || inputs.productionVariant) && !inputs.reviewSubject && !inputs.recordingAction }}
+    needs: drop
+    if: ${{ needs.drop.outputs.action == 'recover' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency:
@@ -100,7 +181,8 @@ jobs:
           path: recovery-report.json
           if-no-files-found: ignore
   listening-review:
-    if: ${{ inputs.reviewSubject && !inputs.recoveryCandidate && !inputs.productionVariant && !inputs.recordingAction }}
+    needs: drop
+    if: ${{ needs.drop.outputs.action == 'review' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -133,7 +215,8 @@ jobs:
           if-no-files-found: error
 
   recording:
-    if: ${{ inputs.recordingAction }}
+    needs: drop
+    if: ${{ needs.drop.outputs.action == 'recording' }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     concurrency:
@@ -150,6 +233,7 @@ jobs:
       - name: Import only the recording Krish approved
         run: npx --yes tsx@4.20.6 scripts/publish-approved-recording.ts
         env:
+          FT_REVIEW_BUCKET: ${{ vars.FT_REVIEW_BUCKET }}
           APPROVED_RECORDING_MANIFEST: ${{ inputs.recordingManifest }}
           SUPABASE_URL: https://hzadscrqmyilbisexvyz.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

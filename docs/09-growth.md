@@ -3,7 +3,7 @@
 - **Status:** Current
 - **Owner:** Product and growth
 - **Purpose:** Define the product metrics, event taxonomy, growth loops, and experiment rules.
-- **Last reviewed:** 2026-10-16
+- **Last reviewed:** 2026-12-23
 
 ## Measurement principle
 
@@ -28,7 +28,7 @@ Do not optimize opens, page views, or outrage in isolation.
 
 ### Pilot beta
 
-The December release bar ([`22-vision-and-beta.md`](./22-vision-and-beta.md)) reads three of the implemented events below for testers only, separated by the `utm_source=beta` tag on their invite link: `listen_completed` for testers who finished a show, `play_started` for a second show within seven days, and `pundit_switch_committed` for a second AI Pundit. Answers to the three tester questions arrive by email at krish@fulltime.fm, not as events, and are counted by hand. Confirm the tag reaches PostHog before the first invite.
+The [pilot release bar](./22-vision-and-beta.md) is evaluated on invited testers. Confirm `utm_source=beta` attribution before inviting anyone. A completion uses `listen_completed`. A subsequent start uses `play_started`. For a second AI Pundit require two distinct `punditId` values heard on the same `dropId` by that tester. The local player also signals an immediate switch with `pundit_switch_committed` and `verified=true`. Ignore earlier switch events without that marker. They could mean a silent preload or a different match. Exclude missing identity, previews and repeats. A device event cannot establish an individual across sessions. Keep this analysis separate from the signed-in weekly measure below. Feedback replies remain a manual count.
 
 ### Public product
 
@@ -56,17 +56,19 @@ All calls pass through `src/lib/analytics.ts`. The helper queues briefly while P
 | Event                     | Properties                           | Source                   | Decision it supports               |
 | ------------------------- | ------------------------------------ | ------------------------ | ---------------------------------- |
 | `play_intent`             | `{ id }`                             | `player-store.ts`        | User tried to start an item        |
-| `play_started`            | `{ id }`                             | real media `play` event  | Approved media actually began      |
-| `listen_completed`        | `{ id }`                             | real media `ended` event | Item reached true completion       |
+| `play_started` | `id` and when known `dropId`, `punditId` | Unmuted playback began or the new source advanced after unmuting | Listen start, independent of buffering |
+| `listen_completed` | `id`, `fullPlayback` | Media element reached `ended` | End of the item and evidence of a full pass |
 | `playback_error`          | `{ id, message }`                    | media failure            | Reliability and asset diagnosis    |
-| `pundit_switch_committed` | `{ id, autoplay }`                   | successful media preload | Safe edition switching             |
+| `pundit_switch_committed` | `id`, `dropId`, `punditId`, `previousPunditId`, `autoplay`, `verified` | Both voices started on one match | Confirmed same-match change in this tab |
 | `push_opt_in`             | none                                 | `push-client.ts`         | Notification conversion            |
 | `follow`                  | `{ entity_type, entity_id, action }` | `follow-store.ts`        | Follow/unfollow engagement         |
 | `waitlist_join`           | `{ source }`                         | `waitlist.tsx`           | Launch-note source attribution     |
 | `signin_gate_shown`       | `{ surface }`                        | gated surfaces           | Auth friction                      |
 | `name_a_game`             | `{ generated }`                      | `archive.tsx`            | Legacy archive demand and failures |
 
-`listen_completed` comes only from the audio element. Missing media cannot generate completion.
+The pilot still counts an end with `listen_completed`. Seeking to the end can trigger it. Report the subset with `fullPlayback=true` alongside that total before interpreting a finish as consumption. On the local branch this requires the first end on that element, one played range spanning the track within a quarter second of each edge and no observed jump, muted section or zero volume. A pause can qualify. A bookmark start, unreadable ranges or a replay on the same element can leave a real listen unconfirmed. Older events lack the field. Neither measure can show whether a person heard the speaker or paid attention.
+
+A missing file cannot complete. Blob, data and fixture audio produce no player events, receipts or saved places. Testing an actual HTTP track still requires an isolated analytics sink.
 
 ## Event rules
 
@@ -117,14 +119,17 @@ Never test removal of AI disclosure, weaker evidence gates, hidden wrong receipt
 
 ## Weekly returning listeners
 
-The North Star reader in Control Center counts distinct signed-in users who
+The documented Control Center measure counts distinct signed-in users who
 listened on two or more UTC dates in the last seven days. A daily edition
 uses a published pundit variant ID. The older episode foreign key remains
-for archive clips. Signed-in receipts need
-`20261220120000_daily_listens.sql`; the live table has had its `variant_id` column since at
-latest 22 December 2026 (zero-row public read). The player checks for the column using a zero-row request and skips inserts when the schema is old. Reload the page after migrating. This
-change cannot reconstruct prior listening. Guest activity remains outside
-the signed-in measure.
+for archive clips. A zero-row read recorded on 22 December found `variant_id`.
+The proposed client also probes for `started_on`. The database checks that
+the observed UTC start day matches the server date. A late or timed-out
+request can lose a measurement. It cannot create a new day of activity.
+Deploy the [reviewed schema](./04-data-model.md) first and reload the page.
+Older clients may omit the day. Verify a fresh signed-in readback before
+trusting the count. Prior listens cannot be reconstructed. Guest activity
+remains outside the signed-in measure.
 
 The browser records a real media `playing` event or a successful autoplay
 switch, never a preload or a play request. The database accepts one daily
@@ -133,18 +138,29 @@ separate `listen_completed` event. A database failure leaves playback intact.
 A single unfinished show can resume on the same browser for seven days.
 Its marker expires on read and clears when playback ends.
 
-Use this aggregate to cross-check the existing Control Center refresh.
+For an independent check, use the [aggregate query](../scripts/check-returning-listeners.sql)
+only with read-only authorisation and an existing operator role that can read
+all listens and confirm account status. Never grant extra access to run it.
 
-```sql
-with fans as (
-  select user_id, count(distinct (listened_at at time zone 'UTC')::date) as days
-  from public.listens
-  where listened_at >= now() - interval '7 days' and user_id is not null
-  group by user_id
-)
-select count(*) as listeners, count(*) filter (where days >= 2) as returning
-from fans;
+```sh
+psql -XqAt -f scripts/check-returning-listeners.sql
 ```
+
+The window ends at the database reading and extends back 168 hours.
+Two voices on one UTC date count as a single day. `returning` includes both
+archive and daily receipts. The current player writes signed-in receipts
+only for daily editions. Existing archive receipts can contribute to the
+aggregate. A new archive playback event alone does not create a signed-in
+database receipt. `dailyReturning` helps isolate the daily show.
+Both count only accounts currently marked non-anonymous. Historical account
+conversions and older client timestamps can limit interpretation. Presence
+of a user ID alone cannot establish a signed-in listen. Future timestamps
+and unknown accounts are excluded.
+
+Compare like-for-like windows with the existing reader. Record discrepancies
+for the owner before drawing conclusions. This check does not change the
+Control Center reader, the North Star or the separate beta measure of whether
+a tester who finishes a show starts another within seven days.
 
 On staging, verify two signed-in starts on the same edition and day produce
 one receipt. Recheck the next UTC day for a second row and one returning fan.

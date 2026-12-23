@@ -23,8 +23,15 @@ export function statNumber(stats: readonly ProviderStat[] | null, type: string):
   const wanted = statKey(type);
   const found = (stats ?? []).find((stat) => statKey(stat.type) === wanted);
   if (!found || found.value == null) return null;
-  const value = Number(String(found.value).replace("%", ""));
-  return Number.isFinite(value) ? value : null;
+  if (typeof found.value !== "string" && typeof found.value !== "number") return null;
+  const raw = String(found.value).trim();
+  if (!/^\d+(?:\.\d+)?%?$/.test(raw)) return null;
+  const value = Number(raw.replace(/%$/, ""));
+  if (!Number.isFinite(value)) return null;
+  if (wanted === "ballpossession") return Number.isInteger(value) && value <= 100 ? value : null;
+  if (raw.endsWith("%")) return null;
+  if (wanted === "expectedgoals") return value;
+  return Number.isSafeInteger(value) && value <= 2_147_483_647 ? value : null;
 }
 
 /** True when the provider sent this statistic at all, whatever its value.

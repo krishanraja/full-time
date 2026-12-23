@@ -178,3 +178,46 @@ describe("delivery tags scale with the length of the script", () => {
     expect(tagBudgetOk(`${"[excited] word ".repeat(40)}`)).toBe(false);
   });
 });
+
+describe("the full sequence of spoken numbers", () => {
+  it.each([
+    ["They had twenty two shots", "They had two shots"],
+    ["They had 22 shots", "They had 2 shots"],
+    ["twenty one", "twenty one %"],
+    ["one two", "1-2%"],
+    ["they had two point four to one point nine", "They had 2.4–1.8"],
+    ["the gap was three", "the gap was negative three"],
+    ["It ended one one", "It ended one nil"],
+    ["One nil, then two nil, then two one", "One nil, then two one"],
+    ["One nil and nil nil", "One nil"],
+    ["They won a corner and two shots", "They won a corner"],
+    ["That is three point two one", "That is 3.1"],
+    ["A 2025 win", "A 2026 win"],
+    ["A goal difference of 3", "A goal difference of -3"],
+    ["Ninety two minutes", "90+2 minutes"],
+    ["One hundred thousand", "One hundred"],
+    ["They had nil shots", "They had shots"],
+    ["They led in the hundredth minute", "They led in the minute"],
+  ])("refuses an insertion or substitution %s", (heard, written) => {
+    expect(fidelityNumbers(heard, written)).toBe(false);
+  });
+
+  it.each([
+    ["one nil", "1-0"],
+    ["Two to nought", "Two zero"],
+    ["one–nil", "one zero"],
+    ["Thirteen per cent", "13%"],
+    ["Fifty two point five percent", "52.5%"],
+    ["the seventy first minute", "the 71st minute"],
+    ["ninety plus two", "90+2"],
+    ["goal difference minus three", "goal difference -3"],
+    ["three one", "3 - 1"],
+    ["two nil and two nil", "2–0 and 2-0"],
+    ["two thousand and twenty six", "2026"],
+    ["three one", "3 -1"],
+    ["Two point four to one point eight", "2.4–1.8"],
+    ["one thousand two hundred and fifty", "1,250"],
+  ])("keeps equivalent renderings %s", (heard, written) => {
+    expect(fidelityNumbers(heard, written)).toBe(true);
+  });
+});

@@ -11,6 +11,10 @@ const ready = (): PreflightReadings => ({
     ELEVENLABS_API_KEY: true,
     CRON_SECRET: true,
   },
+  coverageDate: "2026-12-20",
+  mode: "publication",
+  privateRehearsalsEnabled: true,
+  models: { valid: true, keys: ["ANTHROPIC_API_KEY"] },
   prelaunchMode: false,
   publicationEnabled: true,
   modelStub: false,
@@ -19,17 +23,31 @@ const ready = (): PreflightReadings => ({
     gatesVerifiedAt: "2026-09-04T21:39:26Z",
     snapshotBacked: true,
   },
-  punditsWithSelectedVoice: [],
+  privateStorageVerified: true,
+  punditsWithSelectedVoice: [...PUNDIT_IDS],
   punditsWithConfiguredVoice: [...PUNDIT_IDS],
   existingDrop: null,
   match: { id: "af_1557393", found: true, finished: true, events: 15, hasStats: true },
   selectionFailure: null,
 });
 
+const slot = {
+  id: "d1",
+  status: "quarantined",
+  publishedAt: null,
+  publicationRequested: false,
+  matchIds: ["af_1557393"],
+};
+
 const assess = (changes: Partial<PreflightReadings>) =>
   assessPreflight({ ...ready(), ...changes }, PUNDIT_IDS);
 
 describe("deciding whether a run is worth paying for", () => {
+  it("stops before production when private storage is unavailable", () => {
+    expect(assess({ privateStorageVerified: false }).blockers).toEqual([
+      "Private review storage could not be verified.",
+    ]);
+  });
   it("passes an environment that would publish", () => {
     const report = assess({});
     expect(report.blockers).toEqual([]);
@@ -39,8 +57,8 @@ describe("deciding whether a run is worth paying for", () => {
   // The fault this exists to catch: voice_candidates was empty, six voices are
   // required by the publish gate, and a run would have paid for six scripts and
   // six narrations before finding out.
-  it("refuses when a pundit has no voice from either source", () => {
-    const report = assess({ punditsWithConfiguredVoice: ["zen", "gaffer"] });
+  it("refuses when only configuration supplies a voice", () => {
+    const report = assess({ punditsWithSelectedVoice: ["zen", "gaffer"] });
     expect(report.ready).toBe(false);
     expect(report.blockers.join(" ")).toContain("stats");
   });
@@ -55,8 +73,9 @@ describe("deciding whether a run is worth paying for", () => {
 
   it("refuses a fail-closed release state when publishing", () => {
     expect(
-      assess({ release: { publicLaunchEnabled: false, gatesVerifiedAt: null, snapshotBacked: false } })
-        .blockers,
+      assess({
+        release: { publicLaunchEnabled: false, gatesVerifiedAt: null, snapshotBacked: false },
+      }).blockers,
     ).toContain("Public launch is fail-closed in release_state.");
   });
 
@@ -70,6 +89,7 @@ describe("deciding whether a run is worth paying for", () => {
 
   it("ignores the release state when the run only rehearses", () => {
     const report = assess({
+      mode: "full_rehearsal",
       prelaunchMode: true,
       publicationEnabled: false,
       release: { publicLaunchEnabled: false, gatesVerifiedAt: null, snapshotBacked: false },
@@ -82,10 +102,15 @@ describe("deciding whether a run is worth paying for", () => {
     expect(assess({ modelStub: true }).blockers.join(" ")).toContain("PUNDIT_MODEL_STUB");
   });
 
-  it("allows placeholder scripts in a rehearsal", () => {
-    const report = assess({ modelStub: true, prelaunchMode: true, publicationEnabled: false });
-    expect(report.blockers).toEqual([]);
-    expect(report.warnings.join(" ")).toContain("placeholders");
+  it("does not promise audio for placeholder scripts in a private rehearsal", () => {
+    const report = assess({
+      mode: "full_rehearsal",
+      modelStub: true,
+      prelaunchMode: true,
+      publicationEnabled: false,
+    });
+    expect(report.canStart).toBe(false);
+    expect(report.blockers.join(" ")).toContain("placeholder");
   });
 
   it("refuses a missing setting", () => {
@@ -94,15 +119,42 @@ describe("deciding whether a run is worth paying for", () => {
   });
 
   it("refuses a date that already published", () => {
-    expect(
-      assess({ existingDrop: { id: "d1", status: "published" } }).blockers.join(" "),
-    ).toContain("already covers this date");
+    expect(assess({ existingDrop: { ...slot, status: "published" } }).blockers.join(" ")).toContain(
+      "already covers this date",
+    );
   });
 
-  it("warns rather than refuses on a quarantined date", () => {
-    const report = assess({ existingDrop: { id: "d1", status: "quarantined" } });
+  it("keeps a day closed after its published recording is withdrawn", () => {
+    const report = assess({
+      existingDrop: { ...slot, publishedAt: "2026-12-19T11:00:00Z" },
+      mode: "full_rehearsal",
+    });
+    expect(report.canStart).toBe(false);
+    expect(report.blockers.join(" ")).toContain("already covers this date");
+  });
+
+  it("warns on an unpublished quarantined date", () => {
+    const report = assess({ existingDrop: slot });
     expect(report.ready).toBe(true);
     expect(report.warnings.join(" ")).toContain("quarantined");
+  });
+
+  it.each([
+    { ...slot, matchIds: ["af_other"] },
+    { ...slot, matchIds: ["af_1557393", "af_other"] },
+    { ...slot, status: "narration_review", publicationRequested: true },
+    { ...slot, status: "approved", publicationRequested: true },
+  ])("stops before model work when a draft is incompatible or held %#", (existingDrop) => {
+    const report = assess({ existingDrop });
+    expect(report.canStart).toBe(false);
+    expect(report.blockers.join(" ")).toMatch(/another match|listening review/);
+  });
+
+  it("can still use the same fixture or a fresh building slot", () => {
+    expect(assess({ existingDrop: { ...slot, status: "building", matchIds: [] } }).canStart).toBe(
+      true,
+    );
+    expect(assess({ existingDrop: { ...slot, status: "approved" } }).canStart).toBe(true);
   });
 
   it("refuses a match with nothing to write about", () => {

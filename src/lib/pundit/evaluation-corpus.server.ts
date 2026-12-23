@@ -137,18 +137,27 @@ function partitionFor(
 }
 
 export async function buildEvaluationCorpus() {
+  // An existing set may already have blinded reviews and founder decisions.
+  // Even a partial set needs reconciliation before any new selection.
+  const existing = await serviceRestAll<{ match_id: string }>(
+    "evaluation_matches?select=match_id",
+    { key: "match_id", take: 1 },
+  );
+  if (existing.length) return { skipped: true, reason: "existing_manifest" };
   const matches = await serviceRestAll<MatchRow>(
     "matches?status=eq.finished&season=not.is.null&home_score=not.is.null&away_score=not.is.null&select=id,kickoff_at,season,home_team_id,away_team_id,home_score,away_score&order=kickoff_at.asc",
   );
   const [stats, events, contexts] = await Promise.all([
     serviceRestAll<StatRow>(
       "match_stats?select=match_id,home_xg,away_xg,home_shots,away_shots,home_saves,away_saves",
+      { key: "match_id" },
     ),
     serviceRestAll<EventRow>(
-      "match_events?select=match_id,type,minute,team_id,player_name&order=minute.asc",
+      "match_events?select=id,match_id,type,minute,team_id,player_name&order=minute.asc",
     ),
     serviceRestAll<{ match_id: string; feeds_agree: boolean | null }>(
       "match_context?select=match_id,feeds_agree",
+      { key: "match_id" },
     ),
   ]);
   const statByMatch = new Map(stats.map((stat) => [stat.match_id, stat]));
@@ -216,9 +225,9 @@ export async function buildEvaluationCorpus() {
   }));
   const validation = validateEvaluationManifest(manifest);
   if (!validation.passed) throw new Error(validation.failures.join(" "));
-  await serviceRest<null>("evaluation_matches?on_conflict=match_id", {
+  await serviceRest<null>("evaluation_matches", {
     method: "POST",
-    prefer: "resolution=merge-duplicates,return=minimal",
+    prefer: "return=minimal",
     body: manifest.map((match) => ({
       match_id: match.matchId,
       scenarios: match.scenarios,

@@ -92,6 +92,8 @@ export type Database = {
           authority_rating: number | null
           clipped_words: boolean
           created_at: string
+          editorial_confirmed: boolean
+          facts_confirmed: boolean
           id: string
           listenability_rating: number | null
           misplaced_emphasis: boolean
@@ -101,9 +103,13 @@ export type Database = {
           overacted_punchlines: boolean
           persona_guess: string | null
           pronunciation_errors: string[]
+          publication_authorized_at: string | null
           repeated_phrases: boolean
+          reviewed_edition_sha256: string | null
+          reviewed_revision: string | null
           reviewer_id: string | null
           reviewer_panel: string
+          rights_confirmed: boolean
           sample_seconds: number
           synthesis_artifacts: boolean
           timing_rating: number | null
@@ -114,6 +120,8 @@ export type Database = {
           authority_rating?: number | null
           clipped_words?: boolean
           created_at?: string
+          editorial_confirmed?: boolean
+          facts_confirmed?: boolean
           id?: string
           listenability_rating?: number | null
           misplaced_emphasis?: boolean
@@ -123,9 +131,13 @@ export type Database = {
           overacted_punchlines?: boolean
           persona_guess?: string | null
           pronunciation_errors?: string[]
+          publication_authorized_at?: string | null
           repeated_phrases?: boolean
+          reviewed_edition_sha256?: string | null
+          reviewed_revision?: string | null
           reviewer_id?: string | null
           reviewer_panel: string
+          rights_confirmed?: boolean
           sample_seconds: number
           synthesis_artifacts?: boolean
           timing_rating?: number | null
@@ -136,6 +148,8 @@ export type Database = {
           authority_rating?: number | null
           clipped_words?: boolean
           created_at?: string
+          editorial_confirmed?: boolean
+          facts_confirmed?: boolean
           id?: string
           listenability_rating?: number | null
           misplaced_emphasis?: boolean
@@ -145,9 +159,13 @@ export type Database = {
           overacted_punchlines?: boolean
           persona_guess?: string | null
           pronunciation_errors?: string[]
+          publication_authorized_at?: string | null
           repeated_phrases?: boolean
+          reviewed_edition_sha256?: string | null
+          reviewed_revision?: string | null
           reviewer_id?: string | null
           reviewer_panel?: string
+          rights_confirmed?: boolean
           sample_seconds?: number
           synthesis_artifacts?: boolean
           timing_rating?: number | null
@@ -211,12 +229,15 @@ export type Database = {
           canonical_pundit: string
           coverage_date: string
           created_at: string
+          editorial_revision: string | null
           generation_cost_usd: number | null
           harness_version: string
           id: string
           promise_checked_at: string | null
           promise_checks: Json
+          publication_requested: boolean
           published_at: string | null
+          review_pack_id: string | null
           status: string
           updated_at: string
         }
@@ -225,12 +246,15 @@ export type Database = {
           canonical_pundit?: string
           coverage_date: string
           created_at?: string
+          editorial_revision?: string | null
           generation_cost_usd?: number | null
           harness_version: string
           id?: string
           promise_checked_at?: string | null
           promise_checks?: Json
+          publication_requested?: boolean
           published_at?: string | null
+          review_pack_id?: string | null
           status?: string
           updated_at?: string
         }
@@ -239,16 +263,27 @@ export type Database = {
           canonical_pundit?: string
           coverage_date?: string
           created_at?: string
+          editorial_revision?: string | null
           generation_cost_usd?: number | null
           harness_version?: string
           id?: string
           promise_checked_at?: string | null
           promise_checks?: Json
+          publication_requested?: boolean
           published_at?: string | null
+          review_pack_id?: string | null
           status?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "daily_drops_review_pack_id_fkey"
+            columns: ["review_pack_id"]
+            isOneToOne: false
+            referencedRelation: "evidence_packs"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       drops: {
         Row: {
@@ -287,8 +322,11 @@ export type Database = {
       }
       editorial_runs: {
         Row: {
+          claim_token: string | null
           coverage_date: string
           created_at: string
+          draft_revision: string | null
+          draft_source_hash: string | null
           failure: string | null
           finished_at: string | null
           harness_version: string
@@ -296,15 +334,20 @@ export type Database = {
           idempotency_key: string
           match_id: string | null
           mode: string
+          previous_attempts: Json
           promise_checks: Json
           request_id: string | null
           started_at: string | null
           status: string
+          step_starts: Json
           updated_at: string
         }
         Insert: {
+          claim_token?: string | null
           coverage_date: string
           created_at?: string
+          draft_revision?: string | null
+          draft_source_hash?: string | null
           failure?: string | null
           finished_at?: string | null
           harness_version: string
@@ -312,15 +355,20 @@ export type Database = {
           idempotency_key: string
           match_id?: string | null
           mode: string
+          previous_attempts?: Json
           promise_checks?: Json
           request_id?: string | null
           started_at?: string | null
           status?: string
+          step_starts?: Json
           updated_at?: string
         }
         Update: {
+          claim_token?: string | null
           coverage_date?: string
           created_at?: string
+          draft_revision?: string | null
+          draft_source_hash?: string | null
           failure?: string | null
           finished_at?: string | null
           harness_version?: string
@@ -328,10 +376,12 @@ export type Database = {
           idempotency_key?: string
           match_id?: string | null
           mode?: string
+          previous_attempts?: Json
           promise_checks?: Json
           request_id?: string | null
           started_at?: string | null
           status?: string
+          step_starts?: Json
           updated_at?: string
         }
         Relationships: [
@@ -935,7 +985,10 @@ export type Database = {
           coverage_date: string
           enriched: number
           finished: number
+          http_status: number | null
           id: string
+          receipt: Json | null
+          request_id: string | null
           started_at: string
           warnings: Json
         }
@@ -944,7 +997,10 @@ export type Database = {
           coverage_date: string
           enriched?: number
           finished?: number
+          http_status?: number | null
           id?: string
+          receipt?: Json | null
+          request_id?: string | null
           started_at?: string
           warnings?: Json
         }
@@ -953,7 +1009,10 @@ export type Database = {
           coverage_date?: string
           enriched?: number
           finished?: number
+          http_status?: number | null
           id?: string
+          receipt?: Json | null
+          request_id?: string | null
           started_at?: string
           warnings?: Json
         }
@@ -984,40 +1043,43 @@ export type Database = {
         Row: {
           completed: boolean
           episode_id: string | null
-          variant_id: string | null
           id: string
           listened_at: string
+          started_on: string | null
           user_id: string | null
+          variant_id: string | null
         }
         Insert: {
           completed?: boolean
           episode_id?: string | null
-          variant_id?: string | null
           id?: string
           listened_at?: string
+          started_on?: string | null
           user_id?: string | null
+          variant_id?: string | null
         }
         Update: {
           completed?: boolean
           episode_id?: string | null
-          variant_id?: string | null
           id?: string
           listened_at?: string
+          started_on?: string | null
           user_id?: string | null
+          variant_id?: string | null
         }
         Relationships: [
-          {
-            foreignKeyName: "listens_variant_id_fkey"
-            columns: ["variant_id"]
-            isOneToOne: false
-            referencedRelation: "pundit_variants"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "listens_episode_id_fkey"
             columns: ["episode_id"]
             isOneToOne: false
             referencedRelation: "episodes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "listens_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "pundit_variants"
             referencedColumns: ["id"]
           },
         ]
@@ -1114,6 +1176,72 @@ export type Database = {
           },
         ]
       }
+      match_detail_changes: {
+        Row: {
+          changed: string[]
+          held_drops: string[]
+          held_episodes: string[]
+          match_id: string
+          observed_at: string
+          prior_away_keeper: Json | null
+          prior_home_keeper: Json | null
+        }
+        Insert: {
+          changed: string[]
+          held_drops: string[]
+          held_episodes: string[]
+          match_id: string
+          observed_at: string
+          prior_away_keeper?: Json | null
+          prior_home_keeper?: Json | null
+        }
+        Update: {
+          changed?: string[]
+          held_drops?: string[]
+          held_episodes?: string[]
+          match_id?: string
+          observed_at?: string
+          prior_away_keeper?: Json | null
+          prior_home_keeper?: Json | null
+        }
+        Relationships: []
+      }
+      match_estimate_changes: {
+        Row: {
+          changed_at: string
+          held_drops: string[]
+          held_episodes: string[]
+          id: string
+          incoming_values: Json | null
+          intake_at: string | null
+          match_id: string
+          previous_values: Json
+          source_id: string
+        }
+        Insert: {
+          changed_at?: string
+          held_drops: string[]
+          held_episodes: string[]
+          id?: string
+          incoming_values?: Json | null
+          intake_at?: string | null
+          match_id: string
+          previous_values: Json
+          source_id: string
+        }
+        Update: {
+          changed_at?: string
+          held_drops?: string[]
+          held_episodes?: string[]
+          id?: string
+          incoming_values?: Json | null
+          intake_at?: string | null
+          match_id?: string
+          previous_values?: Json
+          source_id?: string
+        }
+        Relationships: []
+      }
       match_events: {
         Row: {
           added_time: number | null
@@ -1187,6 +1315,81 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      match_score_observations: {
+        Row: {
+          away_score: number
+          away_team_id: string
+          conflict: boolean
+          held_drops: string[]
+          held_episodes: string[]
+          home_score: number
+          home_team_id: string
+          kickoff_at: string
+          match_id: string
+          observed_at: string
+          previous_away: number | null
+          previous_home: number | null
+          season: number
+          secondary_dispute: boolean
+        }
+        Insert: {
+          away_score: number
+          away_team_id: string
+          conflict: boolean
+          held_drops: string[]
+          held_episodes: string[]
+          home_score: number
+          home_team_id: string
+          kickoff_at: string
+          match_id: string
+          observed_at: string
+          previous_away?: number | null
+          previous_home?: number | null
+          season: number
+          secondary_dispute: boolean
+        }
+        Update: {
+          away_score?: number
+          away_team_id?: string
+          conflict?: boolean
+          held_drops?: string[]
+          held_episodes?: string[]
+          home_score?: number
+          home_team_id?: string
+          kickoff_at?: string
+          match_id?: string
+          observed_at?: string
+          previous_away?: number | null
+          previous_home?: number | null
+          season?: number
+          secondary_dispute?: boolean
+        }
+        Relationships: []
+      }
+      match_stat_holds: {
+        Row: {
+          incoming_values: Json
+          match_id: string
+          observed_at: string
+          previous_values: Json
+          withheld: string[]
+        }
+        Insert: {
+          incoming_values: Json
+          match_id: string
+          observed_at: string
+          previous_values: Json
+          withheld: string[]
+        }
+        Update: {
+          incoming_values?: Json
+          match_id?: string
+          observed_at?: string
+          previous_values?: Json
+          withheld?: string[]
+        }
+        Relationships: []
       }
       match_stats: {
         Row: {
@@ -1279,6 +1482,33 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      match_timeline_conflicts: {
+        Row: {
+          held_drops: string[]
+          held_episodes: string[]
+          incoming_events: Json
+          match_id: string
+          observed_at: string
+          previous_events: Json
+        }
+        Insert: {
+          held_drops: string[]
+          held_episodes: string[]
+          incoming_events: Json
+          match_id: string
+          observed_at: string
+          previous_events: Json
+        }
+        Update: {
+          held_drops?: string[]
+          held_episodes?: string[]
+          incoming_events?: Json
+          match_id?: string
+          observed_at?: string
+          previous_events?: Json
+        }
+        Relationships: []
       }
       matches: {
         Row: {
@@ -1663,9 +1893,11 @@ export type Database = {
           description: string
           display_script: string
           drop_id: string
+          editorial_revision: string | null
           harness_version: string
           id: string
           performance_plan: Json
+          production_token: string | null
           pronunciation_rate: number | null
           published_at: string | null
           pundit_id: string
@@ -1697,9 +1929,11 @@ export type Database = {
           description: string
           display_script: string
           drop_id: string
+          editorial_revision?: string | null
           harness_version: string
           id?: string
           performance_plan: Json
+          production_token?: string | null
           pronunciation_rate?: number | null
           published_at?: string | null
           pundit_id: string
@@ -1731,9 +1965,11 @@ export type Database = {
           description?: string
           display_script?: string
           drop_id?: string
+          editorial_revision?: string | null
           harness_version?: string
           id?: string
           performance_plan?: Json
+          production_token?: string | null
           pronunciation_rate?: number | null
           published_at?: string | null
           pundit_id?: string
@@ -2101,6 +2337,73 @@ export type Database = {
           },
         ]
       }
+      superseded_reviews: {
+        Row: {
+          drop_id: string
+          editions: Json
+          next_hash: string
+          next_source: string
+          pack_id: string
+          previous_hash: string
+          previous_source: string
+          recorded_at: string
+          report: Json
+          reviews: Json
+          revision: string
+          run_id: string
+        }
+        Insert: {
+          drop_id: string
+          editions: Json
+          next_hash: string
+          next_source: string
+          pack_id: string
+          previous_hash: string
+          previous_source: string
+          recorded_at?: string
+          report: Json
+          reviews: Json
+          revision: string
+          run_id: string
+        }
+        Update: {
+          drop_id?: string
+          editions?: Json
+          next_hash?: string
+          next_source?: string
+          pack_id?: string
+          previous_hash?: string
+          previous_source?: string
+          recorded_at?: string
+          report?: Json
+          reviews?: Json
+          revision?: string
+          run_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "superseded_reviews_drop_id_fkey"
+            columns: ["drop_id"]
+            isOneToOne: false
+            referencedRelation: "daily_drops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "superseded_reviews_pack_id_fkey"
+            columns: ["pack_id"]
+            isOneToOne: false
+            referencedRelation: "evidence_packs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "superseded_reviews_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "editorial_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       synthesis_insights: {
         Row: {
           audio_url: string | null
@@ -2351,7 +2654,47 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      current_audio_reviews: {
+        Row: {
+          approved: boolean | null
+          audio_duration_sec: number | null
+          authority_rating: number | null
+          clipped_words: boolean | null
+          id: string | null
+          listenability_rating: number | null
+          metrics: Json | null
+          misplaced_emphasis: boolean | null
+          monotone: boolean | null
+          naturalness_rating: number | null
+          overacted_punchlines: boolean | null
+          persona_guess: string | null
+          pronunciation_errors: string[] | null
+          pundit_id: string | null
+          repeated_phrases: boolean | null
+          reviewer_panel: string | null
+          sample_seconds: number | null
+          spec_version: number | null
+          synthesis_artifacts: boolean | null
+          timing_rating: number | null
+          voice_candidate_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pundit_variants_pundit_id_spec_version_fkey"
+            columns: ["pundit_id", "spec_version"]
+            isOneToOne: false
+            referencedRelation: "pundit_specs"
+            referencedColumns: ["pundit_id", "version"]
+          },
+          {
+            foreignKeyName: "pundit_variants_voice_candidate_fk"
+            columns: ["voice_candidate_id"]
+            isOneToOne: false
+            referencedRelation: "voice_candidates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       claim_editorial_run: {
@@ -2363,8 +2706,11 @@ export type Database = {
           target_request_id: string
         }
         Returns: {
+          claim_token: string | null
           coverage_date: string
           created_at: string
+          draft_revision: string | null
+          draft_source_hash: string | null
           failure: string | null
           finished_at: string | null
           harness_version: string
@@ -2372,10 +2718,12 @@ export type Database = {
           idempotency_key: string
           match_id: string | null
           mode: string
+          previous_attempts: Json
           promise_checks: Json
           request_id: string | null
           started_at: string | null
           status: string
+          step_starts: Json
           updated_at: string
         }[]
         SetofOptions: {
@@ -2385,7 +2733,111 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      edition_review_digest: {
+        Args: { target_variant_id: string }
+        Returns: string
+      }
+      finish_editorial_attempt: {
+        Args: {
+          failure_detail: string
+          final_status: string
+          recorded_variants: number
+          report: Json
+          requested_match: string
+          target_claim: string
+          target_drop: string
+          target_run_id: string
+        }
+        Returns: string
+      }
+      listening_source_hash: {
+        Args: { target_pack_id: string }
+        Returns: string
+      }
+      observe_finished_scores: {
+        Args: {
+          p_results: Json
+          p_secondary_dispute?: boolean
+          p_started_at: string
+        }
+        Returns: Json
+      }
       publish_daily_drop: { Args: { target_drop_id: string }; Returns: Json }
+      publish_reviewed_drop: {
+        Args: {
+          target_drop_id: string
+          target_review_ids: string[]
+          target_revision: string
+        }
+        Returns: Json
+      }
+      queue_listening_review: {
+        Args: {
+          report: Json
+          target_claim: string
+          target_drop_id: string
+          target_revision: string
+          target_run_id: string
+        }
+        Returns: string
+      }
+      resolve_recording_hold: {
+        Args: {
+          checks: Json
+          resolution: string
+          target_drop_id: string
+          target_revision: string
+          target_run_id: string
+        }
+        Returns: string
+      }
+      start_editorial_step: {
+        Args: {
+          target_claim: string
+          target_day: string
+          target_mode: string
+          target_revision?: string
+          target_run_id: string
+          target_step: string
+        }
+        Returns: boolean
+      }
+      store_editorial_draft: {
+        Args: {
+          p_cost: number
+          p_drop_id: string
+          p_owner?: string
+          p_pack_id: string
+          p_publication: boolean
+          p_scripts: Json
+        }
+        Returns: Json
+      }
+      store_finished_match: {
+        Args: {
+          p_context: Json
+          p_events: Json
+          p_match: Json
+          p_players: Json
+          p_stats: Json
+        }
+        Returns: Json
+      }
+      store_match_estimate: {
+        Args: { p_estimate: Json; p_started_at: string }
+        Returns: Json
+      }
+      supersede_listening_review: {
+        Args: {
+          next_hash: string
+          next_source: string
+          previous_hash: string
+          target_drop_id: string
+          target_revision: string
+          target_run_id: string
+        }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never
@@ -2431,8 +2883,7 @@ export type Tables<
 
 export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
+    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
   TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
@@ -2456,8 +2907,7 @@ export type TablesInsert<
 
 export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
+    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
   TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
@@ -2481,8 +2931,7 @@ export type TablesUpdate<
 
 export type Enums<
   DefaultSchemaEnumNameOrOptions extends
-    | keyof DefaultSchema["Enums"]
-    | { schema: keyof DatabaseWithoutInternals },
+    keyof DefaultSchema["Enums"] | { schema: keyof DatabaseWithoutInternals },
   EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }

@@ -84,8 +84,7 @@ describe("proof card projection", () => {
  *  listener, and no score at all. Both sit in the sealed pack that is already
  *  loaded to build the proof cards. */
 describe("the fixture is read from the pack that is already loaded", () => {
-  const fact = (id: string, value: unknown) =>
-    ({ id, kind: "fact", label: id, value }) as never;
+  const fact = (id: string, value: unknown) => ({ id, kind: "fact", label: id, value }) as never;
   const full = [
     fact("match.home_team", "Manchester City"),
     fact("match.away_team", "Sunderland"),
@@ -126,14 +125,15 @@ describe("the fixture is read from the pack that is already loaded", () => {
   });
 
   it("refuses a team name that is not a non-empty string", () => {
-    expect(fixtureFromPack([fact("match.home_team", "  "), fact("match.away_team", "B")])).toBeNull();
+    expect(
+      fixtureFromPack([fact("match.home_team", "  "), fact("match.away_team", "B")]),
+    ).toBeNull();
     expect(fixtureFromPack([fact("match.home_team", 50), fact("match.away_team", "B")])).toBeNull();
   });
 });
 
 describe("placeholder sides from a missed join", () => {
-  const fact = (id: string, value: unknown) =>
-    ({ id, kind: "fact", label: id, value }) as never;
+  const fact = (id: string, value: unknown) => ({ id, kind: "fact", label: id, value }) as never;
 
   it("never renders Home v Away as if it were a result", () => {
     expect(
@@ -219,6 +219,18 @@ describe("Today shows Premier League matches, one at a time, newest first", () =
     expect(assembled.map((match) => match.dropId)).not.toContain("d-0831");
   });
 
+  it("withholds conflicting fixture identities even when the newest pack belongs to this league", () => {
+    const conflicting = [
+      { ...packs[0], match_id: "af_1570354", sealed_at: "2026-09-21T16:00:00Z" },
+      ...packs,
+    ];
+    expect(
+      assemblePremierLeagueMatches({ drops, variants, matches, packs: conflicting }).map(
+        (item) => item.dropId,
+      ),
+    ).toEqual(["d-0919"]);
+  });
+
   it("leaves out a match nobody published a show for", () => {
     expect(assembled.map((match) => match.dropId)).not.toContain("d-empty");
   });
@@ -267,7 +279,10 @@ describe("Today shows Premier League matches, one at a time, newest first", () =
 
   it("prefers the drop's canonical pundit when the listener's has no show", () => {
     expect(
-      editionPunditFor({ pundits: ["zen", "gaffer", "banter"], canonicalPundit: "gaffer" }, "doomer"),
+      editionPunditFor(
+        { pundits: ["zen", "gaffer", "banter"], canonicalPundit: "gaffer" },
+        "doomer",
+      ),
     ).toBe("gaffer");
   });
 });
@@ -289,5 +304,61 @@ describe("the pack an edition was written from", () => {
     expect(editionPack(newestFirst, [])?.id).toBe("pack-3");
     expect(editionPack(newestFirst, [{ evidence_pack_id: "gone" }])?.id).toBe("pack-3");
     expect(editionPack([], [])).toBeNull();
+  });
+});
+
+describe("the limits of public evidence", () => {
+  const claim = {
+    id: "opinion",
+    thesis: "One team created better chances.",
+    type: "opinion",
+    evidence_refs: ["estimate", "estimate"],
+    alternative_explanation: null,
+    missing_evidence: [],
+  };
+  const estimate = {
+    id: "estimate",
+    label: "Expected goals",
+    value: 1.23,
+    kind: "estimate" as const,
+    model: "Fixture model",
+    source: "fixture",
+    provenance: "internal-only",
+  };
+  it("names a modelled estimate once without exposing private provenance", () => {
+    const [card] = projectProofCards([claim], [estimate]);
+    expect(card.evidence).toEqual(["Expected goals: 1.23 (estimate from Fixture model)"]);
+    expect(JSON.stringify(card)).not.toContain("internal-only");
+  });
+  it("keeps the complete attribution in a current pack", () => {
+    const label = "Expected goals (estimated by Fixture model, not counted)";
+    expect(projectProofCards([claim], [{ ...estimate, label }])[0].evidence).toEqual([
+      `${label}: 1.23`,
+    ]);
+  });
+  it("omits an unattributed estimate, a missing number and an empty array", () => {
+    for (const patch of [
+      { model: undefined },
+      { model: "   " },
+      { value: null },
+      { value: [] },
+      { value: " " },
+    ]) {
+      expect(projectProofCards([claim], [{ ...estimate, ...patch }])).toEqual([]);
+    }
+  });
+  it("keeps a real zero as support", () => {
+    expect(
+      projectProofCards([claim], [{ ...estimate, kind: "fact", value: 0 }])[0].evidence,
+    ).toEqual(["Expected goals: 0"]);
+  });
+  it("resolves equal claim counts by the newest available pack, even with a missing pack", () => {
+    const packs = [{ id: "new" }, { id: "older" }];
+    expect(
+      editionPack(packs, [{ evidence_pack_id: "older" }, { evidence_pack_id: "new" }])?.id,
+    ).toBe("new");
+    expect(
+      editionPack(packs, [{ evidence_pack_id: "absent" }, { evidence_pack_id: "older" }])?.id,
+    ).toBe("older");
   });
 });

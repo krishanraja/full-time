@@ -4,6 +4,7 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { ANSWER_POSTS, ANSWER_POST_FILES, type AnswerPost } from "@/content/answers";
+import { LLMS_NOTES, LLMS_ORIENTATION } from "./llms";
 import { AnswerArticle, AnswersIndexArticle } from "@/components/AnswerPages";
 import {
   ANSWER_WORDS_MAX,
@@ -322,5 +323,40 @@ describe("question backlog", () => {
   it("marks every published post, and only real ones, as published", () => {
     const published = backlog.questions.filter((q) => q.status === "published").map((q) => q.slug);
     expect([...published].sort()).toEqual(ANSWER_POSTS.map((p) => p.slug).sort());
+  });
+});
+
+describe("beta availability across the published formats", () => {
+  const publicText = [
+    ...LLMS_ORIENTATION,
+    ...LLMS_NOTES,
+    ...ANSWER_POSTS.map((post) => post.description),
+    answersFullMarkdown(),
+  ].join("\n");
+
+  it("distinguishes six free choices from a guarantee of six recordings", () => {
+    expect(publicText).not.toMatch(
+      /Full Time gives you six\.|play any of the six|six complete takes on the same match/i,
+    );
+    expect(publicText).not.toMatch(/publishes every edition|the others still publish/i);
+  });
+
+  it("keeps the superseded December target out of release promises", () => {
+    expect(publicText).not.toMatch(/release is targeted for December 2026/i);
+  });
+
+  it("allows a partial list or a previously verified season in Teams", () => {
+    expect(publicText).not.toMatch(/twenty (?:Premier League )?clubs of the current/i);
+  });
+
+  it("labels expected goals as an estimate wherever the explanation travels", () => {
+    const post = ANSWER_POSTS.find((p) => p.slug === "what-can-football-match-data-prove")!;
+    for (const copy of [
+      answerMarkdown(post),
+      answersFeedXml([post]),
+      answersFullMarkdown([post]),
+    ]) {
+      expect(copy).toMatch(/expected goals.{0,130}estimate/i);
+    }
   });
 });

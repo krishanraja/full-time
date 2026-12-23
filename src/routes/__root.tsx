@@ -9,20 +9,19 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
-import { MotionConfig } from "framer-motion";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { forgetArchiveVisit } from "../lib/archive-visit";
 import { BottomNav } from "../components/BottomNav";
 import { AppHeader } from "../components/AppHeader";
 import { SiteFooter } from "../components/CompanyNote";
 import { MiniPlayer } from "../components/MiniPlayer";
-import { CompletionToast } from "../components/CompletionToast";
-import { supabase } from "@/integrations/supabase/client";
+import { watchSession } from "@/lib/watch-session";
 import { hasClientSupabaseConfig } from "@/lib/supabase-availability";
 import { SITE_URL, DEFAULT_COVER_IMAGE_URL, LOGO_URL, SOCIAL_IMAGE } from "@/lib/site-url";
 import { ldJson } from "@/lib/seo";
-import { GOOGLE_TAG_INIT, GOOGLE_TAG_SRC } from "@/lib/google-tag";
+import { GOOGLE_TAG_INIT, guardAnalytics } from "@/lib/google-tag";
 
 const SITE_NAME_TITLE = "Full Time - Six AI Pundits, one real football match";
 const SITE_DESCRIPTION =
@@ -80,16 +79,19 @@ function siteJsonLd() {
 
 function NotFoundComponent() {
   return (
-    <div className="flex flex-1 items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <p className="mt-2 text-sm text-muted-foreground">No match here. Try the home feed.</p>
+    <div className="flex flex-1 items-center py-4">
+      <div className="max-w-md">
+        <p className="eyebrow">404</p>
+        <h1 className="serif mt-2 text-[38px] leading-none">Page unavailable</h1>
+        <p className="mt-4 text-[15px] leading-relaxed text-ink-2">
+          Check the address or return to Today.
+        </p>
         <div className="mt-6">
           <Link
             to="/"
-            className="inline-flex items-center justify-center rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground"
+            className="inline-flex min-h-11 items-center justify-center rounded-[3px] bg-foreground px-5 text-sm font-semibold text-[var(--ground-2)]"
           >
-            Go home
+            Go to Today
           </Link>
         </div>
       </div>
@@ -107,16 +109,18 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
   }, [error]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold text-foreground">Something went off-side.</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Try again.</p>
+    <div className="mx-auto flex min-h-dvh max-w-md items-center px-4 py-6">
+      <div>
+        <div role="alert">
+          <h1 className="serif text-[38px] leading-none">We couldn’t load this page</h1>
+        </div>
         <button
+          type="button"
           onClick={() => {
             router.invalidate();
             reset();
           }}
-          className="mt-6 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground"
+          className="mt-6 min-h-11 rounded-[3px] bg-foreground px-5 text-sm font-semibold text-[var(--ground-2)]"
         >
           Try again
         </button>
@@ -195,14 +199,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: `${SITE_URL}/answers/feed.xml`,
       },
     ],
-    scripts: [
-      {
-        // PostHog product analytics. Shared project; the product super-property
-        // separates ventures. Publishable client key (safe in page markup).
-        children:
-          "(function(){var s=document.createElement('script');s.async=true;s.src='https://us-assets.i.posthog.com/static/array.js';s.onload=function(){window.posthog.init('phc_uNKPzXzC9QCgkZo2VcTmpwVTNuKtZpghXdeuA5ciBBaz',{api_host:'https://us.i.posthog.com',person_profiles:'identified_only',capture_pageview:true,capture_pageleave:true});window.posthog.register({product:'full_time'});};document.head.appendChild(s);})();",
-      } as unknown as { src: string },
-    ],
   }),
   shellComponent: RootShell,
   component: RootComponent,
@@ -210,17 +206,19 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   errorComponent: ErrorComponent,
 });
 
+// Route head scripts run again on client navigation. Both loaders belong
+// to the document and share the guard for private sign-in and billing links.
+const POSTHOG_INIT = guardAnalytics(
+  "(function(){var s=document.createElement('script');s.async=true;s.src='https://us-assets.i.posthog.com/static/array.js';s.onload=function(){window.posthog.init('phc_uNKPzXzC9QCgkZo2VcTmpwVTNuKtZpghXdeuA5ciBBaz',{api_host:'https://us.i.posthog.com',person_profiles:'identified_only',capture_pageview:true,capture_pageleave:true});window.posthog.register({product:'full_time'});};document.head.appendChild(s);})();",
+);
+
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en-GB">
       <head>
-        {/* Google tag (gtag.js), top of <head> as Google asks. React 19 still
-            emits charset, viewport, preloads and stylesheets ahead of it, so
-            in the served HTML it is the first script, not the first tag. Not
-            in `head().scripts` beside PostHog: HeadContent emits those after
-            every meta tag. */}
-        <script async src={GOOGLE_TAG_SRC} />
+        {/* Account callbacks must be recognised before loading either analytics library. */}
         <script dangerouslySetInnerHTML={{ __html: GOOGLE_TAG_INIT }} />
+        <script dangerouslySetInnerHTML={{ __html: POSTHOG_INIT }} />
         <HeadContent />
       </head>
       <body>
@@ -233,8 +231,11 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  const router = useRouter();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  // Back can replace the match while React is still attaching the old
+  // outlet. Retire its Suspense boundary with the route, without remounting
+  // Today's player when only a voice or match parameter changes.
+  const activeRoute = useRouterState({ select: (state) => state.matches[1]?.routeId });
   const wideLayout = pathname === "/receipts";
   // The answer hub is reading copy, so it gets a comfortable measure.
   const readingLayout = pathname === "/answers" || pathname.startsWith("/answers/");
@@ -243,50 +244,80 @@ function RootComponent() {
 
   useEffect(() => {
     if (!hasClientSupabaseConfig()) return;
-    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
-      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
-      router.invalidate();
-      if (event !== "SIGNED_OUT") queryClient.invalidateQueries();
+    let previous: string | null | undefined;
+    return watchSession((event, session) => {
+      const owner = session && !session.user.is_anonymous ? session.user.id : null;
+      if (event === "SIGNED_OUT" || (previous && previous !== owner)) forgetArchiveVisit();
+      const initial = previous === undefined && event === "INITIAL_SESSION";
+      const changed = previous !== owner;
+      previous = owner;
+      // Supabase replays SIGNED_IN on foregrounding. Refreshing the entire
+      // cache can replace an optimistic follow or voice while its save is in flight.
+      if (initial || (!changed && event !== "USER_UPDATED")) return;
+      // Every route loader is public. An auth event can arrive while the
+      // browser is still hydrating the server-rendered match. Re-running
+      // those loaders would discard it before the controls attach.
+      if (!owner) return;
+      const refresh = changed
+        ? ["entitlement", "waitlist", "pundit-preference", "follows"]
+        : ["entitlement"];
+      for (const key of refresh)
+        void queryClient.invalidateQueries({ queryKey: [key, owner], exact: true });
     });
-    return () => sub.subscription.unsubscribe();
-  }, [router, queryClient]);
+  }, [queryClient]);
 
   return (
-    <MotionConfig reducedMotion="user">
-      <QueryClientProvider client={queryClient}>
-        <CompletionToast />
-        {/* One screen, no page scroll. The screen region can still scroll as
+    <QueryClientProvider client={queryClient}>
+      {/* One screen, no page scroll. The screen region can still scroll as
             a last resort, for legal text or when a listener zooms in, but no
             tab is allowed to need it at a phone's default size. */}
-        <div className="app-frame relative">
-          {/* Behind everything: a screen's light (the floodlit match on Today,
+      <div className="app-frame relative">
+        {/* Behind everything: a screen's light (the floodlit match on Today,
               the followed clubs on Teams) draws here, so it reaches the top. */}
-          <div
-            id="app-backdrop"
-            className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
-            aria-hidden
-          />
-          <AppHeader />
-          {/* Full width, so a legacy page that does need the last-resort
+        <div
+          id="app-backdrop"
+          className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+          aria-hidden
+        />
+        <a
+          href="#screen"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-sm focus:bg-card focus:px-4 focus:py-3"
+        >
+          Skip to content
+        </a>
+        <AppHeader />
+        {/* Full width, so a legacy page that does need the last-resort
               scroll scrolls wherever the pointer is; the column sits inside. */}
+        <div
+          id="screen"
+          tabIndex={-1}
+          className="relative z-[1] flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-contain"
+        >
           <div
-            id="screen"
-            className="relative z-[1] flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-contain"
+            className={`mx-auto flex w-full flex-1 flex-col px-4 ${
+              wideLayout
+                ? "max-w-5xl"
+                : readingLayout
+                  ? "max-w-2xl"
+                  : pathname === "/settings"
+                    ? "settings-column max-w-md"
+                    : "max-w-md"
+            }`}
           >
-            <div
-              className={`mx-auto flex w-full flex-1 flex-col px-4 ${
-                wideLayout ? "max-w-5xl" : readingLayout ? "max-w-2xl" : "max-w-md"
-              }`}
-            >
-              <Outlet />
-              {!oneScreenTab && <SiteFooter />}
-            </div>
+            {pathname === "/" ? (
+              <Outlet key={activeRoute} />
+            ) : (
+              <main className="flex flex-1 flex-col">
+                <Outlet key={activeRoute} />
+              </main>
+            )}
+            {!oneScreenTab && <SiteFooter />}
           </div>
-          {pathname !== "/" && <MiniPlayer />}
-          <BottomNav />
-          <div className="app-grain" aria-hidden />
         </div>
-      </QueryClientProvider>
-    </MotionConfig>
+        <MiniPlayer onToday={pathname === "/"} />
+        <BottomNav />
+        <div className="app-grain" aria-hidden />
+      </div>
+    </QueryClientProvider>
   );
 }

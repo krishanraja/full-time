@@ -1,20 +1,22 @@
 import { Play, Pause } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import type { Episode } from "../data/mockEpisodes";
-import { playerStore, usePlayer } from "../lib/player-store";
+import { canPause, playerStore, usePlayer } from "../lib/player-store";
 import { HapticButton } from "./HapticButton";
 import { cn } from "../lib/utils";
 
 export function EpisodeListItem({ episode }: { episode: Episode }) {
-  const { episode: current, isPlaying } = usePlayer();
+  const { episode: current, status } = usePlayer();
   const active = current?.id === episode.id;
-  const playing = active && isPlaying;
+  const playing = active && canPause({ status });
 
   return (
     <div
       className={cn(
         "flex items-center gap-4 rounded-[var(--radius-lg)] border border-transparent p-3 transition-colors",
-        active ? "border-[color:color-mix(in_oklab,var(--lime)_35%,var(--pitch-line))] bg-card/80" : "hover:bg-card/40",
+        active
+          ? "border-[color:color-mix(in_oklab,var(--lime)_35%,var(--pitch-line))] bg-card/80"
+          : "hover:bg-card/40",
       )}
     >
       <HapticButton

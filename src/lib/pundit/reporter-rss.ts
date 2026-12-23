@@ -1,5 +1,8 @@
 import type { ReporterFeedItem } from "@/lib/api/editorial-public.server";
+import { coverageDateLabel } from "@/lib/london-date";
 import { DEFAULT_COVER_IMAGE_URL, SITE_URL } from "@/lib/site-url";
+
+const disclosure = "AI Pundits write from checked match data. Synthetic voice. No broadcast audio.";
 
 function escapeXml(input: string): string {
   return input
@@ -17,7 +20,7 @@ function op3Wrap(url: string): string {
 function duration(totalSeconds: number): string {
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
+  const seconds = Math.floor(totalSeconds % 60);
   const pad = (value: number) => value.toString().padStart(2, "0");
   return hours ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${minutes}:${pad(seconds)}`;
 }
@@ -25,7 +28,9 @@ function duration(totalSeconds: number): string {
 export function reporterItemXml(item: ReporterFeedItem): string {
   const episodeUrl = `${SITE_URL}/?drop=${item.drop_id}&pundit=zen`;
   const imageUrl = item.share_image_url ?? DEFAULT_COVER_IMAGE_URL;
-  const description = `${item.description}\n\nChoose another pundit at ${SITE_URL}.`;
+  const day = item.daily_drops?.coverage_date;
+  const matchDay = day ? `${coverageDateLabel(day)} ${day.slice(0, 4)}. ` : "";
+  const description = `${matchDay}${item.description}\n\n${disclosure}\n\nChoose another AI Pundit at ${SITE_URL}.`;
   return [
     "<item>",
     `<title>${escapeXml(item.title)}</title>`,
@@ -46,9 +51,9 @@ export function reporterItemXml(item: ReporterFeedItem): string {
 
 export function renderReporterFeed(rows: ReporterFeedItem[]) {
   const feedUrl = `${SITE_URL}/api/public/feed.rss`;
-  const lastBuildDate = rows[0]?.published_at
-    ? new Date(rows[0].published_at).toUTCString()
-    : new Date(0).toUTCString();
+  // A late publication can update the feed without being the newest match.
+  const latest = rows.reduce((ms, item) => Math.max(ms, Date.parse(item.published_at)), 0);
+  const lastBuildDate = new Date(latest).toUTCString();
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom">',
@@ -56,7 +61,7 @@ export function renderReporterFeed(rows: ReporterFeedItem[]) {
     "<title>Full Time</title>",
     `<link>${SITE_URL}</link>`,
     `<atom:link href="${escapeXml(feedUrl)}" rel="self" type="application/rss+xml" />`,
-    "<description>The Reporter edition of Full Time. Evidence-backed football judgment, with every prediction getting a receipt.</description>",
+    `<description>The Reporter on one Premier League match. ${disclosure}</description>`,
     "<language>en-gb</language>",
     `<lastBuildDate>${lastBuildDate}</lastBuildDate>`,
     "<itunes:author>Full Time</itunes:author>",

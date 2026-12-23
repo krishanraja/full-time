@@ -1,95 +1,85 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
-import { Crown, Loader2 } from "lucide-react";
-import { HapticButton } from "../components/HapticButton";
-import { useEntitlement } from "../hooks/use-entitlement";
-import { createPortal } from "@/lib/api/billing.functions";
-import { PRO_PRICE_DISPLAY, PRO_PRICE_PERIOD } from "@/lib/entitlement";
+import { HapticButton } from "@/components/HapticButton";
+import { useAuth } from "@/hooks/use-auth";
+import { useEntitlement } from "@/hooks/use-entitlement";
 import { pageSeo } from "@/lib/seo";
 
 export const Route = createFileRoute("/pro")({
   head: () =>
     pageSeo({
       path: "/pro",
-      title: "Full Time Pre-launch",
-      description:
-        "Full Time is in pre-launch. All six AI pundits are free while editorial and narration quality are verified.",
+      title: "Billing • Full Time",
+      description: "All six AI Pundits are free during the beta. Manage an existing subscription.",
+      noindex: true,
     }),
   component: Pro,
 });
 
+const action =
+  "mt-3 flex min-h-12 w-full items-center justify-center rounded-[3px] border border-[var(--pitch-line)] px-4 text-[15px] font-semibold disabled:opacity-60";
+
 function Pro() {
-  const { isPro, entitlement } = useEntitlement();
-  const openPortal = useServerFn(createPortal);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const manage = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const { url } = await openPortal();
-      window.location.href = url;
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Could not open billing.");
-      setBusy(false);
-    }
-  };
-
+  const auth = useAuth();
+  const billing = useEntitlement(auth.user?.id);
+  const record = billing.entitlement;
   return (
-    <div className="pb-6 pt-4">
-      <div className="eyebrow flex items-center gap-1.5">
-        <Crown className="h-3 w-3 text-[var(--lime)]" /> Pre-launch
-      </div>
-      <h1 className="mb-2 mt-2 text-[30px] font-semibold leading-tight tracking-tight">
-        Quality first. Checkout later.
-      </h1>
-      <p className="max-w-[42ch] text-sm leading-relaxed text-muted-foreground">
-        New subscriptions are paused while we prove that every pundit is distinct, insightful, funny
-        and reliable over full-length shows. All six are free to try.
+    <div className="pt-4 pb-6">
+      <div className="eyebrow">Full Time beta</div>
+      <h1 className="serif mt-2 text-[38px] leading-[1.04]">All six AI Pundits are free.</h1>
+      <p className="mt-3 max-w-[42ch] text-[15px] leading-relaxed text-ink-2">
+        New subscriptions are paused. You can listen without signing in.
       </p>
-
-      <div className="surface mt-6 rounded-[var(--radius-lg)] p-5">
-        <div className="eyebrow">The launch standard</div>
-        <p className="mt-2 text-sm leading-relaxed">
-          One football morning. Six genuinely different minds. Every opinion has evidence. Every
-          prediction gets a receipt.
-        </p>
-      </div>
-
-      {isPro && (
-        <div className="surface mt-4 rounded-[var(--radius-lg)] p-4">
-          <div className="text-sm font-semibold">Your existing Pro subscription</div>
-          <div className="text-mono mt-1 text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-            {PRO_PRICE_DISPLAY}
-            {PRO_PRICE_PERIOD}
-            {entitlement.currentPeriodEnd
-              ? ` · renews ${new Date(entitlement.currentPeriodEnd).toLocaleDateString()}`
-              : ""}
-          </div>
-          <HapticButton
-            hapticPattern="soft"
-            onClick={manage}
-            disabled={busy}
-            className="mt-4 flex w-full items-center justify-center gap-2 rounded-full border border-[var(--pitch-line)] px-5 py-3 text-sm font-semibold disabled:opacity-50"
-          >
-            {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-            Manage billing
-          </HapticButton>
-          {error && (
-            <p role="alert" className="mt-3 text-xs text-[color:#ff8a8a]">
-              {error}
+      <section className="surface mt-5 rounded-[3px] p-4 text-[15px]">
+        {auth.loading || billing.loading ? (
+          <p role="status">Checking your account…</p>
+        ) : auth.error ? (
+          <p role="status">{auth.error} Try again later to manage an existing subscription.</p>
+        ) : !auth.user ? (
+          <>
+            <h2 className="font-semibold">Already a subscriber?</h2>
+            <Link to="/auth" search={{ redirect: "/pro" }} className={action}>
+              Sign in to manage billing
+            </Link>
+          </>
+        ) : billing.lookupFailed ? (
+          <>
+            <p role="alert">Couldn’t check your subscription.</p>
+            <button className={action} onClick={billing.retry}>
+              Retry
+            </button>
+          </>
+        ) : record?.canManage ? (
+          <>
+            <h2 className="font-semibold">
+              {record.isPro
+                ? record.status === "trialing"
+                  ? "Your Pro trial"
+                  : "Your Pro subscription"
+                : "Existing billing account"}
+            </h2>
+            <p className="mt-2 text-sm text-ink-2">
+              {record.isPro && record.currentPeriodEnd
+                ? `Current period ends ${new Date(record.currentPeriodEnd).toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "Europe/London" })}.`
+                : "Check your latest payment and subscription details with Stripe."}
             </p>
-          )}
-        </div>
-      )}
-
+            <HapticButton className={action} onClick={billing.manage} disabled={billing.opening}>
+              {billing.opening ? "Opening…" : "Manage billing"}
+            </HapticButton>
+            {billing.issue && (
+              <p role="alert" className="mt-3 text-sm">
+                {billing.issue}
+              </p>
+            )}
+          </>
+        ) : (
+          <p>No current subscription found for this account.</p>
+        )}
+      </section>
       <Link
         to="/settings"
-        className="mt-6 block w-full rounded-full bg-[var(--lime)] px-5 py-3.5 text-center text-sm font-semibold text-[var(--primary-foreground)]"
+        className="mt-6 flex min-h-12 items-center justify-center rounded-[3px] bg-foreground px-4 text-[15px] font-semibold text-[var(--ground-2)]"
       >
-        Choose your pundit
+        Choose your AI Pundit
       </Link>
     </div>
   );

@@ -1,3 +1,4 @@
+import { TONE_SECONDS } from "./tone";
 import type {
   PublicFixture,
   PublicMatch,
@@ -11,10 +12,8 @@ import { editionPunditFor } from "@/lib/edition-pundit";
 /** Development-only data for `/?fixture=today`: three Premier League matches,
  *  one with all six AI Pundits, two with some of them, so the rail, the
  *  match stepping and the "no show for this match" state can all be seen
- *  without a database. The crest URLs follow the provider's public pattern. */
-
-const crest = (providerTeamId: number) =>
-  `https://media.api-sports.io/football/teams/${providerTeamId}.png`;
+ *  without a database. Let CrestDisc use the club's initials so this
+ *  preview also works without a third-party asset connection. */
 
 type FixtureMatch = PublicMatch & {
   fixture: PublicFixture;
@@ -31,8 +30,6 @@ const MATCHES: FixtureMatch[] = [
       homeScore: 5,
       awayScore: 3,
       competition: "Premier League",
-      homeCrest: crest(50),
-      awayCrest: crest(746),
     },
     pundits: ["zen", "gaffer", "stats", "romantic", "doomer", "banter"],
     canonicalPundit: "zen",
@@ -47,8 +44,6 @@ const MATCHES: FixtureMatch[] = [
       homeScore: 2,
       awayScore: 3,
       competition: "Premier League",
-      homeCrest: crest(47),
-      awayCrest: crest(66),
     },
     pundits: ["gaffer", "romantic"],
     canonicalPundit: "zen",
@@ -63,8 +58,6 @@ const MATCHES: FixtureMatch[] = [
       homeScore: 1,
       awayScore: 1,
       competition: "Premier League",
-      homeCrest: crest(42),
-      awayCrest: crest(49),
     },
     pundits: ["zen", "stats", "doomer"],
     canonicalPundit: "zen",
@@ -80,14 +73,14 @@ function variant(match: FixtureMatch, pundit: PunditId): PublicVariant {
     drop_id: match.dropId,
     pundit_id: pundit,
     spec_version: 1,
-    thesis: { selectedClaimIds: ["77777777-7777-4777-8777-777777777777"] },
+    thesis: {},
     title: match.titles[pundit] ?? "What the score forgot to say",
     description: "Six AI Pundits each made a full show from the same checked facts.",
-    display_script: `${meta.name} reads the same match through a different lens.`,
+    display_script: "This local preview plays a test tone. It contains no spoken commentary.",
     performance_plan: [],
     audio_url: "__fixture_audio__",
     audio_bytes: null,
-    audio_duration_sec: 12, // Match the synthetic WAV in today-show-model.ts.
+    audio_duration_sec: TONE_SECONDS,
     share_image_url: null,
     transcript: null,
     published_at: `${match.coverageDate}T06:00:00.000Z`,

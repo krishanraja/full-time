@@ -7,12 +7,12 @@ const post: AnswerPost = {
   description:
     "All six Full Time AI Pundits are free during the beta, with no account or card. Coverage is the Premier League only.",
   answer:
-    "Yes. All six AI Pundits on Full Time are free during the beta, and you can listen without an account or a card. New subscriptions are paused. Full Time covers the Premier League only: one real match at a time, and the twenty clubs of the current season on Teams. No other leagues are planned.",
+    "Yes. All six AI Pundits are free during the beta. You can play any available show on Today without an account or a card. New subscriptions are paused. Full Time covers the Premier League only. Everyone gets the same match, even if they follow different clubs.",
   sections: [
     {
       heading: "What free means right now",
       paragraphs: [
-        "During the pilot beta every AI Pundit is free and selectable without signing in. New checkout is switched off, so there is nothing to buy. People who subscribed earlier can still manage billing from Settings.",
+        "Each match has its own set of available AI Pundits. A dimmed cover means there is no show from that AI Pundit for the match. Existing subscribers can still manage billing in Settings.",
         "Whether fans would pay for Full Time is a question for after the beta. Nothing is promised about future prices.",
       ],
     },
@@ -20,13 +20,13 @@ const post: AnswerPost = {
       heading: "Premier League only",
       paragraphs: [
         "Since 27 September 2026 Full Time covers the Premier League and nothing else. The daily pick, the match data and Teams all follow that rule. A day without a finished Premier League match publishes no new show.",
-        "Teams lists the twenty clubs of the current season. Following a club saves your preference; it does not yet build a personal show or club playlist.",
+        "Teams tells you when the club list is incomplete or comes from an earlier season. Following a club saves your choice. It does not change the match on Today.",
       ],
     },
     {
       heading: "Not a betting app",
       paragraphs: [
-        "Full Time is football commentary, not betting advice. Its terms say not to rely on a show for betting, and public forecast scores stay hidden until they pass an approved test.",
+        "Full Time offers football commentary. Never rely on a show for betting. The app keeps public forecast scores hidden.",
       ],
     },
     {
@@ -60,7 +60,7 @@ const post: AnswerPost = {
   ],
   related: ["what-is-full-time", "who-are-the-six-ai-pundits"],
   datePublished: "2026-10-21",
-  dateModified: "2026-10-21",
+  dateModified: "2026-12-22",
   keywords: ["Full Time free", "Premier League podcast", "AI football app price", "web app"],
 };
 

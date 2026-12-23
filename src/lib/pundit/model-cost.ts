@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+
 /** What a model call costs, and the ceiling that stops a runaway one.
  *
  *  A pipeline that spends money per call needs the spend to be visible in the
@@ -72,7 +74,7 @@ export type CallUsage = {
 };
 
 export function callCostUsd(model: string, usage: CallUsage | undefined): number {
-  const price = MODEL_PRICES[model] ?? UNKNOWN_MODEL_PRICE;
+  const price = Object.hasOwn(MODEL_PRICES, model) ? MODEL_PRICES[model] : UNKNOWN_MODEL_PRICE;
   const input = usage?.input_tokens ?? 0;
   const output = usage?.output_tokens ?? 0;
   const write = usage?.cache_creation_input_tokens ?? 0;
@@ -85,67 +87,117 @@ export function callCostUsd(model: string, usage: CallUsage | undefined): number
   return dollars / 1_000_000;
 }
 
-/** The ceiling applies to one process, which for this pipeline is one workflow
- *  step: a single pundit's repair loop. Six pundits run as six steps, so the
- *  whole run is bounded by roughly six times this. It is stated per step rather
- *  than per run because a step is the largest unit that shares memory, and a
- *  guard that quietly failed to cover the run would be worse than none. */
-function stepCeilingUsd(): number {
-  if (ceilingOverrideUsd !== null) return ceilingOverrideUsd;
-  const configured = Number.parseFloat(process.env.PUNDIT_MAX_STEP_COST_USD ?? "1.5");
-  return Number.isFinite(configured) && configured > 0 ? configured : 1.5;
+type Meter = {
+  spentUsd: number;
+  ceilingUsd: number;
+  deadline: number;
+  unpriced: number;
+  parent?: Meter;
+  closed: boolean;
+};
+
+const meters = new AsyncLocalStorage<Meter>();
+let unscopedSpendUsd = 0;
+let unscopedUnpriced = 0;
+
+// Leave time inside the platform's 800s limit for a terminal receipt.
+const STEP_BUDGET_MS = 735_000;
+
+function validCeiling(amount: number): number {
+  if (!Number.isFinite(amount) || amount <= 0) {
+    throw new Error("Model spend ceiling must be a positive finite dollar amount.");
+  }
+  return amount;
 }
 
-let spentUsd = 0;
-let ceilingOverrideUsd: number | null = null;
+export function stepCeilingUsd(): number {
+  const configured = process.env.PUNDIT_MAX_STEP_COST_USD ?? "1.5";
+  if (!/^(?:\d+\.?\d*|\.\d+)$/.test(configured.trim())) {
+    throw new Error("PUNDIT_MAX_STEP_COST_USD must be a positive dollar amount.");
+  }
+  return validCeiling(Number(configured));
+}
 
-/** Runs one bounded piece of work on a fresh meter with its own ceiling.
- *
- *  The step ceiling is sized for a pundit's repair loop, which is the wrong
- *  size for anything smaller. A diagnostic that should cost cents would either
- *  inherit a ceiling a hundred times its own budget, or trip immediately on a
- *  warm instance whose meter already carries an earlier run: the counter is
- *  module state and nothing resets it between requests.
- *
- *  So the work runs on a zeroed meter under its own ceiling, and what it spent
- *  is added back to the caller's meter afterwards, because the caller is still
- *  paying for it. The returned cost is this piece of work alone.
- *
- *  This is for a request that does one bounded thing. Two of them interleaving
- *  inside one warm instance would share a meter and each see the other's spend,
- *  which lowers the effective ceiling for both. That is the safe direction to
- *  be wrong in, and it is why this is not a general-purpose primitive. */
+/** Workflow steps can overlap on a warm worker. Each owns its meter. A smaller
+ * reading inside a job also charges the job as soon as usage arrives, even
+ * when that reading ultimately fails. */
 export async function onOwnMeter<T>(
   ceilingUsd: number,
   work: () => Promise<T>,
+  startedAt = Date.now(),
 ): Promise<{ result: T; costUsd: number }> {
-  const callerSpent = spentUsd;
-  const callerCeiling = ceilingOverrideUsd;
-  spentUsd = 0;
-  ceilingOverrideUsd = ceilingUsd;
+  const meter: Meter = {
+    spentUsd: 0,
+    ceilingUsd: validCeiling(ceilingUsd),
+    parent: meters.getStore(),
+    unpriced: 0,
+    deadline: Math.min(
+      startedAt + STEP_BUDGET_MS,
+      meters.getStore()?.deadline ?? Date.now() + STEP_BUDGET_MS,
+    ),
+    closed: false,
+  };
   try {
-    const result = await work();
-    return { result, costUsd: spentUsd };
+    const result = await meters.run(meter, work);
+    return { result, costUsd: meter.spentUsd };
   } finally {
-    spentUsd = callerSpent + spentUsd;
-    ceilingOverrideUsd = callerCeiling;
+    meter.closed = true;
   }
+}
+
+export async function onStepMeter<T>(work: () => Promise<T>, startedAt = Date.now()) {
+  return onOwnMeter(stepCeilingUsd(), work, startedAt);
 }
 
 export function recordSpend(model: string, usage: CallUsage | undefined): number {
   const cost = callCostUsd(model, usage);
-  spentUsd += cost;
+  let meter = meters.getStore();
+  if (!meter) unscopedSpendUsd += cost;
+  for (; meter; meter = meter.parent) meter.spentUsd += cost;
   return cost;
 }
 
 export function spentThisStepUsd(): number {
-  return spentUsd;
+  return meters.getStore()?.spentUsd ?? unscopedSpendUsd;
 }
 
-/** Test seam, and a reset point for a long-lived process. */
+/** Only standalone calls use the fallback. Active jobs cannot be reset. */
 export function resetSpend(): void {
-  spentUsd = 0;
-  ceilingOverrideUsd = null;
+  unscopedSpendUsd = 0;
+  unscopedUnpriced = 0;
+}
+
+export class UnknownUsageError extends Error {
+  constructor(detail: string) {
+    super(`${detail} Model usage could not be confirmed. Check the provider before retrying.`);
+    this.name = "UnknownUsageError";
+  }
+}
+
+/** Set before returning a permit so that a queued judge cannot spend again.
+ * Already sent requests can still return usage and must still be counted. */
+export function recordUnknownUsage(): void {
+  let meter = meters.getStore();
+  if (!meter) unscopedUnpriced++;
+  for (; meter; meter = meter.parent) meter.unpriced++;
+}
+
+export function unpricedRequests(): number {
+  return meters.getStore()?.unpriced ?? unscopedUnpriced;
+}
+
+export class ModelDeadlineError extends Error {
+  constructor() {
+    super("Model step reached its time limit.");
+    this.name = "ModelDeadlineError";
+  }
+}
+
+export function remainingModelTime(maxMs = STEP_BUDGET_MS) {
+  const deadline = meters.getStore()?.deadline;
+  const remaining = deadline == null ? maxMs : Math.min(maxMs, deadline - Date.now());
+  if (!Number.isFinite(remaining) || remaining < 1) throw new ModelDeadlineError();
+  return Math.floor(remaining);
 }
 
 export class BudgetExceededError extends Error {
@@ -161,6 +213,43 @@ export class BudgetExceededError extends Error {
 /** Called before every request. Throws rather than returning a flag, so a new
  *  call site cannot forget to check it. */
 export function assertWithinBudget(): void {
-  const ceiling = stepCeilingUsd();
-  if (spentUsd >= ceiling) throw new BudgetExceededError(spentUsd, ceiling);
+  remainingModelTime();
+  const current = meters.getStore();
+  if (!current) {
+    if (unscopedUnpriced) throw new UnknownUsageError("Earlier request failed.");
+    const ceiling = stepCeilingUsd();
+    if (unscopedSpendUsd >= ceiling) throw new BudgetExceededError(unscopedSpendUsd, ceiling);
+  }
+  for (let meter = current; meter; meter = meter.parent) {
+    if (meter.unpriced) throw new UnknownUsageError("Earlier request failed.");
+    if (meter.closed) throw new Error("The model job has closed.");
+    if (meter.spentUsd >= meter.ceilingUsd) {
+      throw new BudgetExceededError(meter.spentUsd, meter.ceilingUsd);
+    }
+  }
+}
+
+/** Convert expected model failures into a serializable receipt before the
+ * step boundary. Keep any charges to date and never return raw response data. */
+export async function measureModelStep<T>(work: () => Promise<T>, startedAt = Date.now()) {
+  const { result } = await onStepMeter(async () => {
+    try {
+      const value = await work();
+      if (unpricedRequests()) throw new UnknownUsageError("A request has no receipt.");
+      return { failed: false as const, value, costUsd: spentThisStepUsd() };
+    } catch (error) {
+      const failure = unpricedRequests()
+        ? "Unconfirmed model usage. Reconcile before retrying."
+        : error instanceof BudgetExceededError || error instanceof ModelDeadlineError
+          ? error.message
+          : "The model did not produce a verified result.";
+      return {
+        failed: true as const,
+        failure,
+        costUsd: spentThisStepUsd(),
+        unpricedRequests: unpricedRequests(),
+      };
+    }
+  }, startedAt);
+  return result;
 }

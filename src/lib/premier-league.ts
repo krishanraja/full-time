@@ -95,19 +95,47 @@ export const PREMIER_LEAGUE_CLUBS = 20;
  *  played: on 2026-08-22 this season held 10. The newest season is used
  *  once it holds all twenty; until then the previous one is, which is closer
  *  to right than a list with half the league missing. */
-export function currentSeasonClubIds(
+export function clubSeason(
   seasonMatches: ReadonlyArray<SeasonMatchRow & { season: number | null }>,
-): string[] {
+) {
   const bySeason = new Map<number, Set<string>>();
   for (const match of seasonMatches) {
-    if (match.season == null) continue;
+    if (
+      match.season == null ||
+      !match.home_team_id ||
+      !match.away_team_id ||
+      match.home_team_id === match.away_team_id
+    )
+      continue;
     const clubs = bySeason.get(match.season) ?? new Set<string>();
     clubs.add(match.home_team_id);
     clubs.add(match.away_team_id);
     bySeason.set(match.season, clubs);
   }
-  const seasons = [...bySeason.entries()].sort((a, b) => b[0] - a[0]);
-  const complete = seasons.find(([, clubs]) => clubs.size >= PREMIER_LEAGUE_CLUBS);
-  const fullest = [...seasons].sort((a, b) => b[1].size - a[1].size)[0];
-  return [...((complete ?? fullest)?.[1] ?? [])];
+  // A corrupt twenty-first club must not add an implicit row to Teams.
+  const seasons = [...bySeason.entries()]
+    .filter(([, clubs]) => clubs.size <= PREMIER_LEAGUE_CLUBS)
+    .sort(([a, aClubs], [b, bClubs]) => bClubs.size - aClubs.size || b - a);
+  const [season, ids] = seasons[0] ?? [null, []];
+  return { season, ids: [...ids] };
+}
+
+export function currentSeasonClubIds(matches: Parameters<typeof clubSeason>[0]) {
+  return clubSeason(matches).ids;
+}
+
+/** Same July boundary as the ingestion route, using the London day. */
+export function leagueSeasonFor(day: string) {
+  const year = Number(day.slice(0, 4));
+  return day.slice(5, 7) < "07" ? year - 1 : year;
+}
+
+export function tableClubIds(rows: unknown) {
+  if (!Array.isArray(rows) || rows.length !== PREMIER_LEAGUE_CLUBS) return [];
+  const ids = rows.flatMap((row) =>
+    typeof row?.team_id === "string" && /^af_[1-9][0-9]*$/.test(row.team_id)
+      ? [row.team_id as string]
+      : [],
+  );
+  return new Set(ids).size === PREMIER_LEAGUE_CLUBS ? ids : [];
 }

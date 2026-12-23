@@ -1,28 +1,36 @@
-// Google Analytics (gtag.js). Page views and traffic sources only: product
-// events still go through `lib/analytics.ts` to PostHog, so nothing here
-// changes what a `track()` call does.
-//
-// Two surfaces render a document and both carry the tag: the app shell in
-// `routes/__root.tsx` (every route) and the plain-HTML error page in
-// `lib/error-page.ts`. They read the ID and init snippet from here so the two
-// cannot drift. The measurement ID is public by design; it ships in page
-// markup the same way the PostHog project key does.
-//
-// SPA route changes need no extra code. GA4's enhanced measurement records a
-// page view on each history change, which is how TanStack Router navigates.
+// An email link can initially contain a sign-in code or fragment. Avoid
+// loading either third-party script on that document, even before hydration
+// and on the plain-HTML error page. Keep the decision for this document
+// after an email grant has been removed from the browser's address.
+// Local test editions also stay out of both measurement systems.
+export function guardAnalytics(script: string) {
+  return `(function(){
+  if (window.__ftPrivateReturn) return;
+  var privateKey = /^(?:code|access_token|refresh_token|provider_token|provider_refresh_token|token|token_hash|error|error_code|error_description|session_id|email)$/i;
+  try {
+    var params = new URLSearchParams(location.search);
+    var fragment = new URLSearchParams(location.hash.slice(1));
+    if (${import.meta.env.DEV ? "params.get('fixture') === 'today' || " : ""}params.get('link') === 'failed' ||
+        Array.from(params.keys()).some(k=>privateKey.test(k)) ||
+        Array.from(fragment.keys()).some(k=>privateKey.test(k))) {
+      window.__ftPrivateReturn = true;
+      return;
+    }
+  } catch (_) { return; }
+  ${script}
+})();`;
+}
 
+// Public tag id. Normal navigation still uses GA4 history tracking.
 export const GOOGLE_TAG_ID = "G-W2QL8RKFJ1";
-
 export const GOOGLE_TAG_SRC = `https://www.googletagmanager.com/gtag/js?id=${GOOGLE_TAG_ID}`;
-
-export const GOOGLE_TAG_INIT = `window.dataLayer = window.dataLayer || [];
-function gtag(){dataLayer.push(arguments);}
-gtag('js', new Date());
-gtag('config', '${GOOGLE_TAG_ID}');`;
-
-// The snippet exactly as Google issues it, for pages rendered as a string.
-export const GOOGLE_TAG_HTML = `<!-- Google tag (gtag.js) -->
-<script async src="${GOOGLE_TAG_SRC}"></script>
-<script>
-${GOOGLE_TAG_INIT}
-</script>`;
+export const GOOGLE_TAG_INIT = guardAnalytics(`
+window.dataLayer = window.dataLayer || [];
+window.gtag = function(){window.dataLayer.push(arguments);};
+window.gtag('js', new Date());
+window.gtag('config', '${GOOGLE_TAG_ID}');
+var tag=document.createElement('script');
+tag.async=true;
+tag.src='${GOOGLE_TAG_SRC}';
+document.head.appendChild(tag);`);
+export const GOOGLE_TAG_HTML = `<script>${GOOGLE_TAG_INIT}</script>`;

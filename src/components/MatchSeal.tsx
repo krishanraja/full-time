@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useHydrated } from "@tanstack/react-router";
+import { useMemo } from "react";
 import { clubInks } from "@/lib/club-colours";
 import { sealPlate, sealTrack, sealWeave } from "@/lib/match-seal";
 import { cn } from "@/lib/utils";
@@ -23,8 +24,7 @@ export function MatchSeal({
   awayScore: number | null;
   className?: string;
 }) {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useHydrated();
   const known = homeScore != null && awayScore != null;
   const weave = useMemo(
     () =>
@@ -41,17 +41,17 @@ export function MatchSeal({
   );
   // Memoised as one string: the parent re-renders on every playback tick,
   // and rebuilding a hundred-kilobyte string four times a second is waste.
-  const markup = useMemo(() => sealPlate(seed) + weave + sealTrack(), [seed, weave]);
+  const markup = useMemo(() => ({ __html: sealPlate(seed) + weave + sealTrack() }), [seed, weave]);
   const homeLost = known && homeScore! < awayScore!;
   const awayLost = known && awayScore! < homeScore!;
   return (
-    <div className={cn("relative aspect-square", className)} aria-hidden>
+    <div className={cn("match-seal relative aspect-square", className)} aria-hidden>
       <svg
         viewBox="0 0 200 200"
         className="absolute inset-0 h-full w-full overflow-visible"
         focusable="false"
         // Built only from numbers and fixed colours (match-seal.ts).
-        dangerouslySetInnerHTML={{ __html: markup }}
+        dangerouslySetInnerHTML={markup}
       />
       <div className="absolute inset-0 grid grid-cols-2 items-center">
         {[

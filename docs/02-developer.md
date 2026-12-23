@@ -3,7 +3,7 @@
 - **Status:** Current
 - **Owner:** Engineering
 - **Purpose:** Provide a reliable setup path, repository map, invariants, and change checklist.
-- **Last reviewed:** 2026-10-02
+- **Last reviewed:** 2026-12-23
 
 ## Quick start
 
@@ -29,6 +29,29 @@ git diff --check
 
 Do not weaken a gate, enable a production flag, or copy live secrets into `.env.local` merely to make local work pass.
 
+### Check playback without an account
+
+Run `pnpm run test:listener` with an installed Chromium or Chrome. Set `FT_TEST_CHROMIUM` to the full executable path if it is outside the usual locations. Leave `127.0.0.1:3480` free. The command uses a temporary copy with its own Vite cache and no project credentials or `.env` files. It shares installed dependencies with the checkout. It needs no database, browser download or scheduled workflow. It blocks unexpected browser requests and fails if it sees one.
+
+The browser holds the initial script, checks the disabled Play button and presses Enter as soon as the player is ready. It checks actual unmuted playback, pause, the written show, proof, speed, seeking, keyboard focus and an earlier two-voice match. A separate loopback response rolls Today to a newer match after playback ends. Replay from Teams must restore the correct match and Pause. Withdrawing that recording must stop it and keep the newer edition silent. The timer also needs to clear a paused player on a visible tab without a focus change. A Resume during that check cannot cancel it. A blocked entry script must offer a keyboard reload that preserves the address without autoplay. Four viewport checks force separate paints as the HTML arrives. Keep the provisional row sizes in `src/styles.css` aligned with Today when the controls change.
+
+After `pnpm run build`, run `pnpm run test:bundle` with the same browser. This checks the emitted server and browser files together. A broken split between scripts can pass the dev tests and leave the production player stuck. The server has no database credentials. Expect a failed opening read before the browser gets the synthetic match. The test checks the script-free page and a script outage. An explicit retry refreshes local script headers without a referrer or autoplay. The test measures the Settings label against the rendered floodlights in a scoring draw. It supplies a WAV, verifies progress, opens the Settings picker by its visible name, checks focus on return and exercises a private URL. It also delays scripts on a Settings reload, presses Back before the scripts arrive and checks that Today opens without a React error. It intercepts all browser requests, including both analytics loaders. No listening or measurement event leaves the browser.
+
+To inspect the same guest journey, use a development server and open `/?fixture=today`. The dates, teams, evidence and scores are examples. The player makes a twelve-second tone. This check cannot establish the quality of a recording, the signed-in return count or the freshness of public coverage.
+
+### Rehearse a morning on a throwaway database
+
+Run `pnpm run test:operations` as a regular Linux user with `initdb`, `pg_ctl`, `psql`, `pg_dump` and `pg_restore` from PostgreSQL 17, its `pgcrypto` extension and `postgrest` 13 on `PATH`. Verified locally with 17.12 and 13.0.7. No project secrets or running database are needed. Leave `127.0.0.1:3483` available.
+
+- The command creates a private PostgreSQL cluster under `/tmp`, applies the ordered migrations, and runs the `*.local.sql` transactions. Even the visibility policy experiments stay in that disposable cluster.
+- A loopback gateway accepts the temporary test keys for this run only. PostgreSQL and PostgREST use private sockets. The runner ignores external project URLs, keys and database settings.
+- The concurrency test checks rollback, distinct reader results and stale writers. The integration tests cover detection, refusal, recovery and repeat intake, the editorial claim, spend records, late recordings, the review gate and withdrawal. A synthetic reviewer exercises the path that skips without one.
+- After the last writer exits, the command dumps the database and restores it into a second blank database in the same disposable cluster. It compares the schema, including policies and grants, then checks the sorted contents of each application table and sequence. Global roles are shared. Media objects and hosted service settings require a separate [recovery check](06-ops.md#rollback).
+- The restored copy also tests `scripts/trace-coverage-day.sql` against both London clock changes, a held parent, absent records, historical nulls, restricted roles, malformed input and deliberately excluded fields. See [match intake and recovery](./06-ops.md#match-intake-and-recovery) for operational use. The same copy rehearses [ten match mornings](06-ops.md#check-ten-match-mornings) against an independent synthetic calendar. A missing intake, one late child or a held parent cannot disappear from the count. A separate fixture checks [signed-in returns](09-growth.md#weekly-returning-listeners), including mixed archive and daily starts, guests, future rows and two voices on the same date.
+- A failed check exits nonzero. The runner stops its own processes and removes its test directory on exit, including a normal interruption. A port conflict fails before startup. Check for an interrupted process after a machine crash or hard kill.
+
+This uses real PostgreSQL policies and PostgREST requests. The local Auth and Storage tables are stand-ins. External sources, model and narration services, review decisions and media are synthetic. Run `pnpm run test:listener` separately for browser behaviour. Neither command is scheduled.
+
 ## Stack
 
 | Layer        | Choice                                                    |
@@ -36,7 +59,7 @@ Do not weaken a gate, enable a production flag, or copy live secrets into `.env.
 | Application  | TanStack Start, React 19, TypeScript                      |
 | Routing      | TanStack file routes under `src/routes`                   |
 | Build        | Vite 8, Nitro, Node 24                                    |
-| UI           | Tailwind CSS 4, shadcn/ui, Radix, Lucide, Framer Motion   |
+| UI           | Tailwind CSS 4, shadcn/ui, Radix, Lucide, CSS transitions   |
 | Client data  | TanStack Query and small `useSyncExternalStore` stores    |
 | Database     | Supabase Postgres, Auth, Storage, Realtime, RLS           |
 | Editorial AI | Anthropic-compatible structured generation                |
@@ -44,7 +67,7 @@ Do not weaken a gate, enable a production flag, or copy live secrets into `.env.
 | Durable work | Vercel Workflow SDK                                       |
 | Hosting      | Vercel, configured in `vercel.ts`                         |
 | Payments     | Stripe code retained; new checkout disabled in the live beta |
-| Tests        | Vitest, TypeScript, ESLint, production build              |
+| Tests        | Vitest, TypeScript, ESLint, Playwright Core, production build |
 
 ## Repository map
 
@@ -84,7 +107,7 @@ These rules protect the product contract:
 4. **Repair is targeted and bounded.** Passed beats stay frozen; failed beats receive at most `PUNDIT_MAX_ATTEMPTS` rounds (default two, ceiling ten), a run may only lower that, and the loop stops early when a round leaves the failed set unchanged.
 5. **Scripts and performance plans are separate.** Code renders only allowlisted delivery directions.
 6. **Audio verification fails closed.** Transcription or pronunciation outages cannot approve a take.
-7. **Publication is per edition.** An AI Pundit edition publishes only when it has passed every gate and carries every promised asset; the drop publishes the editions that passed, withholds the rest, and fails when none passed (`publish_daily_drop()`).
+7. **Publication is per edition.** The local workflow stops at listening review. Release requires distinct decisions for the exact approved revision, full private media verification and matching readback. See [the release runbook](./06-ops.md#review-and-release).
 8. **Predictions are immutable after kickoff.** Settlement uses the original rule.
 9. **Player analytics come from real media events.** Never restore timer-based progress or simulated completion.
 10. **AI Pundit switching is transactional.** Load the requested media before committing UI state or saved preference.
@@ -107,22 +130,24 @@ These rules protect the product contract:
 | Forecasts and receipts | `forecast-training.server.ts`, `prediction-orchestrator.server.ts`                       |
 | Orchestration          | `src/workflows/daily-pundit.ts`, `daily-pundit.steps.ts`, `daily-orchestrator.server.ts` |
 | Release gate           | `release-readiness.server.ts`                                                            |
-| Publication decision   | `promise-checks.server.ts`, `supabase/migrations/20260905060000_publish_the_variants_that_passed.sql` |
+| Private recording handoff | `scripts/listening-inbox.ts`, `listening-inbox.server.ts`, `20261222121500_reconcile_recording_hold.sql` and `20261222124500_supersede_listening_review.sql` |
+| Publication decision | `promise-checks.server.ts`, `reviewed-publication.server.ts` and `20261222112000_reviewed_publication.sql` |
 | Cost and stub          | `model-cost.ts`, `model-stub.server.ts`                                                  |
 | Preflight and calibration | `preflight.ts`, `preflight.server.ts`, `judge-calibration.server.ts`, `calibration.ts` |
 
-The older `recap-generator.server.ts` and `episode-pipeline.functions.ts` remain for archive and recovery compatibility. `ENABLE_LEGACY_DAILY_DROP` protects that route. New launch work belongs in `src/lib/pundit`.
+The older `recap-generator.server.ts` and `episode-pipeline.functions.ts` remain for archive and recovery compatibility. Keep `ENABLE_LEGACY_DAILY_DROP` off. The old cron and on-demand requests share that switch. Requests additionally require both prelaunch flags to be explicitly false, a verified allowance and a successful reservation. These safeguards do not qualify the old pipeline for release. New launch work belongs in `src/lib/pundit`.
 
 ## Routing and server code
 
 - Routes are file-based. Never edit generated `routeTree.gen.ts`.
+- The browser entry (`src/client.tsx`) compares the navigation URL to the selected address after TanStack Start prepares the router. Back or Forward during a reload can leave the browser holding HTML from a different route. Mount the selected page in that case. Preserve normal hydration for hash changes. Route identity in `__root.tsx` also separates pending React boundaries while keeping same-route playback alive.
 - A `createServerFn` export is an RPC boundary, not a plain internal function. Put reusable work in a plain server function, then wrap it for clients.
 - Privileged Supabase, Stripe, provider, and filesystem imports stay in server-only modules or inside server handlers.
 - Public handlers validate method, inputs, and authorization before any privileged access.
 - Cron and internal routes use the shared timing-safe `isCronAuthorized` helper. No public-key fallback is permitted.
 - New pages include title, description, canonical URL, social metadata, and honest loading, empty, error, and unavailable states.
 - `/feed` is a compatibility redirect to Today. Do not rebuild a standalone Feed tab.
-- The public shell contains Today, Teams, and Settings only. `/receipts` stays unlisted while its legacy page is replaced.
+- The public shell contains Today, Teams, and Settings only. The local `/receipts` view stays unlisted and uses the settled-results endpoint. Do not equate a filtered page with database access control.
 
 ## Supabase rules
 
@@ -134,6 +159,8 @@ The older `recap-generator.server.ts` and `episode-pipeline.functions.ts` remain
 - Security-definer functions require a fixed `search_path`, explicit execution grants, and advisor review.
 - Published variants, sealed evidence, registered predictions, and receipts preserve immutability.
 - Do not hand-edit `src/integrations/supabase/types.ts`; regenerate it from the confirmed target after schema changes.
+
+The local 23 December type snapshot was generated from the public schema on a disposable database with the repository migrations through `20261223003000`, using `@supabase/postgres-meta@0.96.9` and the existing PostgREST 14.5 type setting. It describes the proposed schema. Reconcile with an approved target before rollout and inspect any drift separately. Keep the matching schema probe in `daily-listen.ts` until that rollout is verified.
 
 See [`04-data-model.md`](./04-data-model.md).
 

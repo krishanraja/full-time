@@ -1,35 +1,61 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { isCronAuthorized } from "@/lib/cron-auth";
-import { currentCoverageDate } from "@/lib/london-date";
+import {
+  editorialMode,
+  editorialRequest,
+  emptyDispatchBody,
+  manualRunToken,
+  publicRunOutcome,
+} from "@/lib/api/editorial-request";
 
 async function handle({ request }: { request: Request }) {
   if (!isCronAuthorized(request)) return new Response("Unauthorized", { status: 401 });
-  const prelaunch = process.env.PRELAUNCH_MODE !== "false";
-  if (prelaunch && process.env.ENABLE_PRIVATE_REHEARSALS !== "true") {
-    return Response.json({ error: "Private rehearsals are disabled." }, { status: 409 });
-  }
-  if (!prelaunch && process.env.PUNDIT_PUBLICATION_ENABLED !== "true") {
-    return Response.json({ error: "Pundit publication is disabled." }, { status: 409 });
-  }
   const url = new URL(request.url);
-  const requestedRunId = url.searchParams.get("runId");
-  if (requestedRunId) {
-    const { getRun } = await import("workflow/api");
-    const run = getRun(requestedRunId);
-    if (!(await run.exists)) {
-      return Response.json({ error: "Workflow run not found." }, { status: 404 });
+  const params = url.searchParams;
+  // A poll cannot initiate work, including while another run is paused.
+  if (params.has("runId")) {
+    const runId = params.get("runId")!;
+    if (request.method !== "GET" || params.size !== 1 || !/^[a-zA-Z0-9_-]{1,160}$/.test(runId))
+      return Response.json({ error: "Invalid run status request." }, { status: 400 });
+    try {
+      const { getRun } = await import("workflow/api");
+      const run = getRun(runId);
+      if (!(await run.exists))
+        return Response.json({ error: "Workflow run not found." }, { status: 404 });
+      const status = await run.status;
+      return Response.json(
+        {
+          runId,
+          status,
+          outcome: status === "completed" ? publicRunOutcome(await run.returnValue) : undefined,
+          workflowName: await run.workflowName,
+          createdAt: (await run.createdAt).toISOString(),
+          startedAt: (await run.startedAt)?.toISOString() ?? null,
+          completedAt: (await run.completedAt)?.toISOString() ?? null,
+        },
+        { headers: { "Cache-Control": "private, no-store" } },
+      );
+    } catch {
+      return Response.json({ error: "Run status unavailable." }, { status: 503 });
     }
-    return Response.json({
-      runId: requestedRunId,
-      status: await run.status,
-      workflowName: await run.workflowName,
-      createdAt: (await run.createdAt).toISOString(),
-      startedAt: (await run.startedAt)?.toISOString() ?? null,
-      completedAt: (await run.completedAt)?.toISOString() ?? null,
-    });
   }
-  const coverageDate = url.searchParams.get("date") ?? currentCoverageDate();
-  const mode = prelaunch ? "full_rehearsal" : "publication";
+  if ((request.method === "GET" && params.size) || !(await emptyDispatchBody(request)))
+    return Response.json(
+      { error: "Use POST with query options and an empty body." },
+      { status: 400 },
+    );
+  const parsed = editorialRequest(url.searchParams);
+  if (!parsed || (request.method === "POST" && !params.has("date")))
+    return Response.json(
+      { error: "Invalid request. A manual run needs an explicit completed London date." },
+      { status: 400 },
+    );
+  const { coverageDate, matchId, punditIds, maxAttempts } = parsed;
+  const mode = editorialMode(parsed, process.env.PRELAUNCH_MODE !== "false");
+  if (mode === "full_rehearsal" && process.env.ENABLE_PRIVATE_REHEARSALS !== "true")
+    return Response.json({ error: "Private rehearsals are disabled." }, { status: 409 });
+  if (mode === "publication" && process.env.PUNDIT_PUBLICATION_ENABLED !== "true")
+    return Response.json({ error: "Pundit publication is disabled." }, { status: 409 });
   const requestId = request.headers.get("x-vercel-id");
   console.log(
     JSON.stringify({
@@ -45,23 +71,13 @@ async function handle({ request }: { request: Request }) {
       import("workflow/api"),
       import("@/workflows/daily-pundit"),
     ]);
-    // A fresh token per dispatch, so re-running a date starts a new durable run
-    // rather than replaying the previous one's completed steps.
-    const runToken = url.searchParams.get("token") ?? new Date().toISOString();
-    // An explicit match overrides the day's importance ranking.
-    const matchId = url.searchParams.get("matchId") ?? undefined;
-    // A comma-separated subset writes only those pundits. A diagnostic run of
-    // one costs about a sixth of a full show and proves a fix just as well. It
-    // can publish: a drop needs only one variant that passed every gate, so in
-    // publication mode a subset run can publish and close that day's drop.
-    const punditIds = (url.searchParams.get("pundits") ?? "")
-      .split(",")
-      .map((value) => value.trim())
-      .filter(Boolean) as Parameters<typeof dailyPunditWorkflow>[0]["punditIds"];
-    // Fewer repair rounds for a diagnostic. It can only lower the environment's
-    // ceiling, so this cannot quietly cheapen the daily show.
-    const requested = Number.parseInt(url.searchParams.get("attempts") ?? "", 10);
-    const maxAttempts = Number.isFinite(requested) ? requested : undefined;
+    // Scheduled redelivery must not repeat a failed or withheld day's spend.
+    // A new, intentional POST may name its own stable, non-secret request ID.
+    const runToken =
+      request.method === "GET"
+        ? `scheduled:${coverageDate}:${mode}`
+        : manualRunToken(parsed, params.get("token"));
+    // Explicit matches still have to pass the same evidence check.
     const run = await start(dailyPunditWorkflow, [
       {
         coverageDate,
@@ -85,6 +101,7 @@ async function handle({ request }: { request: Request }) {
     return Response.json(
       {
         accepted: true,
+        mode,
         runId: run.runId,
         statusUrl: `/api/internal/daily-rehearsal?runId=${encodeURIComponent(run.runId)}`,
       },
@@ -98,7 +115,7 @@ async function handle({ request }: { request: Request }) {
         requestId,
         coverageDate,
         mode,
-        error: error instanceof Error ? error.message : String(error),
+        error: error instanceof Error ? error.name : "dispatch_failed",
       }),
     );
     return Response.json({ error: "Daily pundit pipeline failed closed." }, { status: 500 });

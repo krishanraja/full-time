@@ -1,4 +1,18 @@
+import { previousResults, validResult } from "./dated-results";
+import { sha256Hex } from "./hash";
+import { estimateProvider, isXg } from "./expected-goals";
+import { inconsistentMeasurements } from "./measurement-integrity";
 import type { EvidenceItem, EvidencePack } from "./types";
+
+export function evidenceHash(pack: EvidencePack) {
+  return sha256Hex(
+    JSON.stringify({
+      facts: pack.facts,
+      derivations: pack.derivations,
+      unavailable: pack.unavailableEvidence,
+    }),
+  );
+}
 
 export type StructuredMatchInput = {
   /** Validated independent counted measurements, with private raw-ledger lineage. */
@@ -103,6 +117,7 @@ export type StructuredMatchInput = {
   estimates?: Array<{
     sourceId: string;
     model: string;
+    rightsBasis?: string;
     homeXg?: number | null;
     awayXg?: number | null;
   }>;
@@ -147,6 +162,7 @@ const unavailableEvidence = [
   "body shape, scanning, positioning or unrecorded player decisions",
   "coaching intent",
   "dressing-room dynamics, confidence, leadership or effort",
+  "complete fixture history, streaks or consecutive results",
   "film-specific tactical mechanisms",
   "recruitment, PSR, ownership, injury or transfer context without a licensed source",
 ];
@@ -290,69 +306,69 @@ function eventLabel(
  *  numeric licence covers a writer who says "four-three" about the 59th
  *  minute. Own goals count for the team the provider records them against,
  *  which is the team they benefit - the same convention `eventLabel` uses. */
-function scoreProgression(
-  events: ReadonlyArray<{
-    id: string;
-    type: string;
-    team: string | null;
-    minute: number | null;
-    source: string;
-  }>,
-  homeTeam: string,
-  awayTeam: string,
-  finalHome: number | null | undefined,
-  finalAway: number | null | undefined,
-): EvidenceItem[] {
-  // "penalty_miss" is not a goal and must not match on the substring, so the
-  // test is against the whole type rather than against /goal/.
-  const scoring = new Set(["goal", "penalty_goal", "own_goal"]);
-  const goals = events.filter((event) => scoring.has(event.type) && event.team);
+type TimedGoal = StructuredMatchInput["events"][number] & { minute: number };
 
-  // Two ways this would state a scoreline nobody can stand behind, and both
-  // end the same way: say nothing. A progression is only worth having if it is
-  // right every time, because a writer cites it instead of counting and a
-  // judge checks prose against it.
-  //
-  // An unordered goal cannot be placed, and guessing its position would invent
-  // a state of the game that never existed.
-  if (goals.some((goal) => goal.minute === null)) return [];
-
-  // And if the running total does not land on the score the match row states,
-  // the event list is incomplete - which is exactly the condition under which
-  // a confident progression does the most damage.
-  const homeGoals = goals.filter((goal) => goal.team === homeTeam).length;
-  const awayGoals = goals.length - homeGoals;
-  if (
-    typeof finalHome !== "number" ||
-    typeof finalAway !== "number" ||
-    homeGoals !== finalHome ||
-    awayGoals !== finalAway
-  ) {
-    return [];
-  }
-
+function orderedGoals({ match, events }: StructuredMatchInput): TimedGoal[] {
+  const goals: TimedGoal[] = [];
   let home = 0;
   let away = 0;
-  return goals
-    .slice()
-    .sort((a, b) => (a.minute ?? 0) - (b.minute ?? 0))
-    .map((goal) => {
-      if (goal.team === homeTeam) home += 1;
-      else away += 1;
-      return derived(
-        `derived.score_after_${goal.minute}`,
-        `Score after the goal on ${goal.minute} minutes: ${homeTeam} ${home}-${away} ${awayTeam}`,
+  for (const event of events) {
+    if (!["goal", "penalty_goal", "own_goal"].includes(event.type)) continue;
+    const { minute } = event;
+    const added = event.addedTime ?? 0;
+    if (
+      minute == null ||
+      !Number.isSafeInteger(minute) ||
+      minute < 0 ||
+      !Number.isSafeInteger(added) ||
+      added < 0
+    )
+      return [];
+    if (event.team === match.homeTeam) home++;
+    else if (event.team === match.awayTeam) away++;
+    else return [];
+    goals.push({ ...event, minute });
+  }
+  if (home !== match.homeScore || away !== match.awayScore) return [];
+  // The second half starts at minute 46 even after 45+5.
+  return goals.sort((a, b) => a.minute - b.minute || (a.addedTime ?? 0) - (b.addedTime ?? 0));
+}
+
+function scoreProgression(goals: TimedGoal[], homeTeam: string, awayTeam: string): EvidenceItem[] {
+  let home = 0;
+  let away = 0;
+  const scores: EvidenceItem[] = [];
+  for (const [index, goal] of goals.entries()) {
+    if (goal.team === homeTeam) home++;
+    else away++;
+    const added = goal.addedTime ?? 0;
+    // The feed gives us no ordering within a minute. Count both for the
+    // next known score but attribute no intermediate state to either goal.
+    const tied = (other?: TimedGoal) =>
+      other?.minute === goal.minute && (other.addedTime ?? 0) === added;
+    if (tied(goals[index - 1]) || tied(goals[index + 1])) continue;
+    const time = added ? `${goal.minute}+${added}` : String(goal.minute);
+    scores.push(
+      derived(
+        `derived.score_after_${time.replace("+", "_plus_")}`,
+        `Score after the goal on ${time} minutes: ${homeTeam} ${home}-${away} ${awayTeam}`,
         [home, away],
         goal.source,
         `match_events.id=${goal.id}`,
-        "goals for each side among events up to and including this minute",
-      );
-    });
+        "goals for each side through this minute including added time",
+      ),
+    );
+  }
+  return scores;
 }
 
 const intakeStatKeys: Record<string, keyof NonNullable<StructuredMatchInput["stats"]>> = {
   "stats.home_shots": "homeShots",
   "stats.away_shots": "awayShots",
+  "stats.home_shots_inside_box": "homeShotsInsideBox",
+  "stats.away_shots_inside_box": "awayShotsInsideBox",
+  "stats.home_shots_outside_box": "homeShotsOutsideBox",
+  "stats.away_shots_outside_box": "awayShotsOutsideBox",
   "stats.home_sot": "homeShotsOnTarget",
   "stats.away_sot": "awayShotsOnTarget",
   "stats.home_possession": "homePossession",
@@ -388,8 +404,21 @@ export function buildEvidencePack(input: StructuredMatchInput, version = 1): Evi
   const withheld = new Set(conflicts.map((item) => item.id));
   // Remove both disagreeing observations before any arithmetic. Dependent
   // derivations remain absent because their counted inputs are unavailable.
-  for (const item of conflicts)
-    if (stats) Object.assign(stats, { [intakeStatKeys[item.id]]: null });
+  // A disputed count invalidates arithmetic over its companions, even
+  // when they make the older total recoverable by simple addition.
+  const counts = new Map<string, unknown>(conflicts.map(({ id }) => [id, undefined]));
+  for (const [id, key] of Object.entries(intakeStatKeys)) {
+    if (stats?.[key] != null && !withheld.has(id)) counts.set(id, stats[key]);
+  }
+  for (const item of input.intakeEvidence?.facts ?? []) {
+    if (!withheld.has(item.id)) counts.set(item.id, item.value);
+  }
+  // Check the union before attaching isolated intake facts. A supplemental
+  // count can contradict a different field without sharing its ID.
+  const inconsistent = inconsistentMeasurements(counts);
+  for (const issue of inconsistent) for (const id of issue.ids) withheld.add(id);
+  for (const id of withheld)
+    if (stats && intakeStatKeys[id]) Object.assign(stats, { [intakeStatKeys[id]]: null });
   const facts: EvidenceItem[] = [
     fact("match.home_team", "Home team", match.homeTeam, match.source, "matches.home_team_id"),
     fact("match.away_team", "Away team", match.awayTeam, match.source, "matches.away_team_id"),
@@ -450,8 +479,6 @@ export function buildEvidencePack(input: StructuredMatchInput, version = 1): Evi
   }
 
   const statEntries: Array<[string, string, number | null | undefined]> = [
-    ["stats.home_xg", "Home xG", stats?.homeXg],
-    ["stats.away_xg", "Away xG", stats?.awayXg],
     ["stats.home_shots", "Home shots", stats?.homeShots],
     ["stats.away_shots", "Away shots", stats?.awayShots],
     ["stats.home_shots_inside_box", "Home shots from inside the box", stats?.homeShotsInsideBox],
@@ -477,29 +504,25 @@ export function buildEvidencePack(input: StructuredMatchInput, version = 1): Evi
     if (finite(value)) facts.push(fact(id, label, value, stats?.source ?? "unknown", id));
   }
 
-  const derivations: EvidenceItem[] = [
-    ...scoreProgression(
-      input.events,
-      match.homeTeam,
-      match.awayTeam,
-      match.homeScore,
-      match.awayScore,
-    ),
-  ];
+  const goals = orderedGoals(input);
+  const derivations = scoreProgression(goals, match.homeTeam, match.awayTeam);
 
-  // What each side arrived carrying, and what these two have done to each other.
-  //
-  // A result is a fact with a date, a venue and a scoreline, so it licenses the
-  // opponent's name and its own numbers exactly as a match event does. The
-  // pundit that had nothing to be non-obvious about now has somewhere to stand:
-  // a run of form to set this result against, or a history to say it broke.
+  // Each dated result licenses its opponent and score. An incomplete
+  // cache cannot establish what a team did in every intervening fixture.
   const outcome = (goalsFor: number, goalsAgainst: number) =>
     goalsFor > goalsAgainst ? "won" : goalsFor < goalsAgainst ? "lost" : "drew";
 
-  for (const [side, team, matches] of [
+  for (const [side, team, sample] of [
     ["home", match.homeTeam, input.form?.home ?? []],
     ["away", match.awayTeam, input.form?.away ?? []],
   ] as const) {
+    const matches = previousResults(sample, match.kickoffAt).filter(
+      (prior) =>
+        validResult(prior.goalsFor, prior.goalsAgainst) &&
+        prior.opponent?.trim() &&
+        prior.opponent !== team &&
+        (prior.venue === "home" || prior.venue === "away"),
+    );
     matches.forEach((prior, index) => {
       // The label carries the meaning and the value carries the licence, so
       // stating the scoreline in both doubles the pack for nothing. Every judge
@@ -516,15 +539,12 @@ export function buildEvidencePack(input: StructuredMatchInput, version = 1): Evi
       );
     });
     if (!matches.length) continue;
-    // How many results this side actually has inside the form window, stated
-    // rather than left to be counted. A writer that says "three consecutive
-    // draws" when the pack holds two is making a claim the evidence does not
-    // carry, and this is the fact that refuses it. The dates are already on each
-    // form entry; this says what they add up to.
+    // A missing fixture has no row to disagree with. Describe only the
+    // results here and bind the points total to their individual IDs.
     facts.push(
       fact(
         `form.${side}_span`,
-        `${team} results available as recent form`,
+        `${team} results in this dated sample`,
         [
           matches.length,
           matches[matches.length - 1].date.slice(0, 10),
@@ -542,17 +562,22 @@ export function buildEvidencePack(input: StructuredMatchInput, version = 1): Evi
     );
     derivations.push(
       derived(
-        `derived.${side}_points_from_last_${matches.length}`,
-        `${team} points from their previous ${matches.length} matches`,
+        `derived.${side}_sample_points`,
+        `${team} points from ${matches.length} recorded ${matches.length === 1 ? "match" : "matches"}`,
         points,
         "database-verified",
-        `form.${side}`,
+        matches.map((_, i) => `form.${side}_${i + 1}`).join(","),
         "3 per win, 1 per draw",
       ),
     );
   }
 
-  const meetings = input.headToHead ?? [];
+  const meetings = previousResults(input.headToHead ?? [], match.kickoffAt).filter(
+    (meeting) =>
+      validResult(meeting.homeGoals, meeting.awayGoals) &&
+      ((meeting.homeTeam === match.homeTeam && meeting.awayTeam === match.awayTeam) ||
+        (meeting.homeTeam === match.awayTeam && meeting.awayTeam === match.homeTeam)),
+  );
   meetings.forEach((meeting, index) => {
     facts.push(
       fact(
@@ -592,32 +617,46 @@ export function buildEvidencePack(input: StructuredMatchInput, version = 1): Evi
     ["blocked", "Shots blocked in the match", stats?.homeBlocked, stats?.awayBlocked],
   ] as const) {
     if (!finite(home) || !finite(away)) continue;
+    const column = key === "shots_on_target" ? "sot" : key;
     derivations.push(
       derived(
         `derived.match_${key}`,
         label,
         home + away,
         stats?.source ?? "provider",
-        `stats.home_${key},stats.away_${key}`,
-        `home_${key} + away_${key}`,
+        `stats.home_${column},stats.away_${column}`,
+        `home_${column} + away_${column}`,
       ),
     );
   }
 
-  if (finite(stats?.homeXg) && finite(stats?.awayXg)) {
-    derivations.push(
-      derived(
-        "derived.xg_difference",
-        "Home xG minus away xG",
-        Number((stats.homeXg - stats.awayXg).toFixed(2)),
-        stats.source,
-        "stats.home_xg,stats.away_xg",
-        "round(home_xg - away_xg, 2)",
-      ),
-    );
+  const provider = estimateProvider(stats?.source);
+  if (stats && provider) {
+    for (const [id, team, value] of [
+      ["stats.home_xg", match.homeTeam, stats.homeXg],
+      ["stats.away_xg", match.awayTeam, stats.awayXg],
+    ] as const) {
+      if (isXg(value))
+        derivations.push({
+          ...estimate(id, `${team} expected goals`, value, provider, id),
+          source: stats.source,
+        });
+    }
+    if (isXg(stats.homeXg) && isXg(stats.awayXg)) {
+      derivations.push({
+        ...estimate(
+          "derived.xg_difference",
+          "Home expected goals minus away expected goals",
+          Number((stats.homeXg - stats.awayXg).toFixed(2)),
+          provider,
+          "stats.home_xg,stats.away_xg",
+        ),
+        source: stats.source,
+        formula: "round(home_xg - away_xg, 2)",
+      });
+    }
   }
-  // Where a side shot from, as a share of its shots.
-  //
+
   // Not expected goals, and it must never be called that. It is the closest
   // honest measure of chance quality the feed still carries, and chance quality
   // is exactly what the judges keep rejecting scripts for failing to establish:
@@ -664,12 +703,8 @@ export function buildEvidencePack(input: StructuredMatchInput, version = 1): Evi
   // lasts, but the numeric licence sees only an eighty-one that appears
   // nowhere and refuses the script. Writers reach for this constantly, because
   // it is how anyone describes an early goal, so the pack states it.
-  const goalMinutes = input.events
-    .filter((event) => event.type === "goal" || event.type === "own_goal")
-    .map((event) => event.minute)
-    .filter((minute): minute is number => finite(minute) && minute > 0 && minute <= 90)
-    .sort((left, right) => left - right);
-  if (goalMinutes.length) {
+  const goalMinutes = goals.map((goal) => goal.minute);
+  if (goalMinutes.length && goalMinutes.every((minute) => minute > 0 && minute <= 90)) {
     const first = goalMinutes[0];
     const last = goalMinutes[goalMinutes.length - 1];
     derivations.push(
@@ -696,65 +731,59 @@ export function buildEvidencePack(input: StructuredMatchInput, version = 1): Evi
     }
   }
 
-  // Second and third opinions on the same ninety minutes.
-  //
-  // These sit in the derivations array rather than the facts array, and the
-  // reason is not tidiness: facts is where counted things live, and a claim
-  // that cites one of these is citing a model. The kind carries the meaning;
-  // the array is only storage, and evidence ids are a stored contract so a
-  // third array would be a migration and a rename of nothing.
-  for (const source of input.estimates ?? []) {
-    for (const [side, team, value] of [
-      ["home", match.homeTeam, source.homeXg],
-      ["away", match.awayTeam, source.awayXg],
-    ] as const) {
-      if (!finite(value)) continue;
-      derivations.push(
-        estimate(
-          `estimate.${source.sourceId}_${side}_xg`,
-          `${team} expected goals`,
-          value,
-          source.model,
-          `${source.sourceId}:${match.homeTeam} v ${match.awayTeam}`,
-        ),
-      );
-    }
-  }
-
-  // Where the models disagree.
-  //
-  // The pipeline already trusts this shape: two independent feeds are compared
-  // on the scoreline and a disagreement blocks generation. Nothing that
-  // careful was ever done with the numbers, which are the part where models
-  // actually differ. A scoreline disagreement means somebody is wrong; an
-  // expected-goals disagreement means the chance was genuinely arguable, and
-  // that is a better thing for a pundit to have than either figure on its own.
-  const xgBySide = (side: "home" | "away") =>
-    (input.estimates ?? [])
-      .map((source) => ({
-        model: source.model,
-        value: side === "home" ? source.homeXg : source.awayXg,
-      }))
-      .filter((entry): entry is { model: string; value: number } => finite(entry.value));
+  // Preserve the source and rights basis privately in the sealed pack.
+  // A source can have a number for one side only. Compare distinct models
+  // on the same side, in a stable order independent of database row order.
+  const sources = [...(input.estimates ?? [])].sort((a, b) =>
+    a.sourceId < b.sourceId ? -1 : a.sourceId > b.sourceId ? 1 : 0,
+  );
   for (const [side, team] of [
     ["home", match.homeTeam],
     ["away", match.awayTeam],
   ] as const) {
-    const values = xgBySide(side);
-    if (values.length < 2) continue;
+    const values: { model: string; value: number; id: string }[] = [];
+    for (const source of sources) {
+      const value = side === "home" ? source.homeXg : source.awayXg;
+      const model = estimateProvider(source.model);
+      const basis = source.rightsBasis;
+      if (
+        !isXg(value) ||
+        !model ||
+        !/^[a-z0-9_-]{1,64}$/i.test(source.sourceId) ||
+        (basis !== "licensed" && basis !== "public-domain" && basis !== "unlicensed")
+      )
+        continue;
+      const id = `estimate.${source.sourceId}_${side}_xg`;
+      derivations.push({
+        ...estimate(
+          id,
+          `${team} expected goals`,
+          value,
+          model,
+          `${source.sourceId}:${match.homeTeam} v ${match.awayTeam}`,
+        ),
+        estimateSource: { id: source.sourceId, basis },
+      });
+      values.push({ model, value, id });
+    }
+    if (
+      values.length < 2 ||
+      new Set(values.map((x) => x.model.toLowerCase())).size !== values.length
+    )
+      continue;
     const numbers = values.map((entry) => entry.value);
     const spread = Number((Math.max(...numbers) - Math.min(...numbers)).toFixed(2));
     if (spread < 0.3) continue;
-    derivations.push(
-      derived(
+    derivations.push({
+      ...estimate(
         `derived.${side}_xg_disagreement`,
         `How far the models are apart on ${team} expected goals`,
         spread,
         values.map((entry) => entry.model).join(", "),
-        values.map((entry) => `estimate.${side}_xg`).join(","),
-        "highest model estimate minus lowest",
+        values.map((entry) => entry.id).join(","),
       ),
-    );
+      formula: "highest model estimate minus lowest",
+    });
   }
 
   // The league table, for these two clubs alone.
@@ -888,7 +917,7 @@ export function buildEvidencePack(input: StructuredMatchInput, version = 1): Evi
       throw new Error(`Independent evidence conflicts with product fact: ${item.id}`);
     if (!existing) facts.push(item);
   }
-  return {
+  const pack = {
     id: `${match.id}:evidence:v${version}`,
     matchId: match.id,
     version,
@@ -898,14 +927,22 @@ export function buildEvidencePack(input: StructuredMatchInput, version = 1): Evi
     unavailableEvidence: [
       ...unavailableEvidence,
       ...(input.intakeEvidence?.unavailable ?? []),
+      ...inconsistent.map((item) => `inconsistent_counts:${item.group}`),
       ...conflicts.map(
         (item) =>
           `sources_disagree:${item.id}; both observations and dependent derivations withheld`,
       ),
     ],
   };
+  evidenceById(pack);
+  return pack;
 }
 
 export function evidenceById(pack: EvidencePack): ReadonlyMap<string, EvidenceItem> {
-  return new Map([...pack.facts, ...pack.derivations].map((item) => [item.id, item]));
+  const index = new Map<string, EvidenceItem>();
+  for (const item of [...pack.facts, ...pack.derivations]) {
+    if (index.has(item.id)) throw new Error(`Duplicate evidence reference: ${item.id}`);
+    index.set(item.id, item);
+  }
+  return index;
 }

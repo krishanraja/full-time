@@ -608,3 +608,61 @@ describe("role and table timing from the sealed-run failure", () => {
     expect(accepted.find((item) => item.harness === "evidence_to_claim_entailment")?.passed).toBe(true);
   });
 });
+
+describe("expected goals in the recorded script", () => {
+  const estimateProblems = (text: string) =>
+    gateFailures(text, barcelonaRayo).filter((x) => x.startsWith("evidence_to_claim_entailment:"));
+  it.each([
+    "Expected goals cannot tell you who deserved to win.",
+    "Expected goals do not prove that they deserved the win.",
+    "The expected goals were 2.83. Their striker should have scored from there.",
+    "It was two point eight three expected goals.",
+  ])("keeps caveats and distinct judgments in %s", (text) => {
+    expect(estimateProblems(text)).toEqual([]);
+  });
+  it.each([
+    "Barcelona recorded 2.83 shots.",
+    "Barcelona hit two point eight three shots on target.",
+    "The expected goals prove they deserved the win.",
+    "On xG they should have scored two point eight three goals.",
+    "They deserved to win on expected goals.",
+  ])("bars a count or an outcome invented in %s", (text) => {
+    expect(estimateProblems(text)).not.toEqual([]);
+  });
+});
+
+describe("dated context in a spoken edition", () => {
+  const historyFailures = (sentence: string) =>
+    gateFailures(sentence, toulouseLille).filter((x) =>
+      x.startsWith("evidence_to_claim_entailment:"),
+    );
+  it.each([
+    "That makes it three draws in a row.",
+    "Three straight league defeats followed.",
+    "They are unbeaten.",
+    "They have won three on the bounce.",
+    "Their last three meetings all ended in draws.",
+    "The last time these sides met it finished level.",
+    "That is their first win in three games.",
+    "They went five games without a win.",
+    "It was their third clean sheet running.",
+    "They have not lost since November.",
+    "That ended a run of three league defeats.",
+  ])("rejects %s", (sentence) => {
+    expect(historyFailures(sentence)).not.toEqual([]);
+  });
+  it.each([
+    "Lille drew the three matches in this sample.",
+    "They met again on Saturday.",
+    "The last three minutes dragged on.",
+    "Back-to-back shots drew two saves.",
+    "He saved three in a row.",
+    "The winner came from their last attack.",
+    "They scored three goals on the bounce.",
+    "One look at the previous goal tells you enough.",
+    "If Lille win their next game that could change.",
+    "The first win was worth three points.",
+  ])("keeps in-match and bounded statements in %s", (sentence) => {
+    expect(historyFailures(sentence)).toEqual([]);
+  });
+});

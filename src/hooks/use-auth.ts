@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import type { Session, User } from "@supabase/supabase-js";
-import { supabase } from "@/integrations/supabase/client";
+import type { Session } from "@supabase/supabase-js";
+import { watchSession } from "@/lib/watch-session";
 import { hasClientSupabaseConfig } from "@/lib/supabase-availability";
+
+const failedLink = "That sign-in link didn’t work.";
 
 export function useAuth() {
   const [session, setSession] = useState<Session | null>(null);
@@ -9,46 +11,35 @@ export function useAuth() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    let mounted = true;
     if (!hasClientSupabaseConfig()) {
-      setError("Sign-in is unavailable in this environment.");
+      setError("Sign-in is unavailable in this browser.");
       setLoading(false);
-      return () => {
-        mounted = false;
-      };
+      return;
     }
+    let mounted = true;
     const timeout = window.setTimeout(() => {
       if (!mounted) return;
       setError("Sign-in status took too long to load.");
       setLoading(false);
     }, 8_000);
-    supabase.auth
-      .getSession()
-      .then(({ data }) => {
-        if (!mounted) return;
-        setSession(data.session);
-        setError(null);
-      })
-      .catch((err: unknown) => {
-        if (!mounted) return;
-        setError(err instanceof Error ? err.message : "Could not load sign-in status.");
-      })
-      .finally(() => {
-        if (!mounted) return;
-        window.clearTimeout(timeout);
-        setLoading(false);
-      });
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
-      setSession(s);
-      setError(null);
+    const update = (next: Session | null, message: string | null = null) => {
+      if (!mounted) return;
+      window.clearTimeout(timeout);
+      setSession(next?.user.is_anonymous ? null : next);
+      setError(message);
       setLoading(false);
-    });
+    };
+
+    const stop = watchSession(
+      (_event, next) => update(next),
+      (reason) => update(null, reason === "link" ? failedLink : "Couldn’t check sign-in status."),
+    );
     return () => {
       mounted = false;
       window.clearTimeout(timeout);
-      sub.subscription.unsubscribe();
+      stop();
     };
   }, []);
 
-  return { session, user: session?.user as User | undefined, loading, error };
+  return { session, user: session?.user, loading, error, linkFailed: error === failedLink };
 }

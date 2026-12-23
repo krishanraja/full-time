@@ -1,313 +1,299 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
-import { Search, Share2 } from "lucide-react";
-import { HapticButton } from "../components/HapticButton";
-import { PERSONALITIES, type PersonalityId } from "../components/PersonalitySelector";
-import { VOICE_STYLE_STORAGE_KEY } from "@/lib/entitlement";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ShareLink } from "@/components/ShareLink";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { PERSONALITIES, type PersonalityId } from "@/components/PersonalitySelector";
+import { PunditCover } from "@/components/PunditCover";
+import { coverageDateShortLabel, londonDate, londonTimeLabel } from "@/lib/london-date";
+import { devicePundit, validPundit } from "@/lib/pundit-preference";
+import {
+  RECEIPT_PAGE_SIZE,
+  publicReceipt,
+  receiptId,
+  type PublicReceipt,
+} from "@/lib/public-receipt";
 import { pageSeo } from "@/lib/seo";
-import { cn } from "@/lib/utils";
 
-type Prediction = {
-  id: string;
-  match_id: string;
-  kickoff_at: string;
-  thesis: string;
-  measurable_advantage: string;
-  indicator: string;
-  expected_turning_point: string;
-  status: "open" | "correct" | "partly_correct" | "wrong" | "unjudgeable";
-  pundit_probabilities: { home?: number; draw?: number; away?: number };
-  brier_score: number | null;
-  settlement: { outcome?: "home" | "draw" | "away" } | null;
-  receipt: string | null;
-};
+type ReceiptSearch = { pundit?: string; receipt?: string };
 
 export const Route = createFileRoute("/receipts")({
+  validateSearch: (search: Record<string, unknown>): ReceiptSearch => ({
+    pundit: search.pundit === undefined ? undefined : String(search.pundit),
+    receipt: search.receipt === undefined ? undefined : String(search.receipt),
+  }),
   head: () =>
     pageSeo({
       path: "/receipts",
-      title: "Prediction Receipts - Full Time",
-      description:
-        "Every Full Time pundit prediction, settlement, calibration score and change of mind.",
+      title: "AI Pundit match calls – Full Time",
+      description: "See the call an AI Pundit made before kickoff and how it held up at full time.",
+      noindex: true,
     }),
   component: Receipts,
 });
 
-function Receipts() {
-  const [pundit, setPundit] = useState<PersonalityId>("zen");
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "open" | "settled" | "wrong">("all");
-  useEffect(() => {
-    const saved = localStorage.getItem(VOICE_STYLE_STORAGE_KEY);
-    if (PERSONALITIES.some((item) => item.id === saved)) setPundit(saved as PersonalityId);
-  }, []);
+function matchDay(stamp: string) {
+  const date = londonDate(new Date(stamp));
+  return `${coverageDateShortLabel(date)} ${date.slice(0, 4)}`;
+}
 
-  const query = useQuery<Prediction[]>({
-    queryKey: ["prediction-receipts", pundit],
-    queryFn: async () => {
-      const response = await fetch(`/api/public/pundits/${pundit}/predictions`, {
-        signal: AbortSignal.timeout(15_000),
-      });
-      if (!response.ok) throw new Error("Receipts are not available yet.");
-      return (await response.json()) as Prediction[];
-    },
-    retry: 1,
-    staleTime: 60_000,
-  });
-
-  const settled = useMemo(
-    () =>
-      (query.data ?? []).filter((item) => item.status !== "open" && item.status !== "unjudgeable"),
-    [query.data],
+function Result({ item }: { item: PublicReceipt }) {
+  const title = `match-${item.id}`;
+  return (
+    <article
+      aria-labelledby={title}
+      id={`call-${item.id}`}
+      tabIndex={-1}
+      className="border-t border-[var(--pitch-line)] pb-4 pt-6 [overflow-wrap:anywhere]"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm text-ink-2">
+        <time dateTime={item.kickoff_at}>{matchDay(item.kickoff_at)}</time>
+        <strong className={item.status === "wrong" ? "text-[#ff998a]" : "text-foreground"}>
+          {{ correct: "Right", partly_correct: "Partly right", wrong: "Wrong" }[item.status]}
+        </strong>
+      </div>
+      <h2
+        id={title}
+        className="serif mt-2 text-[clamp(28px,6vw,36px)] leading-tight [overflow-wrap:anywhere]"
+      >
+        {item.home}{" "}
+        <span className="whitespace-nowrap tabular-nums">
+          {item.homeScore}–{item.awayScore}
+        </span>{" "}
+        {item.away}
+      </h2>
+      <div className="mt-5 max-w-prose text-[15px] leading-relaxed">
+        <h3 className="text-sm font-semibold text-ink-2">Before kickoff</h3>
+        <p className="mt-1">{item.call}</p>
+        <h3 className="mt-4 text-sm font-semibold text-ink-2">At full time</h3>
+        <p className="mt-1">
+          {item.observation} {item.verdict}
+        </p>
+      </div>
+      <details className="mt-2 text-sm text-ink-2">
+        <summary className="cursor-pointer py-3">When was it recorded?</summary>
+        <p>
+          Full Time locked this call on{" "}
+          <time dateTime={item.locked_at}>
+            {matchDay(item.locked_at)} at {londonTimeLabel(item.locked_at)}
+          </time>
+          . Kickoff was{" "}
+          <time dateTime={item.kickoff_at}>
+            {matchDay(item.kickoff_at)} at {londonTimeLabel(item.kickoff_at)}
+          </time>
+          . Both times are in London.
+        </p>
+      </details>
+      <ShareLink
+        path={`/receipts?pundit=${item.pundit_id}&receipt=${item.id}`}
+        label="Share result"
+        title={`${item.home} v ${item.away} · Full Time`}
+        context={`${item.home} v ${item.away}, ${matchDay(item.kickoff_at)}`}
+      />
+    </article>
   );
-  const correctRate = settled.length
-    ? settled.reduce(
-        (sum, item) =>
-          sum + (item.status === "correct" ? 1 : item.status === "partly_correct" ? 0.5 : 0),
-        0,
-      ) / settled.length
-    : null;
-  const scored = settled.filter((item) => item.brier_score != null);
-  const meanBrier = scored.length
-    ? scored.reduce((sum, item) => sum + (item.brier_score ?? 0), 0) / scored.length
-    : null;
-  const calibrationPairs = scored.flatMap((item) => {
-    const outcome = item.settlement?.outcome;
-    if (!outcome) return [];
-    return (["home", "draw", "away"] as const).flatMap((key) => {
-      const probability = item.pundit_probabilities[key];
-      return typeof probability === "number"
-        ? [{ probability, observed: Number(key === outcome) }]
-        : [];
-    });
-  });
-  const calibrationBuckets = Array.from({ length: 10 }, (_, index) => {
-    const rows = calibrationPairs.filter(
-      (pair) => Math.min(9, Math.floor(pair.probability * 10)) === index,
-    );
-    if (!rows.length) return null;
-    const predicted = rows.reduce((sum, row) => sum + row.probability, 0) / rows.length;
-    const observed = rows.reduce((sum, row) => sum + row.observed, 0) / rows.length;
-    return { count: rows.length, predicted, observed };
-  }).filter((bucket): bucket is NonNullable<typeof bucket> => bucket !== null);
-  const calibrationGap = calibrationPairs.length
-    ? calibrationBuckets.reduce(
-        (sum, bucket) =>
-          sum +
-          (bucket.count / calibrationPairs.length) * Math.abs(bucket.predicted - bucket.observed),
-        0,
-      )
-    : null;
-  const visiblePredictions = useMemo(() => {
-    const needle = search.trim().toLocaleLowerCase();
-    return (query.data ?? []).filter((prediction) => {
-      const matchesStatus =
-        statusFilter === "all" ||
-        (statusFilter === "open" && prediction.status === "open") ||
-        (statusFilter === "settled" &&
-          prediction.status !== "open" &&
-          prediction.status !== "unjudgeable") ||
-        (statusFilter === "wrong" && prediction.status === "wrong");
-      if (!matchesStatus) return false;
-      if (!needle) return true;
-      return [
-        prediction.thesis,
-        prediction.measurable_advantage,
-        prediction.indicator,
-        prediction.expected_turning_point,
-        prediction.receipt ?? "",
-      ].some((value) => value.toLocaleLowerCase().includes(needle));
-    });
-  }, [query.data, search, statusFilter]);
+}
 
-  const share = async (prediction: Prediction) => {
-    const text = prediction.receipt ?? `${prediction.thesis} Settlement: ${prediction.status}.`;
-    if (navigator.share)
-      await navigator.share({ title: "Full Time receipt", text, url: window.location.href });
-    else await navigator.clipboard.writeText(`${text} ${window.location.href}`);
+async function readResults(
+  pundit: PersonalityId,
+  receipt: string | undefined,
+  offset: number,
+  signal: AbortSignal,
+) {
+  const search = new URLSearchParams(receipt ? { receipt } : { offset: String(offset) });
+  const response = await fetch(`/api/public/pundits/${pundit}/receipts?${search}`, {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error("Results unavailable.");
+  const items = publicReceipt
+    .array()
+    .max(receipt ? 1 : RECEIPT_PAGE_SIZE)
+    .parse(await response.json());
+  if (items.some((item) => item.pundit_id !== pundit || (receipt && item.id !== receipt)))
+    throw new Error("Mismatched result.");
+  return {
+    items,
+    withheld: response.headers.get("X-Results-Withheld") === "true",
+    next:
+      !receipt && response.headers.get("X-Results-More") === "true"
+        ? offset + RECEIPT_PAGE_SIZE
+        : undefined,
   };
+}
+
+function Receipts() {
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const [saved, setSaved] = useState<PersonalityId>();
+  useEffect(() => setSaved(devicePundit() ?? "zen"), []);
+  const requested = validPundit(search.pundit);
+  const receipt = search.receipt?.toLowerCase();
+  const invalid =
+    (search.pundit !== undefined && !requested) ||
+    (receipt !== undefined && (!requested || !receiptId.safeParse(receipt).success));
+  const pundit = requested ?? saved ?? "zen";
+  const selected = PERSONALITIES.find((p) => p.id === pundit)!;
+  const query = useInfiniteQuery({
+    queryKey: ["settled-results", pundit, receipt ?? "list"],
+    initialPageParam: 0,
+    enabled: !invalid && !!(requested || saved),
+    queryFn: ({ pageParam, signal }) => readResults(pundit, receipt, pageParam, signal),
+    getNextPageParam: (page) => page.next,
+    retry: false,
+    networkMode: "always",
+    staleTime: 0,
+  });
+  const pages = query.data?.pages;
+  const rows = useMemo(
+    () => [...new Map(pages?.flatMap((p) => p.items).map((item) => [item.id, item])).values()],
+    [pages],
+  );
+  // As earlier results are inserted above the More button, leave a
+  // keyboard reader at the first newly added match, not past the list.
+  const nextFocus = useRef<{
+    trigger: HTMLButtonElement;
+    index: number;
+    pundit: PersonalityId;
+  } | null>(null);
+  function earlier(trigger: HTMLButtonElement) {
+    if (query.isFetching) return;
+    nextFocus.current = { trigger, index: rows.length, pundit };
+    void query.fetchNextPage();
+  }
+  useEffect(() => {
+    const queued = nextFocus.current;
+    if (!queued || query.isFetching) return;
+    nextFocus.current = null;
+    const item = rows[queued.index];
+    if (
+      !item ||
+      queued.pundit !== pundit ||
+      (document.activeElement !== queued.trigger && document.activeElement !== document.body)
+    )
+      return;
+    const target = document.getElementById(`call-${item.id}`);
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "start" });
+  }, [pundit, query.isFetching, rows]);
+  const withheld = pages?.some((page) => page.withheld);
+  const pending = !invalid && query.isPending;
+  const failed = !invalid && query.isError;
+  const missing = invalid || (!failed && !pending && receipt !== undefined && !rows.length);
+  const showResults = !missing && (!failed || query.isFetchNextPageError) && rows.length > 0;
 
   return (
-    <div className="pb-6 pt-4">
-      <div className="grid gap-8 md:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)] md:gap-10">
-        <div className="md:sticky md:top-24 md:self-start">
-          <div className="eyebrow">Prediction accountability</div>
-          <h1 className="mb-3 mt-3 text-[42px] font-semibold leading-[0.98] tracking-[-0.045em] sm:text-[52px]">
-            The receipts.
-          </h1>
-          <p className="max-w-[40ch] text-sm leading-relaxed text-muted-foreground">
-            Claims lock before kickoff. Wrong calls stay visible. Calibration matters more than
-            victory laps.
-          </p>
-
-          <div className="mt-6 grid grid-cols-2 gap-2">
-            {PERSONALITIES.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setPundit(item.id)}
-                aria-pressed={pundit === item.id}
-                className={cn(
-                  "min-h-11 rounded-[var(--radius-lg)] border px-3 py-2 text-left text-xs font-semibold",
-                  pundit === item.id
-                    ? "border-[var(--lime)] bg-[color:color-mix(in_oklab,var(--lime)_9%,transparent)] text-[var(--lime)]"
-                    : "border-[var(--pitch-line)] text-muted-foreground",
-                )}
+    <div className="grid min-w-0 gap-x-12 pb-4 pt-6 md:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)] md:pt-12">
+      <div className="min-w-0 pb-6 md:sticky md:top-6 md:self-start">
+        <div className="eyebrow">Premier League · AI Pundits</div>
+        <h1 className="serif mt-2 text-[clamp(38px,8vw,52px)] leading-[1.03]">
+          {showResults ? "How did they do?" : "Match calls"}
+        </h1>
+        {!missing && (
+          <div className="mt-5 flex items-center gap-3">
+            <span className="relative h-14 w-11 shrink-0 overflow-hidden rounded-[2px]">
+              <PunditCover seed="receipts" punditId={pundit} />
+            </span>
+            {receipt ? (
+              <h2 className="serif text-2xl">{selected.name}</h2>
+            ) : (
+              <select
+                aria-label="AI Pundit"
+                className="min-h-11 min-w-0 flex-1 rounded-sm border border-[var(--pitch-line)] bg-card px-3 text-base text-foreground"
+                value={pundit}
+                onChange={(event) =>
+                  void navigate({ to: "/receipts", search: { pundit: event.target.value } })
+                }
               >
-                {item.name.replace("The ", "")}
-              </button>
-            ))}
+                {PERSONALITIES.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
-
-          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="surface rounded-[var(--radius-lg)] p-4">
-              <div className="text-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-                Settled
-              </div>
-              <div className="mt-1 text-2xl font-semibold tabular-nums">
-                {settled.length || "-"}
-              </div>
-            </div>
-            <div className="surface rounded-[var(--radius-lg)] p-4">
-              <div className="text-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-                Calibration gap
-              </div>
-              <div className="mt-1 text-2xl font-semibold tabular-nums">
-                {calibrationGap == null ? "-" : calibrationGap.toFixed(3)}
-              </div>
-            </div>
-            <div className="surface rounded-[var(--radius-lg)] p-4">
-              <div className="text-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-                Brier score
-              </div>
-              <div className="mt-1 text-2xl font-semibold tabular-nums">
-                {meanBrier == null ? "-" : meanBrier.toFixed(3)}
-              </div>
-            </div>
-          </div>
-          {correctRate != null && (
-            <p className="mt-3 text-xs text-muted-foreground">
-              Directional settlement rate: {Math.round(correctRate * 100)}%. This is not a
-              substitute for calibration.
+        )}
+        {showResults && (
+          <p className="mt-5 max-w-[36ch] text-[15px] leading-relaxed text-ink-2">
+            Each call has two parts. Did the result go their way? Did the match unfold as they
+            expected?
+          </p>
+        )}
+      </div>
+      <div aria-busy={pending || query.isFetchingNextPage} className="min-w-0">
+        {pending && (
+          <p role="status" className="py-5 text-ink-2">
+            Checking results…
+          </p>
+        )}
+        {missing && (
+          <p role="status" className="serif py-2 text-3xl">
+            This call isn’t available
+          </p>
+        )}
+        {!pending && !failed && !missing && !showResults && (
+          <div role="status" className="pb-5">
+            <h2 className="serif text-3xl">
+              {withheld ? "Results are still being checked" : "No settled calls yet"}
+            </h2>
+            <p className="mt-3 text-[15px] leading-relaxed text-ink-2">
+              A call appears here once the match is over and we can check it against the result and
+              the match stats.
             </p>
-          )}
-        </div>
-
-        <div className="min-w-0 md:pt-5">
-          <div className="border-b border-[var(--pitch-line)] pb-4">
-            <div className="eyebrow">Public prediction ledger</div>
-            <div className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_max-content]">
-              <label className="relative block">
-                <span className="sr-only">Search prediction receipts</span>
-                <Search
-                  aria-hidden
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                />
-                <input
-                  type="search"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search claims and receipts"
-                  className="min-h-11 w-full rounded-[var(--radius-lg)] border border-[var(--pitch-line)] bg-card py-2 pl-10 pr-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-[color:color-mix(in_oklab,var(--lime)_55%,transparent)]"
-                />
-              </label>
-              <label>
-                <span className="sr-only">Filter receipts by status</span>
-                <select
-                  value={statusFilter}
-                  onChange={(event) =>
-                    setStatusFilter(event.target.value as "all" | "open" | "settled" | "wrong")
-                  }
-                  className="min-h-11 w-full rounded-[var(--radius-lg)] border border-[var(--pitch-line)] bg-card px-3 text-sm font-semibold outline-none focus:border-[color:color-mix(in_oklab,var(--lime)_55%,transparent)] sm:w-auto"
-                >
-                  <option value="all">All predictions</option>
-                  <option value="open">Open</option>
-                  <option value="settled">Settled</option>
-                  <option value="wrong">Wrong calls</option>
-                </select>
-              </label>
-            </div>
           </div>
-
-          {query.isLoading ? (
-            <div className="mt-6 h-40 animate-pulse rounded-[var(--radius-lg)] bg-card" />
-          ) : query.isError || !query.data?.length ? (
-            <div className="surface mt-6 rounded-[var(--radius-lg)] p-5">
-              <div className="eyebrow">Ledger not public yet</div>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                Public scores stay hidden until the shared forecast beats the league base-rate
-                baseline in held-out testing.
-              </p>
-            </div>
-          ) : visiblePredictions.length === 0 ? (
-            <div className="surface mt-6 rounded-[var(--radius-lg)] p-5">
-              <div className="eyebrow">No matching receipts</div>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                Try another phrase or prediction status.
-              </p>
-            </div>
-          ) : (
-            <div className="mt-6 flex flex-col gap-3">
-              {visiblePredictions.map((prediction) => (
-                <article key={prediction.id} className="surface rounded-[var(--radius-lg)] p-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
-                      {new Date(prediction.kickoff_at).toLocaleDateString()}
-                    </span>
-                    <span
-                      className={cn(
-                        "rounded-full border px-2 py-1 text-mono text-[9px] uppercase tracking-[0.14em]",
-                        prediction.status === "correct"
-                          ? "border-[color:color-mix(in_oklab,var(--lime)_45%,transparent)] text-[var(--lime)]"
-                          : prediction.status === "wrong"
-                            ? "border-red-400/30 text-red-300"
-                            : "border-[var(--pitch-line)] text-muted-foreground",
-                      )}
-                    >
-                      {prediction.status.replace("_", " ")}
-                    </span>
-                  </div>
-                  <p className="mt-3 text-sm font-semibold leading-relaxed">{prediction.thesis}</p>
-                  <dl className="mt-3 grid gap-2 border-t border-[var(--pitch-line)] pt-3 text-xs leading-relaxed text-muted-foreground">
-                    <div>
-                      <dt className="text-mono text-[9px] uppercase tracking-[0.14em] text-foreground/60">
-                        Measurable edge
-                      </dt>
-                      <dd className="mt-1">{prediction.measurable_advantage}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-mono text-[9px] uppercase tracking-[0.14em] text-foreground/60">
-                        Watch
-                      </dt>
-                      <dd className="mt-1">{prediction.indicator}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-mono text-[9px] uppercase tracking-[0.14em] text-foreground/60">
-                        Expected turn
-                      </dt>
-                      <dd className="mt-1">{prediction.expected_turning_point}</dd>
-                    </div>
-                  </dl>
-                  {prediction.receipt && (
-                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                      {prediction.receipt}
-                    </p>
-                  )}
-                  {prediction.status !== "open" && (
-                    <HapticButton
-                      hapticPattern="soft"
-                      onClick={() => void share(prediction)}
-                      className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-[var(--lime)]"
-                    >
-                      <Share2 className="h-3.5 w-3.5" /> Share receipt
-                    </HapticButton>
-                  )}
-                </article>
-              ))}
-            </div>
-          )}
-        </div>
+        )}
+        {showResults && rows.map((item) => <Result key={item.id} item={item} />)}
+        {showResults && withheld && (
+          <p className="py-4 text-sm text-ink-2">Some results still need checking.</p>
+        )}
+        {failed ? (
+          <div role="alert">
+            <h2 className="serif text-3xl">
+              {query.isFetchNextPageError
+                ? "We couldn’t load earlier results"
+                : "We couldn’t load the results"}
+            </h2>
+            <button
+              type="button"
+              className="mt-2 min-h-11 font-semibold underline underline-offset-4"
+              onClick={(event) => {
+                if (query.isFetchNextPageError) earlier(event.currentTarget);
+                else void query.refetch();
+              }}
+            >
+              Try again
+            </button>
+          </div>
+        ) : (
+          query.hasNextPage &&
+          !missing && (
+            <button
+              type="button"
+              aria-disabled={query.isFetchingNextPage}
+              onClick={(event) => earlier(event.currentTarget)}
+              className="min-h-11 text-sm font-semibold underline underline-offset-4"
+            >
+              {query.isFetchingNextPage ? "Loading…" : "Show earlier results"}
+            </button>
+          )
+        )}
+        {(receipt !== undefined || invalid) && (
+          <Link
+            to="/receipts"
+            search={{ pundit: requested ?? "zen" }}
+            className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
+          >
+            All match calls
+          </Link>
+        )}
+        {!showResults && (
+          <Link
+            to="/"
+            className="flex min-h-11 items-center text-sm font-semibold text-ink-2 underline underline-offset-4"
+          >
+            Back to Today
+          </Link>
+        )}
       </div>
     </div>
   );

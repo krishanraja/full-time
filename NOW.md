@@ -1,8 +1,8 @@
 ---
 repo: krishanraja/full-time
 product: Full Time
-as_of: 2026-12-22
-head: a543e97
+as_of: 2026-12-23
+head: 72ceed9
 lifecycle: beta
 production_url: https://fulltime.fm
 state_doc: docs/19-release-state.md
@@ -36,11 +36,11 @@ It is also proof, and that part survives anonymisation. The room_face buyer (`co
 Objection it answers: "AI-generated editorial cannot be held to a standard." Here is one held to twenty-five of them, every edition, with the ledger open.
 
 
-## Where it is right now (as of 2026-12-22)
+## Where it is right now (as of 2026-12-23)
 
 <!-- north-star-state {"week_of":"2026-12-21","week_target":214,"current":0,"current_as_of":"2026-12-21","current_source":"Supabase FullTime listens, read by the Control Center North Star reader, read-only","urgency":5,"urgency_reason":"under 40% of the week's target two weeks running (0% now)"} --> **North Star number: U5, stalled.** Listeners who come back within the same week: 0, against 214 this week, on the way to 10,000 by 31 May 2027. The 14 December checkpoint (169) was missed. Everything else pauses unless it moves the number.
 
-- A day the match ingest could not read is now a failure, not an empty day. A refused fixtures request answers 502 and a refused database write answers 500, and every run leaves a row in `ingest_runs` with the reason. Preflight makes the same match pick as the daily run, and a daily alarm (`show-alarm.yml`) is red until a show follows the match days being played: 26 have passed without one since 19 October. No show is restored by this; the API-Football plan is still the decision that does that. (2026-12-22)
+- A day the match ingest could not read is now a failure, not an empty day. A refused fixtures request answers 502 and a refused database write answers 500, and every run leaves a row in `ingest_runs` with the reason. Preflight makes the same match pick as the daily run, and a daily alarm (`show-alarm.yml`) is red until a show follows the match days being played: 26 have passed without one since 19 October. No show is restored by this; the production cause remains unconfirmed. (2026-12-22)
 - **No new show since 19 October.** The public API lists four matches with a show (coverage dates 19 September, 20 September, 11 October and 19 October 2026), one AI Pundit of six on each; the newest item in the feed was published on 22 October. Read from fulltime.fm. (2026-12-21)
 - **Probable cause, not yet confirmed in production:** the free API-Football plan refuses this season. The daily ingest asks API-Football for its fixtures, and until 22 December a refusal was recorded nowhere and answered as an empty day, leaving the 04:45 UTC show with no match to choose. The last recovery ingest on record, on 20 October, found one match. (2026-12-22)
 - **The private evidence intake works again, by hand.** Runs 50655467605 and 50655587177 on 20 December verified five fixtures and 60 measurements, both Drive hashes and the live product readback. It feeds evidence only: it does not fill match rows or publish a show. (2026-12-21)
@@ -63,8 +63,8 @@ Earlier bullets are archived verbatim in `docs/history/LOG.md`, newest first.
 
 ## What is next and what is waiting on Krish
 
-- Next (2026-12-22): read the newest `ingest_runs` row after a 00:15 UTC run on this code (service access to the Full Time database, or the "Manual Daily Ingest Recovery" workflow with Krish's yes, which prints the same warnings and writes match rows). If it says the plan has no access to this season, Krish restores the API-Football plan or names another source. Proof: a manual ingest of a finished match date returns `finished` of one or more, and the show alarm turns green. Model spend: $0.
-- Waiting on Krish, on their list since 2026-12-19: the API-Football plan, or another source of match statistics. The question is now narrow: it is the plan, not the key or the quota ("Free plans do not have access to this season"). Clears when a manual ingest of a finished match date returns `finished` of one or more.
+- Next (2026-12-23) · With read-only access, trace the first missing match day after 19 October. Match the deployed schedule and intake receipt to the stored fixture, review decision and public result. Record the first failure or missing record before retrying. A prior season refusal warrants checking provider access before any plan change.
+- Hold launch and new checkout. The [engineering closeout](docs/19-release-state.md#match-mornings-engineering-closeout) records a simulated return and a direct database access gap. Follow the [release checklist](docs/launch-checklist.md) before resuming publication.
 - Open: one signed-in test play, to prove the count works. Clears when that play appears in `listens`.
 - Waiting on Krish, not yet filed: a new target date for the release, and whether guests count towards the North Star number. Each clears with one dated ruling in `docs/12-roadmap.md`.
 - Waiting on the schedule: the first scheduled evidence intake since the repair, Tuesday 22 December, 08:00 London. Clears when its receipt says `complete`; if it fails, a Full Time session fixes the step the receipt names.

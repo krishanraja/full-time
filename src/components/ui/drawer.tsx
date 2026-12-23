@@ -7,7 +7,9 @@ const Drawer = ({
   shouldScaleBackground = true,
   ...props
 }: React.ComponentProps<typeof DrawerPrimitive.Root>) => (
-  <DrawerPrimitive.Root shouldScaleBackground={shouldScaleBackground} {...props} />
+  // Vaul leaves focus on the trigger by default. Enter the modal before
+  // Tab can reach controls behind it. Radix returns focus on close.
+  <DrawerPrimitive.Root autoFocus shouldScaleBackground={shouldScaleBackground} {...props} />
 );
 Drawer.displayName = "Drawer";
 

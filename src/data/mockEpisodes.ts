@@ -10,8 +10,10 @@ export type Episode = {
   hook: string;
   homeTeam: string;
   awayTeam: string;
-  homeScore: number;
-  awayScore: number;
+  /** False when the edition names both teams without a verified score. */
+  scoreKnown?: boolean;
+  homeScore: number | null;
+  awayScore: number | null;
   competition: string;
   durationSec: number;
   badge?: "BIGGEST MOMENT" | "LATE DRAMA" | "DEMOLITION" | "CLASSIC";
@@ -26,6 +28,7 @@ export type Episode = {
    *  surface can say which match it is. Absent when the pack carried no
    *  fixture. */
   matchLabel?: string;
+  coverageDate?: string;
   /** The AI Pundit and drop that made this edition, so the mini player can
    *  print the same cover as Today. */
   punditId?: PunditId;

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 export const BACKDROP_ID = "app-backdrop";
@@ -9,6 +9,6 @@ export const BACKDROP_ID = "app-backdrop";
  *  and without JavaScript, the ground is plain. */
 export function Backdrop({ children }: { children: ReactNode }) {
   const [target, setTarget] = useState<HTMLElement | null>(null);
-  useEffect(() => setTarget(document.getElementById(BACKDROP_ID)), []);
+  useLayoutEffect(() => setTarget(document.getElementById(BACKDROP_ID)), []);
   return target ? createPortal(children, target) : null;
 }

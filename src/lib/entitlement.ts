@@ -8,6 +8,8 @@ export type Tier = "anon" | "free" | "pro";
 export type Plan = "free" | "pro";
 
 export type Entitlement = {
+  userId: string;
+  canManage: boolean;
   plan: Plan;
   isPro: boolean;
   status: string | null;
@@ -40,6 +42,16 @@ export function isProVoiceStyle(id: string): boolean {
 export const FREE_DAILY_GENERATION_LIMIT = 3;
 export const PRO_DAILY_GENERATION_LIMIT = 25;
 
+// A stale recovery flag must never reopen a listener-facing action during
+// pre-launch. Leaving pre-launch alone cannot enable legacy generation.
+export function legacyGenerationEnabled(env: Record<string, string | undefined>) {
+  return (
+    env.ENABLE_LEGACY_DAILY_DROP === "true" &&
+    env.PRELAUNCH_MODE === "false" &&
+    env.VITE_PRELAUNCH_MODE === "false"
+  );
+}
+
 export function dailyGenerationLimit(isPro: boolean): number {
   return isPro ? PRO_DAILY_GENERATION_LIMIT : FREE_DAILY_GENERATION_LIMIT;
 }
@@ -71,9 +83,22 @@ export function isProProfile(
   if (!row) return false;
   const active = row.subscription_status === "active" || row.subscription_status === "trialing";
   if (!(row.plan === "pro" && active)) return false;
-  if (row.current_period_end) return new Date(row.current_period_end).getTime() > Date.now();
-  return true;
+  return Boolean(row.current_period_end && Date.parse(row.current_period_end) > Date.now());
 }
 
-export const PRO_PRICE_DISPLAY = "$4.99";
-export const PRO_PRICE_PERIOD = "/mo";
+// Access to the product and the ability to correct or cancel existing
+// billing are separate. A delayed invoice must never lock someone out of
+// their billing controls, or make their paid period look current.
+export function canManageBilling(row: {
+  stripe_customer_id: string | null;
+  stripe_subscription_id: string | null;
+  subscription_status: string | null;
+}): boolean {
+  return Boolean(
+    row.stripe_customer_id &&
+    row.stripe_subscription_id &&
+    ["active", "trialing", "past_due", "unpaid", "paused", "incomplete"].includes(
+      row.subscription_status ?? "",
+    ),
+  );
+}

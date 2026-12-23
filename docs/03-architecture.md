@@ -3,7 +3,7 @@
 - **Status:** Current
 - **Owner:** Engineering and operations
 - **Purpose:** Explain system boundaries, data flow, trust, orchestration, and failure behavior.
-- **Last reviewed:** 2026-09-27
+- **Last reviewed:** 2026-12-22
 
 ## System view
 
@@ -18,7 +18,8 @@ flowchart TD
     H --> N["Performance and narration"]
     N --> Q["Transcript, pronunciation, number and audio gates"]
     Q --> A["Content-addressed audio and share assets"]
-    A --> P["Promise checks and atomic publication"]
+    A --> L["Machine checks and private listening review"]
+    L --> P["Explicit release decision and atomic publication"]
     P --> W["Player-first Today and Reporter RSS"]
     D --> M["Forecast model"]
     M --> R["Pre-kickoff predictions"]
@@ -58,9 +59,9 @@ The rehearsal route returns `202` with a run ID. Acceptance does not mean succes
 5. renders and verifies narration, in parallel, only for the variants that passed their harnesses;
 6. uploads content-addressed assets;
 7. runs the complete publication promise set;
-8. records a rehearsal result or, in publication mode, publishes every variant that passed and withholds the rest.
+8. records a private rehearsal result or atomically queues the exact revision for listening review.
 
-Stale claims can be recovered. Completed steps are idempotent. A retry must not create duplicate public content or mutate an immutable prediction.
+Only a running claim can expire. A waiting review survives retries. The production token prevents a retry from commissioning the same narration twice. A lost response must be reconciled against the source ledger.
 
 ## Editorial trust boundary
 
@@ -90,23 +91,32 @@ flowchart LR
 ```
 
 - Browser code never receives service-role, model, TTS, cron, or payment secrets.
-- Public reads expose only published or explicitly public rows.
+- The public app requires released parent and child records. Direct database visibility is a separate [policy review](./04-data-model.md#rls-and-grants).
 - User rows are owner-scoped with RLS.
 - Internal editorial, research, evaluation, voice, and release tables are service-role only.
-- Public storage contains approved media; write access remains privileged.
+- Older media may still use public storage paths. New candidate recordings and artwork require a separately verified private review bucket. Public requests for those files go through the release check, including byte ranges.
+- TanStack server functions require a same-origin browser request through the framework's CSRF middleware. Public navigation, the feed and media routes use ordinary HTTP handlers. Scheduled and manual HTTP handlers verify their own credentials.
 - Stripe webhooks authenticate with the raw-body signature. New checkout is separately disabled by launch and billing flags.
+
+The 22 December local branch can open Today and play as a guest without downloading the account client. A stored project session key, a sign-in callback or a sign-in in another tab prompts a session check. The presence of a key grants no access. The browser uses the generated Supabase client to resolve the account, and every private server function still authenticates its caller. The global function middleware delegates to the generated token attachment on demand. Recheck the storage key convention and delayed sign-in tests when updating the SDK.
+
+The browser replaces a sign-in fragment in the current history entry before loading the account client. A declined link keeps the previous account out of listener receipts and private server functions for that attempt. When navigation has already moved on, public playback continues and Settings offers a new link. A successful email return in another tab can wake that document using a same-origin `BroadcastChannel`. Only the account ID travels on that channel. The observer resumes only on a matching signed-in SDK session. For five seconds after that confirmation, storage changes can trigger a recheck in browsers that update storage later. A newer confirmation cancels the earlier check. A storage event, tab focus or an anonymous session alone cannot undo the failure. Without channel support, use the successful return tab. This handoff never sends an email.
 
 ## Publication model
 
 `daily_drops` is the current release object. `pundit_variants` is the per-persona product. A variant may be drafted, judged, quarantined, approved, or published. Published variants are protected from mutation.
 
-The database function `publish_daily_drop` is the publication boundary. Since migration `20260905060000` it publishes, in one transaction, every variant that carries its assets, passed all twenty-five required harnesses, has a selected licensed voice, and has verified audio; it quarantines the variants that did not qualify, refuses the drop when no variant qualifies, when a pundit appears twice, or when two variants share one audio file, and always requires a passing release gate snapshot. A withheld edition stays internal.
+The proposed 22 December release path leaves every machine pass private until the exact edition is heard and authorised. The service rechecks the current sealed match, editorial judgment, personality baseline, voice and stored bytes. The `publish_reviewed_drop` transaction validates the release snapshot and named listening decisions, releases the chosen editions together and withholds all others. The service reads the actual children back before reporting success. The earlier one-argument command is closed. See [Review and release](./06-ops.md#review-and-release).
 
 Legacy `drops` and `episodes` support archive behavior. They are not the current six-pundit publication contract.
 
 ## Public Today boundary
 
-The browser requests one AI Pundit edition at a time, for one match, optionally naming the match by `drop`. The response may include the current variant; a `latest` edition for the newest Premier League match with a published show, by the requested AI Pundit when they made one, else the drop's canonical AI Pundit, else the first that did; match and team IDs; a fixture (both team names and, when known, both scores and the competition) read from the same sealed evidence pack as the proof cards, plus club crest URLs from `teams.crest_url`; up to three proof cards; and `matches`, the Premier League matches with at least one published show, newest first by coverage date, each naming who published. Today renders the fixture as its scoreboard. The evidence pack an edition reads is deterministic: the one its licensed claims name, else the latest sealed. Proof projection reads internal sealed evidence through server-only code and returns plain strings; raw provider payloads and internal evidence objects do not cross the boundary.
+The browser requests one AI Pundit edition for one match and can name the match by `drop`. It receives the current edition or the latest published Premier League match, the available AI Pundits, match and team IDs, the fixture, up to three proof cards and a list of recent matches with their available voices. A match link stays on that match. If a preferred voice did not record it, Today names the available canonical or first voice. The scoreboard reads the team names, known scores and competition from the same sealed evidence as the cards. Crests come from `teams.crest_url`.
+
+On the 22 December local branch, a new release pins `daily_drops.review_pack_id`. For older editions, licensed claims select the pack with the latest eligible sealed version as a fallback. Server code returns plain evidence lines and card IDs. It omits review pointers, raw provider payloads, writing notes and sealed evidence objects. The direct variant route distinguishes a confirmed absence from a failed league lookup. See [Returning to Today](../src/routes/README.md#coming-back-to-today).
+
+The 23 December local reader uses the public role for release, match dates, text and playback. The existing private evidence reader requests the reviewed pack reference and selected claim IDs for one published edition. Today overlaps that request with a final public read only after checking a listed voice. A direct link waits for the public read first. An absent or mismatched edition is withheld. A closed public read has no private fallback. A proof outage can leave a recent edition playable without cards. The public table policies are a separate [release blocker](04-data-model.md#local-publication-boundary-check--22-december-2026).
 
 An AI Pundit or match switch is one media transaction, and an AI Pundit switch never changes match. The client preloads the requested audio in a new element, commits the edition and saved preference only after readiness, then releases the previous element. A failure leaves the old edition and preference intact.
 
@@ -126,7 +136,7 @@ Settlement compares the original structured rule to recorded data. Public receip
 | Unsupported analysis     | Claim rejected before prose                                       |
 | Weak qualitative score   | Failed beats repaired or variant quarantined                      |
 | Provider outage          | Run remains failed/retryable; nothing silently approves           |
-| One persona fails        | That edition is withheld with its reason recorded; the others publish |
+| One persona fails | Hold that edition with its reason. Review the other eligible editions independently. |
 | Asset promise fails      | Atomic publication denied                                         |
 | Forecast underperforms   | Model stays inactive and public scores remain hidden              |
 | Release evidence missing | Readiness remains blocked                                         |

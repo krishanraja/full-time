@@ -18,7 +18,8 @@ export function BottomNav() {
     // The last row of the one-screen frame, in normal flow rather than fixed
     // over the content, so nothing needs padding to clear it.
     <nav
-      className="relative z-40 shrink-0 md:hidden"
+      aria-label="Primary"
+      className="relative z-40 shrink-0 md:hidden [@media(min-width:500px)_and_(max-height:440px)]:hidden"
       style={{
         paddingBottom: "env(safe-area-inset-bottom)",
         background: "rgb(21 17 13 / 90%)",

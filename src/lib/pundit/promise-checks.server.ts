@@ -1,3 +1,4 @@
+import { assertPrivateStaging, mediaAddress, verifyReviewObject } from "./asset-storage.server";
 import type { ReporterFeedItem } from "@/lib/api/editorial-public.server";
 import { renderReporterFeed } from "./reporter-rss";
 import { serviceRest } from "./service-rest.server";
@@ -22,7 +23,9 @@ export type VariantRow = {
   published_at: string | null;
   status: "approved" | "published" | "quarantined" | "failed";
   script_identity_verified: boolean;
-  audio_quality: { passed?: boolean } | null;
+  audio_quality: { passed?: boolean; shareBytes?: number; revision?: string } | null;
+  audio_storage_path?: string | null;
+  share_storage_path?: string | null;
   pronunciation_rate: number | null;
   voice_candidate_id: string | null;
 };
@@ -31,6 +34,7 @@ export type HarnessRow = {
   variant_id: string;
   harness_name: string;
   attempt: number;
+  failure?: string | null;
   passed: boolean;
   created_at: string;
 };
@@ -70,33 +74,52 @@ function check(name: string, passed: boolean, detail: string): PromiseCheck {
 }
 
 async function assetCheck(
-  url: string,
+  variant: VariantRow,
   expected: "audio" | "image",
   fetcher: typeof fetch,
 ): Promise<PromiseCheck> {
+  const audio = expected === "audio";
+  const path = audio ? variant.audio_storage_path : variant.share_storage_path;
+  const url = audio ? variant.audio_url : variant.share_image_url;
+  const size = audio ? variant.audio_bytes : variant.audio_quality?.shareBytes;
   try {
-    const response = await fetcher(url, {
-      method: "HEAD",
-      redirect: "follow",
-      signal: AbortSignal.timeout(10_000),
-    });
-    const type = response.headers.get("content-type") ?? "";
-    return check(
-      `${expected}_asset`,
-      response.ok && type.startsWith(`${expected}/`),
-      `${response.status} ${type || "missing content-type"}`,
-    );
-  } catch (error) {
+    if (!path || !url || !size) throw new Error("Missing staged media metadata.");
+    const address = mediaAddress(variant.drop_id, variant.pundit_id, path.split("/").at(-1) ?? "");
+    if (
+      path !== address.path ||
+      url !== address.url ||
+      address.type !== (audio ? "audio/mpeg" : "image/png")
+    )
+      throw new Error("Wrong edition asset.");
+    await verifyReviewObject(address, size, fetcher);
+    return check(`${expected}_asset`, true, `${variant.pundit_id} private bytes verified`);
+  } catch {
     return check(
       `${expected}_asset`,
       false,
-      error instanceof Error ? error.message : String(error),
+      `${variant.pundit_id} private media could not be verified`,
     );
   }
 }
 
-function latestHarnesses(rows: HarnessRow[]) {
-  const latest = new Map<string, HarnessRow>();
+/** Revisioned drafts require one complete verdict. Do not fill holes in a
+ * new attempt from older scripts. Keep historical reports readable. */
+export function currentAttempt<T extends HarnessRow>(rows: readonly T[]) {
+  const attempts = new Map<string, number>();
+  for (const row of rows)
+    attempts.set(row.variant_id, Math.max(attempts.get(row.variant_id) ?? 0, row.attempt));
+  return rows.filter(
+    (row) =>
+      row.attempt === attempts.get(row.variant_id) &&
+      !(
+        row.harness_name === "factual_entailment" &&
+        /^ADVISORY on this bench/i.test(row.failure ?? "")
+      ),
+  );
+}
+
+function latestHarnesses<T extends HarnessRow>(rows: T[]) {
+  const latest = new Map<string, T>();
   for (const row of rows) {
     const key = `${row.variant_id}:${row.harness_name}`;
     const current = latest.get(key);
@@ -111,12 +134,8 @@ function latestHarnesses(rows: HarnessRow[]) {
   return [...latest.values()];
 }
 
-/** Which pundits publish, which are withheld, and why.
- *
- *  This is the decision `publish_daily_drop` makes in SQL, made again here so
- *  the drop records it in words. Both sides read the same per-variant
- *  conditions: nothing published here would be refused there, and nothing
- *  refused there is reported here as publishing.
+/** Which pundits clear the machine checks and can go to listening review.
+ *  The final release additionally needs explicit, current listening decisions.
  *
  *  Pure, because it decides what a listener hears. It takes rows and returns a
  *  verdict, so every case that matters can be tested without a database: one
@@ -185,7 +204,9 @@ export function decidePublication(input: {
       true,
       withheld.length
         ? `withheld ${withheld.join(" | ")}${missing.length ? ` | never generated: ${missing.join(", ")}` : ""}`
-        : "every pundit passed",
+        : missing.length
+          ? "only the requested editions were checked"
+          : "every pundit passed",
     ),
     check(
       "pundit_identity",
@@ -207,25 +228,32 @@ export function decidePublication(input: {
 }
 
 export async function runDropPromiseChecks(input: {
+  revision: string;
   dropId: string;
   coverageDate: string;
   fetcher?: typeof fetch;
+  reviewedIds?: readonly string[];
 }) {
-  const [variants, invalidReceipts] = await Promise.all([
+  const [allVariants, invalidReceipts] = await Promise.all([
     serviceRest<VariantRow[]>(
-      `pundit_variants?drop_id=eq.${encodeURIComponent(input.dropId)}&select=id,drop_id,pundit_id,spec_version,thesis,title,description,display_script,performance_plan,audio_url,audio_bytes,audio_duration_sec,share_image_url,transcript,published_at,status,script_identity_verified,audio_quality,pronunciation_rate,voice_candidate_id&order=pundit_id`,
+      `pundit_variants?drop_id=eq.${encodeURIComponent(input.dropId)}&editorial_revision=eq.${encodeURIComponent(input.revision)}&select=id,drop_id,pundit_id,spec_version,thesis,title,description,display_script,performance_plan,audio_url,audio_bytes,audio_duration_sec,audio_storage_path,share_image_url,share_storage_path,transcript,published_at,status,script_identity_verified,audio_quality,pronunciation_rate,voice_candidate_id&order=pundit_id`,
     ),
     serviceRest<Array<{ id: string }>>(
       "prediction_ledger?status=in.(correct,partly_correct,wrong)&receipt=is.null&select=id&limit=1",
     ),
   ]);
+  const variants = input.reviewedIds
+    ? allVariants.filter((v) => input.reviewedIds!.includes(v.id))
+    : allVariants;
+  if (input.reviewedIds && variants.length !== input.reviewedIds.length)
+    throw new Error("A reviewed edition is missing.");
   const variantIds = variants.map((variant) => variant.id).join(",");
   const harnesses = variantIds
     ? await serviceRest<HarnessRow[]>(
-        `harness_runs?variant_id=in.(${variantIds})&select=variant_id,harness_name,attempt,passed,created_at`,
+        `harness_runs?variant_id=in.(${variantIds})&select=variant_id,harness_name,attempt,passed,failure,created_at`,
       )
     : [];
-  const decision = decidePublication({ variants, harnesses });
+  const decision = decidePublication({ variants, harnesses: currentAttempt(harnesses) });
   const publishable = decision.publishable;
   const checks: PromiseCheck[] = [
     ...decision.checks,
@@ -247,7 +275,6 @@ export async function runDropPromiseChecks(input: {
       audio_bytes: reporter.audio_bytes,
       audio_duration_sec: reporter.audio_duration_sec,
       share_image_url: reporter.share_image_url,
-      transcript: reporter.transcript,
       published_at: publishedAt,
       daily_drops: { coverage_date: input.coverageDate, published_at: publishedAt },
     };
@@ -268,17 +295,16 @@ export async function runDropPromiseChecks(input: {
   }
 
   const fetcher = input.fetcher ?? fetch;
-  const assetChecks = await Promise.all(
-    publishable.flatMap((variant) => [
-      variant.audio_url
-        ? assetCheck(variant.audio_url, "audio", fetcher)
-        : Promise.resolve(check("audio_asset", false, `${variant.pundit_id} audio URL missing`)),
-      variant.share_image_url
-        ? assetCheck(variant.share_image_url, "image", fetcher)
-        : Promise.resolve(check("image_asset", false, `${variant.pundit_id} image URL missing`)),
-    ]),
-  );
-  checks.push(...assetChecks);
+  if (publishable.length) {
+    await assertPrivateStaging(fetcher);
+    for (const variant of publishable) {
+      const assets = await Promise.all([
+        assetCheck(variant, "audio", fetcher),
+        assetCheck(variant, "image", fetcher),
+      ]);
+      checks.push(...assets);
+    }
+  }
   return {
     passed: checks.every((item) => item.passed),
     checks,

@@ -1,32 +1,32 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { getReporterFeed, type ReporterFeedItem } from "@/lib/api/editorial-public.server";
+import type { ReporterFeedItem } from "@/lib/api/editorial-public.server";
+import { editionResponse, readReporterFeed } from "@/lib/api/edition-response.server";
 import { renderReporterFeed } from "@/lib/pundit/reporter-rss";
 
 export const Route = createFileRoute("/api/public/feed.rss")({
   server: {
     handlers: {
-      GET: async () => {
-        let rows: ReporterFeedItem[] = [];
+      GET: async ({ request }) => {
+        let rows: ReporterFeedItem[];
         try {
-          rows = await getReporterFeed();
+          rows = await readReporterFeed();
         } catch (error: unknown) {
-          // The feed remains valid and empty in pre-launch or before the new
-          // schema is applied. Legacy, unapproved episodes are never substituted.
+          // An outage is not an empty catalogue. Give podcast clients a
+          // chance to keep the last good feed and retry.
           console.error(
             JSON.stringify({
               level: "error",
               message: "reporter_feed_load_failed",
-              error: error instanceof Error ? error.message : String(error),
+              error: error instanceof Error ? error.name : "Unknown",
             }),
           );
+          return new Response("Podcast feed temporarily unavailable.", {
+            status: 503,
+            headers: { "Cache-Control": "no-store", "Retry-After": "60" },
+          });
         }
         const xml = renderReporterFeed(rows);
-        return new Response(xml, {
-          headers: {
-            "Content-Type": "application/rss+xml; charset=utf-8",
-            "Cache-Control": "public, max-age=60, s-maxage=300",
-          },
-        });
+        return editionResponse(request, xml, "application/rss+xml; charset=utf-8");
       },
     },
   },

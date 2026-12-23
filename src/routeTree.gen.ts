@@ -52,6 +52,7 @@ import { Route as ApiPublicDropsTodayRouteImport } from './routes/api/public/dro
 import { Route as ApiPublicPunditsIdPredictionsRouteImport } from './routes/api/public/pundits.$id.predictions'
 import { Route as ApiPublicPunditsIdReceiptsRouteImport } from './routes/api/public/pundits.$id.receipts'
 import { Route as ApiPublicDropsIdVariantsPunditRouteImport } from './routes/api/public/drops.$id.variants.$pundit'
+import { Route as ApiPublicMediaIdPunditFileRouteImport } from './routes/api/public/media.$id.$pundit.$file'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -282,6 +283,12 @@ const ApiPublicDropsIdVariantsPunditRoute =
     path: '/api/public/drops/$id/variants/$pundit',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicMediaIdPunditFileRoute =
+  ApiPublicMediaIdPunditFileRouteImport.update({
+    id: '/api/public/media/$id/$pundit/$file',
+    path: '/api/public/media/$id/$pundit/$file',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -327,6 +334,7 @@ export interface FileRoutesByFullPath {
   '/api/public/pundits/$id/predictions': typeof ApiPublicPunditsIdPredictionsRoute
   '/api/public/pundits/$id/receipts': typeof ApiPublicPunditsIdReceiptsRoute
   '/api/public/drops/$id/variants/$pundit': typeof ApiPublicDropsIdVariantsPunditRoute
+  '/api/public/media/$id/$pundit/$file': typeof ApiPublicMediaIdPunditFileRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -372,6 +380,7 @@ export interface FileRoutesByTo {
   '/api/public/pundits/$id/predictions': typeof ApiPublicPunditsIdPredictionsRoute
   '/api/public/pundits/$id/receipts': typeof ApiPublicPunditsIdReceiptsRoute
   '/api/public/drops/$id/variants/$pundit': typeof ApiPublicDropsIdVariantsPunditRoute
+  '/api/public/media/$id/$pundit/$file': typeof ApiPublicMediaIdPunditFileRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -418,6 +427,7 @@ export interface FileRoutesById {
   '/api/public/pundits/$id/predictions': typeof ApiPublicPunditsIdPredictionsRoute
   '/api/public/pundits/$id/receipts': typeof ApiPublicPunditsIdReceiptsRoute
   '/api/public/drops/$id/variants/$pundit': typeof ApiPublicDropsIdVariantsPunditRoute
+  '/api/public/media/$id/$pundit/$file': typeof ApiPublicMediaIdPunditFileRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -465,6 +475,7 @@ export interface FileRouteTypes {
     | '/api/public/pundits/$id/predictions'
     | '/api/public/pundits/$id/receipts'
     | '/api/public/drops/$id/variants/$pundit'
+    | '/api/public/media/$id/$pundit/$file'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -510,6 +521,7 @@ export interface FileRouteTypes {
     | '/api/public/pundits/$id/predictions'
     | '/api/public/pundits/$id/receipts'
     | '/api/public/drops/$id/variants/$pundit'
+    | '/api/public/media/$id/$pundit/$file'
   id:
     | '__root__'
     | '/'
@@ -555,6 +567,7 @@ export interface FileRouteTypes {
     | '/api/public/pundits/$id/predictions'
     | '/api/public/pundits/$id/receipts'
     | '/api/public/drops/$id/variants/$pundit'
+    | '/api/public/media/$id/$pundit/$file'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -599,6 +612,7 @@ export interface RootRouteChildren {
   ApiPublicCronIngestRoute: typeof ApiPublicCronIngestRoute
   ApiPublicDropsTodayRoute: typeof ApiPublicDropsTodayRoute
   ApiPublicDropsIdVariantsPunditRoute: typeof ApiPublicDropsIdVariantsPunditRoute
+  ApiPublicMediaIdPunditFileRoute: typeof ApiPublicMediaIdPunditFileRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -904,6 +918,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicDropsIdVariantsPunditRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/media/$id/$pundit/$file': {
+      id: '/api/public/media/$id/$pundit/$file'
+      path: '/api/public/media/$id/$pundit/$file'
+      fullPath: '/api/public/media/$id/$pundit/$file'
+      preLoaderRoute: typeof ApiPublicMediaIdPunditFileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -962,6 +983,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCronIngestRoute: ApiPublicCronIngestRoute,
   ApiPublicDropsTodayRoute: ApiPublicDropsTodayRoute,
   ApiPublicDropsIdVariantsPunditRoute: ApiPublicDropsIdVariantsPunditRoute,
+  ApiPublicMediaIdPunditFileRoute: ApiPublicMediaIdPunditFileRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

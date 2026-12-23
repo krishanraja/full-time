@@ -1,51 +1,70 @@
 import { createServerFn } from "@tanstack/react-start";
+import { setResponseHeader } from "@tanstack/react-start/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Database } from "@/integrations/supabase/types";
 
 export type WaitlistStatus = {
+  userId: string;
   joined: boolean;
-  // 1-based place in line, computed from joined_at ordering. Only present
-  // when joined: we never render a position that is not backed by a row.
   position: number | null;
-  joinedAt: string | null;
 };
 
-// Compute the caller's waitlist status. Position counts everyone who joined
-// at or before them, which needs a service_role read (user RLS is own-row-only);
-// it returns a single integer, no one else's data.
-async function statusFor(userId: string): Promise<WaitlistStatus> {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data: row, error } = await supabaseAdmin
+// The caller can read their own row. A service count is optional and never
+// decides whether someone is on the list. Don't return anyone else's data.
+async function statusFor(userId: string, db: SupabaseClient<Database>): Promise<WaitlistStatus> {
+  const { data: row, error } = await db
     .from("waitlist")
     .select("joined_at")
     .eq("user_id", userId)
+    .abortSignal(AbortSignal.timeout(2_500))
     .maybeSingle();
-  if (error) throw new Error(error.message);
-  if (!row) return { joined: false, position: null, joinedAt: null };
-  const { count, error: countErr } = await supabaseAdmin
-    .from("waitlist")
-    .select("user_id", { count: "exact", head: true })
-    .lte("joined_at", row.joined_at);
-  if (countErr) throw new Error(countErr.message);
-  return { joined: true, position: count ?? null, joinedAt: row.joined_at };
+  if (error) throw new Error("Could not check your waitlist status.");
+  if (!row) return { userId, joined: false, position: null };
+  let position: number | null = null;
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const result = await supabaseAdmin
+      .from("waitlist")
+      .select("user_id", { count: "exact", head: true })
+      .lte("joined_at", row.joined_at)
+      .abortSignal(AbortSignal.timeout(1_500));
+    if (!result.error && result.count && result.count > 0) position = result.count;
+  } catch {
+    // The position can be unavailable even with a confirmed membership.
+  }
+  return { userId, joined: true, position };
 }
 
 export const getWaitlistStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<WaitlistStatus> => statusFor(context.userId));
+  .handler(async ({ context }): Promise<WaitlistStatus> => {
+    setResponseHeader("Cache-Control", "private, no-store");
+    if (context.claims.is_anonymous === true) throw new Error("An account is required.");
+    return statusFor(context.userId, context.supabase);
+  });
 
 export const joinWaitlist = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(
     z.object({
-      source: z.enum(["waitlist_page", "settings", "today", "auth_redirect"]),
+      owner: z.string().uuid(),
+      source: z.enum(["waitlist_page", "auth_redirect"]),
     }),
   )
   .handler(async ({ data, context }): Promise<WaitlistStatus> => {
-    // Idempotent: user_id is the PK, a second join is a no-op.
+    setResponseHeader("Cache-Control", "private, no-store");
+    if (context.claims.is_anonymous === true || context.userId !== data.owner)
+      throw new Error("The active account changed.");
+    // A retry after a lost response preserves the original place in line.
     const { error } = await context.supabase
       .from("waitlist")
-      .upsert({ user_id: context.userId, source: data.source }, { onConflict: "user_id", ignoreDuplicates: true });
-    if (error) throw new Error(error.message);
-    return statusFor(context.userId);
+      .upsert(
+        { user_id: context.userId, source: data.source },
+        { onConflict: "user_id", ignoreDuplicates: true },
+      )
+      .abortSignal(AbortSignal.timeout(2_500));
+    if (error) throw new Error("Could not confirm your place.");
+    return statusFor(context.userId, context.supabase);
   });

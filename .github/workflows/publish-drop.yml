@@ -1,29 +1,56 @@
-name: Full Time - Publish A Drop
-
-# Publication normally happens at the end of a run. This is the door for a drop
-# that reached the bar but whose run did not carry it over the line. It calls
-# the same fail-closed gate, so a drop that should not publish still cannot.
+name: Full Time - Publish Reviewed Editions
 
 on:
   workflow_dispatch:
     inputs:
       dropId:
-        description: "daily_drops.id to publish"
+        description: "Drop ID from the private review"
         required: true
+        type: string
+      revision:
+        description: "Exact editorial revision heard by the reviewer"
+        required: true
+        type: string
+      reviews:
+        description: "Authorised listening decision IDs, separated by commas (one per edition)"
+        required: true
+        type: string
+
+permissions: {}
 
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 4
+    concurrency:
+      group: reviewed-daily-publication
+      cancel-in-progress: false
     steps:
-      - name: Publish the drop
-        run: |
-          set -uo pipefail
-          curl --silent --show-error --max-time 120 \
-            -X POST "${FULL_TIME_URL}/api/internal/publish-drop?dropId=${DROP_IN}" \
-            -H "Authorization: Bearer ${CRON_SECRET}" | tee result.json
-          echo
-          grep -q '"published":true' result.json
+      - name: Release exactly the reviewed editions and verify the receipt
         env:
           FULL_TIME_URL: ${{ secrets.FULL_TIME_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           DROP_IN: ${{ inputs.dropId }}
+          REVISION_IN: ${{ inputs.revision }}
+          REVIEWS_IN: ${{ inputs.reviews }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "${FULL_TIME_URL%/}" == https://fulltime.fm && -n "$CRON_SECRET" ]] || exit 2
+          uuid='[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}'
+          [[ "$DROP_IN" =~ ^$uuid$ && "$REVISION_IN" =~ ^$uuid$ &&
+             "$REVIEWS_IN" =~ ^$uuid(,$uuid){0,5}$ ]] || exit 2
+          jq -en --arg drop "$DROP_IN" --arg revision "$REVISION_IN" --arg reviews "$REVIEWS_IN" '
+            ($reviews|split(",")) as $ids | select(($ids|unique|length)==($ids|length)) |
+            {dropId:$drop,revision:$revision,reviewIds:$ids}
+          ' > request.json
+          code=$(curl --silent --show-error --fail --connect-timeout 10 --max-time 150 \
+            -H "Authorization: Bearer $CRON_SECRET" -H 'Content-Type: application/json' \
+            --data-binary @request.json "${FULL_TIME_URL%/}/api/internal/publish-drop" \
+            -o result.json -w '%{http_code}')
+          [[ "$code" == 200 ]]
+          jq -e --slurpfile input request.json '
+            .published == true and .dropId == $input[0].dropId and .revision == $input[0].revision and
+            .variantCount == ($input[0].reviewIds|length)
+          ' result.json >/dev/null
+          echo "Release verified for $(jq -r '.variantCount' result.json) edition(s)."

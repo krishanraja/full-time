@@ -1,4 +1,6 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { onStepMeter, recordSpend } from "./model-cost";
+import * as models from "./model-stub.server";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildEvidencePack, type StructuredMatchInput } from "./evidence";
 import { generateClaimLaboratory, generatePunditVariant } from "./pundit-generator.server";
 import { REQUIRED_HARNESS_NAMES } from "./promise-checks.server";
@@ -102,6 +104,66 @@ afterAll(() => {
 
 describe("the writing and judging path, end to end and free", () => {
   const pack = buildEvidencePack(ipswichLiverpool);
+
+  it.each([
+    ["gpt-5.6-terra", "factual_entailment", "rejected"],
+    ["gpt-5.6-terra", "factual_entailment", "missing"],
+    ["o3", "factual_entailment", "rejected"],
+    ["claude-haiku-4-5", "factual_entailment", "rejected"],
+    ["gemini-3.8-flash", "factual_entailment", "rejected"],
+    ["gpt-5.6-terra", "humour_safety_semantic", "rejected"],
+  ])("withholds on %s when %s is %s", async (model, harness, reason) => {
+    const original = models.stubResponse;
+    vi.stubEnv("PUNDIT_JUDGE_MODEL", model);
+    const responses = vi
+      .spyOn(models, "stubResponse")
+      .mockImplementation((label, context, user) => {
+        if (label !== "hard-judge:" + harness) return original(label, context, user);
+        if (reason === "missing") throw new Error("No review arrived.");
+        return { passed: false, failure: "Unsupported claim.", failedBeats: [] };
+      });
+    try {
+      const claims = await generateClaimLaboratory(pack);
+      const variant = await generatePunditVariant({
+        punditId: "zen",
+        pack,
+        claims,
+        maxAttempts: 1,
+      });
+      expect(variant.status).toBe("quarantined");
+      expect(variant.results.find((result) => result.harness === harness)).toMatchObject({
+        passed: false,
+        hardGate: true,
+        failure: expect.stringContaining(
+          reason === "missing" ? "No review arrived." : "Unsupported claim.",
+        ),
+      });
+    } finally {
+      responses.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("counts all six editions once and keeps the shared claim out of their individual totals", async () => {
+    const original = models.stubResponse;
+    const responses = vi.spyOn(models, "stubResponse").mockImplementation((...args) => {
+      recordSpend("claude-opus-4-8", { output_tokens: 40 }); // virtual $0.001
+      return original(...args);
+    });
+    try {
+      const { costUsd, result } = await onStepMeter(async () => {
+        const claims = await generateClaimLaboratory(pack);
+        return Promise.all(PUNDIT_IDS.map((punditId) =>
+          generatePunditVariant({ punditId, pack, claims, maxAttempts: 1 }),
+        ));
+      });
+      expect(responses).toHaveBeenCalledTimes(1 + 6 * 15);
+      expect(costUsd).toBeCloseTo(0.091, 7);
+      for (const edition of result) expect(edition.costUsd).toBeCloseTo(0.015, 7);
+    } finally {
+      responses.mockRestore();
+    }
+  });
 
   it("licenses claims from a sealed pack", async () => {
     const claims = await generateClaimLaboratory(pack);
@@ -243,7 +305,8 @@ describe("writing a subset of the pundits", () => {
     expect(workflow).toContain(
       "PUNDIT_IDS.filter((punditId) => input.punditIds!.includes(punditId))",
     );
-    expect(route).toContain('url.searchParams.get("pundits")');
+    expect(route).toContain("editorialRequest(url.searchParams)");
+    expect(route).toContain("punditIds");
   });
 
   it("keeps the six-variant promise as the thing that stops a subset publishing", async () => {

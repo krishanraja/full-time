@@ -1,12 +1,12 @@
 import { Clock3, Pause, Play, Share2, ShieldCheck, Sparkles } from "lucide-react";
 import type { Episode } from "../data/mockEpisodes";
-import { playerStore, usePlayer } from "../lib/player-store";
+import { canPause, playerStore, usePlayer } from "../lib/player-store";
 import { HapticButton } from "./HapticButton";
 
 export function DailyShowCard({ episode, onShare }: { episode: Episode; onShare: () => void }) {
   const player = usePlayer();
   const active = player.episode?.id === episode.id;
-  const playing = active && player.isPlaying;
+  const playing = active && canPause(player);
   return (
     <article className="surface relative mt-6 overflow-hidden rounded-[calc(var(--radius-2xl)+4px)] p-6 sm:p-8">
       <div

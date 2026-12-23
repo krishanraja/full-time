@@ -7,6 +7,11 @@ function words(value: string) {
     .filter(Boolean);
 }
 
+/** A shorter example produces no comparable five-word shingle. */
+export function comparableSource(span: string) {
+  return words(span).length >= 5;
+}
+
 function shingles(tokens: readonly string[], size: number) {
   const values = new Set<string>();
   for (let index = 0; index <= tokens.length - size; index++) {

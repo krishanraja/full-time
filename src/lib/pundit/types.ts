@@ -1,3 +1,5 @@
+import type { RightsPosture } from "../sources/types";
+
 export const PUNDIT_IDS = ["zen", "gaffer", "stats", "romantic", "doomer", "banter"] as const;
 export type PunditId = (typeof PUNDIT_IDS)[number];
 
@@ -27,6 +29,8 @@ export type EvidenceItem = {
   /** For an estimate: the model that produced it, named so a listener could be
    *  told whose number it is. An estimate without one is not publishable. */
   model?: string;
+  /** Private supplementary source metadata, retained in the sealed pack. */
+  estimateSource?: { id: string; basis: RightsPosture["basis"] };
 };
 
 export type EvidencePack = {

@@ -17,6 +17,7 @@ import type { AngleMatch, H2HMeeting, MatchContext, RecentAngle } from "@/lib/ap
 
 type MatchRow = {
   id: string;
+  kickoff_at: string;
   home_score: number | null;
   away_score: number | null;
   importance_score: number | null;
@@ -88,7 +89,7 @@ export async function runEpisodePipeline(matchId: string) {
   const { data: match, error: matchErr } = await supabaseAdmin
     .from("matches")
     .select(
-      "id, home_score, away_score, importance_score, home_team_id, away_team_id, league_id, leagues:league_id(name), home:home_team_id(name, short), away:away_team_id(name, short)",
+      "id, kickoff_at, home_score, away_score, importance_score, home_team_id, away_team_id, league_id, leagues:league_id(name), home:home_team_id(name, short), away:away_team_id(name, short)",
     )
     .eq("id", matchId)
     .single();
@@ -178,6 +179,7 @@ export async function runEpisodePipeline(matchId: string) {
   }
 
   const angleMatch: AngleMatch = {
+    kickoffAt: m.kickoff_at,
     homeId: info.homeId,
     awayId: info.awayId,
     homeName: info.homeName,

@@ -1,13 +1,16 @@
+import type { GeneratedPunditVariant } from "@/lib/pundit/pundit-generator.server";
+import { collectWriting, modelSpend, type ModelLedger } from "./model-spend";
 import type { PunditId } from "@/lib/pundit/types";
 import {
   claimEditorialRunStep,
   completeRunStep,
+  confirmRecordingStep,
   finalizeProducedDropStep,
   generatePunditStep,
   persistEditorialStep,
   prepareEditorialStep,
   producePunditStep,
-  publishDropStep,
+  queueListeningReviewStep,
   quarantineEditorialDropStep,
   selectFeatureMatchStep,
 } from "./daily-pundit.steps";
@@ -20,15 +23,8 @@ const PUNDIT_IDS = ["zen", "gaffer", "stats", "romantic", "doomer", "banter"] as
 export type DailyPunditWorkflowInput = {
   coverageDate: string;
   mode: DailyRunMode;
-  /** Distinguishes one dispatch from another.
-   *
-   *  A durable run is identified by its arguments, so two dispatches carrying
-   *  the same coverage date and mode resume the same run and replay every step
-   *  that already completed. That is right for recovering an interrupted run
-   *  and wrong for re-running a date against changed code: the replayed steps
-   *  return their old verdicts and never see the new build. The token makes
-   *  each deliberate dispatch its own run. Duplicate work is still prevented,
-   *  one layer down, by the editorial run claim. */
+  /** Same-day cron redeliveries and manual retries carrying the same token
+   * share the database request ID, even with distinct SDK workflow IDs. */
   runToken?: string;
   /** Produce this exact match instead of the day's most important one.
    *
@@ -48,10 +44,8 @@ export type DailyPunditWorkflowInput = {
    *  pundit would have shown just as clearly, and a week of debugging at full
    *  price is most of how a month of budget went.
    *
-   *  A run naming a subset CAN publish. Since 2026-09-05 a drop needs only one
-   *  variant that passed every gate (promise-checks.server.ts and
-   *  publish_daily_drop), so in publication mode one good pundit publishes and
-   *  closes that day's drop. docs/06-ops.md says how to run one safely. */
+   *  A named set or an explicit repair cap marks a private diagnostic.
+   *  This is independent of how many editions clear a normal daily run. */
   punditIds?: PunditId[];
   /** Cap the repair rounds for this run. Only ever lowers the environment's
    *  ceiling, so a diagnostic cannot quietly make the daily show cheaper. */
@@ -62,30 +56,70 @@ export type DailyRunMode = "full_rehearsal" | "publication";
 
 function assertCoverageDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error("Coverage date must be YYYY-MM-DD.");
+  const day = new Date(value + "T00:00:00Z");
+  if (!Number.isFinite(day.getTime()) || day.toISOString().slice(0, 10) !== value)
+    throw new Error("Invalid coverage date.");
   return value;
+}
+
+function validateRun({ mode, punditIds, maxAttempts, matchId }: DailyPunditWorkflowInput) {
+  if (mode !== "full_rehearsal" && mode !== "publication") throw new Error("Unknown run mode.");
+  if (mode === "publication" && (punditIds !== undefined || maxAttempts !== undefined))
+    throw new Error("An explicit diagnostic cannot publish.");
+  if (
+    punditIds !== undefined &&
+    (!Array.isArray(punditIds) ||
+      punditIds.length < 1 ||
+      new Set(punditIds).size !== punditIds.length ||
+      !punditIds.every((id) => PUNDIT_IDS.includes(id)))
+  )
+    throw new Error("Invalid diagnostic selection.");
+  if (
+    maxAttempts !== undefined &&
+    (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 10)
+  )
+    throw new Error("Invalid attempt limit.");
+  if (
+    matchId !== undefined &&
+    (typeof matchId !== "string" || !/^[a-zA-Z0-9_-]{1,100}$/.test(matchId))
+  )
+    throw new Error("Invalid match ID.");
 }
 
 export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
   "use workflow";
+  validateRun(input);
   const coverageDate = assertCoverageDate(input.coverageDate);
   const run = await claimEditorialRunStep({ ...input, coverageDate });
   if (!run) return { skipped: true, reason: "An idempotent run is already active or passed." };
 
+  const owner = { runId: run.id, claimToken: run.claim_token, mode: input.mode };
   let matchId: string | undefined;
   let dropId: string | undefined;
+  let revision: string | undefined;
+  const ledger: ModelLedger = { editions: {}, production: {} };
   try {
-    matchId = input.matchId ?? (await selectFeatureMatchStep(coverageDate));
-    const prepared = await prepareEditorialStep(matchId, coverageDate);
-    const writing = input.punditIds?.length
-      ? PUNDIT_IDS.filter((punditId) => input.punditIds!.includes(punditId))
-      : PUNDIT_IDS;
-    const variants = await Promise.all(
+    const requireConfirmation = input.mode === "publication";
+    matchId = input.matchId ?? (await selectFeatureMatchStep(coverageDate, requireConfirmation));
+    ledger.claim = null;
+    const prepared = await prepareEditorialStep(matchId, coverageDate, owner, input.punditIds);
+    if ("failed" in prepared) {
+      ledger.claim = prepared;
+      throw new Error(prepared.failure);
+    }
+    ledger.claim = { costUsd: prepared.claimCostUsd };
+    const writing =
+      input.punditIds !== undefined
+        ? PUNDIT_IDS.filter((punditId) => input.punditIds!.includes(punditId))
+        : PUNDIT_IDS;
+    const replies = await Promise.allSettled(
       writing.map((punditId) =>
         generatePunditStep({
+          owner,
           punditId,
           pack: prepared.pack,
           claims: prepared.claims,
-          originalityCorpus: prepared.originalityCorpus,
+          originalityVersion: prepared.originalityVersion,
           // Narrowed to this pundit inside the step, not here. The comment at
           // the top of this file is the reason: pulling a module out of the
           // shared app graph into the workflow bundle makes Vite reuse the
@@ -96,17 +130,28 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
         }),
       ),
     );
-    const persisted = await persistEditorialStep({ coverageDate, prepared, variants });
+    const variants = collectWriting<GeneratedPunditVariant>(ledger, writing, replies);
+    const persisted = await persistEditorialStep({
+      claimToken: run.claim_token,
+      coverageDate,
+      prepared,
+      variants,
+      publicationRequested: input.mode === "publication",
+    });
     dropId = persisted.dropId;
+    revision = persisted.revision;
     if (persisted.status !== "narration_review") {
-      const shared = persisted.sharedFailures.length
-        ? ` Every pundit failed the same harnesses, which points at a shared input rather than at six writers: ${persisted.sharedFailures.join(", ")}.`
-        : "";
+      const shared =
+        variants.length > 1 && persisted.sharedFailures.length
+          ? ` Check the shared inputs for ${persisted.sharedFailures.join(", ")}.`
+          : "";
       const promise = await quarantineEditorialDropStep(
         persisted.dropId,
+        persisted.revision,
         `No pundit script passed its independent editorial harnesses.${shared}`,
       );
       await completeRunStep({
+        claimToken: run.claim_token,
         runId: run.id,
         coverageDate,
         mode: input.mode,
@@ -114,7 +159,7 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
         matchId,
         dropId,
         successfulVariants: 0,
-        promiseChecks: promise,
+        promiseChecks: { ...promise, spend: modelSpend(ledger) },
         failure: `No variant passed the editorial harnesses.${shared}`,
       });
       return { dropId, matchId, published: false, promise };
@@ -125,49 +170,58 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
     // ElevenLabs to voice a script that can never publish is money spent on
     // nothing, and a quarantined variant with audio attached reads as ready.
     const approved = new Set<string>(persisted.approvedPundits);
-    const production = await Promise.all(
-      variants
-        .filter((generated) => approved.has(generated.candidate.punditId))
-        .map((generated) =>
-          producePunditStep({
-            dropId: persisted.dropId,
-            coverageDate,
-            variantId: variantIds.get(generated.candidate.punditId)!,
-            generated,
-            entities: prepared.entities,
-          }),
-        ),
+    const selected = variants.filter((variant) => approved.has(variant.candidate.punditId));
+    const recordings = await Promise.allSettled(
+      selected.map((generated) =>
+        producePunditStep({
+          owner,
+          dropId: persisted.dropId,
+          coverageDate,
+          revision: persisted.revision,
+          variantId: variantIds.get(generated.candidate.punditId)!,
+          generated,
+          entities: prepared.entities,
+        }),
+      ),
     );
-    // What this drop cost, recorded where it can be read back.
-    //
-    // Nothing in the database held a cost before this. editorial_runs stores
-    // status, failure, timings and the promise report, and no money at all, so
-    // the only record of spend was the model_cache_usage log lines - which age
-    // out of the log window. Answering "what did that run cost" on 2026-09-21
-    // meant reconstructing $38.86 from 1,682 log entries, which is not a thing
-    // anyone should have to do twice.
-    //
-    // It rides promise_checks because that column is jsonb and already written
-    // on every path, so the cost arrives with no migration and no risk of a
-    // schema change failing a run that has already been paid for.
-    const spend = {
-      totalUsd: Number(variants.reduce((sum, item) => sum + (item.costUsd ?? 0), 0).toFixed(4)),
-      byPundit: Object.fromEntries(
-        variants.map((item) => [item.candidate.punditId, Number((item.costUsd ?? 0).toFixed(4))]),
-      ),
-      attemptsByPundit: Object.fromEntries(
-        variants.map((item) => [item.candidate.punditId, item.attempts]),
-      ),
-      // A variant that was written and then never narrated is spend with no
-      // possible product at the end of it. Counting it separately is what
-      // turns "the run cost six dollars" into "two of those dollars bought
-      // nothing", which is the number worth acting on.
-      writtenButNotProduced: variants
-        .filter((item) => !approved.has(item.candidate.punditId))
-        .map((item) => item.candidate.punditId),
-    };
+    const production: Awaited<ReturnType<typeof producePunditStep>>[] = [];
+    for (const [index, result] of recordings.entries()) {
+      const id = selected[index].candidate.punditId;
+      if (
+        result.status === "rejected" ||
+        result.value?.punditId !== id ||
+        typeof result.value.passed !== "boolean"
+      ) {
+        ledger.production[id] = "unconfirmed";
+        continue;
+      }
+      ledger.production[id] = result.value.passed ? "passed" : "failed";
+      production.push(result.value);
+    }
+    // Do not retry narration. A dropped response may follow a successful
+    // commit. Resolve only the missing receipts with a read-only step.
+    for (const { candidate } of selected) {
+      const id = candidate.punditId;
+      if (ledger.production[id] !== "unconfirmed") continue;
+      const recovered = await confirmRecordingStep({
+        dropId: persisted.dropId,
+        revision: persisted.revision,
+        variantId: variantIds.get(id)!,
+        punditId: id,
+        publicationRequested: requireConfirmation,
+        coverageDate,
+      });
+      if (!recovered || recovered.punditId !== id) continue;
+      ledger.production[id] = recovered.passed ? "recovered" : "failed";
+      production.push(recovered);
+    }
+    if (production.length !== selected.length)
+      throw new Error("Recording confirmation is missing.");
+    const spend = modelSpend(ledger);
 
     const promise = await finalizeProducedDropStep({
+      publicationRequested: input.mode === "publication",
+      revision: persisted.revision,
       dropId: persisted.dropId,
       coverageDate,
       production,
@@ -175,6 +229,7 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
     const successfulVariants = production.filter((item) => item.passed).length;
     if (!promise.passed) {
       await completeRunStep({
+        claimToken: run.claim_token,
         runId: run.id,
         coverageDate,
         mode: input.mode,
@@ -188,8 +243,20 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
       return { dropId, matchId, published: false, promise };
     }
 
-    const publication = input.mode === "publication" ? await publishDropStep(dropId) : null;
+    // The automated run is complete. A human decision can only name a take
+    // after these exact bytes exist and have been heard in full.
+    if (input.mode === "publication") {
+      await queueListeningReviewStep({
+        claimToken: run.claim_token,
+        runId: run.id,
+        dropId,
+        revision: persisted.revision,
+        report: { ...promise, spend, revision: persisted.revision },
+      });
+      return { dropId, matchId, published: false, awaitingReview: true, promise };
+    }
     await completeRunStep({
+      claimToken: run.claim_token,
       runId: run.id,
       coverageDate,
       mode: input.mode,
@@ -202,13 +269,13 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
     return {
       dropId,
       matchId,
-      published: input.mode === "publication",
-      publication,
+      published: false,
       promise,
     };
   } catch (error) {
     const failure = error instanceof Error ? error.message : String(error);
     await completeRunStep({
+      claimToken: run.claim_token,
       runId: run.id,
       coverageDate,
       mode: input.mode,
@@ -216,7 +283,7 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
       matchId,
       dropId,
       successfulVariants: 0,
-      promiseChecks: { passed: false, failure },
+      promiseChecks: { passed: false, failure, revision, spend: modelSpend(ledger) },
       failure,
     });
     throw error;

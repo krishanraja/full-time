@@ -6,11 +6,21 @@ const state = vi.hoisted(() => ({
   baseline: undefined as string | undefined,
   produced: false,
 }));
+vi.mock("./research-originality.server", () => ({
+  unchangedOriginality: async () => [],
+}));
 vi.mock("./service-rest.server", () => ({
+  serviceRpc: vi.fn(async (path: string, body: unknown) => {
+    state.requests.push({ path, options: { body } });
+    return {
+      revision: "revision-fixture",
+      variantIds: [{ variantId: "variant-fixture", punditId: "zen" }],
+    };
+  }),
   serviceRest: vi.fn(async (path: string, options?: { body?: unknown }) => {
     state.requests.push({ path, options });
     if (path.startsWith("daily_drops?coverage_date"))
-      return [{ id: "drop-fixture", status: "building" }];
+      return [{ id: "drop-fixture", status: "building", published_at: null }];
     if (path.startsWith("evidence_packs?drop_id")) return [{ match_id: "fixture-match" }];
     if (
       path.startsWith("evidence_packs?content_hash") ||
@@ -18,26 +28,6 @@ vi.mock("./service-rest.server", () => ({
     )
       return [];
     if (path === "evidence_packs") return [{ id: "pack-fixture" }];
-    if (path.startsWith("pundit_variants?on_conflict")) return [{ id: "variant-fixture" }];
-    if (
-      path.startsWith("harness_runs?variant_id") &&
-      path.includes("harness_name=eq.personality_baseline")
-    )
-      return state.baseline ? [{ evidence_span: state.baseline }] : [];
-    if (path.startsWith("pundit_variants?id") && state.produced)
-      return [
-        {
-          pundit_id: "zen",
-          status: "published",
-          audio_url: "https://example.invalid/audio",
-          audio_storage_path: "fixture/audio",
-          share_image_url: "https://example.invalid/share",
-          share_storage_path: "fixture/share",
-          script_identity_verified: true,
-          pronunciation_rate: 1,
-          audio_quality: { passed: true },
-        },
-      ];
     if (path.startsWith("pundit_variants?id"))
       return [
         {
@@ -58,8 +48,32 @@ vi.mock("./service-rest.server", () => ({
           display_script: "Fixture script.",
           spoken_script: "Fixture script.",
           performance_plan: [],
-          status: "approved",
-          daily_drops: { coverage_date: "2026-01-01" },
+          status: state.produced ? "published" : "approved",
+          harness_runs: state.baseline
+            ? [
+                {
+                  harness_name: "personality_baseline",
+                  attempt: 1,
+                  passed: true,
+                  evidence_span: state.baseline,
+                },
+              ]
+            : [],
+          daily_drops: {
+            coverage_date: "2026-01-01",
+            status: state.produced ? "published" : "narration_review",
+          },
+          ...(state.produced
+            ? {
+                audio_url: "https://example.invalid/audio",
+                audio_storage_path: "fixture/audio",
+                share_image_url: "https://example.invalid/share",
+                share_storage_path: "fixture/share",
+                script_identity_verified: true,
+                pronunciation_rate: 1,
+                audio_quality: { passed: true },
+              }
+            : {}),
         },
       ];
     return [];
@@ -79,7 +93,7 @@ beforeEach(() => {
   state.produced = false;
 });
 describe("personality provenance follows the real persisted production path", () => {
-  it("persists the writer baseline in existing harness records without schema changes", async () => {
+  it("persists the writer baseline in the same transaction as the script", async () => {
     const baseline = await compilePersonalityBaseline("zen");
     const candidate: PunditVariantCandidate = {
       punditId: "zen",
@@ -120,6 +134,7 @@ describe("personality provenance follows the real persisted production path", ()
       status: "approved",
     };
     await persistEditorialRehearsal({
+      originalityVersion: "fixture",
       coverageDate: "2026-01-01",
       pack: {
         id: "pack-fixture",
@@ -133,12 +148,14 @@ describe("personality provenance follows the real persisted production path", ()
       claims: [],
       variants: [generated],
     });
-    const post = state.requests.find((request) =>
-      request.path.startsWith("harness_runs?on_conflict"),
-    )!;
+    const post = state.requests.find((r) => r.path === "store_editorial_draft")!;
     const row = (
-      post.options!.body as Array<{ harness_name: string; evidence_span: string; model: string }>
-    ).find((item) => item.harness_name === "personality_baseline")!;
+      post.options!.body as {
+        p_scripts: {
+          harnesses: { harness_name: string; evidence_span: string; model: string }[];
+        }[];
+      }
+    ).p_scripts[0].harnesses.find((item) => item.harness_name === "personality_baseline")!;
     expect(JSON.parse(row.evidence_span)).toEqual(baseline);
     expect(row.model).toBe("deterministic-code");
   });
@@ -155,10 +172,8 @@ describe("personality provenance follows the real persisted production path", ()
   });
   it("reuses already published audio before requiring a new narration baseline", async () => {
     state.produced = true;
-    const generated = {
-      candidate: { punditId: "zen" },
-      status: "approved",
-    } as GeneratedPunditVariant;
+    const { generated } = await rehydrateVariantForProduction("variant-fixture");
+    state.requests.length = 0;
     const result = await producePunditVariant({
       dropId: "drop-fixture",
       coverageDate: "2026-01-01",

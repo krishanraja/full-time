@@ -1,3 +1,5 @@
+import { historyFailure } from "./dated-results";
+import { expectedGoalsFailure, expectedGoalsId } from "./expected-goals";
 import { evidenceById } from "./evidence";
 import { FOOTBALL_CONSTANTS, numbersIn } from "./numbers";
 import type { AnalysisClaim, EvidencePack } from "./types";
@@ -227,6 +229,14 @@ export function licenseClaim(claim: AnalysisClaim, pack: EvidencePack): ClaimLic
   if (claim.confidence < 0 || claim.confidence > 1)
     failures.push("Confidence must be between 0 and 1.");
 
+  const history = historyFailure(claim.thesis);
+  if (history) failures.push(history);
+  const estimateFailure = expectedGoalsFailure(
+    claim.thesis,
+    claim.evidenceRefs.some((id) => expectedGoalsId(id) && evidence.has(id)),
+    true,
+  );
+  if (estimateFailure) failures.push(estimateFailure);
   const unsupported = unsupportedTacticsSpans(claim.thesis);
   if (unsupported.length) {
     failures.push(`Requires unavailable film or tracking evidence: ${unsupported.join(", ")}.`);

@@ -1,14 +1,20 @@
 import { createHash } from "node:crypto";
 import { callCostUsd } from "./model-cost";
+import { confirmProviderUsage, readModelEnvelope } from "./model-response.server";
 import { readOpenAi } from "./model-json.server";
 
 /** One sequential, non-retrying review. Reserve a conservative upper bound
  * before each call, then replace it with the response's measured usage. */
 export function reviewRequestGuard(providerFetch: typeof fetch, ceilingUsd = 0.5) {
+  if (!Number.isFinite(ceilingUsd) || ceilingUsd <= 0) throw Error("Invalid review budget.");
+  let active = false;
   const seen = new Set<string>();
   const receipt = { calls: 0, costUsd: 0, stopped: false };
   const guardedFetch: typeof fetch = async (url, init) => {
-    if (receipt.stopped) throw Error("Review stopped; no further requests authorised.");
+    if (receipt.stopped || active) {
+      receipt.stopped = true;
+      throw Error("Further review requests are blocked.");
+    }
     const body = String(init?.body ?? "");
     const hash = createHash("sha256").update(body).digest("hex");
     const request = JSON.parse(body);
@@ -39,23 +45,19 @@ export function reviewRequestGuard(providerFetch: typeof fetch, ceilingUsd = 0.5
     }
     seen.add(hash);
     receipt.calls++;
+    active = true;
     try {
-      const response = await providerFetch(url, init);
-      if (!response.ok) throw Error("Review provider declined the request.");
-      const raw = await response.clone().json();
-      if (
-        !raw.usage ||
-        !Number.isFinite(raw.usage.prompt_tokens) ||
-        !Number.isFinite(raw.usage.completion_tokens)
-      ) {
-        throw Error("Review usage could not be measured.");
-      }
+      const response = await providerFetch(url, { ...init, redirect: "error" });
+      const raw = await readModelEnvelope(response);
+      confirmProviderUsage("openai", raw);
       receipt.costUsd += callCostUsd(request.model, readOpenAi(raw).usage);
       if (receipt.costUsd > ceilingUsd) throw Error("Review spend exceeded its reservation.");
-      return response;
+      return Response.json(raw);
     } catch {
       receipt.stopped = true;
-      throw Error("Review request failed; no retry or further request authorised.");
+      throw Error("Review request failed. Further requests are blocked.");
+    } finally {
+      active = false;
     }
   };
   return { guardedFetch, receipt };
