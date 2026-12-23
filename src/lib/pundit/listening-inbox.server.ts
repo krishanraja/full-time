@@ -6,6 +6,7 @@ import { verifyStagedEditions } from "./reviewed-publication.server";
 import { serviceRest, serviceRpc } from "./service-rest.server";
 import type { EvidenceItem, PunditId } from "./types";
 import { sourceRegister } from "./expected-goals";
+import { spokenDurationRange } from "./spoken-length";
 
 // Operator terminal only. No stored URLs, claim tokens, raw service errors,
 // personal identifiers, or full scripts in the handoff.
@@ -36,6 +37,7 @@ type Drop = {
     editorial_revision: string;
     pundit_id: PunditId;
     audio_duration_sec: number | null;
+    measured: number | null;
     audio_storage_path: string | null;
   }[];
 };
@@ -50,7 +52,7 @@ const resolution = z.union([
 async function load(day: string) {
   const [drops, runs] = await Promise.all([
     serviceRest<Drop[]>(
-      `daily_drops?coverage_date=eq.${day}&select=id,status,coverage_date,published_at,review_pack_id,editorial_revision,publication_requested,pundit_variants(id,status,editorial_revision,pundit_id,audio_duration_sec,audio_storage_path)`,
+      `daily_drops?coverage_date=eq.${day}&select=id,status,coverage_date,published_at,review_pack_id,editorial_revision,publication_requested,pundit_variants(id,status,editorial_revision,pundit_id,audio_duration_sec,audio_storage_path,measured:audio_quality->metrics->durationSec)`,
     ),
     serviceRest<Run[]>(
       `editorial_runs?mode=eq.publication&coverage_date=eq.${day}&select=id,status,started_at,draft_revision,draft_source_hash,promise_checks&order=created_at.desc`,
@@ -102,7 +104,7 @@ function reviewState({ drop, owner, last }: Awaited<ReturnType<typeof load>>) {
 function nextStep(status: string) {
   switch (status) {
     case "awaiting_review":
-      return "Editorial and rights owners check the evidence. Krish listens in full in the private bucket.";
+      return "Editorial and rights owners check the evidence. Krish listens in full in the private bucket. Seconds include the final partial second.";
     case "published":
       return "Release operator checks Today, media and RSS.";
     case "check_delivery":
@@ -154,10 +156,21 @@ export async function listeningInbox(day = currentCoverageDate()) {
           const address = mediaAddress(drop.id, v.pundit_id, file);
           if (address.type !== "audio/mpeg" || address.path !== v.audio_storage_path)
             throw new Error("Invalid staged address.");
+          const { min, max } = spokenDurationRange(v.pundit_id);
+          if (
+            !Number.isFinite(v.measured) ||
+            v.measured === null ||
+            v.measured < min ||
+            v.measured > max ||
+            Math.round(v.measured) !== v.audio_duration_sec
+          )
+            throw new Error("Cannot verify the full recording duration.");
           return {
             pundit: v.pundit_id,
             variantId: v.id,
-            seconds: v.audio_duration_sec,
+            // Match the full-listen check in publish_reviewed_drop. The
+            // player clock rounds to the nearest second and can be short.
+            seconds: Math.ceil(v.measured),
             privateObject: address.path,
           };
         })

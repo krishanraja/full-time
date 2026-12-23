@@ -111,7 +111,7 @@ async function prepareListeningReview(withSubstitution = false) {
     pauseVariationMs: 130,
     dynamicRangeDb: 4,
     speakingRateWpm: 190,
-    durationSec: 125,
+    durationSec: 125.17,
     transcriptVerified: true,
     numbersVerified: true,
     performanceProfileVerified: true,
@@ -164,7 +164,7 @@ async function prepareListeningReview(withSubstitution = false) {
     runId: run!.id,
     dropId,
     revision,
-    editions: [{ pundit: "zen", variantId, privateObject: audio.path }],
+    editions: [{ pundit: "zen", variantId, seconds: 126, privateObject: audio.path }],
   });
   expect(JSON.stringify(handoff)).not.toContain(run!.claim_token);
   expect(handoff).toMatchObject({
@@ -196,7 +196,7 @@ async function prepareListeningReview(withSubstitution = false) {
       variant_id: variantId,
       reviewer_id: reviewer,
       reviewer_panel: "founder",
-      sample_seconds: 125,
+      sample_seconds: handoff.editions[0].seconds,
       approved: true,
       reviewed_revision: revision,
       reviewed_edition_sha256: reviewed,
@@ -423,7 +423,9 @@ it
     for (const [path, changed, restore] of [
       [parent, { status: "quarantined" }, { status: "approved" }],
       [parent, { publication_requested: false }, { publication_requested: true }],
-      [review, { sample_seconds: 30 }, { sample_seconds: 125 }],
+      [review, { sample_seconds: 30 }, { sample_seconds: 126 }],
+      // The player shows 2:05. A 125-second review still misses the final fraction.
+      [review, { sample_seconds: 125 }, { sample_seconds: 126 }],
       [review, { approved: false }, { approved: true }],
       [
         review,
@@ -508,6 +510,9 @@ it
         await patch(review, { reviewed_edition_sha256: altered });
         await expect(publish()).rejects.toThrow(/sealed estimate/);
         await patch(review, { reviewed_edition_sha256: reviewed });
+      }
+      if ("audio_duration_sec" in changed) {
+        await expect(listeningInbox(date)).rejects.toThrow(/duration/);
       }
       await expect(publish(), JSON.stringify(changed)).rejects.toThrow();
       await patch(path, restore);
