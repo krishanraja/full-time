@@ -92,6 +92,8 @@ A returning email link may carry a bearer session in its URL fragment. The brows
 
 ## Public AI Pundit API
 
+The 23 December local reader sends the released `display_script` and licensed proof cards. Voice directions, the provider transcription and the writer’s notes are excluded from Today, the opening HTML and direct variants. The old response keys remain with empty values (`performance_plan: []`, `transcript: null`, `thesis: {}`). Check consumers outside this repository before promotion. Claim selection stays on the server. This change does not restrict direct database access.
+
 Today, direct variants and Reporter RSS recheck the origin before reusing an HTTP response. The origin returns an ETag and only sends 304 after confirming the current release and matching the response body. Failures and withdrawn variants cannot return 304. Simultaneous arrivals for the same endpoint, London coverage date, match and voice can share a read only before the first query starts. No result is kept. The app still uses its own one-minute refresh for a visible listen.
 
 | Method and URL                                          | File                                       | Response job                                                |

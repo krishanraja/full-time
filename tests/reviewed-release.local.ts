@@ -56,6 +56,8 @@ async function expectPrivate(resource: string, key: string) {
   expect(["42501", "PGRST205"]).toContain((await response.json()).code);
 }
 
+const approvedScript = "North Town scored the only goal.";
+
 async function prepareListeningReview(withSubstitution = false) {
   const used = new Set(
     (await serviceRest<{ coverage_date: string }[]>("daily_drops?select=coverage_date")).map(
@@ -80,9 +82,7 @@ async function prepareListeningReview(withSubstitution = false) {
     mode: "publication",
     requestId: randomUUID(),
   });
-  const scripts = await Promise.all(
-    PUNDIT_IDS.map((p) => variant("North Town scored the only goal.", p)),
-  );
+  const scripts = await Promise.all(PUNDIT_IDS.map((p) => variant(approvedScript, p)));
   const { dropId, revision, variantIds } = await persistEditorialRehearsal({
     ...base,
     variants: scripts,
@@ -697,8 +697,22 @@ it
         ];
       };
       expect(await visibility()).toEqual([true, true, true, 200, 200]);
-      const publicData = JSON.stringify(await getPublicVariant(dropId, "zen"));
-      expect(publicData).not.toMatch(/estimateSource|rights_basis|unlicensed|review_pack_id/);
+      for (const response of [
+        await getPublicVariant(dropId, "zen"),
+        await getPublicToday("zen", dropId),
+      ]) {
+        expect(JSON.stringify(response)).not.toMatch(
+          /estimateSource|rights_basis|unlicensed|review_pack_id|proof_ids|rejectedClaimIds/,
+        );
+        const selected = response?.variant ?? response?.latest?.variant;
+        expect(selected).toMatchObject({
+          display_script: approvedScript,
+          performance_plan: [],
+          transcript: null,
+        });
+        expect(selected?.thesis).toEqual({});
+        expect(response?.proofCards.map((card) => card.claim)).toEqual([base.claims[0].thesis]);
+      }
       await expect(patch(parent, { review_pack_id: null })).rejects.toThrow(/released evidence/);
       const proof = async () =>
         (await getPublicVariant(dropId, "zen"))?.proofCards.map((item) => item.claim);

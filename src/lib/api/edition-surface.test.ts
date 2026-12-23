@@ -10,7 +10,7 @@ const sample = {
   audio_url: "https://example.invalid/show.mp3",
   audio_bytes: 92000,
   audio_duration_sec: 180,
-  thesis: { selectedClaimIds: [] },
+  proof_ids: [],
   daily_drops: {
     id: dropId,
     coverage_date: "2026-11-20",
@@ -48,6 +48,37 @@ describe("edition links and podcast feed require their released parent", () => {
     expect(url.searchParams.get("daily_drops.coverage_date")).toBe("lte.2026-11-20");
     expect(url.searchParams.get("daily_drops.published_at")).toBe("lte.2026-11-21T05:00:00.000Z");
     expect(request.mock.calls[1][0]).toContain("evidence_packs?");
+  });
+  it("keeps the approved reading script without shipping worker text or extra columns", async () => {
+    const marker = "Private fixture detail";
+    const exposed = {
+      ...sample,
+      daily_drops: { ...sample.daily_drops, generation_cost_usd: marker },
+      display_script: "The checked script.",
+      thesis: { selectedClaimIds: [], rejectedClaimIds: [marker] },
+      transcript: marker,
+      performance_plan: [{ direction: marker }],
+      spoken_script: marker,
+      audio_storage_path: marker,
+      proof_ids: [],
+      review_pack_id: marker,
+    };
+    request
+      .mockResolvedValueOnce(Response.json([exposed]))
+      .mockResolvedValueOnce(Response.json([]));
+    const edition = await getPublicVariant(dropId, "zen");
+    expect.soft(edition?.variant).toMatchObject({
+      display_script: "The checked script.",
+      performance_plan: [],
+      transcript: null,
+      thesis: {},
+    });
+    expect.soft(JSON.stringify(edition)).not.toContain(marker);
+    expect.soft(edition?.variant).not.toHaveProperty("proof_ids");
+    const url = new URL(String(request.mock.calls[0][0]));
+    const projection = url.searchParams.get("select");
+    expect.soft(projection).not.toMatch(/transcript|performance_plan|spoken_script|,thesis,/);
+    expect.soft(projection).toContain("proof_ids:thesis->selectedClaimIds");
   });
   it.each([
     { daily_drops: null },
@@ -444,7 +475,7 @@ describe("edition links and podcast feed require their released parent", () => {
   });
   it("withholds the match even when the separate claim lookup fails", async () => {
     request
-      .mockResolvedValueOnce(Response.json([{ ...sample, thesis: { selectedClaimIds: [dropId] } }]))
+      .mockResolvedValueOnce(Response.json([{ ...sample, proof_ids: [dropId] }]))
       .mockResolvedValueOnce(
         Response.json([{ ...pack, match: { ...pack.match, league_id: "af_2" } }]),
       )
@@ -462,7 +493,7 @@ describe("edition links and podcast feed require their released parent", () => {
     const edition = {
       ...sample,
       daily_drops: { ...sample.daily_drops, review_pack_id: reviewed },
-      thesis: { selectedClaimIds: [dropId] },
+      proof_ids: [dropId],
     };
     const facts = (value: number) => [
       { id: "match.home_team", value: "North Town" },

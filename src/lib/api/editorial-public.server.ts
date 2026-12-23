@@ -215,10 +215,42 @@ type MatchSummaryRow = {
 };
 
 const VARIANT_SELECT =
-  "id,drop_id,pundit_id,spec_version,thesis,title,description,display_script,performance_plan,audio_url,audio_bytes,audio_duration_sec,share_image_url,transcript,published_at";
+  "id,drop_id,pundit_id,spec_version,proof_ids:thesis->selectedClaimIds,title,description,display_script,audio_url,audio_bytes,audio_duration_sec,share_image_url,published_at";
 
-function selectedClaimIds(variant: PublicVariant): string[] {
-  const value = variant.thesis?.selectedClaimIds;
+type RecordingRow = Omit<PublicVariant, "performance_plan" | "transcript" | "thesis"> & {
+  proof_ids: unknown;
+};
+type ReleasedEdition = {
+  drop: PublicDrop;
+  variant: PublicVariant;
+  reviewed: string | null;
+  claimIds: string[];
+};
+
+// A vendor transcript can disagree with the approved words. A performance
+// plan includes directions. Retain the old response keys for readers while
+// keeping both, the writer's notes and any unexpected fields out of the page.
+function listenerVariant(row: RecordingRow): PublicVariant {
+  return {
+    id: row.id,
+    drop_id: row.drop_id,
+    pundit_id: row.pundit_id,
+    spec_version: row.spec_version,
+    title: row.title,
+    description: row.description,
+    display_script: row.display_script,
+    audio_url: row.audio_url,
+    audio_bytes: row.audio_bytes,
+    audio_duration_sec: row.audio_duration_sec,
+    share_image_url: row.share_image_url,
+    published_at: row.published_at,
+    thesis: {},
+    performance_plan: [],
+    transcript: null,
+  };
+}
+
+function selectedClaimIds(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return value.filter((item): item is string => typeof item === "string" && isValidDropId(item));
 }
@@ -309,14 +341,12 @@ export function editionPack<T extends { id: string }>(
 }
 
 async function editionDetails(
-  variant: PublicVariant,
-  reviewed: string | null,
+  { variant, reviewed, claimIds: ids }: ReleasedEdition,
   signal?: AbortSignal,
 ) {
   // New releases pin one sealed version even when a claim is withdrawn or
   // the proof projection times out. Only historical editions need a vote.
   const version = reviewed ? `&id=eq.${encodeURIComponent(reviewed)}` : "";
-  const ids = selectedClaimIds(variant);
   const [packs, claims] = await Promise.all([
     evidenceRead<EvidencePackRow[]>(
       `evidence_packs?drop_id=eq.${encodeURIComponent(variant.drop_id)}${version}&sealed_at=not.is.null&select=id,match_id,match:matches(id,league_id,home_team_id,away_team_id,home:home_team_id(crest_url),away:away_team_id(crest_url)),facts,derivations,unavailable_evidence,sealed_at&order=sealed_at.desc,id.desc&limit=8`,
@@ -414,20 +444,16 @@ function withCrests(
   };
 }
 
-async function safeEditionDetails(
-  variant: PublicVariant,
-  reviewed: string | null,
-  signal?: AbortSignal,
-) {
+async function safeEditionDetails(edition: ReleasedEdition, signal?: AbortSignal) {
   try {
-    return await editionDetails(variant, reviewed, signal);
+    return await editionDetails(edition, signal);
   } catch (error) {
     signal?.throwIfAborted();
     console.error(
       JSON.stringify({
         level: "error",
         message: "public_edition_details_failed",
-        variantId: variant.id,
+        variantId: edition.variant.id,
         error: error instanceof Error ? error.name : "Unknown",
       }),
     );
@@ -499,7 +525,7 @@ async function publishedEdition(dropId: string, pundit: PunditId, now: Date, sig
   if (!isValidDropId(dropId)) return null;
   const filter = releasedDropFilter(currentCoverageDate(now), now, "daily_drops.");
   type Release = PublicDrop & { review_pack_id: string | null };
-  const rows = await publicRest<Array<PublicVariant & { daily_drops: Release | null }>>(
+  const rows = await publicRest<Array<RecordingRow & { daily_drops: Release | null }>>(
     `pundit_variants?drop_id=eq.${dropId}&pundit_id=eq.${pundit}&status=eq.published&${filter}&select=${VARIANT_SELECT},daily_drops!inner(${dropColumns})&limit=1`,
     signal,
   );
@@ -515,8 +541,22 @@ async function publishedEdition(dropId: string, pundit: PunditId, now: Date, sig
     !hasReleasedAudio(variant, now, drop.coverage_date)
   )
     return null;
-  const { review_pack_id, ...summary } = drop;
-  return { drop: summary, variant, reviewed: review_pack_id };
+  return {
+    drop: publicDay(drop),
+    variant: listenerVariant(variant),
+    reviewed: drop.review_pack_id,
+    claimIds: selectedClaimIds(variant.proof_ids),
+  };
+}
+
+function publicDay(row: PublicDrop): PublicDrop {
+  return {
+    id: row.id,
+    coverage_date: row.coverage_date,
+    canonical_pundit: row.canonical_pundit,
+    status: row.status,
+    published_at: row.published_at,
+  };
 }
 
 type PublicListing = PublicDrop & {
@@ -571,15 +611,7 @@ async function releaseWindow(now: Date, signal?: AbortSignal, id?: string) {
   const daily =
     rows.find((row) => row.status === "off_day" && row.coverage_date === through) ??
     drops.find((row) => row.coverage_date === through);
-  const drop: PublicDrop | null = daily
-    ? {
-        id: daily.id,
-        coverage_date: daily.coverage_date,
-        canonical_pundit: daily.canonical_pundit,
-        status: daily.status,
-        published_at: daily.published_at,
-      }
-    : null;
+  const drop = daily ? publicDay(daily) : null;
   const variants = drops.flatMap((row) =>
     row.voices.filter(
       (voice) =>
@@ -700,10 +732,7 @@ export async function getPublicToday(
   const edition: PublicEdition | null = selected
     ? { coverageDate: selected.drop.coverage_date, variant: selected.variant }
     : null;
-  const details =
-    edition && selected
-      ? await safeEditionDetails(edition.variant, selected.reviewed, signal)
-      : NO_DETAILS;
+  const details = selected ? await safeEditionDetails(selected, signal) : NO_DETAILS;
   // A repair that changed the match after the list was read requires a
   // fresh selection. Never attach its score or proof to this recording.
   if (!details || (featured?.matchId && details.matchId && details.matchId !== featured.matchId))
@@ -745,9 +774,7 @@ export async function getPublicVariant(
   // Before the single-league cutoff this lookup is required. An outage is
   // inconclusive and must not send a withdrawal to a player that is listening.
   const needsLeague = drop.coverage_date < PREMIER_LEAGUE_ONLY_SINCE;
-  const details = needsLeague
-    ? await editionDetails(variant, selected.reviewed)
-    : await safeEditionDetails(variant, selected.reviewed);
+  const details = needsLeague ? await editionDetails(selected) : await safeEditionDetails(selected);
   if (!details || (needsLeague && !details.matchId)) return null;
   return {
     coverageDate: drop.coverage_date,

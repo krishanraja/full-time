@@ -73,7 +73,7 @@ function variant(match: FixtureMatch, pundit: PunditId): PublicVariant {
     drop_id: match.dropId,
     pundit_id: pundit,
     spec_version: 1,
-    thesis: { selectedClaimIds: ["77777777-7777-4777-8777-777777777777"] },
+    thesis: {},
     title: match.titles[pundit] ?? "What the score forgot to say",
     description: "Six AI Pundits each made a full show from the same checked facts.",
     display_script: "This local preview plays a test tone. It contains no spoken commentary.",
