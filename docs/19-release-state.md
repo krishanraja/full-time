@@ -7,7 +7,7 @@
 
 ## Match mornings engineering closeout
 
-The code at `72ceed9` was tested against a disposable database. The last public observation below is dated 21 December. A GitHub merge alone establishes neither the running revision nor the schema on Supabase.
+The code at `72ceed9` was tested against a disposable database. On 23 December, before merging, the public Today endpoint returned HTTP 200, no drop for 22 December and a latest edition covering 19 October. Playback was not checked. A GitHub merge alone establishes neither the running revision nor the schema on Supabase.
 
 | Evidence | Result | What remains open |
 | --- | --- | --- |
