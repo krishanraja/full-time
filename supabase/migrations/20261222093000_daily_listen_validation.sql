@@ -14,7 +14,16 @@ alter policy "Published editions only" on public.listens
         join public.daily_drops d on d.id = v.drop_id
         where v.id = variant_id and v.status = 'published' and d.status = 'published'
           and v.published_at <= now() and d.published_at <= now()
+          and isfinite(d.coverage_date)
           and d.coverage_date < (now() at time zone 'Europe/London')::date
+          and (d.published_at at time zone 'Europe/London')::date >= d.coverage_date
+          and (v.published_at at time zone 'Europe/London')::date >= d.coverage_date
+          -- Check stored metadata only. PostgreSQL cannot attest to a play.
+          and v.audio_bytes between 1 and 9007199254740991
+          and v.audio_duration_sec > 0
+          and v.audio_url ~* '^https://[a-z0-9][a-z0-9.-]*(:[0-9]{1,5})?/[^[:space:]]+$'
+          and coalesce(substring(v.audio_url from '(?i)^https://[^/:]+:([0-9]{1,5})/')::int,443)
+            between 1 and 65535
       )
     )
   );

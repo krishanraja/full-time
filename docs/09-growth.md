@@ -148,7 +148,10 @@ psql -XqAt -f scripts/check-returning-listeners.sql
 
 The window ends at the database reading and extends back 168 hours.
 Two voices on one UTC date count as a single day. `returning` includes both
-archive and daily receipts. `dailyReturning` helps isolate the daily show.
+archive and daily receipts. The current player writes signed-in receipts
+only for daily editions. Existing archive receipts can contribute to the
+aggregate. A new archive playback event alone does not create a signed-in
+database receipt. `dailyReturning` helps isolate the daily show.
 Both count only accounts currently marked non-anonymous. Historical account
 conversions and older client timestamps can limit interpretation. Presence
 of a user ID alone cannot establish a signed-in listen. Future timestamps
