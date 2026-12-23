@@ -7,10 +7,13 @@ import {
 import { createHash } from "node:crypto";
 import { evaluateAudioQuality, type AudioQualityMetrics } from "./audio-quality";
 import { validateEvaluationManifest, type EvaluationMatch } from "./evaluation";
+import { evaluationCoverage, type EvaluationSlot } from "./evaluation-coverage";
 import { extractSourceLanguageSpans } from "./research-originality.server";
 import { PUNDIT_SPECS } from "./specs";
 import {
   areConsecutiveDates,
+  onTimeRehearsal,
+  type RehearsalReceipt,
   median,
   percentage,
   isFullAlphaAudioReview,
@@ -35,9 +38,8 @@ const REQUIRED_SIGNOFFS = [
   "feed_validation",
 ] as const;
 
-type EvaluationRun = {
+type EvaluationRun = EvaluationSlot & {
   id: string;
-  pundit_id: PunditId;
   hard_gate_pass: boolean;
   qualitative_scores: Partial<Record<QualitativeHarness, number>>;
   status: string;
@@ -101,7 +103,7 @@ export async function evaluateReleaseReadiness(revision: string) {
   if (!revision.trim()) throw new Error("A concrete release revision is required.");
   const [
     evaluationMatches,
-    evaluationRuns,
+    storedRuns,
     evaluationReviews,
     voices,
     audioReviews,
@@ -122,7 +124,7 @@ export async function evaluateReleaseReadiness(revision: string) {
       }>
     >("evaluation_matches?select=match_id,scenarios,partition,prompt_visible,founder_approved"),
     serviceRest<EvaluationRun[]>(
-      "evaluation_runs?harness_version=eq.pundit-v1&select=id,pundit_id,hard_gate_pass,qualitative_scores,status",
+      "evaluation_runs?harness_version=eq.pundit-v1&select=id,match_id,pundit_id,spec_version,hard_gate_pass,qualitative_scores,status",
     ),
     serviceRest<EvaluationReview[]>(
       "evaluation_reviews?select=evaluation_run_id,reviewer_panel,persona_guess,main_claim_understood,preferred_over_current,preferred_over_generic,humour_approved",
@@ -136,22 +138,18 @@ export async function evaluateReleaseReadiness(revision: string) {
         version: string;
         training_matches: number;
         held_out_matches: number;
+        model_brier: number;
+        baseline_brier: number;
         improvement: number;
         calibration_error: number;
         passed: boolean;
         active: boolean;
       }>
     >(
-      "forecast_models?active=eq.true&select=version,training_matches,held_out_matches,improvement,calibration_error,passed,active&limit=1",
+      "forecast_models?active=eq.true&select=version,training_matches,held_out_matches,model_brier,baseline_brier,improvement,calibration_error,passed,active&limit=1",
     ),
-    serviceRest<
-      Array<{
-        coverage_date: string;
-        successful_variants: number;
-        passed: boolean;
-      }>
-    >(
-      "rehearsal_runs?select=coverage_date,successful_variants,passed&order=coverage_date.desc&limit=7",
+    serviceRest<RehearsalReceipt[]>(
+      "rehearsal_runs?select=coverage_date,successful_variants,passed,deadline_at,completed_at&order=coverage_date.desc&limit=7",
     ),
     serviceRest<Array<{ pundit_id: PunditId; status: string; receipt: string | null }>>(
       "prediction_ledger?status=neq.open&select=pundit_id,status,receipt",
@@ -160,11 +158,12 @@ export async function evaluateReleaseReadiness(revision: string) {
       Array<{
         gate: (typeof REQUIRED_SIGNOFFS)[number];
         revision: string;
+        signed_at: string;
         status: string;
         expires_at: string | null;
       }>
     >(
-      `release_signoffs?revision=eq.${encodeURIComponent(revision)}&select=gate,revision,status,expires_at`,
+      `release_signoffs?revision=eq.${encodeURIComponent(revision)}&select=gate,revision,status,signed_at,expires_at`,
     ),
     serviceRest<Array<{ source_ids: string[]; citations: unknown }>>(
       "concept_cards?status=eq.accepted&select=source_ids,citations",
@@ -182,34 +181,41 @@ export async function evaluateReleaseReadiness(revision: string) {
       promptVisible: match.prompt_visible,
     })),
   );
+  const coverage = evaluationCoverage(
+    evaluationMatches.map((match) => match.match_id),
+    storedRuns,
+  );
+  const evaluationRuns = coverage.current;
+  const complete = !coverage.duplicate && evaluationRuns.length === 360 && !coverage.missing.size;
+  const approvedMatches = evaluationMatches.filter((match) => match.founder_approved).length;
   const gates: ReleaseGate[] = [];
   gates.push(
     gate(
       "evaluation_manifest",
-      manifest.passed,
-      evaluationMatches.length,
+      manifest.passed && approvedMatches === 60,
+      approvedMatches,
       60,
       manifest.failures.length
         ? manifest.failures.join(" ")
-        : "Exactly 60 matches with every scenario and at least 12 prompt-hidden held-out cases.",
+        : "60 founder-approved matches with every scenario and at least 12 prompt-hidden cases.",
     ),
     gate(
       "evaluation_scripts",
-      evaluationRuns.length === 360,
+      complete,
       evaluationRuns.length,
       360,
-      "Six scripts for each evaluation match.",
+      "One current script per AI Pundit for each of the 60 matches.",
     ),
     gate(
       "hard_gates",
-      evaluationRuns.length === 360 && evaluationRuns.every((run) => run.hard_gate_pass),
+      complete && evaluationRuns.every((run) => run.hard_gate_pass),
       evaluationRuns.filter((run) => run.hard_gate_pass).length,
       360,
       "Every evaluation script passes every hard gate.",
     ),
     gate(
       "evaluation_approval",
-      evaluationRuns.length === 360 && evaluationRuns.every((run) => run.status === "approved"),
+      complete && evaluationRuns.every((run) => run.status === "approved"),
       evaluationRuns.filter((run) => run.status === "approved").length,
       360,
       "No safe-but-forgettable script advances.",
@@ -219,15 +225,18 @@ export async function evaluateReleaseReadiness(revision: string) {
   for (const punditId of PUNDIT_IDS) {
     const runs = evaluationRuns.filter((run) => run.pundit_id === punditId);
     for (const harness of QUALITATIVE_HARNESSES) {
-      const value = median(runs.map((run) => Number(run.qualitative_scores[harness] ?? 0)));
+      const scores = runs
+        .map((run) => run.qualitative_scores?.[harness])
+        .filter((n): n is number => n !== undefined && Number.isInteger(n) && n >= 1 && n <= 5);
+      const value = median(scores);
       const floor = PUNDIT_SPECS[punditId].requiredThresholds[harness];
       gates.push(
         gate(
           `median_${punditId}_${harness}`,
-          value >= floor,
-          value,
+          scores.length === 60 && value >= floor,
+          scores.length === 60 ? value : `${scores.length}/60 scored`,
           floor,
-          "Per-pundit median; dimensions are never averaged together.",
+          "Each dimension needs a valid score on every current script and its own passing median.",
         ),
       );
     }
@@ -238,27 +247,48 @@ export async function evaluateReleaseReadiness(revision: string) {
     const reviews = evaluationReviews.filter(
       (review) => runPundit.get(review.evaluation_run_id) === punditId,
     );
+    const blind = reviews.filter(
+      (review) => review.reviewer_panel === "fan" || review.reviewer_panel === "analyst",
+    );
     const personaAccuracy = percentage(
-      reviews
+      blind
         .filter((review) => review.persona_guess !== null)
         .map((review) => review.persona_guess === punditId),
     );
     const comprehension = percentage(
-      reviews
-        .filter((review) => review.main_claim_understood !== null)
+      blind
+        .filter(
+          (review) => review.reviewer_panel === "fan" && review.main_claim_understood !== null,
+        )
         .map((review) => review.main_claim_understood === true),
     );
     const currentPreference = percentage(
-      reviews
+      blind
         .filter((review) => review.preferred_over_current !== null)
         .map((review) => review.preferred_over_current === true),
     );
     const genericPreference = percentage(
-      reviews
+      blind
         .filter((review) => review.preferred_over_generic !== null)
         .map((review) => review.preferred_over_generic === true),
     );
+    const panels = ["fan", "analyst"].filter((panel) => {
+      const responses = blind.filter((review) => review.reviewer_panel === panel);
+      return (
+        responses.some((r) => r.persona_guess != null) &&
+        responses.some((r) => typeof r.main_claim_understood === "boolean") &&
+        responses.some((r) => typeof r.preferred_over_current === "boolean") &&
+        responses.some((r) => typeof r.preferred_over_generic === "boolean")
+      );
+    });
     gates.push(
+      gate(
+        `script_panels_${punditId}`,
+        panels.length === 2,
+        panels.length,
+        2,
+        "Both the fan and analyst panels answered the blind script questions.",
+      ),
       gate(
         `blind_persona_script_${punditId}`,
         personaAccuracy >= 0.8,
@@ -271,7 +301,7 @@ export async function evaluateReleaseReadiness(revision: string) {
         comprehension >= 0.8,
         comprehension,
         0.8,
-        "Per-pundit main-claim comprehension after one pass.",
+        "Casual fans understand the main claim after one pass.",
       ),
       gate(
         `preference_current_${punditId}`,
@@ -359,6 +389,18 @@ export async function evaluateReleaseReadiness(revision: string) {
       })
     );
   });
+  const listeningPanels = new Set(
+    fullAudioReviews.filter((review) => review.approved).map((review) => review.reviewer_panel),
+  );
+  gates.push(
+    gate(
+      "audio_panels",
+      ["fan", "analyst", "founder", "audio_producer"].every((panel) => listeningPanels.has(panel)),
+      listeningPanels.size,
+      4,
+      "Fans, analysts, the founder and audio producers approved full-length work.",
+    ),
+  );
   const ratingKeys = [
     "authority_rating",
     "naturalness_rating",
@@ -369,7 +411,7 @@ export async function evaluateReleaseReadiness(revision: string) {
     const reviews = fullAudioReviews.filter((review) => review.pundit_id === punditId);
     const audioPersona = percentage(
       reviews
-        .filter((review) => review.persona_guess !== null)
+        .filter((review) => review.reviewer_panel !== "founder" && review.persona_guess !== null)
         .map((review) => review.persona_guess === punditId),
     );
     gates.push(
@@ -427,7 +469,13 @@ export async function evaluateReleaseReadiness(revision: string) {
       Boolean(
         forecast?.active &&
         forecast.passed &&
-        Number(forecast.improvement) > 0 &&
+        Number.isFinite(forecast.model_brier) &&
+        Number.isFinite(forecast.baseline_brier) &&
+        Number.isFinite(forecast.improvement) &&
+        forecast.model_brier >= 0 &&
+        forecast.improvement > 0 &&
+        forecast.model_brier < forecast.baseline_brier &&
+        Math.abs(forecast.baseline_brier - forecast.model_brier - forecast.improvement) < 1e-9 &&
         forecast.training_matches >= 400 &&
         forecast.held_out_matches >= 100,
       ),
@@ -437,48 +485,55 @@ export async function evaluateReleaseReadiness(revision: string) {
     ),
     gate(
       "forecast_calibration",
-      Boolean(forecast?.active && Number(forecast.calibration_error) <= 0.1),
+      Boolean(
+        forecast?.active &&
+        Number.isFinite(forecast.calibration_error) &&
+        forecast.calibration_error >= 0 &&
+        forecast.calibration_error <= 0.1,
+      ),
       Number(forecast?.calibration_error ?? 1),
       "<= 0.10",
       "Held-out expected calibration error for the active shared forecast.",
     ),
   );
 
+  const now = Date.now();
+  const onTime = rehearsals.filter((run) => onTimeRehearsal(run, now));
   const rehearsalDates = rehearsals.map((run) => run.coverage_date);
   gates.push(
     gate(
       "seven_rehearsals",
-      rehearsals.length === 7 &&
-        rehearsals.every((run) => run.passed && run.successful_variants === 6) &&
-        areConsecutiveDates(rehearsalDates),
-      rehearsals.filter((run) => run.passed && run.successful_variants === 6).length,
+      rehearsals.length === 7 && onTime.length === 7 && areConsecutiveDates(rehearsalDates),
+      onTime.length,
       7,
-      "Seven consecutive on-time six-variant rehearsals.",
+      "Seven consecutive six-variant rehearsals by 06:45 London time the following morning.",
     ),
   );
 
   const settledPundits = new Set(
     predictions
-      .filter((prediction) => prediction.receipt)
+      .filter((prediction) => prediction.receipt?.trim())
       .map((prediction) => prediction.pundit_id),
   );
   gates.push(
     gate(
       "prediction_receipts",
-      settledPundits.size === 6 && predictions.every((prediction) => Boolean(prediction.receipt)),
+      settledPundits.size === 6 &&
+        predictions.every((prediction) => Boolean(prediction.receipt?.trim())),
       settledPundits.size,
       6,
       "Every pundit has a settled, non-evasive public receipt.",
     ),
   );
 
-  const now = Date.now();
   const validSignoffs = new Set(
     signoffs
       .filter(
         (signoff) =>
           signoff.status === "approved" &&
-          (!signoff.expires_at || new Date(signoff.expires_at).getTime() > now),
+          signoff.revision === revision &&
+          Date.parse(signoff.signed_at) <= now &&
+          (signoff.expires_at === null || Date.parse(signoff.expires_at) > now),
       )
       .map((signoff) => signoff.gate),
   );
@@ -499,15 +554,23 @@ export async function evaluateReleaseReadiness(revision: string) {
     acceptedConcepts.every(
       (card) =>
         card.source_ids.length > 0 &&
-        extractSourceLanguageSpans(card.citations).length > 0 &&
+        extractSourceLanguageSpans(card.citations).some(
+          (span) => span.trim().split(/\s+/).length >= 5,
+        ) &&
         card.source_ids.every((id) => {
           const source = sourceById.get(id);
           return Boolean(
             source?.status === "approved" &&
-            (!source.expires_at || new Date(source.expires_at).getTime() > now),
+            (source.expires_at === null || Date.parse(source.expires_at) > now),
           );
         }),
     );
+  const characters = Number(process.env.TTS_MONTHLY_CHARACTER_CAPACITY ?? 0);
+  const prelaunch =
+    process.env.PRELAUNCH_MODE !== "false" &&
+    process.env.VITE_PRELAUNCH_MODE !== "false" &&
+    process.env.BILLING_ENABLED !== "true" &&
+    process.env.VITE_BILLING_ENABLED !== "true";
   gates.push(
     gate(
       "research_rights",
@@ -518,8 +581,8 @@ export async function evaluateReleaseReadiness(revision: string) {
     ),
     gate(
       "tts_capacity",
-      Number(process.env.TTS_MONTHLY_CHARACTER_CAPACITY ?? 0) >= 1_500_000,
-      Number(process.env.TTS_MONTHLY_CHARACTER_CAPACITY ?? 0),
+      Number.isSafeInteger(characters) && characters >= 1_500_000,
+      Number.isSafeInteger(characters) ? characters : "invalid",
       1_500_000,
       "Provisioned monthly character capacity.",
     ),
@@ -532,8 +595,8 @@ export async function evaluateReleaseReadiness(revision: string) {
     ),
     gate(
       "prelaunch_truthfulness",
-      process.env.PRELAUNCH_MODE !== "false" && process.env.BILLING_ENABLED !== "true",
-      process.env.PRELAUNCH_MODE !== "false",
+      prelaunch,
+      prelaunch,
       true,
       "Readiness is evaluated while public launch and billing remain fail-closed.",
     ),

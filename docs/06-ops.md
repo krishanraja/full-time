@@ -328,7 +328,9 @@ For a dispute, disable publication, preserve all decision records and escalate t
 
 The private readiness report on this local branch reads `current_audio_reviews`. The operator checks the exact recording, evidence revision, voice and complete duration. For a full-length panel test record the digest and revision on every response, including a rejection. Capture the measurement before review. Keep the panel blind. A listening score has no publication authority. Past unbound reviews remain in `audio_reviews` and cannot be assigned to the latest take after the fact.
 
-A missing view, unavailable database or failed inspection means the operator cannot confirm readiness. Preserve the old records, reconcile the schema and repeat the read. Do not turn a declaration of readiness into a release decision. The September exception is recorded separately.
+Reconcile the 60 founder-approved matches with six current AI Pundit scripts each. Keep the old versions. Only the current spec for each match and AI Pundit in the frozen harness counts. Check every qualitative score before taking a median. Fan and analyst panels answer the blind script questions. Measure casual comprehension with the fans alone. Require full-length approvals from fans, analysts, the audio panel and the founder. Verify how the blind panels were recruited, what they heard, the number of answers and any missing responses. The report cannot establish independence or a representative sample.
+
+Check the seven most recent rehearsal dates for six successes and the recorded completion time against 06:45 London the following morning. Check calibration and both held-out Brier scores, the actual source spans available to the originality check, nonempty receipts, the dated signoffs on the exact revision, both prelaunch switches and both billing switches. A missing view, unavailable database or failed inspection means the operator cannot confirm readiness. Preserve the old records, reconcile the schema and repeat the read. Do not turn a declaration of readiness into a release decision. The September exception is recorded separately.
 
 ## Judge calibration
 

@@ -42,5 +42,8 @@ describe("release readiness arithmetic", () => {
   it("requires genuinely consecutive rehearsal dates", () => {
     expect(areConsecutiveDates(["2026-08-01", "2026-08-02", "2026-08-03"])).toBe(true);
     expect(areConsecutiveDates(["2026-08-01", "2026-08-03"])).toBe(false);
+    expect(areConsecutiveDates(["2026-08-01", "2026-08-01"])).toBe(false);
+    expect(areConsecutiveDates(["2026-02-30"])).toBe(false);
+    expect(areConsecutiveDates(["", "2026-08-01"])).toBe(false);
   });
 });

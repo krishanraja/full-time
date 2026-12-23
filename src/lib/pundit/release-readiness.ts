@@ -1,3 +1,4 @@
+import { addCalendarDays, londonLocalTime } from "../london-date";
 import { spokenDurationRange } from "./spoken-length";
 import type { PunditId } from "./types";
 
@@ -38,13 +39,44 @@ export function percentage(values: readonly boolean[]) {
   return values.length ? values.filter(Boolean).length / values.length : 0;
 }
 
+function calendarDate(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && addCalendarDays(value, 0) === value;
+}
+
 export function areConsecutiveDates(values: readonly string[]) {
-  if (!values.length) return false;
-  const ordered = [...new Set(values)].sort();
-  for (let index = 1; index < ordered.length; index++) {
-    const prior = new Date(`${ordered[index - 1]}T12:00:00Z`);
-    prior.setUTCDate(prior.getUTCDate() + 1);
-    if (prior.toISOString().slice(0, 10) !== ordered[index]) return false;
-  }
-  return true;
+  const ordered = [...values].sort();
+  return (
+    ordered.length > 0 &&
+    ordered.every(
+      (value, i) =>
+        calendarDate(value) && (i === 0 || addCalendarDays(ordered[i - 1], 1) === value),
+    )
+  );
+}
+
+export type RehearsalReceipt = {
+  coverage_date: string;
+  successful_variants: number;
+  passed: boolean;
+  deadline_at: string | null;
+  completed_at: string | null;
+};
+
+export function onTimeRehearsal(run: RehearsalReceipt, now: number) {
+  if (
+    !run.passed ||
+    run.successful_variants !== 6 ||
+    !calendarDate(run.coverage_date) ||
+    !run.deadline_at ||
+    !run.completed_at
+  )
+    return false;
+  const completed = Date.parse(run.completed_at);
+  const morning = addCalendarDays(run.coverage_date, 1);
+  const deadline = londonLocalTime(morning, 6, 45).getTime();
+  return (
+    Date.parse(run.deadline_at) === deadline &&
+    completed >= londonLocalTime(run.coverage_date, 0).getTime() &&
+    completed <= Math.min(now, deadline)
+  );
 }
