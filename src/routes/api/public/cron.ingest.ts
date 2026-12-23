@@ -110,10 +110,26 @@ type IngestRun = {
   finished: number;
   enriched: number;
   heldContent: number;
+  crosscheck: { agreed: number; disagreed: number; unmatched: number } | null;
+  rejected: string[];
+  lostWrites: string[];
   calls: () => number;
   warnings: string[];
 };
-type IngestOutcome = { status: number; body: Record<string, unknown> & { ok: boolean } };
+type IngestOutcome = {
+  status: number;
+  code:
+    | "coverage_unconfirmed"
+    | "invalid_fixture_list"
+    | "no_fixtures"
+    | "no_finals"
+    | "incomplete"
+    | "stored"
+    | "held"
+    | "deadline"
+    | "failed";
+  body: Record<string, unknown> & { ok: boolean };
+};
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -165,6 +181,9 @@ async function handleIngest({ request }: { request: Request }) {
     finished: 0,
     enriched: 0,
     heldContent: 0,
+    crosscheck: null,
+    rejected: [],
+    lostWrites: [],
     calls: () => 0,
     warnings: [],
   };
@@ -180,15 +199,36 @@ async function handleIngest({ request }: { request: Request }) {
     const expired = error instanceof RunDeadline || Date.now() >= deadline;
     const reason = messageOf(expired ? new RunDeadline() : error);
     run.warnings.push(`Ingest stopped: ${reason}`);
-    outcome = { status: expired ? 504 : 500, body: { ok: false, error: reason } };
+    outcome = {
+      code: expired ? "deadline" : "failed",
+      status: expired ? 504 : 500,
+      body: { ok: false, error: reason },
+    };
   }
 
   // A corrected score or timeline cannot restore an older recording.
   // Preserve any more specific upstream failure alongside the incident.
   if (run.heldContent) {
-    if (outcome.body.ok) outcome.status = 409;
+    if (outcome.body.ok) {
+      outcome.status = 409;
+      outcome.code = "held";
+    }
     outcome.body = { ...outcome.body, ok: false, heldContent: run.heldContent };
   }
+
+  // A successful empty calendar and a postponed match both record zero
+  // finals. Retain the distinction after the HTTP reply and host logs expire.
+  // A null crosscheck means the comparison was never completed.
+  const receipt = {
+    method: request.method,
+    season: run.season,
+    outcome: outcome.code,
+    crosscheck: run.crosscheck,
+    heldContent: run.heldContent,
+    rejected: run.rejected.length,
+    lostWrites: run.lostWrites.length,
+  };
+  let ledgerConfirmed = false;
 
   // Observability, not product: a ledger that cannot be written is reported
   // and never changes the outcome of the run it describes.
@@ -203,6 +243,7 @@ async function handleIngest({ request }: { request: Request }) {
           started_at: run.startedAt,
           http_status: outcome.status,
           request_id: requestId,
+          receipt,
           finished: run.finished,
           enriched: run.enriched,
           calls: run.calls(),
@@ -211,6 +252,7 @@ async function handleIngest({ request }: { request: Request }) {
       ],
       prefer: "return=minimal",
     });
+    ledgerConfirmed = true;
   } catch (error: unknown) {
     run.warnings.push(`Ingest ledger unavailable: ${messageOf(error)}`);
     console.error(
@@ -223,6 +265,8 @@ async function handleIngest({ request }: { request: Request }) {
     JSON.stringify({
       level: ok ? "info" : "error",
       message: "ingest_completed",
+      receipt,
+      ledgerConfirmed,
       httpStatus: outcome.status,
       ok,
       requestId,
@@ -301,8 +345,9 @@ async function runIngest(run: IngestRun, deadline: number): Promise<IngestOutcom
     else warnings.push(`${lg.name}: event coverage is NOT live for season ${SEASON}`);
   }
   if (!live.length) {
-    console.error("[ingest] ABORT: no league has live event coverage", warnings);
-    return { status: 503, body: { ok: false, aborted: "no league has live event coverage" } };
+    const aborted = "Could not confirm Premier League event coverage for this season.";
+    console.error("[ingest] ABORT:", aborted, warnings);
+    return { code: "coverage_unconfirmed", status: 503, body: { ok: false, aborted } };
   }
 
   // ---- fixtures
@@ -378,12 +423,14 @@ async function runIngest(run: IngestRun, deadline: number): Promise<IngestOutcom
   await observe(all.map(({ f }) => f));
   if (invalidDay) {
     return {
+      code: "invalid_fixture_list",
       status: 502,
-      body: { ok: false, aborted: "the match data provider did not answer the fixtures request" },
+      body: { ok: false, aborted: "Could not confirm a complete fixture list for this date." },
     };
   }
   if (!all.length) {
-    return { status: 200, body: { ok: true, result: scheduled ? "no_finals" : "no_fixtures" } };
+    const result = scheduled ? "no_finals" : "no_fixtures";
+    return { code: result, status: 200, body: { ok: true, result } };
   }
 
   // Check every validated final before the teams write or rich fetch.
@@ -424,12 +471,13 @@ async function runIngest(run: IngestRun, deadline: number): Promise<IngestOutcom
       }
     }
   }
-  if (disputes.length) await observe(disputes, true);
   const crosscheck = {
     agreed: confirmation.size - disputes.length,
     disagreed: disputes.length,
     unmatched: all.length - confirmation.size,
   };
+  run.crosscheck = crosscheck;
+  if (disputes.length) await observe(disputes, true);
   if (crosscheck.unmatched)
     warnings.push(`No independent score confirmation for ${crosscheck.unmatched} match(es).`);
 
@@ -533,12 +581,11 @@ async function runIngest(run: IngestRun, deadline: number): Promise<IngestOutcom
     timeline: NonNullable<ReturnType<typeof checkedEvents>>;
     stats: MatchStatsInsert | null;
   }> = [];
-  const rejected: string[] = [];
 
   // From here a refused write costs its own match and not the ones after it,
   // so the run carries on, and then answers `ok: false` because what a show is
   // built from is incomplete.
-  const lostWrites: string[] = [];
+  const { rejected, lostWrites } = run;
   for (const { f } of ranked) {
     const mid = `af_${f.fixture.id}`;
     const beforeEvents = warnings.length;
@@ -684,6 +731,7 @@ async function runIngest(run: IngestRun, deadline: number): Promise<IngestOutcom
   const accepted = ranked.filter(({ f }) => stored.has(`af_${f.fixture.id}`));
   if (!accepted.length) {
     return {
+      code: "incomplete",
       status: lostWrites.length ? 500 : 502,
       body: { ok: false, rejected, lostWrites, crosscheck },
     };
@@ -942,6 +990,7 @@ async function runIngest(run: IngestRun, deadline: number): Promise<IngestOutcom
   }
 
   return {
+    code: lostWrites.length || rejected.length ? "incomplete" : "stored",
     status: lostWrites.length ? 500 : rejected.length ? 502 : 200,
     body: {
       ok: !lostWrites.length && !rejected.length,

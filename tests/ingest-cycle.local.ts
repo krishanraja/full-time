@@ -53,6 +53,7 @@ type Mode =
   | "throttled"
   | "refused"
   | "empty"
+  | "postponed"
   | "disagree"
   | "complete"
   | "incomplete"
@@ -113,6 +114,14 @@ function provider(url: URL, { date, fixture: id, mode }: Cycle) {
         vi.setSystemTime(Date.now() + 736_000);
         return answer([]);
       }
+      if (mode === "postponed")
+        return answer([
+          {
+            ...fixture,
+            fixture: { ...fixture.fixture, status: { short: "PST" } },
+            goals: { home: null, away: null },
+          },
+        ]);
       if (conflict) {
         const other = {
           ...fixture,
@@ -225,6 +234,14 @@ it("runs the scheduled intake, a refused date, a recovery, repeated and concurre
       throw err;
     }
   });
+  const outcomes: Partial<Record<Mode, string>> = {
+    expired: "deadline",
+    refused: "coverage_unconfirmed",
+    empty: "no_fixtures",
+    postponed: "no_finals",
+    malformed_neighbor: "invalid_fixture_list",
+    changed_neighbor: "failed",
+  };
   const dispatch = async (method: "GET" | "POST", expected: number) => {
     const reqId = trace + "-" + ++cycle.sequence;
     const query = method === "GET" ? "" : "?date=" + cycle.date + "&season=2026";
@@ -239,12 +256,21 @@ it("runs the scheduled intake, a refused date, a recovery, repeated and concurre
     const records = await serviceRest(
       "ingest_runs?request_id=eq." +
         reqId +
-        "&select=coverage_date,http_status,finished,enriched,calls,warnings",
+        "&select=coverage_date,http_status,finished,enriched,calls,warnings,receipt",
     );
     expect(records).toEqual([
       {
         coverage_date: cycle.date,
         http_status: expected,
+        receipt: {
+          method,
+          season: 2026,
+          outcome: outcomes[cycle.mode] ?? (expected === 200 ? "stored" : "incomplete"),
+          crosscheck: result.crosscheck ?? null,
+          rejected: result.rejected?.length ?? 0,
+          lostWrites: result.lostWrites?.length ?? 0,
+          heldContent: result.heldContent ?? 0,
+        },
         finished: result.finished,
         enriched: result.enriched,
         calls: result.calls,
@@ -289,6 +315,12 @@ it("runs the scheduled intake, a refused date, a recovery, repeated and concurre
     expect(await dispatch("POST", 200)).toMatchObject({
       ok: true,
       result: "no_fixtures",
+      finished: 0,
+    });
+    cycle.mode = "postponed";
+    expect(await dispatch("GET", 200)).toMatchObject({
+      ok: true,
+      result: "no_finals",
       finished: 0,
     });
     useDay(17, 810012);

@@ -58,6 +58,18 @@ The release operator owns the 00:15 UTC ingest and the 09:47 UTC show alarm. The
 | 200 with finished matches | Compare finished and enriched counts, inspect warnings and score agreement. An explicit disagreement blocks selection. Unknown confirmation is recorded as unknown. The absence of an optional figure is never a zero. |
 | No receipt or duplicate start time | Read `ingest_ledger_failed` and `ingest_completed` by request ID. Two start times may coincide. Count separate attempts, then inspect which transaction supplied the stored match. |
 
+The proposed `ingest_runs.receipt` preserves the intake result after the host logs expire. A null value on an old row leaves the outcome unknown. The HTTP method alone cannot identify who initiated a request. Compare its request ID with the scheduler or manual run.
+
+| `receipt.outcome` | What it establishes |
+| --- | --- |
+| `coverage_unconfirmed` or `invalid_fixture_list` | The season or fixture check could not be completed. Inspect warnings before attributing it to a plan, provider or bad result. |
+| `no_fixtures` or `no_finals` | The provider returned an empty list or a list with no completed match. Independently verify a rest day. |
+| `stored` | Intake finished. Inspect `crosscheck` and the stored match. A dispute or missing confirmation can still prevent a show. |
+| `held` or positive `heldContent` | A correction withdrew earlier content. A more specific error can coexist with that hold. |
+| `incomplete`, `failed` or `deadline` | Some work was refused, failed or timed out. The counters cover what the worker observed. Reconcile committed rows before considering another attempt. |
+
+The `ingest_completed` line keeps the same receipt and a `ledgerConfirmed` flag. If false, look up the request independently. A lost response can follow a commit. A null `crosscheck` means the comparison never completed. Apply the receipt column before the handler. For a rollback, revert the handler and retain all historical rows.
+
 Use an authorised read for one date. Older deployments may lack the new columns. `select *` below is confined to the service-only run ledger.
 
 ```sql
@@ -257,7 +269,7 @@ Expect `quarantined`, exit 2, the same identifiers and an empty listening list. 
 
 These steps apply only to the proposed local revision. Release authority, provider spending and any migration require separate approval. A private rehearsal stays private. A recovered production must complete the same listening and release checks as any other production.
 
-1. Engineering drains old workers with the flags off. Apply the schema before changing the public reader. It needs `daily_drops.review_pack_id` even for older releases where the value is null. Check the full migration chain through `20261222124500_supersede_listening_review.sql`, private bucket policies, reviewed domains, release snapshot and denied listener access on a disposable target. The 4 September waiver remains a historical launch decision. It supplies no new listening result.
+1. Engineering drains old workers with the flags off. Apply the schema before changing the public reader. It needs `daily_drops.review_pack_id` even for older releases where the value is null. Check the full migration chain through `20261223000000_ingest_receipt.sql`, private bucket policies, reviewed domains, release snapshot and denied listener access on a disposable target. The 4 September waiver remains a historical launch decision. It supplies no new listening result.
 2. After a normal publication run, look up the day's `editorial_runs` row in `narration_review`. Match its `promise_checks.revision` to `daily_drops.editorial_revision` and its approved machine report. Confirm the match, six editorial verdicts, every withheld reason and the spend record. An approved parent still has no public media. On a missing or failed handoff reconcile the existing run and staged objects before attempting recovery.
 3. The editorial and rights owners verify the sealed match, each claim, chronology, verdicts, persona baseline, licence and voice permissions against the exact script, recording and artwork. Read `edition_review_digest(variant_id)` privately. Krish hears the whole take, checks pronunciation, fidelity, editorial judgment and listening quality, and explicitly accepts or declines this recording. A sample, an audition and machine metrics cannot stand in for that decision.
 4. Only an authorised operator may record that actual decision in the protected `audio_reviews` ledger. Retain the reviewer identity, founder panel, full seconds heard, defects, notes, exact revision and digest. The three factual, editorial and rights confirmations must come from the responsible humans. Record `publication_authorized_at` only on explicit permission for this take. Never use fixture values. A later founder decision supersedes the earlier one. Changed facts, text, permissions, voice, audio or artwork require fresh review.

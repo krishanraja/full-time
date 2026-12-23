@@ -312,7 +312,10 @@ describe("what the ingest says about a day", () => {
     const { body, status } = await ingest();
     expect(status).toBe(409);
     expect(body).toMatchObject({ ok: false, heldContent: 1, finished: 1, enriched: 1 });
-    expect(ledger()[0].http_status).toBe(409);
+    expect(ledger()[0]).toMatchObject({
+      http_status: 409,
+      receipt: { outcome: "held", heldContent: 1 },
+    });
     expect(completions()[0]).toMatchObject({ level: "error", ok: false, heldContent: 1 });
   });
 
@@ -341,6 +344,11 @@ describe("what the ingest says about a day", () => {
     expect(body).toMatchObject({ ok: false, heldContent: 2 });
     expect(body.warnings).toContainEqual(expect.stringMatching(/Held 2 published/));
     expect(ledger()[0].warnings).toEqual(body.warnings);
+    expect(ledger()[0].receipt).toMatchObject({
+      outcome: "incomplete",
+      rejected: 1,
+      heldContent: 2,
+    });
     expect(rest.rpc).not.toHaveBeenCalled();
   });
 
@@ -393,6 +401,51 @@ describe("what the ingest says about a day", () => {
     expect(body).toMatchObject({ ok: true, result: "no_fixtures", finished: 0, warnings: [] });
     expect(ledger()).toEqual([expect.objectContaining({ finished: 0, enriched: 0, warnings: [] })]);
     expect(completions()).toEqual([expect.objectContaining({ ok: true, finished: 0 })]);
+  });
+
+  it("distinguishes two successful zero-match mornings after the HTTP reply has gone", async () => {
+    provider["/fixtures"] = { response: [] };
+    await ingest("", "GET");
+    provider["/fixtures"] = {
+      response: [
+        {
+          ...fixture,
+          fixture: { ...fixture.fixture, status: { short: "PST" } },
+          goals: { home: null, away: null },
+        },
+      ],
+    };
+    await ingest();
+    expect(ledger().map((row) => row.receipt)).toEqual([
+      expect.objectContaining({ method: "GET", outcome: "no_fixtures", crosscheck: null }),
+      expect.objectContaining({ method: "POST", outcome: "no_finals", crosscheck: null }),
+    ]);
+    expect(completions().map((log) => log.receipt)).toEqual(ledger().map((row) => row.receipt));
+  });
+
+  it("keeps unconfirmed scores and warnings separate from the intake result", async () => {
+    await ingest();
+    expect(ledger()[0].receipt).toEqual({
+      method: "POST",
+      season: 2026,
+      outcome: "stored",
+      crosscheck: { agreed: 0, disagreed: 0, unmatched: 1 },
+      heldContent: 0,
+      rejected: 0,
+      lostWrites: 0,
+    });
+    expect(completions()[0].receipt).toEqual(ledger()[0].receipt);
+  });
+
+  it("keeps a structured refusal even when the database ledger fails", async () => {
+    provider["/leagues"] = REFUSED;
+    rest.fail = (path) => path === "ingest_runs";
+    const { status } = await ingest("", "GET");
+    expect(status).toBe(503);
+    expect(completions()[0]).toMatchObject({
+      receipt: { method: "GET", outcome: "coverage_unconfirmed", crosscheck: null },
+      ledgerConfirmed: false,
+    });
   });
 
   it("records the run when the provider has no event coverage", async () => {

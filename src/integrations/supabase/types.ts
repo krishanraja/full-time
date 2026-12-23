@@ -987,6 +987,7 @@ export type Database = {
           finished: number
           http_status: number | null
           id: string
+          receipt: Json | null
           request_id: string | null
           started_at: string
           warnings: Json
@@ -998,6 +999,7 @@ export type Database = {
           finished?: number
           http_status?: number | null
           id?: string
+          receipt?: Json | null
           request_id?: string | null
           started_at?: string
           warnings?: Json
@@ -1009,6 +1011,7 @@ export type Database = {
           finished?: number
           http_status?: number | null
           id?: string
+          receipt?: Json | null
           request_id?: string | null
           started_at?: string
           warnings?: Json
