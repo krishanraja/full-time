@@ -56,7 +56,9 @@ function ArchiveReleaseCheck({
   const direct = useMatch({
     from: "/episode/$id",
     shouldThrow: false,
-    select: (match) => match.params.id.toLowerCase() === episode.id,
+    // A failed loader shows the error boundary instead of EpisodePage.
+    // Only a mounted recap with data can take over the release checks.
+    select: (match) => match.status === "success" && match.loaderData?.id === episode.id,
   });
   const check = useQuery({
     ...archiveRelease(episode.id),
@@ -99,6 +101,10 @@ function MiniProgress() {
 export function MiniPlayer({ onToday = false }: { onToday?: boolean }) {
   const { episode, isPlaying, status, started, pausedUntil } = usePlayerControls();
   useEffect(() => watchProgress(playerStore.expirePaused, pausedUntil), [pausedUntil]);
+  useLayoutEffect(() => {
+    if (!onToday && episode && !started && status === "paused")
+      playerStore.discardUnplayedDaily(episode);
+  }, [onToday, episode, started, status]);
   const [expanded, setExpanded] = useState(false);
   const row = useRef<HTMLDivElement>(null);
   const dismiss = useRef<HTMLButtonElement>(null);

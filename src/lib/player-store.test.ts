@@ -136,6 +136,33 @@ describe("transactional AI Pundit switching", () => {
     playerStore.pause();
   });
 
+  it("releases an unplayed daily preload without discarding a newer play", async () => {
+    const { playerStore } = await import("./player-store");
+    const silent = episode("silent");
+    await playerStore.switchEpisode(silent, { autoplay: false });
+    const buffer = FakeAudio.all.at(-1)!;
+    expect(buffer.src).toBe(silent.audioUrl);
+    expect(playerStore.discardUnplayedDaily(silent)).toBe(true);
+    expect(buffer.src).toBe("");
+    playerStore.resume();
+    expect(playerStore.get()).toMatchObject({ episode: null, status: "idle" });
+
+    const requested = episode("requested");
+    playerStore.play(requested);
+    expect(playerStore.discardUnplayedDaily(requested)).toBe(false);
+    playerStore.pause();
+    expect(playerStore.discardUnplayedDaily(silent)).toBe(false);
+    expect(playerStore.discardUnplayedDaily(requested)).toBe(true);
+    const played = episode("spoken");
+    playerStore.play(played);
+    await Promise.resolve();
+    FakeAudio.all.at(-1)!.emit("playing");
+    playerStore.pause();
+    expect(playerStore.discardUnplayedDaily(played)).toBe(false);
+    expect(playerStore.get()).toMatchObject({ status: "paused", started: true, episode: played });
+    playerStore.withdrawDaily(played.id);
+  });
+
   it("clears a held archive upload without stopping a newer upload with the same ID", async () => {
     const { playerStore } = await import("./player-store");
     const old: Episode = { ...episode("recap"), format: "match" };

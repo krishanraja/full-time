@@ -261,7 +261,18 @@ async function retryVoice(context) {
   assert.deepEqual(choices, ["stats"]);
   assert.equal(checks, 2);
   assert.equal(await button(page, "The Numbers Guy").getAttribute("aria-disabled"), "false");
-  assert(await page.evaluate(() => window.sounds.every((a) => a.paused)));
+  assert(await page.evaluate(() => window.sounds.some((a) => a.paused && a.hasAttribute("src"))));
+  await page.getByRole("link", { name: "Teams", exact: true }).press("Enter");
+  await page.waitForURL(origin + "/following");
+  await page.waitForFunction(
+    () =>
+      window.sounds.every((a) => a.paused && !a.hasAttribute("src")) &&
+      !navigator.mediaSession.metadata,
+    undefined,
+    { timeout: 5000 },
+  );
+  assert.equal(await button(page, /^Open player for/).count(), 0);
+  assert.deepEqual(choices, ["stats"]);
   assert.deepEqual(errors, []);
   await page.close();
 }
@@ -529,7 +540,9 @@ test(
       await t.test("resuming audio preserves a pending availability check", () =>
         resumeDuringCheck(context),
       );
-      await t.test("Retry checks a restored voice immediately", () => retryVoice(context));
+      await t.test("Retry restores a voice and leaving Today releases its silent preload", () =>
+        retryVoice(context),
+      );
       await t.test("a preloaded bookmark still offers Resume", () => resumeBookmark(context));
       const response = await fetch(today, { redirect: "error" });
       assert.equal(response.status, 200);

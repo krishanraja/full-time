@@ -408,6 +408,19 @@ function mediaDuration(audio: HTMLAudioElement, episode: Episode) {
 
 export const playerStore = {
   expirePaused,
+  discardUnplayedDaily(episode: Episode) {
+    // A silent switch and a cancellation before playback have no controls
+    // away from Today. Release only that source, preserving any bookmark.
+    if (
+      episode.format !== "daily" ||
+      state.episode !== episode ||
+      state.status !== "paused" ||
+      state.started
+    )
+      return false;
+    clearTransport();
+    return true;
+  },
   withdrawArchive(episode: Episode) {
     // A newer play can share an ID with a replaced archive upload.
     if (episode.format !== "match" || state.episode !== episode) return false;
