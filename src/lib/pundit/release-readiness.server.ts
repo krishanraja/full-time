@@ -10,6 +10,7 @@ import { validateEvaluationManifest, type EvaluationMatch } from "./evaluation";
 import { evaluationCoverage, type EvaluationSlot } from "./evaluation-coverage";
 import { readOriginalityState } from "./research-originality.server";
 import { PUNDIT_SPECS } from "./specs";
+import { auditReceiptColumns, checkedReceipt } from "./settled-receipt.server";
 import {
   areConsecutiveDates,
   onTimeRehearsal,
@@ -153,7 +154,7 @@ export async function evaluateReleaseReadiness(revision: string) {
       { key: "coverage_date", take: 7 },
     ),
     serviceRestAll<{ pundit_id: PunditId; status: string; receipt: string | null }>(
-      "prediction_ledger?status=neq.open&select=id,pundit_id,status,receipt",
+      `prediction_ledger?status=neq.open&select=${auditReceiptColumns}`,
     ),
     serviceRestAll<{
       gate: (typeof REQUIRED_SIGNOFFS)[number];
@@ -504,19 +505,24 @@ export async function evaluateReleaseReadiness(revision: string) {
     ),
   );
 
-  const settledPundits = new Set(
-    predictions
-      .filter((prediction) => prediction.receipt?.trim())
-      .map((prediction) => prediction.pundit_id),
-  );
+  // A documented lack of evidence is a valid reason not to grade a call.
+  // It cannot stand in for a receipt a listener can actually check.
+  const settledPundits = new Set<PunditId>();
+  let explained = true;
+  for (const prediction of predictions) {
+    const { pundit_id, status, receipt } = prediction;
+    if (!PUNDIT_IDS.includes(pundit_id) || !receipt?.trim()) explained = false;
+    if (status === "unjudgeable") continue;
+    if (checkedReceipt(prediction, pundit_id, now)) settledPundits.add(pundit_id);
+    else explained = false;
+  }
   gates.push(
     gate(
       "prediction_receipts",
-      settledPundits.size === 6 &&
-        predictions.every((prediction) => Boolean(prediction.receipt?.trim())),
+      explained && settledPundits.size === PUNDIT_IDS.length,
       settledPundits.size,
       6,
-      "Every pundit has a settled, non-evasive public receipt.",
+      "Each AI Pundit has a checkable result. All graded calls match the public receipt rules.",
     ),
   );
 

@@ -189,3 +189,37 @@ it("requires an excerpt that can actually be compared", async () => {
   data.concept_cards = [];
   expect(await result()).toContain("research_rights");
 });
+
+it.each([
+  ["missing evidence", { status: "unjudgeable" }],
+  ["wrong grade", { status: "correct" }],
+  ["open call", { status: "open" }],
+  ["wrong claim time", { locked_at: "2026-12-11T00:00:00Z" }],
+  ["missing match", { match: null }],
+  ["no current observations", { settlement: null }],
+  ["repeated voice", { pundit_id: "zen" }],
+  ["unknown voice", { pundit_id: "invented" }],
+])("never treats %s as a public receipt just because it contains prose", async (_, change) => {
+  Object.assign(data.prediction_ledger[1], change);
+  expect(await result()).toContain("prediction_receipts");
+});
+
+it("checks the current result and both parts of every eligible receipt", async () => {
+  const call = data.prediction_ledger[0];
+  call.match.context.feeds_agree = false;
+  expect(await result()).toContain("prediction_receipts");
+  call.match.context.feeds_agree = true;
+  call.match.stats.away_shots++;
+  expect(await result()).toContain("prediction_receipts");
+});
+
+it("allows a documented unjudgeable call only alongside real receipts for all six", async () => {
+  data.prediction_ledger.push({
+    ...data.prediction_ledger[0],
+    id: "62220000-0000-4000-8000-000000000010",
+    status: "unjudgeable",
+  });
+  expect(await result()).toEqual([]);
+  data.prediction_ledger.at(-1)!.receipt = "  ";
+  expect(await result()).toContain("prediction_receipts");
+});

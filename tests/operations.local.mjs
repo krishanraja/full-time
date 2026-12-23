@@ -161,6 +161,9 @@ function checkDayTrace(copy) {
   const held = JSON.parse(read("2021-10-29"));
   assert.equal(held.drop.marked_published, 1);
   assert.equal(held.firstPairByTarget, null);
+  const unusable = JSON.parse(read("2024-04-05"));
+  assert.equal(unusable.drop.marked_published, 3);
+  assert.equal(unusable.firstPairByTarget, null);
   const legacy = JSON.parse(read("2021-03-26"));
   assert.equal(legacy.intake[0].outcome, null);
   assert.equal(legacy.drop, null);

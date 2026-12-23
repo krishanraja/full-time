@@ -446,6 +446,23 @@ it
       if (process.env.FT_TEST_ANON_KEY) {
         await expectPrivate("current_audio_reviews", process.env.FT_TEST_ANON_KEY);
       }
+      // Even a freshly recalculated digest cannot turn a different voice
+      // or a later permission into the one used to record this take.
+      const selection = column("voice_candidates", voice.id);
+      const later = new Date().toISOString();
+      for (const [field, value, previous] of [
+        ["provider_voice_ref", "other-test-voice", "local-reviewed-voice"],
+        ["approved_at", later, "2026-01-10T00:00:00Z"],
+        ["rights_confirmed_at", later, "2026-01-10T00:00:00Z"],
+      ] as const) {
+        await patch(selection, { [field]: value });
+        await patch(review, { reviewed_edition_sha256: await digest() });
+        expect.soft(await panel(), field).toEqual([]);
+        await expect(publish()).rejects.toThrow(/voice/);
+        await patch(selection, { [field]: previous });
+        await patch(review, { reviewed_edition_sha256: reviewed });
+        expect(await panel()).toHaveLength(1);
+      }
     }
     const verdict =
       "harness_runs?variant_id=eq." + variantId + "&harness_name=eq.factual_entailment";

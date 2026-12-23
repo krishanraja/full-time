@@ -77,8 +77,10 @@ with calendar as (
     and d.status='published' and d.published_at between m.closed and now()
     and v.status='published' and v.published_at between m.closed and now()
     and v.pundit_id in ('zen','gaffer','stats','romantic','doomer','banter')
-    and v.audio_duration_sec>0 and v.audio_bytes>0
-    and v.audio_url ~ '^https://[^[:space:]/@]+/[^[:space:]]+$'
+    and v.audio_duration_sec>0 and v.audio_bytes between 1 and 9007199254740991
+    and v.audio_url ~* '^https://[a-z0-9][a-z0-9.-]*(:[0-9]{1,5})?/[^[:space:]]+$'
+    and coalesce(substring(v.audio_url from '(?i)^https://[^/:]+:([0-9]{1,5})/')::int,443)
+      between 1 and 65535
   group by m.day,m.finals,m.target,d.status
 ), summary as (
   select count(*) as total, count(*) filter(where "byTarget">0) as timely,

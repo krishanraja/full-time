@@ -1,9 +1,17 @@
 import { z } from "zod";
 import { clubDisplayName } from "@/lib/premier-league";
 import { publicReceipt, type PublicReceipt } from "@/lib/public-receipt";
-import { confirmedResult, type ResultMatch } from "./match-result";
+import { confirmedResult, resultFields, type ResultMatch } from "./match-result";
 import { gradeCall, mostLikelyOutcome, evaluateSettlementRule } from "./predictions";
 import type { PunditId } from "./types";
+
+// Both the service report and the public reader validate the locked call
+// against the actual result. The report retains rows with missing matches
+// so a broken link cannot quietly disappear from the audit.
+export const receiptColumns =
+  "id,pundit_id,kickoff_at,locked_at,settled_at,shared_probabilities,pundit_probabilities,evidence_refs,adjustment_evidence_refs,evaluation_rule,settlement,receipt,status";
+export const publicReceiptColumns = `${receiptColumns},match:matches!inner(${resultFields})`;
+export const auditReceiptColumns = `${receiptColumns},match:matches(${resultFields})`;
 
 const probability = z.number().min(0).max(1);
 const probabilities = z

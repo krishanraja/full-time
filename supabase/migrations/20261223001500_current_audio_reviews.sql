@@ -9,6 +9,14 @@ create view public.current_audio_reviews with (security_invoker = true) as
       public.edition_review_digest(v.id) as digest
     from public.pundit_variants v
     join public.daily_drops d on d.id=v.drop_id and d.editorial_revision=v.editorial_revision
+    -- Recomputing a digest after a selection change cannot make a prior
+    -- recording speak with the new voice or grant retrospective clearance.
+    join public.voice_candidates vc on vc.id=v.voice_candidate_id
+      and vc.pundit_id=v.pundit_id and vc.provider='elevenlabs' and vc.status='selected'
+      and vc.provider_voice_ref=v.tts_voice_id and nullif(trim(v.tts_voice_id),'') is not null
+      and vc.commercial_use_approved and vc.founder_approved
+      and vc.approved_at<=v.audio_quality_verified_at
+      and vc.rights_confirmed_at<=v.audio_quality_verified_at
     where ((d.status in ('narration_review','approved') and v.status='approved')
            or (d.status='published' and v.status='published'))
       and v.audio_quality->'passed'='true'::jsonb

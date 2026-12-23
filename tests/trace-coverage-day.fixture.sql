@@ -73,12 +73,14 @@ insert into public.pundit_variants (
   spoken_script,performance_plan,audio_url,audio_bytes,audio_duration_sec,share_image_url,
   transcript,script_identity_verified,audio_quality,audio_quality_verified_at,harness_version,status,published_at
 ) select d.id,v.pundit_id,1,'{}','[]','excluded','excluded','excluded','excluded','[]',
-  case when i=16 then '__fixture_audio__' else 'https://media.invalid/excluded.mp3' end,
-  1600000,136,'https://media.invalid/excluded.png','excluded',true,
+  case when i=16 and n=1 then '__fixture_audio__'
+       when i=16 and n=2 then 'https://media.invalid:99999/excluded.mp3'
+       else 'https://media.invalid/excluded.mp3' end,
+  case when i=16 and n=3 then 9007199254740992 else 1600000 end,136,'https://media.invalid/excluded.png','excluded',true,
   '{"passed":true,"fixture":true}',now(),'morning-test',case when n=5 then 'draft' else 'published' end,
   ((morning+time '07:00') at time zone 'Europe/London')
     +case when i=13 or (n=4 and i in (8,10)) then interval '1 second' else interval '0' end
 from days d cross join unnest(array['zen','gaffer','stats','romantic','doomer'])
   with ordinality as v(pundit_id,n)
-where n=5 or n<=case when i<=5 then 3 when i>=13 then 1 else 4 end;
+where n=5 or n<=case when i<=5 or i=16 then 3 when i>=13 then 1 else 4 end;
 commit;

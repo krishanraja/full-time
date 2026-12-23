@@ -64,6 +64,11 @@ with clock as (
       where d.status='published' and v.status='published'
         and d.published_at between c.day_end and now()
         and v.published_at between c.day_end and now()
+        and v.pundit_id in ('zen','gaffer','stats','romantic','doomer','banter')
+        and v.audio_duration_sec>0 and v.audio_bytes between 1 and 9007199254740991
+        and v.audio_url ~* '^https://[a-z0-9][a-z0-9.-]*(:[0-9]{1,5})?/[^[:space:]]+$'
+        and coalesce(substring(v.audio_url from '(?i)^https://[^/:]+:([0-9]{1,5})/')::int,443)
+          between 1 and 65535
     ) as first_pair
   from public.daily_drops d join clock c on d.coverage_date=c.day
   left join public.pundit_variants v on v.drop_id=d.id

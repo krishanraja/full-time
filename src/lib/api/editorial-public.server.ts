@@ -14,8 +14,7 @@ import { serviceRest } from "@/lib/pundit/service-rest.server";
 import { historyFailure } from "@/lib/pundit/dated-results";
 import { expectedGoalsFailure, expectedGoalsId } from "@/lib/pundit/expected-goals";
 import { inconsistentMeasurements } from "@/lib/pundit/measurement-integrity";
-import { resultFields } from "@/lib/pundit/match-result";
-import { checkedReceipt } from "@/lib/pundit/settled-receipt.server";
+import { checkedReceipt, publicReceiptColumns } from "@/lib/pundit/settled-receipt.server";
 import { RECEIPT_PAGE_SIZE } from "@/lib/public-receipt";
 import { PUNDIT_IDS, type EvidenceItem, type PunditId } from "@/lib/pundit/types";
 import { evidenceLine, isResultContext } from "./proof-evidence";
@@ -867,7 +866,7 @@ export type PublicPrediction = z.infer<typeof publicPrediction>;
 export async function getPublicReceipts(pundit: PunditId, id: string | null, offset: number) {
   const filter = id ? `&id=eq.${id}&limit=1` : `&offset=${offset}&limit=${RECEIPT_PAGE_SIZE + 1}`;
   const rows = await publicRest<unknown[]>(
-    `prediction_ledger?pundit_id=eq.${pundit}&status=in.(correct,partly_correct,wrong)${filter}&select=id,pundit_id,kickoff_at,locked_at,settled_at,shared_probabilities,pundit_probabilities,evidence_refs,adjustment_evidence_refs,evaluation_rule,settlement,receipt,status,match:matches!inner(${resultFields})&order=kickoff_at.desc,id.desc`,
+    `prediction_ledger?pundit_id=eq.${pundit}&status=in.(correct,partly_correct,wrong)${filter}&select=${publicReceiptColumns}&order=kickoff_at.desc,id.desc`,
   );
   if (!Array.isArray(rows) || (id && rows.length > 1)) throw new Error("Invalid results.");
   const page = rows.slice(0, RECEIPT_PAGE_SIZE);
