@@ -323,7 +323,9 @@ begin
   decision := jsonb_build_object('published',true,'dropId',d.id,'revision',target_revision,
     'reviewSetSha256',encode(sha256(convert_to(requested::text,'UTF8')),'hex'),
     'variantIds',to_jsonb(approved),'variantCount',cardinality(approved),'verifiedAt',published_time);
-  update public.pundit_variants set status='published',published_at=published_time where id=any(approved);
+  update public.pundit_variants
+    set status='published', published_at=published_time, production_token=null
+    where id=any(approved);
   update public.pundit_variants set status='quarantined' where drop_id=d.id and status='approved';
   update public.daily_drops set status='published',published_at=published_time,
     canonical_pundit=(select pundit_id from public.pundit_variants where id=any(approved)

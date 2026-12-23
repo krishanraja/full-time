@@ -12,9 +12,12 @@ alter table public.daily_drops
 alter table public.pundit_variants
   add column editorial_revision uuid,
   add column production_token uuid,
+  -- A reservation belongs only to the private recording step. Publication
+  -- keeps the reviewed revision and retires its worker identifier.
+  add constraint private_production_token check (status <> 'published' or production_token is null),
   add constraint produced_revision_matches check (
     editorial_revision is null or audio_url is null or
-    (production_token is not null and
+    ((status = 'published' or production_token is not null) and
      audio_quality->>'revision' is not distinct from editorial_revision::text)
   );
 

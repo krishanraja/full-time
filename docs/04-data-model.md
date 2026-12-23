@@ -108,7 +108,7 @@ A database built from the historic migrations has only version 1 for all six AI 
 
 In the 22 December proposal, primary expected goals retain their existing `stats.*_xg` IDs in the sealed derivations. Supplemental estimates bind the model, source key, value and rights basis to the pack. The review digest includes the linked source rows except for collection time. The proposed release function locks the rows and checks them against the immutable pack. Changing a cited figure, model or basis invalidates release even after a fresh digest.
 
-The proposed `20261222104500_editorial_revision.sql` binds a draft to one sealed pack and a single editorial revision. Its service-only writer checks the coverage date and licensed claim IDs, replaces scripts and their attempt histories in one transaction, clears old production fields and resets the parent verdict. Claim IDs for new runs incorporate the evidence hash and complete claim. Each new performance reserves the current script once. A delayed save must match both revision and production token. A prior recording cannot license new speech. A review of a voice remains separate from approval of the actual edition.
+The proposed `20261222104500_editorial_revision.sql` binds a draft to one sealed pack and a single editorial revision. Its service-only writer checks the coverage date and licensed claim IDs, replaces scripts and their attempt histories in one transaction, clears old production fields and resets the parent verdict. Claim IDs for new runs incorporate the evidence hash and complete claim. Each new performance reserves the current script once. A delayed save must match both revision and production token. Publication retires that worker identifier in the same transaction. A published edition cannot carry it. The review digest omits it and remains verifiable. A prior recording cannot license new speech. A review of a voice remains separate from approval of the actual edition.
 
 A publication request must include a script verdict for each of the six AI Pundits. Each listener hears one solo edition. Failed editions can be withheld individually. A small diagnostic stays private. All existing publications retain their historical identifiers. Never run a legacy writer against a partially upgraded release.
 
@@ -168,6 +168,8 @@ Never use `user_metadata` for authorization. Never rely on `TO authenticated` wi
 
 The app checks the public status and publication time of both the day and the recording. The existing table policy on `pundit_variants` tests its own status only. A direct public table read can therefore reach a row marked published even when its parent is withheld or its timestamp is in the future. The example at [tests/release-visibility.local.sql](../tests/release-visibility.local.sql) creates nine synthetic rows and tests two proposed restrictive policies on both listener roles inside a rollback. It is outside the migration chain. An access change needs separate approval, a review of historical rows and staging checks, including existing public media URLs, which table policies cannot withdraw. No change to the live read policies is implied.
 
+**23 December local check.** Row visibility and field visibility are separate decisions. A direct anonymous read on a restored synthetic database included the transcript, storage path, provider voice reference and audio checks for two released children, one of them under a subsequently withdrawn parent. The published parent also exposed the generation cost. A row rule alone cannot limit which columns travel with an eligible recording. Test both read boundaries, the media bucket and the current and older clients before deployment. The worker identifier change above addresses one field only. This is a finding on the proposed local schema. Deployed access remains unverified.
+
 ## Storage
 
 | Bucket     | Content                     | Access                        |
@@ -193,6 +195,9 @@ The schema evolves additively:
 6. search-path and auth-RLS hardening migrations;
 7. `20260904120000_founder_launch_override.sql`;
 8. `20260905010000_widen_harness_attempt_limit.sql`, `20260905020000_record_drop_generation_cost.sql`, `20260905060000_publish_the_variants_that_passed.sql`, and `20260905080000_keep_shot_location_from_the_provider.sql`.
+9. September intake receipts and source estimates, then `20261220120000_daily_listens.sql`.
+
+The local proposal adds sixteen ordered migrations after those 21 files. Apply the full sequence to a disposable database for rehearsal. It includes intake and match storage, listen validation, private voice references, the editorial transaction and review, prediction and archive controls, correction handling and the three 23 December reporting and evaluation changes. Current readers need the corresponding schema. See [operations](06-ops.md#deployment) before planning a transition.
 
 For a new change:
 

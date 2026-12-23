@@ -311,7 +311,8 @@ function localGateway(socketPath) {
       req.headers.origin ||
       ![keys.FT_TEST_ANON_KEY, keys.FT_TEST_SERVICE_KEY].includes(req.headers.apikey)
     ) {
-      res.writeHead(403).end();
+      // Keep routing failures distinct from a database access denial.
+      res.writeHead(400).end();
       return;
     }
     const next = request(

@@ -37,6 +37,25 @@ afterEach(() => {
 
 const reviewer = process.env.FT_TEST_REVIEWER;
 
+function readAsListener(resource: string, key: string) {
+  return fetch(process.env.FT_TEST_URL + "/rest/v1/" + resource, {
+    headers: { apikey: key, Authorization: "Bearer " + key },
+    redirect: "error",
+    signal: AbortSignal.timeout(5_000),
+  });
+}
+
+async function expectPrivate(resource: string, key: string) {
+  const control = await readAsListener("pundit_specs?select=pundit_id&limit=1", key);
+  expect(control.status).toBe(200);
+  expect(await control.json()).toHaveLength(1);
+  const response = await readAsListener(resource, key);
+  expect([401, 403, 404]).toContain(response.status);
+  // Permission denial or a relation hidden by the role's schema cache.
+  // A local gateway rejection must never satisfy a database assertion.
+  expect(["42501", "PGRST205"]).toContain((await response.json()).code);
+}
+
 async function prepareListeningReview(withSubstitution = false) {
   const used = new Set(
     (await serviceRest<{ coverage_date: string }[]>("daily_drops?select=coverage_date")).map(
@@ -380,10 +399,7 @@ it.runIf(reviewer)(
     expect(JSON.stringify(history)).not.toContain(run!.claim_token);
     expect(JSON.stringify(history)).not.toContain(reviewer);
     if (process.env.FT_TEST_ANON_KEY) {
-      const anonymous = await fetch(process.env.FT_TEST_URL + "/rest/v1/superseded_reviews", {
-        headers: { Authorization: "Bearer " + process.env.FT_TEST_ANON_KEY },
-      });
-      expect([401, 403, 404]).toContain(anonymous.status);
+      await expectPrivate("superseded_reviews", process.env.FT_TEST_ANON_KEY);
     }
     await expect(act(corrected)).rejects.toThrow();
     await expect(publish([reviewId], replacement.revision)).rejects.toThrow();
@@ -428,10 +444,7 @@ it
         expect(row).not.toHaveProperty(field);
       }
       if (process.env.FT_TEST_ANON_KEY) {
-        const res = await fetch(process.env.FT_TEST_URL + "/rest/v1/current_audio_reviews", {
-          headers: { Authorization: "Bearer " + process.env.FT_TEST_ANON_KEY },
-        });
-        expect([401, 403, 404]).toContain(res.status);
+        await expectPrivate("current_audio_reviews", process.env.FT_TEST_ANON_KEY);
       }
     }
     const verdict =
@@ -614,6 +627,18 @@ it
       { id: variantId, status: "published" },
     ]);
     expect(rows.filter((row) => row.status === "quarantined")).toHaveLength(5);
+    // The reservation protects a private worker. Its value must not follow
+    // the recording into a readable row, including after a lost response.
+    expect(await serviceRest(child + "&production_token=not.is.null&select=id")).toEqual([]);
+    expect(await digest()).toBe(reviewed);
+    if (process.env.FT_TEST_ANON_KEY) {
+      const res = await readAsListener(
+        child + "&production_token=not.is.null&select=id",
+        process.env.FT_TEST_ANON_KEY,
+      );
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual([]);
+    }
     await expect(patch(child, { transcript: "Cannot replace" })).rejects.toThrow(/immutable/);
     const [completed] = await serviceRest<
       { status: string; promise_checks: { publication: unknown } }[]
