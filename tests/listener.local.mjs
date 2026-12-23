@@ -538,12 +538,28 @@ async function streamedLayout(context, width, height, html) {
       await page.evaluate(async () => {
         await document.fonts.ready;
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        return [".today-graphic > div", ".today-rail", ".today-transport"].map(
+        const graphic = document.querySelector(".today-graphic");
+        const score =
+          graphic && getComputedStyle(graphic).visibility === "hidden"
+            ? ".today-board > p"
+            : ".today-graphic > div";
+        return [score, ".today-rail", ".today-transport"].map(
           (q) => document.querySelector(q)?.getBoundingClientRect().top ?? null,
         );
       }),
     );
     start = end;
+  }
+  // An enabled browser can be waiting for its scripts, or never get them.
+  // In a narrow landscape column the two crests can cover the score and a
+  // long club name can shrink below seven pixels until ResizeObserver runs.
+  if (width === 500 || width === 568) {
+    assert.equal(await page.locator(".today-graphic").isVisible(), false);
+    const score = page.locator(".today-board > p");
+    assert(await score.isVisible(), "show the plain score even before the player starts");
+    assert.match(await score.innerText(), /Sunderland/);
+  } else {
+    assert(await page.locator(".today-graphic").isVisible(), "keep the full match seal");
   }
   const final = rows.at(-1);
   assert(final.every(Number.isFinite));
@@ -622,6 +638,7 @@ test(
       for (const [width, height] of [
         [320, 568],
         [390, 844],
+        [500, 440],
         [568, 320],
         [1440, 900],
       ]) {
