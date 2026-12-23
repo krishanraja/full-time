@@ -134,6 +134,43 @@ test(
       assert.equal(plays, 0);
       await plain.close();
 
+      // A failed preload can survive a normal reload. Retry against the
+      // compiled page so we exercise the inline handler and real asset URLs.
+      const retry = await browser.newPage({ serviceWorkers: "block" });
+      retry.setDefaultTimeout(10000);
+      let offline = true;
+      const failed = new Set();
+      const checked = [];
+      await retry.route("**/*", (route) => {
+        const request = route.request();
+        const url = new URL(request.url());
+        if (url.origin !== origin) return route.abort();
+        if (url.pathname.startsWith("/assets/") && url.pathname.endsWith(".js")) {
+          if (request.method() === "HEAD") {
+            checked.push({ path: url.pathname, referrer: request.headers().referer });
+            return route.fulfill({ status: 200 });
+          }
+          if (offline) {
+            failed.add(url.pathname);
+            return route.fulfill({ status: 503 });
+          }
+        }
+        return respond(route);
+      });
+      await retry.goto(origin);
+      assert(failed.size > 0 && checked.length === 0, "wait for the listener before retrying");
+      await retry.locator(".opening-help").evaluate((element) => {
+        for (const animation of element.getAnimations()) animation.finish();
+      });
+      offline = false;
+      await retry.getByRole("link", { name: "Reload page" }).press("Enter");
+      await retry.getByRole("button", { name: /^Play The Reporter/ }).waitFor();
+      assert(checked.length > 0 && checked.length <= 12);
+      assert.equal(new Set(checked.map((item) => item.path)).size, checked.length);
+      assert(checked.every(({ path, referrer }) => failed.has(path) && !referrer));
+      assert.equal(plays, 0);
+      await retry.close();
+
       await page.route("**/*", respond);
       await page.goto(origin);
       const button = (name) => page.getByRole("button", { name });

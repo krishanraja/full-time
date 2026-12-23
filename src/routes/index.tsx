@@ -14,6 +14,7 @@ import { fetchShow, forgetWithdrawn } from "@/lib/fetch-show";
 import { canPause, playerStore } from "@/lib/player-store";
 import { editionEpisode, parseToday, showFrom, type TodayShow } from "@/lib/today-show-model";
 import { pageSeo } from "@/lib/seo";
+import { PLAYER_RELOAD } from "@/lib/player-reload";
 import type { PublicMatch, PublicToday } from "@/lib/api/editorial-public.server";
 import { fixtureVariant, todayFixture } from "@/fixtures/today";
 
@@ -111,6 +112,7 @@ function OpeningHelp({ audioUrl }: { audioUrl?: string | null }) {
           >
             Reload page
           </a>
+          <script dangerouslySetInnerHTML={{ __html: PLAYER_RELOAD }} />
         </div>
       </div>
       <noscript>
