@@ -126,6 +126,11 @@ async function evaluate(options: BatchOptions, harness: string) {
   const summaries = [];
   for (const [matchId, voices] of targets) {
     const { input } = await loadStructuredMatch(matchId);
+    // Reapply the corpus rule after selection. Sparse evidence is a deliberate
+    // test case, but an explicit dispute invalidates even a signed manifest.
+    if (input.feedsAgree === false) {
+      throw new EvaluationHold("Resolve the disputed match before evaluating scripts.");
+    }
     const pack = buildEvidencePack(input);
     const punditIds = [...voices];
     const originalityCorpus = await loadRightsClearedOriginalityCorpus().catch(() => {

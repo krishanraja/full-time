@@ -117,6 +117,23 @@ it.runIf(process.env.FT_TEST_DISPOSABLE_STATE === "true")(
     } finally {
       await reference.quarantine();
     }
+    // The selected match can become disputed after the manifest is signed.
+    const agreement = (match: string, value: boolean | null) =>
+      serviceRest("match_context?match_id=eq." + match, {
+        method: "PATCH",
+        body: { feeds_agree: value },
+      });
+    await agreement(a, false);
+    try {
+      const disputed = await invoke(request(a));
+      expect.soft(disputed.status).toBe(409);
+      expect.soft(stub.mock.calls.length).toBe(0);
+      expect
+        .soft(await serviceRest("evaluation_runs?match_id=eq." + a + "&select=id"))
+        .toHaveLength(5);
+    } finally {
+      await agreement(a, true);
+    }
     const first = await invoke(request(a));
     expect.soft(first.status).toBe(200);
     expect.soft(writers()).toEqual([missing]);
@@ -127,7 +144,9 @@ it.runIf(process.env.FT_TEST_DISPOSABLE_STATE === "true")(
     });
     expect.soft(await serviceRest("evaluation_runs?id=eq." + prior.id)).toMatchObject([prior]);
     stub.mockClear();
-    const second = await invoke(request(b));
+    // Missing confirmation is still part of the poor-data test set.
+    await agreement(b, null);
+    const second = await invoke(request(b)).finally(() => agreement(b, true));
     expect.soft(second.status).toBe(200);
     expect.soft(writers()).toEqual([missing]);
     expect.soft(await second.json()).toMatchObject({ processed: 1, remainingMatches: 58 });
