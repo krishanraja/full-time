@@ -232,6 +232,10 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  // Back can replace the match while React is still attaching the old
+  // outlet. Retire its Suspense boundary with the route, without remounting
+  // Today's player when only a voice or match parameter changes.
+  const activeRoute = useRouterState({ select: (state) => state.matches[1]?.routeId });
   const wideLayout = pathname === "/receipts";
   // The answer hub is reading copy, so it gets a comfortable measure.
   const readingLayout = pathname === "/answers" || pathname.startsWith("/answers/");
@@ -301,10 +305,10 @@ function RootComponent() {
             }`}
           >
             {pathname === "/" ? (
-              <Outlet />
+              <Outlet key={activeRoute} />
             ) : (
               <main className="flex flex-1 flex-col">
-                <Outlet />
+                <Outlet key={activeRoute} />
               </main>
             )}
             {!oneScreenTab && <SiteFooter />}

@@ -61,6 +61,9 @@ test(
     const opening = await app.fetch(new Request(origin + "/"), {});
     assert.equal(opening.status, 200);
     const html = await opening.text();
+    const settings = await app.fetch(new Request(origin + "/settings"), {});
+    assert.equal(settings.status, 200);
+    const settingsHtml = await settings.text();
     const browser = await launchBrowser();
     try {
       const page = await browser.newPage({
@@ -74,7 +77,8 @@ test(
       let plays = 0;
       let products = 0;
       let tags = 0;
-      await page.route("**/*", (route) => {
+      let deferScripts;
+      await page.route("**/*", async (route) => {
         const request = route.request();
         const { origin: host, pathname, href } = new URL(request.url());
         // Never deliver test events to the measurement services. Replaying
@@ -96,6 +100,8 @@ test(
           if (pathname === `/api/public/drops/${dropId}/variants/zen`)
             return route.fulfill({ json: today });
           if (pathname === "/") return route.fulfill({ contentType: "text/html", body: html });
+          if (pathname === "/settings")
+            return route.fulfill({ contentType: "text/html", body: settingsHtml });
           if (pathname === "/api/public/drops/today") return route.fulfill({ json: today });
           if (href === media) {
             plays++;
@@ -105,6 +111,7 @@ test(
             /^\/(?:assets\/)?[\w.$-]+\.(?:js|css|png|svg|ico|woff2?|webmanifest)$/.test(pathname)
           ) {
             const file = resolve(output, "static", pathname.slice(1));
+            if (deferScripts && pathname.endsWith(".js")) await deferScripts;
             if (existsSync(file)) return route.fulfill({ path: file });
           }
         }
@@ -129,6 +136,24 @@ test(
       assert(await page.evaluate(() => window.sounds.length === 1 && window.sounds[0].paused));
       const once = { tags: 1, products: 1 };
       assert.deepEqual({ tags, products }, once);
+      // Browser Back while a reloaded page is waiting for its entry script.
+      // The document contains Settings but the selected entry is now Today.
+      await page.getByRole("link", { name: "Settings", exact: true }).press("Enter");
+      await button(/^Change AI Pundit\. The Reporter/).waitFor();
+      const scripts = Promise.withResolvers();
+      deferScripts = scripts.promise;
+      try {
+        await page.reload({ waitUntil: "commit" });
+        await page.getByRole("heading", { name: "Settings", exact: true }).waitFor();
+        await page.goBack({ waitUntil: "commit" });
+        assert.equal(page.url(), origin + "/");
+      } finally {
+        deferScripts = undefined;
+        scripts.resolve();
+      }
+      await button(/^(Play|Resume) The Reporter on North Town/).waitFor();
+      const twice = { tags: 2, products: 2 };
+      assert.deepEqual({ tags, products }, twice);
       // A full navigation with private parameters must keep both services
       // out, even after changing tabs clears the query string.
       await page.goto(origin + "/?email=listener%40example.invalid");
@@ -136,7 +161,7 @@ test(
       assert(await page.evaluate(() => window.__ftPrivateReturn));
       await page.getByRole("link", { name: "Settings", exact: true }).press("Enter");
       await button(/^Change AI Pundit\. The Reporter/).waitFor();
-      assert.deepEqual({ tags, products }, once);
+      assert.deepEqual({ tags, products }, twice);
     } catch (error) {
       if (errors.length) throw new Error(errors.join(", "), { cause: error });
       throw error;

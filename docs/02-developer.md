@@ -3,7 +3,7 @@
 - **Status:** Current
 - **Owner:** Engineering
 - **Purpose:** Provide a reliable setup path, repository map, invariants, and change checklist.
-- **Last reviewed:** 2026-12-22
+- **Last reviewed:** 2026-12-23
 
 ## Quick start
 
@@ -31,11 +31,11 @@ Do not weaken a gate, enable a production flag, or copy live secrets into `.env.
 
 ### Check playback without an account
 
-Run `pnpm run test:listener` with an installed Chromium or Chrome. Set `FT_TEST_CHROMIUM` to the full executable path if it is outside the usual locations. Leave `127.0.0.1:3480` free. The command uses a temporary copy under `.tanstack` without project credentials or `.env` files. It needs no database, browser download or scheduled workflow. It blocks unexpected browser requests and fails if it sees one.
+Run `pnpm run test:listener` with an installed Chromium or Chrome. Set `FT_TEST_CHROMIUM` to the full executable path if it is outside the usual locations. Leave `127.0.0.1:3480` free. The command uses a temporary copy in the system temporary directory without project credentials or `.env` files. It needs no database, browser download or scheduled workflow. It blocks unexpected browser requests and fails if it sees one.
 
 The browser holds the initial script, checks the disabled Play button and presses Enter as soon as the player is ready. It checks actual unmuted playback, pause, the written show, proof, speed, seeking, keyboard focus and an earlier two-voice match. A separate loopback response rolls Today to a newer match after playback ends. Replay from Teams must restore the correct match and Pause. Withdrawing that recording must stop it and keep the newer edition silent. A blocked entry script must offer a keyboard reload that preserves the address without autoplay. Four viewport checks force separate paints as the HTML arrives. Keep the provisional row sizes in `src/styles.css` aligned with Today when the controls change.
 
-After `pnpm run build`, run `pnpm run test:bundle` with the same browser. This checks the emitted server and browser files together. A broken split between scripts can pass the dev tests and leave the production player stuck. The server has no database credentials. Expect a failed opening read before the browser gets the synthetic match. The test supplies a WAV, verifies progress, navigates to Settings and back, and checks a private URL. It intercepts all browser requests, including both analytics loaders. No listening or measurement event leaves the browser.
+After `pnpm run build`, run `pnpm run test:bundle` with the same browser. This checks the emitted server and browser files together. A broken split between scripts can pass the dev tests and leave the production player stuck. The server has no database credentials. Expect a failed opening read before the browser gets the synthetic match. The test supplies a WAV, verifies progress, navigates to Settings and back, and checks a private URL. It also delays scripts on a Settings reload, presses Back before the scripts arrive and checks that Today opens without a React error. It intercepts all browser requests, including both analytics loaders. No listening or measurement event leaves the browser.
 
 To inspect the same guest journey, use a development server and open `/?fixture=today`. The dates, teams, evidence and scores are examples. The player makes a twelve-second tone. This check cannot establish the quality of a recording, the signed-in return count or the freshness of public coverage.
 
@@ -139,6 +139,7 @@ The older `recap-generator.server.ts` and `episode-pipeline.functions.ts` remain
 ## Routing and server code
 
 - Routes are file-based. Never edit generated `routeTree.gen.ts`.
+- The browser entry (`src/client.tsx`) compares the navigation URL to the selected address after TanStack Start prepares the router. Back or Forward during a reload can leave the browser holding HTML from a different route. Mount the selected page in that case. Preserve normal hydration for hash changes. Route identity in `__root.tsx` also separates pending React boundaries while keeping same-route playback alive.
 - A `createServerFn` export is an RPC boundary, not a plain internal function. Put reusable work in a plain server function, then wrap it for clients.
 - Privileged Supabase, Stripe, provider, and filesystem imports stay in server-only modules or inside server handlers.
 - Public handlers validate method, inputs, and authorization before any privileged access.
