@@ -574,6 +574,23 @@
   }
 }
 
+/* A focus ring outside an edge-to-edge control disappears into the header or
+   the edge of the screen. Keep those rings inside their full touch targets. */
+.app-frame > nav a:focus-visible,
+.today-navigation button:focus-visible,
+button.settings-row:focus-visible {
+  outline-offset: -3px;
+}
+
+.today-options button:focus-visible {
+  outline-offset: 2px;
+}
+
+/* Leave room for the outer ring when Tab scrolls Play into view. */
+#screen {
+  scroll-padding-block: 5px;
+}
+
 /* Give Today the space left by the tabs. Measuring this flex item at its
    content minimum first resizes the score twice on every player layout.
    The outer screen still scrolls for wrapped text and enlarged controls. */

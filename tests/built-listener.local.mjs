@@ -28,7 +28,16 @@ const today = {
   fixture,
   proofCards: [],
   drop: { id: dropId },
-  matches: [{ dropId, coverageDate, fixture, pundits: ["zen"], canonicalPundit: "zen" }],
+  matches: [
+    { dropId, coverageDate, fixture, pundits: ["zen"], canonicalPundit: "zen" },
+    {
+      dropId: "33333333-3333-4333-8333-333333333333",
+      coverageDate: "2026-09-19",
+      fixture,
+      pundits: ["zen"],
+      canonicalPundit: "zen",
+    },
+  ],
   latest: null,
   variant: {
     id: "22222222-2222-4222-8222-222222222222",
@@ -42,6 +51,25 @@ const today = {
     published_at: "2026-09-21T06:00:00.000Z",
   },
 };
+
+// The app has its own scroll boundary between the header and the tab bar.
+// Checking the button alone misses a focus outline painted outside it.
+async function checkFocusRing(control) {
+  await control.focus();
+  const visible = await control.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+    const frame = element.closest("#screen")?.getBoundingClientRect();
+    return (
+      element.matches(":focus-visible") &&
+      parseFloat(style.outlineWidth) >= 2 &&
+      box.top - ring >= (frame?.top ?? 0) &&
+      box.bottom + ring <= (frame?.bottom ?? innerHeight)
+    );
+  });
+  assert(visible, `Clipped or missing focus ring for ${control}`);
+}
 
 // A scoring draw between two unknown clubs puts both cream floodlights at
 // full strength. Contrast against the ground token alone misses this case.
@@ -213,6 +241,11 @@ test(
       const button = (name) => page.getByRole("button", { name });
       const play = button(/^Play The Reporter/);
       await play.waitFor();
+      await page.keyboard.press("Tab");
+      await checkFocusRing(page.getByRole("link", { name: "Teams", exact: true }));
+      await page.setViewportSize({ width: 568, height: 320 });
+      await checkFocusRing(button(/^Earlier match/));
+      await page.setViewportSize({ width: 390, height: 844 });
       assert.equal(plays, 0, "download before Play");
       await play.press("Enter");
       await page.waitForFunction(() =>
