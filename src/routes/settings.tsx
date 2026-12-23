@@ -69,20 +69,16 @@ function PunditRow({
           hapticPattern="soft"
           className={row}
           disabled={!ready}
-          aria-label={
-            ready
-              ? `Change AI Pundit. ${selected.name} is selected. ${label}`
-              : "Loading your AI Pundit"
-          }
+          aria-description={ready ? "Change AI Pundit" : undefined}
+          aria-live="polite"
+          aria-atomic="true"
         >
           <span className="flex min-w-0 items-center gap-3">
             <span className="settings-cover relative h-12 w-10 shrink-0">
               {ready && <PunditCover punditId={active} seed={SETTINGS_SEED} />}
             </span>
             <span className="min-w-0">
-              <span className={cn(rowLabel, "block")} role="status">
-                {label}
-              </span>
+              <span className={cn(rowLabel, "block")}>{label}</span>
               <span className="serif mt-0.5 block text-[19px] leading-tight">
                 {ready ? selected.name : "Loading…"}
               </span>

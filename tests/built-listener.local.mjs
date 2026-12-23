@@ -184,7 +184,17 @@ test(
       await button(/^Pause The Reporter/).press("Space");
       assert(plays > 0);
       await page.getByRole("link", { name: "Settings", exact: true }).press("Enter");
-      await button(/^Change AI Pundit\. The Reporter/).waitFor();
+      // Spoken names must match the visible text in reading order.
+      const picker = button(/^Your AI Pundit The Reporter$/);
+      await picker.waitFor();
+      assert.equal(await picker.getAttribute("aria-haspopup"), "dialog");
+      assert.equal(await picker.getAttribute("aria-live"), "polite");
+      assert.equal(await picker.getAttribute("aria-atomic"), "true");
+      await picker.press("Enter");
+      await page.getByRole("dialog").waitFor();
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog").waitFor({ state: "hidden" });
+      assert(await picker.evaluate((e) => document.activeElement === e));
       await page.getByRole("link", { name: "Today", exact: true }).press("Enter");
       await button(/^(Play|Resume) The Reporter on North Town/).waitFor();
       assert(await page.evaluate(() => window.sounds.length === 1 && window.sounds[0].paused));
@@ -193,7 +203,7 @@ test(
       // Browser Back while a reloaded page is waiting for its entry script.
       // The document contains Settings but the selected entry is now Today.
       await page.getByRole("link", { name: "Settings", exact: true }).press("Enter");
-      await button(/^Change AI Pundit\. The Reporter/).waitFor();
+      await button(/^Your AI Pundit The Reporter$/).waitFor();
       const scripts = Promise.withResolvers();
       deferScripts = scripts.promise;
       try {
@@ -214,7 +224,7 @@ test(
       await play.waitFor();
       assert(await page.evaluate(() => window.__ftPrivateReturn));
       await page.getByRole("link", { name: "Settings", exact: true }).press("Enter");
-      await button(/^Change AI Pundit\. The Reporter/).waitFor();
+      await button(/^Your AI Pundit The Reporter$/).waitFor();
       assert.deepEqual({ tags, products }, twice);
     } catch (error) {
       if (errors.length) throw new Error(errors.join(", "), { cause: error });

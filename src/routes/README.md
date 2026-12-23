@@ -39,6 +39,8 @@ The app is a completely no-scroll experience (Ruling, Krish, 2026-09-27). The do
 
 Signing in also leaves the account’s AI Pundit preference alone. If there is no saved account choice, Settings lets the listener save the current device pick by choosing it again. The row shows Saved only after a confirmed response. Its options grow with their descriptions and scroll within the picker at larger text sizes.
 
+Club buttons and the Settings AI Pundit picker take their accessible names from the visible text in reading order. The club crest and initials are decorative. Selection is announced by the pressed state. Keep the picker action separate from its name so a spoken command can use the words on screen.
+
 The proof and AI Pundit drawers move focus inside on opening. Tab and Shift+Tab stay in the drawer. Escape returns to the trigger when it still exists. A reduced-motion preference disables layout transitions, including across a landscape resize.
 
 Read show opens the released display script in a dialog. It names the date, match, AI Pundit and synthetic voice. About this show explains when the written version is absent. Neither button plays audio or records a listen. The dialog controls the same player as Today. A newer match waits while the listener reads or checks the proof. If that match has no proof, closing the old proof returns keyboard focus to the adjacent playback controls.

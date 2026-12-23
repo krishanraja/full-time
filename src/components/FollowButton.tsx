@@ -33,7 +33,6 @@ export function FollowButton({
       aria-disabled={disabled || pending}
       aria-busy={pending}
       aria-pressed={on}
-      aria-label={label}
       className={cn(
         "team-choice relative flex h-full min-h-11 w-full flex-col items-center justify-center gap-[clamp(3px,calc(2.2dvh-9px),8px)] px-0 pb-1 pt-1 text-center [@media(max-height:440px)]:py-0.5 disabled:opacity-60 aria-busy:opacity-65",
         on && "rounded-[2px] bg-[#efe6d6]",
