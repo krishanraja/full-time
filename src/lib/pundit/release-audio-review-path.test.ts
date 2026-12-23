@@ -10,7 +10,8 @@ const fixture = vi.hoisted(() => ({
   paths: [] as string[],
 }));
 vi.mock("./service-rest.server", () => ({
-  serviceRest: vi.fn(async (path: string) => {
+  serviceRest: vi.fn(async () => []),
+  serviceRestAll: vi.fn(async (path: string) => {
     fixture.paths.push(path);
     if (path.startsWith("voice_candidates?"))
       return [

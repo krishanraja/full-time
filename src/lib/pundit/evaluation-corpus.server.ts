@@ -143,12 +143,14 @@ export async function buildEvaluationCorpus() {
   const [stats, events, contexts] = await Promise.all([
     serviceRestAll<StatRow>(
       "match_stats?select=match_id,home_xg,away_xg,home_shots,away_shots,home_saves,away_saves",
+      { key: "match_id" },
     ),
     serviceRestAll<EventRow>(
-      "match_events?select=match_id,type,minute,team_id,player_name&order=minute.asc",
+      "match_events?select=id,match_id,type,minute,team_id,player_name&order=minute.asc",
     ),
     serviceRestAll<{ match_id: string; feeds_agree: boolean | null }>(
       "match_context?select=match_id,feeds_agree",
+      { key: "match_id" },
     ),
   ]);
   const statByMatch = new Map(stats.map((stat) => [stat.match_id, stat]));

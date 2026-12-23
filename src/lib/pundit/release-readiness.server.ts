@@ -19,7 +19,7 @@ import {
   isFullAlphaAudioReview,
   type ReleaseGate,
 } from "./release-readiness";
-import { serviceRest } from "./service-rest.server";
+import { serviceRest, serviceRestAll } from "./service-rest.server";
 import { PUNDIT_IDS, type PunditId, type QualitativeHarness } from "./types";
 
 const QUALITATIVE_HARNESSES = Object.keys(
@@ -114,24 +114,24 @@ export async function evaluateReleaseReadiness(revision: string) {
     acceptedConcepts,
     researchSources,
   ] = await Promise.all([
-    serviceRest<
-      Array<{
-        match_id: string;
-        scenarios: EvaluationMatch["scenarios"];
-        partition: EvaluationMatch["partition"];
-        prompt_visible: boolean;
-        founder_approved: boolean;
-      }>
-    >("evaluation_matches?select=match_id,scenarios,partition,prompt_visible,founder_approved"),
-    serviceRest<EvaluationRun[]>(
+    serviceRestAll<{
+      match_id: string;
+      scenarios: EvaluationMatch["scenarios"];
+      partition: EvaluationMatch["partition"];
+      prompt_visible: boolean;
+      founder_approved: boolean;
+    }>("evaluation_matches?select=match_id,scenarios,partition,prompt_visible,founder_approved", {
+      key: "match_id",
+    }),
+    serviceRestAll<EvaluationRun>(
       "evaluation_runs?harness_version=eq.pundit-v1&select=id,match_id,pundit_id,spec_version,hard_gate_pass,qualitative_scores,status",
     ),
-    serviceRest<EvaluationReview[]>(
-      "evaluation_reviews?select=evaluation_run_id,reviewer_panel,persona_guess,main_claim_understood,preferred_over_current,preferred_over_generic,humour_approved",
+    serviceRestAll<EvaluationReview>(
+      "evaluation_reviews?select=id,evaluation_run_id,reviewer_panel,persona_guess,main_claim_understood,preferred_over_current,preferred_over_generic,humour_approved",
     ),
-    serviceRest<VoiceReview[]>(`voice_candidates?select=${voiceReviewFields}`),
-    serviceRest<AudioReview[]>(
-      "current_audio_reviews?order=id.asc&select=pundit_id,spec_version,voice_candidate_id,audio_duration_sec,metrics,reviewer_panel,sample_seconds,persona_guess,authority_rating,naturalness_rating,timing_rating,listenability_rating,pronunciation_errors,clipped_words,repeated_phrases,misplaced_emphasis,monotone,overacted_punchlines,synthesis_artifacts,approved",
+    serviceRestAll<VoiceReview>(`voice_candidates?select=${voiceReviewFields}`),
+    serviceRestAll<AudioReview>(
+      "current_audio_reviews?select=id,pundit_id,spec_version,voice_candidate_id,audio_duration_sec,metrics,reviewer_panel,sample_seconds,persona_guess,authority_rating,naturalness_rating,timing_rating,listenability_rating,pronunciation_errors,clipped_words,repeated_phrases,misplaced_emphasis,monotone,overacted_punchlines,synthesis_artifacts,approved",
     ),
     serviceRest<
       Array<{
@@ -148,27 +148,26 @@ export async function evaluateReleaseReadiness(revision: string) {
     >(
       "forecast_models?active=eq.true&select=version,training_matches,held_out_matches,model_brier,baseline_brier,improvement,calibration_error,passed,active&limit=1",
     ),
-    serviceRest<RehearsalReceipt[]>(
-      "rehearsal_runs?select=coverage_date,successful_variants,passed,deadline_at,completed_at&order=coverage_date.desc&limit=7",
+    serviceRestAll<RehearsalReceipt>(
+      "rehearsal_runs?select=coverage_date,successful_variants,passed,deadline_at,completed_at&order=coverage_date.desc",
+      { key: "coverage_date", take: 7 },
     ),
-    serviceRest<Array<{ pundit_id: PunditId; status: string; receipt: string | null }>>(
-      "prediction_ledger?status=neq.open&select=pundit_id,status,receipt",
+    serviceRestAll<{ pundit_id: PunditId; status: string; receipt: string | null }>(
+      "prediction_ledger?status=neq.open&select=id,pundit_id,status,receipt",
     ),
-    serviceRest<
-      Array<{
-        gate: (typeof REQUIRED_SIGNOFFS)[number];
-        revision: string;
-        signed_at: string;
-        status: string;
-        expires_at: string | null;
-      }>
-    >(
-      `release_signoffs?revision=eq.${encodeURIComponent(revision)}&select=gate,revision,status,signed_at,expires_at`,
+    serviceRestAll<{
+      gate: (typeof REQUIRED_SIGNOFFS)[number];
+      revision: string;
+      signed_at: string;
+      status: string;
+      expires_at: string | null;
+    }>(
+      `release_signoffs?revision=eq.${encodeURIComponent(revision)}&select=id,gate,revision,status,signed_at,expires_at`,
     ),
-    serviceRest<Array<{ source_ids: string[]; citations: unknown }>>(
-      "concept_cards?status=eq.accepted&select=source_ids,citations",
+    serviceRestAll<{ source_ids: string[]; citations: unknown }>(
+      "concept_cards?status=eq.accepted&select=id,source_ids,citations",
     ),
-    serviceRest<Array<{ id: string; status: string; expires_at: string | null }>>(
+    serviceRestAll<{ id: string; status: string; expires_at: string | null }>(
       "research_sources?select=id,status,expires_at",
     ),
   ]);

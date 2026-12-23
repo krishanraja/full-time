@@ -20,6 +20,7 @@ import {
   getPublicVariant,
   getReporterFeed,
 } from "@/lib/api/editorial-public.server";
+import { evaluateReleaseReadiness } from "@/lib/pundit/release-readiness.server";
 import { releasedMedia } from "@/lib/api/released-media.server";
 
 beforeEach(useLocalDatabase);
@@ -412,8 +413,7 @@ it
       parent,
       digest,
     } = await prepareListeningReview(change === "partial");
-    const panel = () =>
-      serviceRest<unknown[]>(column("current_audio_reviews", reviewId));
+    const panel = () => serviceRest<unknown[]>(column("current_audio_reviews", reviewId));
     expect(await panel()).toMatchObject([
       { id: reviewId, pundit_id: "zen", sample_seconds: 126, metrics: { durationSec: 125.17 } },
     ]);
@@ -941,5 +941,32 @@ it
           ),
         ).toEqual([{ held_drops: [dropId], held_episodes: [clip.id], changed: ["events"] }]);
     }
+  },
+);
+
+// Exercise the actual Supabase-compatible response ranges and the service-only
+// view. The unfavourable review is deliberately beyond the first 1,000 rows.
+it.runIf(reviewer)(
+  "catches a rejected full listen on the last page of the launch report",
+  async () => {
+    const { variantId, revision, reviewed } = await prepareListeningReview();
+    const defects = async () => {
+      const { snapshot } = await evaluateReleaseReadiness("local-rehearsal");
+      expect(snapshot.passed).toBe(false);
+      return snapshot.gates.find((gate) => gate.name === "audio_defects_zen");
+    };
+    expect(await defects()).toMatchObject({ metric: 0, passed: true });
+    const otherReviews = Array.from({ length: 1001 }, (_, i) => ({
+      id: `00000000-7bcd-4000-8000-${String(i).padStart(12, "0")}`,
+      variant_id: variantId,
+      reviewed_revision: revision,
+      reviewed_edition_sha256: reviewed,
+      reviewer_panel: "audio_producer",
+      sample_seconds: 126,
+      monotone: i === 1000,
+      approved: i !== 1000,
+    }));
+    await serviceRest("audio_reviews", { method: "POST", body: otherReviews });
+    expect(await defects()).toMatchObject({ metric: 1, passed: false });
   },
 );

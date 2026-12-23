@@ -87,9 +87,12 @@ async function loadHistory(): Promise<{
   if (!matches.length) throw new Error("No season-labelled historical matches are available.");
   const [teams, stats, promoted] = await Promise.all([
     serviceRestAll<{ id: string; name: string }>("teams?select=id,name"),
-    serviceRestAll<StatRow>("match_stats?select=match_id,home_xg,away_xg,home_shots,away_shots"),
+    serviceRestAll<StatRow>("match_stats?select=match_id,home_xg,away_xg,home_shots,away_shots", {
+      key: "match_id",
+    }),
     serviceRestAll<{ league_id: string; team_id: string; season: number; promoted: boolean }>(
       "team_season_status?select=league_id,team_id,season,promoted",
+      { key: ["league_id", "team_id", "season"] },
     ),
   ]);
   const teamNames = new Map(teams.map((team) => [team.id, team.name]));

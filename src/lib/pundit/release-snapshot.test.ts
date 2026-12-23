@@ -8,7 +8,7 @@ import { spokenRateRange } from "./spoken-style";
 import { PUNDIT_IDS } from "./types";
 
 const { read } = vi.hoisted(() => ({ read: vi.fn() }));
-vi.mock("./service-rest.server", () => ({ serviceRest: read }));
+vi.mock("./service-rest.server", () => ({ serviceRest: read, serviceRestAll: read }));
 
 const revision = "a".repeat(40);
 const approved = "2026-01-02T00:00:00Z";
