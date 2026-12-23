@@ -22,6 +22,7 @@ import { AudioCard } from "@/components/AudioCard";
 
 import { opensInPlace } from "@/lib/archive-visit";
 import { archiveRelease, isEpisodeId } from "@/lib/archive-release";
+import { RELEASE_CHECK_MS } from "@/lib/published-show";
 import type { FeedEpisode } from "@/lib/legacy-recap";
 import { SITE_URL, SOCIAL_IMAGE } from "@/lib/site-url";
 import { pageSeo, ldJson } from "@/lib/seo";
@@ -197,7 +198,7 @@ function EpisodePage() {
   const { data: episode } = useQuery({
     ...archiveRelease(id),
     initialData: loaded,
-    refetchInterval: loaded ? 60_000 : false,
+    refetchInterval: loaded ? RELEASE_CHECK_MS : false,
   });
   const back = useRef<HTMLAnchorElement>(null);
   useEffect(() => {

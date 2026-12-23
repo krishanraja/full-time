@@ -5,6 +5,7 @@ import type { Episode } from "@/data/mockEpisodes";
 import { archiveRelease, forgetArchiveRelease } from "@/lib/archive-release";
 import { fetchShow, forgetWithdrawn } from "@/lib/fetch-show";
 import { isPreviewAudio } from "@/lib/playback-evidence";
+import { RELEASE_CHECK_MS } from "@/lib/published-show";
 import type { PunditId } from "@/lib/pundit/types";
 import { Pause, Play } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -20,21 +21,19 @@ function MiniReleaseCheck({
   id,
   drop,
   pundit,
-  playing,
   onWithdrawn,
 }: {
   id: string;
   drop: string;
   pundit: PunditId;
-  playing: boolean;
   onWithdrawn: () => void;
 }) {
   const client = useQueryClient();
   const check = useQuery({
     queryKey: ["show", drop, pundit],
     queryFn: ({ signal }) => fetchShow(drop, pundit, signal),
-    staleTime: 60_000,
-    refetchInterval: playing ? 60_000 : false,
+    staleTime: RELEASE_CHECK_MS,
+    refetchInterval: RELEASE_CHECK_MS,
     retry: false,
   });
   const withdrawn = check.isFetchedAfterMount && check.isSuccess && check.data === null;
@@ -48,11 +47,9 @@ function MiniReleaseCheck({
 
 function ArchiveReleaseCheck({
   episode,
-  playing,
   onWithdrawn,
 }: {
   episode: Episode;
-  playing: boolean;
   onWithdrawn: () => void;
 }) {
   const client = useQueryClient();
@@ -63,7 +60,8 @@ function ArchiveReleaseCheck({
   });
   const check = useQuery({
     ...archiveRelease(episode.id),
-    refetchInterval: playing ? 60_000 : false,
+    // The direct recap already checks this same query once a minute.
+    refetchInterval: direct ? false : RELEASE_CHECK_MS,
   });
   const withdrawn = check.isSuccess && check.data?.audioUrl !== episode.audioUrl;
   useEffect(() => {
@@ -182,17 +180,11 @@ export function MiniPlayer({ onToday = false }: { onToday?: boolean }) {
           id={episode.id}
           drop={episode.coverSeed}
           pundit={episode.punditId}
-          playing={isPlaying}
           onWithdrawn={onWithdrawn}
         />
       )}
       {episode.format === "match" && !isPreviewAudio(episode.audioUrl) && (
-        <ArchiveReleaseCheck
-          key={episode.id}
-          episode={episode}
-          playing={isPlaying}
-          onWithdrawn={onWithdrawn}
-        />
+        <ArchiveReleaseCheck key={episode.id} episode={episode} onWithdrawn={onWithdrawn} />
       )}
       <div
         ref={row}

@@ -7,7 +7,7 @@ import { PERSONALITIES, type PersonalityId } from "@/components/PersonalitySelec
 import { useAuth } from "@/hooks/use-auth";
 import { useCoverageDay } from "@/hooks/use-coverage-day";
 import { usePunditPreference } from "@/hooks/use-pundit-preference";
-import { isValidDropId, MATCH_LIMIT } from "@/lib/published-show";
+import { isValidDropId, MATCH_LIMIT, RELEASE_CHECK_MS } from "@/lib/published-show";
 import { validPundit } from "@/lib/pundit-preference";
 import { editionPunditFor } from "@/lib/edition-pundit";
 import { fetchShow, forgetWithdrawn } from "@/lib/fetch-show";
@@ -195,6 +195,10 @@ function Home() {
     setOpening(null);
   }, [opening, openingPundit, due, sameOpening, search.drop, queryClient]);
 
+  // Coming back from another tab can show a new match with a different
+  // paused take still on the lock screen. Check it without selecting it.
+  const last = playerStore.get().episode;
+  const tracked = selection ?? (last && last.id === committed?.show.variant.id ? committed : null);
   const today = useQuery<PublicToday>({
     queryKey: ["today", search.drop ?? "latest", openingPundit],
     queryFn: () => fetchToday(openingPundit!, search.drop),
@@ -202,17 +206,17 @@ function Home() {
     // A fast server clock must not postpone the listener's first check.
     initialDataUpdatedAt: initial ? () => Math.min(initial.at, Date.now()) : undefined,
     retry: false,
-    staleTime: 60_000,
+    staleTime: RELEASE_CHECK_MS,
     refetchOnWindowFocus: (query) => (query.state.dataUpdatedAt > Date.now() ? "always" : true),
-    // Check an active listen while visible. An older match gets a
-    // slower refresh for new coverage even before the first play.
+    // Keep checking a retained recording through pause, replay and a
+    // silent switch. Before playback refresh visible copy less often.
     refetchInterval: (query) => {
-      const data = query.state.data;
       if (!due || useFixture) return false;
-      if (selection && status === "playing") return 60_000;
-      if (!data || query.state.status === "error" || search.drop) return false;
-      const newest = data.matches[0]?.coverageDate;
-      return !newest || newest < due ? 5 * 60_000 : false;
+      if (tracked) return RELEASE_CHECK_MS;
+      const data = query.state.data;
+      if (!data || query.state.status === "error") return false;
+      if (search.drop && !data.variant && !data.latest) return false;
+      return 5 * 60_000;
     },
     refetchOnReconnect: true,
     networkMode: "always",
@@ -352,11 +356,7 @@ function Home() {
     setSwitchError(null);
   }, [selection, pending, status, latest, search.drop, useFixture]);
 
-  // Returning from another tab can show the latest match with a different
-  // paused take still on the lock screen. Check it without selecting it.
   // Transport changes on the same take must not cancel a pending check.
-  const last = playerStore.get().episode;
-  const tracked = selection ?? (last && last.id === committed?.show.variant.id ? committed : null);
   useEffect(() => {
     const checked = today.isError ? today.errorUpdatedAt : today.dataUpdatedAt;
     if (!tracked || pending || useFixture || !checked || checked === tracked.checked) return;
@@ -381,7 +381,8 @@ function Home() {
     // A switch and its preference refresh can finish together. A newly
     // verified take still listed on Today doesn't need another fetch.
     const listed = data?.matches.some((row) => row.dropId === drop && row.pundits.includes(pundit));
-    if (today.isSuccess && listed && !clockReset && checked - tracked.checked < 60_000) return;
+    if (today.isSuccess && listed && !clockReset && checked - tracked.checked < RELEASE_CHECK_MS)
+      return;
     const controller = new AbortController();
     void fetchShow(drop, pundit, controller.signal)
       .then((result) => {

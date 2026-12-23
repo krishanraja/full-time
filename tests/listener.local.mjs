@@ -35,6 +35,9 @@ async function startFixture(t) {
   server = await createServer({
     logLevel: "error",
     envFile: false,
+    // The dependency directory above is a symlink. Do not replace the
+    // running developer server's optimised modules (or let it replace ours).
+    cacheDir: join(directory, ".vite"),
     server: {
       host: "127.0.0.1",
       port: 3480,
@@ -161,7 +164,7 @@ async function playToday(context) {
 
 // Read the same synthetic audio the preview plays. Serve it on loopback
 // so the ordinary release reader and the replay transport both run.
-async function releasePage(context) {
+async function releasePage(context, now = "2026-09-20T22:58:00.000Z") {
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -229,7 +232,7 @@ async function releasePage(context) {
     choices.push(pundit);
     return route.fulfill({ json: { ok: true, pundit } });
   });
-  await page.clock.install({ time: new Date("2026-09-20T22:58:00.000Z") });
+  await page.clock.install({ time: new Date(now) });
   await page.goto(origin + "/?pundit=zen", { waitUntil: "domcontentloaded" });
   return { page, first, next, alternate, errors, exact, feed, choices };
 }
@@ -293,7 +296,9 @@ async function resumeBookmark(context) {
 }
 
 async function resumeDuringCheck(context) {
-  const { page, next, errors, exact, feed } = await releasePage(context);
+  // Start after London midnight. The next edition is already eligible,
+  // so this exercises the timer independently of the calendar change.
+  const { page, next, errors, exact, feed } = await releasePage(context, "2026-09-20T23:01:00Z");
   await button(page, /^Play The Reporter on Arsenal/).press("Enter");
   await page.waitForFunction(audible);
   await button(page, /^Pause The Reporter/).press("Space");
@@ -310,8 +315,9 @@ async function resumeDuringCheck(context) {
   feed.current = { ...next, matches: next.matches.slice(0, 1) };
   try {
     const check = page.waitForRequest(exact, { timeout: 5000 });
-    await page.clock.fastForward(3 * 60_000);
-    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    // No focus or visibility event. A previously buffered recording can
+    // otherwise be resumed indefinitely while this tab stays in view.
+    await page.clock.fastForward(62_000);
     await check;
     await resume.press("Enter");
     await page.waitForFunction(audible);
@@ -327,6 +333,39 @@ async function resumeDuringCheck(context) {
   );
   assert.deepEqual(errors, []);
   await page.close();
+}
+
+async function withdrawPausedMiniPlayer(context) {
+  const { page, first, exact, errors } = await releasePage(context);
+  let held = false;
+  await page.route(exact, (route) =>
+    held
+      ? route.fulfill({ status: 404, json: { code: "variant_unavailable" } })
+      : route.fulfill({ json: first }),
+  );
+  try {
+    await button(page, /^Play The Reporter on Arsenal/).press("Enter");
+    await page.waitForFunction(audible);
+    await button(page, /^Pause The Reporter/).press("Space");
+    await page.getByRole("link", { name: "Teams", exact: true }).press("Enter");
+    const mini = button(page, /^Open player for/);
+    await mini.waitFor();
+    await mini.focus();
+    held = true;
+    await page.clock.fastForward(62_000);
+    await page.getByText("That show is no longer available.").waitFor({ timeout: 5000 });
+    assert.equal(await mini.count(), 0);
+    assert(
+      await page.evaluate(
+        () =>
+          window.sounds.every((a) => a.paused && !a.hasAttribute("src")) &&
+          !navigator.mediaSession.metadata,
+      ),
+    );
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
 }
 
 async function replayAfterMidnight(context) {
@@ -483,6 +522,9 @@ test(
       );
       await t.test("replaying yesterday restores Pause and still respects withdrawal", () =>
         replayAfterMidnight(context),
+      );
+      await t.test("a visible paused mini player respects a hold without refocusing", () =>
+        withdrawPausedMiniPlayer(context),
       );
       await t.test("resuming audio preserves a pending availability check", () =>
         resumeDuringCheck(context),

@@ -1,6 +1,8 @@
 import { currentCoverageDate, londonDate } from "./london-date";
 
 export const MATCH_LIMIT = 8;
+// Even a paused element can replay buffered audio without an HTTP request.
+export const RELEASE_CHECK_MS = 60_000;
 
 export function isValidDropId(value: unknown): value is string {
   return (

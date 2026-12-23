@@ -2,7 +2,7 @@ import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { regexes } from "zod/v4/core";
 import type { ArchiveData } from "./api/archive.functions";
 import { getEpisode } from "./api/feed.functions";
-import { safePublishedUrl } from "./published-show";
+import { RELEASE_CHECK_MS, safePublishedUrl } from "./published-show";
 
 // The loader is in Today's startup graph even for someone who never
 // opens an archive page. Use Zod's UUID pattern here. The server still
@@ -35,7 +35,7 @@ export function archiveRelease(id: string) {
         throw new Error("We couldn’t confirm this archive recording.");
       return result.episode;
     },
-    staleTime: 60_000,
+    staleTime: RELEASE_CHECK_MS,
     networkMode: "always",
     retry: false,
   });
