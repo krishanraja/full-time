@@ -40,6 +40,8 @@ Objection it answers: "AI-generated editorial cannot be held to a standard." Her
 
 <!-- north-star-state {"week_of":"2026-12-21","week_target":214,"current":0,"current_as_of":"2026-12-21","current_source":"Supabase FullTime listens, read by the Control Center North Star reader, read-only","urgency":5,"urgency_reason":"under 40% of the week's target two weeks running (0% now)"} --> **North Star number: U5, stalled.** Listeners who come back within the same week: 0, against 214 this week, on the way to 10,000 by 31 May 2027. The 14 December checkpoint (169) was missed. Everything else pauses unless it moves the number.
 
+- Two synthetic match mornings and withdrawal passed on a disposable database. A returning test account counted once. On 23 December the public Today endpoint still listed 19 October as the latest coverage. Direct reads exposed held material in local tests. Keep publication and new checkout on hold. (2026-12-23)
+- Local coverage alarm and ingestion validation pass simulated refusal, rest, withholding, missed days, recovery and serial replay. The Today player identifies older editions as archive. No release, paid calls, new show or live season diagnosis. (2026-12-22)
 - A day the match ingest could not read is now a failure, not an empty day. A refused fixtures request answers 502 and a refused database write answers 500, and every run leaves a row in `ingest_runs` with the reason. Preflight makes the same match pick as the daily run, and a daily alarm (`show-alarm.yml`) is red until a show follows the match days being played: 26 have passed without one since 19 October. No show is restored by this; the production cause remains unconfirmed. (2026-12-22)
 - **No new show since 19 October.** The public API lists four matches with a show (coverage dates 19 September, 20 September, 11 October and 19 October 2026), one AI Pundit of six on each; the newest item in the feed was published on 22 October. Read from fulltime.fm. (2026-12-21)
 - **Probable cause, not yet confirmed in production:** the free API-Football plan refuses this season. The daily ingest asks API-Football for its fixtures, and until 22 December a refusal was recorded nowhere and answered as an empty day, leaving the 04:45 UTC show with no match to choose. The last recovery ingest on record, on 20 October, found one match. (2026-12-22)
@@ -63,14 +65,14 @@ Earlier bullets are archived verbatim in `docs/history/LOG.md`, newest first.
 
 ## What is next and what is waiting on Krish
 
-- Next (2026-12-23) · With read-only access, trace the first missing match day after 19 October. Match the deployed schedule and intake receipt to the stored fixture, review decision and public result. Record the first failure or missing record before retrying. A prior season refusal warrants checking provider access before any plan change.
+- Next (2026-12-23): With read-only approval, trace the first missing Premier League match day after 19 October across the deployed scheduler, intake receipt, stored match, editorial decision and public delivery using docs/06-ops.md.
 - Hold launch and new checkout. The [engineering closeout](docs/19-release-state.md#match-mornings-engineering-closeout) records a simulated return and a direct database access gap. Follow the [release checklist](docs/launch-checklist.md) before resuming publication.
 - Open: one signed-in test play, to prove the count works. Clears when that play appears in `listens`.
 - Waiting on Krish, not yet filed: a new target date for the release, and whether guests count towards the North Star number. Each clears with one dated ruling in `docs/12-roadmap.md`.
 - Waiting on the schedule: the first scheduled evidence intake since the repair, Tuesday 22 December, 08:00 London. Clears when its receipt says `complete`; if it fails, a Full Time session fixes the step the receipt names.
 - Waiting on Krish, asked 2026-11-01, no answer recorded as of 2026-12-21, not yet filed: release the growth-full-time engine in Control Center. There is nothing new to promote until a show publishes, so this follows the Next above. The Codex lane stays shut until then.
 - Waiting on Krish, asked 2026-10-29, no answer recorded as of 2026-12-21, not yet filed: the RSS owner address, whether a one-pundit diagnostic may publish, the licence basis for standings, and whether the OpenAI judges outlast 2026-10-01 (`docs/history/LOG.md`, 2026-10-29).
-- North Star check (2026-12-22): recalibration proposed. The number counts signed-in listeners only, while the product needs no account. Only Krish changes it.
+- North Star check (2026-12-23): holds.
 
 ## Read next
 
