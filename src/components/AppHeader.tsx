@@ -27,6 +27,8 @@ export function AppHeader() {
         >
           <img
             src="/icon-192.png"
+            width={192}
+            height={192}
             alt=""
             aria-hidden
             className="h-7 w-7 forced-colors:hidden"
