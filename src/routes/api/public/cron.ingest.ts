@@ -284,6 +284,7 @@ async function handleIngest({ request }: { request: Request }) {
     {
       ...outcome.body,
       requestId,
+      ledgerConfirmed,
       date: run.date,
       season: run.season,
       enriched: run.enriched,

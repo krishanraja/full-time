@@ -39,6 +39,7 @@ export function backfillOptions(args, now = new Date()) {
 export function confirmedIntake(body, date, season) {
   return Boolean(
     body?.ok === true &&
+    body.ledgerConfirmed === true &&
     (!Object.hasOwn(body, "heldContent") || body.heldContent === 0) &&
     body.aborted === undefined &&
     body.error === undefined &&

@@ -80,7 +80,9 @@ The proposed `ingest_runs.receipt` preserves the intake result after the host lo
 | `held` or positive `heldContent` | A correction withdrew earlier content. A more specific error can coexist with that hold. |
 | `incomplete`, `failed` or `deadline` | Some work was refused, failed or timed out. The counters cover what the worker observed. Reconcile committed rows before considering another attempt. |
 
-The `ingest_completed` line keeps the same receipt and a `ledgerConfirmed` flag. If false, look up the request independently. A lost response can follow a commit. A null `crosscheck` means the comparison never completed. Apply the receipt column before the handler. For a rollback, revert the handler and retain all historical rows.
+The `ingest_completed` line keeps the same receipt. The log and the HTTP response both report `ledgerConfirmed`. If this is missing or anything other than true, stop and look up the request independently. The HTTP status and `ok` still describe the match work. A lost acknowledgement can follow a committed insert. Manual recovery and backfill both require a confirmed receipt to continue. The workflow prints warning counts. Inspect warning details privately. A null `crosscheck` in the receipt means the comparison never completed.
+
+Apply the receipt column before the handler, then update the recovery workflow and backfill command. An older handler cannot confirm its ledger to the new clients. If rolling back the handler, suspend those clients until the response contract is restored. Retain all historical rows.
 
 **Follow up in the same authorised environment.** The trace command exits after its snapshot. For the queries below open a new session with `psql -X -v ON_ERROR_STOP=1 -v day="$DAY"`, using the same validated date and role. Each block takes a fresh read-only snapshot. Keep warnings private. A row hidden by access rules or a table absent from an older installation cannot establish a clean day.
 

@@ -6,6 +6,7 @@ const args = ["--from", date, "--to", date, "--season", "2026"];
 const at = new Date("2026-09-19T23:00:00Z");
 const receipt = {
   requestId: "test",
+  ledgerConfirmed: true,
   date,
   season: 2026,
   finished: 1,
@@ -40,6 +41,10 @@ describe("bounded historical intake", () => {
   });
   it.each([
     { ok: false },
+    { ledgerConfirmed: false },
+    { ledgerConfirmed: undefined },
+    { ledgerConfirmed: "true" },
+    { ledgerConfirmed: null },
     { aborted: "stop" },
     { requestId: " " },
     { season: 2025 },

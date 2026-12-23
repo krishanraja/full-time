@@ -38,7 +38,19 @@ jobs:
           # A refused or partial replay is never retried by this workflow.
           # Keep raw upstream bodies and secrets out of Actions annotations.
           echo "HTTP $status"
-          jq -c '{requestId, date, season, ok, finished, enriched, result, crosscheck, heldContent, calls, warnings, aborted, error}' response.json
+          if ! jq -cse '
+            if length == 1 and (.[0] | type == "object") then
+              .[0] | {requestId, date, season, ok, ledgerConfirmed, finished, enriched, result,
+                      crosscheck, heldContent, calls,
+                      warningCount: (.warnings | if type == "array" then length else null end)}
+            else empty end' response.json; then
+            echo "::error title=Ingest recovery::Expected one receipt. Check the intake ledger before retrying."
+            exit 1
+          fi
+          if [[ "$status" == 200 ]] && ! jq -e '.ledgerConfirmed == true' response.json >/dev/null; then
+            echo "::error title=Ingest receipt unconfirmed::Check the request ID and stored match. An insert may have committed."
+            exit 1
+          fi
           if [[ "$status" != 200 ]] || ! jq -e --arg date "$DATE_IN" --arg season "$SEASON_IN" '
             .ok == true and ((has("heldContent") | not) or .heldContent == 0) and
             ((has("aborted") or has("error") or has("lostWrites") or has("rejected")) | not) and
@@ -57,7 +69,7 @@ jobs:
             exit 1
           fi
           if jq -e '.finished == 0 or (.warnings | length) > 0' response.json >/dev/null; then
-            echo "::warning title=Ingest needs review::Compare official results and the stored receipt. This is not publication."
+            echo "::warning title=Ingest needs review::Compare official results and the stored receipt before any publication decision."
           fi
         env:
           FULL_TIME_URL: ${{ secrets.FULL_TIME_URL }}

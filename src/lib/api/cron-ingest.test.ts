@@ -440,8 +440,9 @@ describe("what the ingest says about a day", () => {
   it("keeps a structured refusal even when the database ledger fails", async () => {
     provider["/leagues"] = REFUSED;
     rest.fail = (path) => path === "ingest_runs";
-    const { status } = await ingest("", "GET");
+    const { status, body } = await ingest("", "GET");
     expect(status).toBe(503);
+    expect(body.ledgerConfirmed).toBe(false);
     expect(completions()[0]).toMatchObject({
       receipt: { method: "GET", outcome: "coverage_unconfirmed", crosscheck: null },
       ledgerConfirmed: false,
@@ -469,7 +470,7 @@ describe("what the ingest says about a day", () => {
 
   it("stores a finished match and says so", async () => {
     const { status, body } = await ingest();
-    expect(body).toMatchObject({ ok: true, finished: 1, enriched: 1 });
+    expect(body).toMatchObject({ ok: true, finished: 1, enriched: 1, ledgerConfirmed: true });
     expect(status).toBe(200);
     expect(ledger()[0]).toMatchObject({ finished: 1, enriched: 1 });
   });
@@ -478,7 +479,7 @@ describe("what the ingest says about a day", () => {
     rest.fail = (path) => path === "ingest_runs";
     const { status, body } = await ingest();
     expect(status).toBe(200);
-    expect(body.ok).toBe(true);
+    expect(body).toMatchObject({ ok: true, finished: 1, enriched: 1, ledgerConfirmed: false });
     expect(body.warnings.join(" ")).toContain("Ingest ledger unavailable");
   });
 });

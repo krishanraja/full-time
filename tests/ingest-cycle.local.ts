@@ -215,6 +215,8 @@ it("runs the scheduled intake, a refused date, a recovery, repeated and concurre
   const transport = globalThis.fetch;
   const unexpected: string[] = [];
   let upstream = 0;
+  let receiptFault: "missing_column" | "lost_reply" | null = null;
+  const ledgerReplies: number[] = [];
   const cycle: Cycle = { date: "2026-12-16", fixture: 810012, mode: "refused", sequence: 0 };
   const useDay = (day: number, fixture: number) => {
     cycle.date = "2026-12-" + day;
@@ -224,8 +226,26 @@ it("runs the scheduled intake, a refused date, a recovery, repeated and concurre
   useDay(16, 810012);
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
-    if (url.origin === root && url.pathname.startsWith("/rest/v1/"))
+    if (url.origin === root && url.pathname.startsWith("/rest/v1/")) {
+      if (receiptFault && url.pathname === "/rest/v1/ingest_runs" && init?.method === "POST") {
+        // A missing migration refuses the insert. A lost response to a
+        // committed insert looks similar until the operator checks by ID.
+        const body = String(init.body);
+        const reply = await transport(input, {
+          ...init,
+          redirect: "error",
+          body:
+            receiptFault === "missing_column"
+              ? body.replace('"receipt":', '"unmigrated_receipt":')
+              : body,
+        });
+        ledgerReplies.push(reply.status);
+        if (receiptFault === "missing_column") return reply;
+        await reply.text();
+        throw new Error("Connection lost after the insert");
+      }
       return transport(input, { ...init, redirect: "error" });
+    }
     try {
       upstream++;
       return provider(url, cycle);
@@ -258,6 +278,14 @@ it("runs the scheduled intake, a refused date, a recovery, repeated and concurre
         reqId +
         "&select=coverage_date,http_status,finished,enriched,calls,warnings,receipt",
     );
+    expect.soft(result.ledgerConfirmed).toBe(receiptFault === null);
+    if (receiptFault) {
+      expect(result.warnings).toEqual([expect.stringMatching(/Ingest ledger unavailable/)]);
+      if (receiptFault === "missing_column") {
+        expect(records).toEqual([]);
+        return result;
+      }
+    }
     expect(records).toEqual([
       {
         coverage_date: cycle.date,
@@ -274,7 +302,7 @@ it("runs the scheduled intake, a refused date, a recovery, repeated and concurre
         finished: result.finished,
         enriched: result.enriched,
         calls: result.calls,
-        warnings: result.warnings,
+        warnings: receiptFault ? [] : result.warnings,
       },
     ]);
     return result;
@@ -357,6 +385,17 @@ it("runs the scheduled intake, a refused date, a recovery, repeated and concurre
       warnings: [],
       standings: 1,
     });
+    for (const fault of ["missing_column", "lost_reply"] as const) {
+      vi.setSystemTime(Date.now() + 1_000);
+      receiptFault = fault;
+      const result = await dispatch("POST", 200);
+      expect(result).toMatchObject({ ok: true, finished: 1, enriched: 1 });
+      expect(await selectFeatureMatch(cycle.date)).toBe("af_810012");
+    }
+    expect(ledgerReplies).toEqual([400, 201]);
+    receiptFault = null;
+    vi.setSystemTime(Date.now() + 1_000);
+    expect(await dispatch("GET", 200)).toMatchObject({ ok: true, warnings: [] });
     const mid = await selectFeatureMatch(cycle.date);
     expect(mid).toBe("af_810012");
     const recovered = await evaluatePreflight({ coverageDate: cycle.date });
