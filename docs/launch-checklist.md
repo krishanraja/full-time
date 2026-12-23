@@ -5,7 +5,7 @@
 - **Purpose:** Decide whether a fan can hear a checked show tomorrow and come back for another.
 - **Last reviewed:** 2026-12-23
 
-The web app runs on Vercel using Node 24 and TanStack Start. Supabase holds matches, sign-ins, recordings and approvals. GitHub Actions runs the morning alarm. The [last public check](19-release-state.md) on 21 December found four playable match dates, most recently 19 October. That record says nothing conclusive about today's cause.
+The web app runs on Vercel using Node 24 and TanStack Start. Supabase holds matches, sign-ins, recordings and approvals. GitHub Actions runs the morning alarm. The [last public check](19-release-state.md) on 21 December found four dates with a listed edition, most recently 19 October. Playback was unverified. That record does not establish the current cause.
 
 Allow **about 20–32 working hours, plus the observation periods below**. Allow extra time for repairs, rights review, provider lead time and the wait for two match mornings. These are planning estimates. The branch is local. None of the steps below authorises external access, account changes, paid calls, deployment or sending anything to listeners.
 
@@ -19,7 +19,7 @@ Allow **about 20–32 working hours, plus the observation periods below**. Allow
 
   **You'll know it worked when** an operator can identify the same deployment and project in all three places. Record any missing history.
 
-- [ ] 🤖 **1–2 h** · Trace the first missed match day and a recent one. A skipped day with no finished games is healthy. A rejected feed, an absent job and a withheld edition have different owners.
+- [ ] 🤖 **1–2 h** · Trace the first missed match day and a recent one. Only an independently confirmed date with no completed match is a rest day. A rejected feed, an absent job and a withheld edition have different owners.
 
   > Only after explicit read-only approval, use scripts/trace-coverage-day.sql for the agreed dates and follow the intake and recovery section in docs/06-ops.md. Compare the official result, provider access, request ID, ingest receipt, stored events and score, scheduled run and editorial decisions with Today, the exact recording and the podcast feed. Report the first proven break, missing evidence, next owner and a bounded retry proposal. Make no changes, requests to paid providers, replays or new research runs.
 
@@ -73,7 +73,9 @@ Allow **about 20–32 working hours, plus the observation periods below**. Allow
 
   **You'll know it worked when** the release operator has recorded the exact deployment, database and rollback revision, a verified backup and the result of the phone check. A preview cannot publish to the public domain.
 
-- [ ] 🤝 **2–4 h plus rehearsal days** · Check [release readiness](19-release-state.md) for the proposed revision. Obtain a separate cap for any paid rehearsal. Run the free checks first. Verify a complete match day, a real rest day and a withheld run. Use the [founder’s full beta bar](22-vision-and-beta.md) before widening access. It includes at least one approved release by 07:00 London on each of ten consecutive Premier League match days, a median of four of six voices, four weeks of factual feedback, 30 completions, seven-day returns, second voices, the “very disappointed” answer and consent. Track these separately from the same-week count. Do not replay old costs or treat a private rehearsal as a publishable show.
+- [ ] 🤝 **2–4 h plus rehearsal days** · Check [release readiness](19-release-state.md) for the proposed revision. Obtain a separate cap for any paid rehearsal. Run the free checks first. Verify a complete match day, a real rest day and a withheld run. Use the [founder’s full beta bar](22-vision-and-beta.md) before widening access. Require at least one approved release by 07:00 London on each of ten consecutive Premier League match days and a median of four of six voices. Require four weeks without a tester reporting a wrong score, name or fact, with every earlier report traced to its gate and fixed.
+
+  At least 30 distinct testers must each finish a show. At least 40% of those finishers must start another within seven days. At least half of returning testers must play a second AI Pundit on the same match. At least 40% of respondents must answer “very disappointed” to question 3. Close the PostHog and Google Analytics consent item before open marketing. Track these separately from the same-week count. Do not replay old costs or treat a private rehearsal as a publishable show.
 
   **You'll know it worked when** the operator can identify evidence for each day, a valid release decision, the actual cost and the reason for every withheld edition. A queued job still needs a terminal result.
 
