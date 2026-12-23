@@ -142,9 +142,17 @@ export function assess({ latest, finals }) {
   return { ok: missed.length < MISSED_MATCH_DAYS, latest, missed };
 }
 
-// A 380-row list can still be stale. A fixture awaiting kickoff or a
-// resolution yesterday cannot establish that there was a rest day.
-function pendingDay(row) {
+// A 380-row list can still be stale. Validate every result before the
+// league reader narrows the calendar to dates on which a show is due.
+const kickoffClock = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/London",
+  hourCycle: "h23",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+});
+
+function calendarDay(row, now) {
   if (row.period === "Postponed" || row.period === "Cancelled") return;
   if (
     row.kickoffTimezoneString !== "Europe/London" ||
@@ -155,6 +163,13 @@ function pendingDay(row) {
   const day = checkedDate(row.kickoff.slice(0, 10));
   if (day < "2026-07-01" || day > "2027-06-30")
     throw new Error("Official calendar date outside the configured season.");
+  if (row.period === "FullTime") {
+    const { kickoffAt } = finalResult(row);
+    const kickoff = new Date(kickoffAt);
+    if (kickoffClock.format(kickoff) !== row.kickoff.slice(11))
+      throw new Error("Invalid official calendar kickoff offset.");
+    if (kickoff >= now) throw new Error("Official final has a future kickoff.");
+  }
   return day;
 }
 
@@ -192,13 +207,14 @@ export async function checkShow({ now = new Date(), origin, req = requestJson, p
       if (!/^\d+$/.test(id) || ids.has(id) || !periods.has(row.period))
         throw new Error("Invalid official calendar.");
       ids.add(id);
-      if (row.period === "FullTime") {
-        finalResult(row);
-      } else {
-        const day = pendingDay(row);
-        if (day && dates.includes(day) && (!unresolved || day < unresolved.day))
-          unresolved = { day, period: row.period };
-      }
+      const day = calendarDay(row, now);
+      if (
+        row.period !== "FullTime" &&
+        day &&
+        dates.includes(day) &&
+        (!unresolved || day < unresolved.day)
+      )
+        unresolved = { day, period: row.period };
     }
     return page;
   };

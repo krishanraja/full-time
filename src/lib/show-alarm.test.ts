@@ -70,7 +70,7 @@ describe("the alarm for a missing show", () => {
   });
 
   it("does not count a match played today, whose show is not due yet", async () => {
-    const result = await check("2026-12-19", ["2026-12-20", "2026-12-22"]);
+    const result = await check("2026-12-19", ["2026-12-20", "2026-12-22"], "2026-12-22T18:00:00Z");
     expect(result.missed).toEqual(["2026-12-20"]);
   });
 
@@ -147,6 +147,31 @@ describe("the alarm verifies the newest edition", () => {
   it("refuses unsupported seasons and bounds date expansion", async () => {
     await expect(run(payload("2025-05-01"))).rejects.toThrow(/season/);
     expect(() => datesAfter("0001-01-01", "2026-12-22")).toThrow(/range/);
+  });
+  it.each(["2026-06-30", "2026-12-22", "2026-12-23", "2027-07-01", "2030-12-21"])(
+    "validates a final dated %s before filtering to match days already due",
+    async (date) => {
+      await expect(run(payload("2026-12-19"), calendar(["2026-12-20", date]))).rejects.toThrow(
+        /official.*(future|season)/i,
+      );
+    },
+  );
+  it("rejects a wrong offset that moves a future kickoff into the past", async () => {
+    const official = calendar(["2026-12-22"]);
+    Object.assign(official.data[0], { kickoff: "2026-12-22 10:00:00", kickoffTimezone: "BST" });
+    await expect(run(payload("2026-12-19"), official)).rejects.toThrow(/official.*kickoff/i);
+  });
+  it("validates the London clock for a result played today in summer", async () => {
+    const official = calendar(["2026-08-23"]);
+    official.data[0].kickoffTimezone = "BST";
+    await expect(
+      checkShow({
+        now: new Date("2026-08-23T16:00:00Z"),
+        origin: "https://fulltime.fm",
+        req: async (url) =>
+          url.startsWith("https://fulltime.fm/") ? payload("2026-08-21") : official,
+      }),
+    ).resolves.toMatchObject({ ok: true, missed: [] });
   });
   it("rejects a final without an interpretable London date", async () => {
     const official = calendar(["2026-12-21"]);
