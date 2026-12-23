@@ -1,5 +1,6 @@
 import { collectWriting, modelSpend, type ModelLedger } from "@/workflows/model-spend";
 import { PUNDIT_IDS } from "./types";
+import { startEditorialStep, type EditorialOwner } from "./editorial-step.server";
 import { measureModelStep, onStepMeter } from "./model-cost";
 import { loadRightsClearedOriginalityCorpus } from "./research-originality.server";
 import { requireWritingModels } from "./model-selection.server";
@@ -37,8 +38,7 @@ async function mapLimit<T, R>(items: T[], limit: number, run: (item: T) => Promi
 
 type RehearsalOptions = {
   includeAudio: boolean;
-  requireConfirmation?: boolean;
-  claimToken?: string;
+  owner: EditorialOwner;
   ledger?: ModelLedger;
 };
 
@@ -49,7 +49,7 @@ export async function runPrivatePunditRehearsal(
   const startedAt = Date.now();
   const structured = await loadStructuredMatch(matchId, {
     forShow: true,
-    requireConfirmation: options.requireConfirmation,
+    requireConfirmation: options.owner.mode === "publication",
   });
   return rehearse(matchId, options, structured, startedAt);
 }
@@ -74,7 +74,7 @@ export async function runScriptRehearsal(matchId: string, requestId: string) {
       matchId,
       {
         includeAudio: false,
-        claimToken: run.claim_token,
+        owner: { runId: run.id, claimToken: run.claim_token, mode: "editorial" },
         ledger,
       },
       structured,
@@ -107,9 +107,10 @@ async function rehearse(
 ) {
   const ledger: ModelLedger = options.ledger ?? { editions: {}, production: {} };
   const { input, entities, coverageDate } = structured;
+  const publication = options.owner.mode === "publication";
   if (options.includeAudio) {
     const { requireRecordingPath } = await import("./preflight.server");
-    await requireRecordingPath({ coverageDate, matchId }, options.requireConfirmation === true);
+    await requireRecordingPath({ coverageDate, matchId }, publication);
   } else {
     requireWritingModels();
     const { requireWritingSlot } = await import("./preflight.server");
@@ -121,14 +122,16 @@ async function rehearse(
   // reading that excludes the shared claim laboratory and the other writers.
   const { result } = await onStepMeter(async () => {
     ledger.claim = null;
+    await startEditorialStep(options.owner, coverageDate, "claims");
     const reading = await measureModelStep(() => generateClaimLaboratory(pack));
     ledger.claim = { costUsd: reading.costUsd, unpricedRequests: reading.unpricedRequests };
     if (reading.failed) throw new Error(reading.failure);
     const claims = reading.value;
     const replies = await Promise.allSettled(
-      PUNDIT_IDS.map((punditId) =>
-        generateMeasuredVariant({ punditId, pack, claims, originalityCorpus }),
-      ),
+      PUNDIT_IDS.map(async (punditId) => {
+        await startEditorialStep(options.owner, coverageDate, `write:${punditId}`);
+        return generateMeasuredVariant({ punditId, pack, claims, originalityCorpus });
+      }),
     );
     const variants = collectWriting<GeneratedPunditVariant>(ledger, PUNDIT_IDS, replies);
     return { claims, variants, claimCostUsd: reading.costUsd };
@@ -140,8 +143,8 @@ async function rehearse(
     claims,
     claimCostUsd,
     variants,
-    publicationRequested: options.requireConfirmation === true,
-    claimToken: options.claimToken,
+    publicationRequested: publication,
+    claimToken: options.owner.claimToken,
   });
   if (!options.includeAudio || persisted.status !== "narration_review") {
     return {
@@ -168,6 +171,7 @@ async function rehearse(
   const production = await mapLimit(eligible, 3, async (generated) => {
     const id = generated.candidate.punditId;
     ledger.production[id] = "unconfirmed";
+    await startEditorialStep(options.owner, coverageDate, `record:${id}`, persisted.revision);
     const take = await producePunditVariant({
       dropId: persisted.dropId,
       coverageDate,
@@ -200,7 +204,7 @@ async function rehearse(
               ],
         ),
       };
-  if (!options.requireConfirmation || !promise.passed)
+  if (!publication || !promise.passed)
     await recordDraftOutcome(persisted.dropId, persisted.revision, promise);
   return {
     ...persisted,

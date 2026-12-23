@@ -46,7 +46,14 @@ beforeEach(() => {
 
 it("stops at one private listening hold for a partial daily pass", async () => {
   const result = await dailyPunditWorkflow(publish);
+  const owner = { runId: "run", claimToken: "owner", mode: "publication" };
+  expect(steps.prepareEditorialStep).toHaveBeenCalledWith("match", coverageDate, owner, undefined);
   expect(steps.generatePunditStep).toHaveBeenCalledTimes(6);
+  for (const [args] of steps.generatePunditStep.mock.calls)
+    expect(args).toMatchObject({ owner, coverageDate });
+  expect(steps.producePunditStep).toHaveBeenCalledWith(
+    expect.objectContaining({ owner, coverageDate }),
+  );
   expect(steps.producePunditStep).toHaveBeenCalledTimes(1);
   expect(steps.finalizeProducedDropStep).toHaveBeenCalledWith(
     expect.objectContaining({ publicationRequested: true, revision: "revision" }),

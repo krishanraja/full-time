@@ -93,6 +93,7 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
   const run = await claimEditorialRunStep({ ...input, coverageDate });
   if (!run) return { skipped: true, reason: "An idempotent run is already active or passed." };
 
+  const owner = { runId: run.id, claimToken: run.claim_token, mode: input.mode };
   let matchId: string | undefined;
   let dropId: string | undefined;
   let revision: string | undefined;
@@ -101,12 +102,7 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
     const requireConfirmation = input.mode === "publication";
     matchId = input.matchId ?? (await selectFeatureMatchStep(coverageDate, requireConfirmation));
     ledger.claim = null;
-    const prepared = await prepareEditorialStep(
-      matchId,
-      coverageDate,
-      requireConfirmation,
-      input.punditIds,
-    );
+    const prepared = await prepareEditorialStep(matchId, coverageDate, owner, input.punditIds);
     if ("failed" in prepared) {
       ledger.claim = prepared;
       throw new Error(prepared.failure);
@@ -119,6 +115,7 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
     const replies = await Promise.allSettled(
       writing.map((punditId) =>
         generatePunditStep({
+          owner,
           punditId,
           pack: prepared.pack,
           claims: prepared.claims,
@@ -177,6 +174,7 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
     const recordings = await Promise.allSettled(
       selected.map((generated) =>
         producePunditStep({
+          owner,
           dropId: persisted.dropId,
           coverageDate,
           revision: persisted.revision,

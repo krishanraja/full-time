@@ -88,4 +88,46 @@ begin
   end if;
 end;
 $test$;
+do $steps$
+declare
+  day date := '2026-10-03';
+  k text := gen_random_uuid()::text;
+  prior public.editorial_runs;
+  fresh public.editorial_runs;
+  revision uuid := gen_random_uuid();
+  proc text := 'public.start_editorial_step(uuid,uuid,date,text,text,uuid)';
+begin
+  if has_function_privilege('anon',proc,'EXECUTE') or has_function_privilege('authenticated',proc,'EXECUTE')
+    or not has_function_privilege('service_role',proc,'EXECUTE')
+    then raise exception 'Invalid paid step access'; end if;
+  select * into strict prior from public.claim_editorial_run(k,day,'publication','pundit-v1','one');
+  if public.start_editorial_step(prior.id,prior.claim_token,day,'publication','write:zen')
+    or public.start_editorial_step(prior.id,prior.claim_token,day+1,'publication','claims')
+    or public.start_editorial_step(prior.id,prior.claim_token,day,'editorial','claims')
+    or public.start_editorial_step(prior.id,gen_random_uuid(),day,'publication','claims')
+    then raise exception 'Invalid owner or ordering'; end if;
+  if not public.start_editorial_step(prior.id,prior.claim_token,day,'publication','claims')
+    or public.start_editorial_step(prior.id,prior.claim_token,day,'publication','claims')
+    then raise exception 'Claim generation was not reserved once'; end if;
+  if not public.start_editorial_step(prior.id,prior.claim_token,day,'publication','write:zen')
+    or public.start_editorial_step(prior.id,prior.claim_token,day,'publication','write:zen')
+    or public.start_editorial_step(prior.id,prior.claim_token,day,'publication','write:unknown')
+    then raise exception 'Writing was not reserved once per voice'; end if;
+  update public.editorial_runs set draft_revision=revision where id=prior.id;
+  if public.start_editorial_step(prior.id,prior.claim_token,day,'publication','record:stats',revision)
+    or public.start_editorial_step(prior.id,prior.claim_token,day,'publication','record:zen',gen_random_uuid())
+    or not public.start_editorial_step(prior.id,prior.claim_token,day,'publication','record:zen',revision)
+    or public.start_editorial_step(prior.id,prior.claim_token,day,'publication','record:zen',revision)
+    then raise exception 'Invalid recording reservation'; end if;
+  update public.editorial_runs set started_at=now()-interval '4 hours' where id=prior.id;
+  select * into strict fresh from public.claim_editorial_run(k,day,'publication','pundit-v1','two');
+  if fresh.step_starts<>'{}'::jsonb or not (fresh.previous_attempts->0->'stepStarts' ? 'write:zen')
+    or public.start_editorial_step(prior.id,prior.claim_token,day,'publication','claims')
+    or not public.start_editorial_step(fresh.id,fresh.claim_token,day,'publication','claims')
+    then raise exception 'Replaced worker authorisation lost'; end if;
+  update public.editorial_runs set started_at=now()-interval '166 minutes' where id=fresh.id;
+  if public.start_editorial_step(fresh.id,fresh.claim_token,day,'publication','write:stats')
+    then raise exception 'Insufficient time before expiry'; end if;
+end;
+$steps$;
 rollback;

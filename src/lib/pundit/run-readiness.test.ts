@@ -26,6 +26,7 @@ vi.mock("./research-originality.server", () => ({
   loadRightsClearedOriginalityCorpus: async () => [],
 }));
 vi.mock("./service-rest.server", () => ({
+  serviceRpc: async (name: string) => name === "start_editorial_step",
   serviceRest: async (path: string) => {
     if (path.startsWith("release_state?"))
       return [
@@ -63,7 +64,16 @@ vi.mock("./service-rest.server", () => ({
 
 const request = { coverageDate: "2026-12-20", matchId: "af_7" };
 const run = (publication = true, subset?: PunditId[]) =>
-  prepareEditorialStep(request.matchId, request.coverageDate, publication, subset);
+  prepareEditorialStep(
+    request.matchId,
+    request.coverageDate,
+    {
+      runId: "fixture",
+      claimToken: "local",
+      mode: publication ? "publication" : "full_rehearsal",
+    },
+    subset,
+  );
 
 beforeEach(() => {
   local.voices = [...PUNDIT_IDS];

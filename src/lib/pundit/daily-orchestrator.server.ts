@@ -157,8 +157,7 @@ export async function runDailyPunditPipeline(input: {
     const result = await runPrivatePunditRehearsal(matchId, {
       includeAudio: true,
       ledger,
-      claimToken: run.claim_token,
-      requireConfirmation: input.mode === "publication",
+      owner: { runId: run.id, claimToken: run.claim_token, mode: input.mode },
     });
     const report = {
       ...(result.promise ?? { passed: false, checks: [] }),

@@ -168,9 +168,13 @@ The bill is **output tokens, not input**. A judge reads ~7,200 cached tokens for
 
 The model names in this table are unverified against the environment that produced it: the bench that actually published this product's first show was later measured to be Haiku 4.5, not Sonnet 4-6 as assumed here (`00952d4`, 2026-09-21). Treat the $2.14 total as a real measurement and the per-model breakdown as unconfirmed until it is re-measured against the configured environment rather than the code default. Quote the estimate and the logged actual for every run from here on (`AGENTS.md`, "Quote the model spend, every time").
 
-### Local cost checks · 22 December
+### Local cost checks · 23 December
 
 The recording operator compares the approved estimate, `model_cache_usage` entries and returned receipts before retrying a failed run. Keep speech, transcription and other service costs separate. Usage at the checked-in token rates is an estimate. Reconcile it with provider records when authorised. A missing response can still incur a charge.
+
+Before each model group or recording, the daily worker and private rehearsal check the current owner and reserve the step. The last 15 minutes of the three-hour claim are left for work already started. This covers the 800-second maximum step and the handoff. New spending stops if the reservation is refused or its response goes missing. Keep the service-only claim token out of logs, model inputs and recording requests.
+
+For a delayed step, compare `editorial_runs.step_starts` with `previous_attempts[].stepStarts` on the same coverage day. Look up the provider receipts for each timestamp before considering a retry. A recorded start may have stopped before billing. An interrupted attempt can also have costs that never reached the run report. Keep those amounts unknown until reconciled. Never clear the timestamps manually. Drain old workers before deploying the proposed claims migration and the matching workflow together. For rollback, stop dispatch, preserve the receipts, and leave spending paused until a compatible worker is verified.
 
 The daily workflow measures the shared claim step and each edition independently, including requests that overlap on one worker. A synchronous rehearsal or evaluation batch still has one shared ceiling. `PUNDIT_MAX_STEP_COST_USD` defaults to 1.5 when absent. An invalid setting blocks preparation. Reaching a ceiling prevents the next request. Calls already in flight can take the final amount above it. Keep the cost estimate within the authorised budget and leave headroom for in-flight work. The optional local `withDiagnosticBudget` helper reserves funds before each call. The ordinary daily route and its private subset do not invoke it.
 

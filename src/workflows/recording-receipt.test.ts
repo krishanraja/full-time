@@ -2,6 +2,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { confirmRecordingStep, producePunditStep } from "./daily-pundit.steps";
 
 const record = vi.hoisted(() => vi.fn());
+const reserve = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/pundit/editorial-step.server", () => ({ startEditorialStep: reserve }));
+const owner = { runId: "run", claimToken: "owner-only", mode: "publication" as const };
 vi.mock("@/lib/pundit/variant-rehydrate.server", () => ({ readProductionRecord: record }));
 
 const input = {
@@ -100,6 +103,7 @@ it.each([
   await expect(
     producePunditStep({
       ...input,
+      owner,
       entities: [],
       generated: { candidate: { punditId: input.punditId } } as Parameters<
         typeof producePunditStep
@@ -110,5 +114,7 @@ it.each([
     "http://127.0.0.1/api/internal/produce-variant",
     expect.objectContaining({ redirect: "error" }),
   );
+  expect(reserve).toHaveBeenCalledWith(owner, input.coverageDate, "record:zen", input.revision);
+  expect(JSON.stringify(transport.mock.calls)).not.toContain(owner.claimToken);
   expect(producePunditStep.maxRetries).toBe(0);
 });

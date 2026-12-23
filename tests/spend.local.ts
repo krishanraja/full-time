@@ -155,7 +155,21 @@ it("only sends the eligible script to production and keeps its failed audio sepa
   const day = "2026-12-08";
   await syntheticDraft(day);
   fixture("one-eligible");
-  const result = await runPrivatePunditRehearsal("test_edition_" + day, { includeAudio: true });
+  const { claimRun, finishRun } = await import("@/lib/pundit/daily-orchestrator.server");
+  const mode = "full_rehearsal";
+  const run = await claimRun({ coverageDate: day, mode, requestId: randomUUID() });
+  const owner = { runId: run!.id, claimToken: run!.claim_token, mode } as const;
+  const result = await runPrivatePunditRehearsal("test_edition_" + day, {
+    includeAudio: true,
+    owner,
+  });
+  await finishRun({
+    ...owner,
+    status: "quarantined",
+    matchId: result.matchId,
+    dropId: result.dropId,
+    promiseChecks: { passed: false, spend: result.spend },
+  });
   expect(attempt).toHaveBeenCalledTimes(1);
   expect(attempt.mock.calls[0][0].generated.candidate.punditId).toBe("zen");
   expect(result.spend).toMatchObject({
@@ -178,4 +192,108 @@ it("ignores a second delivery of a withheld dispatch on a different worker step"
   const fresh = await dailyPunditWorkflow({ ...input, runToken: "manual:" + randomUUID() });
   expect(fresh).toMatchObject({ promise: { passed: false } });
   expect(calls).toHaveBeenCalledTimes(32);
+});
+
+it("will not spend on delayed claims, scripts or recording after another worker takes over", async () => {
+  const { claimRun, finishRun } = await import("@/lib/pundit/daily-orchestrator.server");
+  const { prepareEditorialStep, generatePunditStep, producePunditStep } =
+    await import("@/workflows/daily-pundit.steps");
+  const original = await claimRun({ ...input, requestId: step.id });
+  expect(original).toBeTruthy();
+  const owner = { runId: original!.id, claimToken: original!.claim_token, mode: input.mode };
+  const models = fixture();
+  const prepare = () => prepareEditorialStep(input.matchId, coverageDate, owner, input.punditIds);
+  const prepared = await prepare();
+  if ("failed" in prepared) throw new Error(prepared.failure);
+  expect(models).toHaveBeenCalledTimes(1);
+  models.mockClear();
+  // Leave queued steps with the same row ID but yesterday's claim token.
+  await serviceRest(path, {
+    method: "PATCH",
+    body: { started_at: new Date(Date.now() - 4 * 3600000).toISOString() },
+  });
+  const replacement = await claimRun({ ...input, requestId: randomUUID() });
+  expect(replacement?.id).toBe(original!.id);
+  expect(replacement?.claim_token).not.toBe(owner.claimToken);
+  const transport = globalThis.fetch;
+  vi.stubEnv("APP_URL", "http://127.0.0.1:3480");
+  vi.stubEnv("CRON_SECRET", "fixture");
+  const recording = vi.fn(() => Response.json({ punditId: "zen", passed: true }));
+  vi.stubGlobal("fetch", async (url: RequestInfo | URL, init?: RequestInit) =>
+    String(url) === "http://127.0.0.1:3480/api/internal/produce-variant"
+      ? recording()
+      : transport(url, init),
+  );
+  const delayed = await Promise.allSettled([
+    prepare(),
+    ...(["zen", "stats"] as const).map((punditId) =>
+      generatePunditStep({
+        owner,
+        coverageDate,
+        punditId,
+        pack: prepared.pack,
+        claims: prepared.claims,
+        originalityCorpus: prepared.originalityCorpus,
+        maxAttempts: 1,
+      }),
+    ),
+    producePunditStep({
+      owner,
+      coverageDate,
+      revision: randomUUID(),
+      dropId: randomUUID(),
+      variantId: randomUUID(),
+      generated: { candidate: { punditId: "zen" } } as Parameters<
+        typeof producePunditStep
+      >[0]["generated"],
+      entities: [],
+    }),
+  ]);
+  console.log("Displaced worker", {
+    modelRequests: models.mock.calls.length,
+    recordings: recording.mock.calls.length,
+  });
+  expect.soft(models.mock.calls.length).toBe(0);
+  expect.soft(recording.mock.calls.length).toBe(0);
+  expect.soft(delayed.map((item) => item.status)).toEqual(Array(4).fill("rejected"));
+  expect(await serviceRest(path + "&select=status,claim_token")).toEqual([
+    { status: "running", claim_token: replacement!.claim_token },
+  ]);
+  await finishRun({
+    runId: replacement!.id,
+    claimToken: replacement!.claim_token,
+    status: "failed",
+  });
+});
+
+it("reserves each paid operation once when simultaneous deliveries overlap", async () => {
+  const { claimRun, finishRun } = await import("@/lib/pundit/daily-orchestrator.server");
+  const { startEditorialStep } = await import("@/lib/pundit/editorial-step.server");
+  const current = await claimRun({ ...input, requestId: step.id });
+  const owner = { runId: current!.id, claimToken: current!.claim_token, mode: input.mode };
+  const race = async (action: () => Promise<void>) => {
+    const replies = await Promise.allSettled(Array.from({ length: 20 }, action));
+    expect(replies.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(replies.filter((r) => r.status === "rejected")).toHaveLength(19);
+  };
+  await race(() => startEditorialStep(owner, coverageDate, "claims"));
+  await race(() => startEditorialStep(owner, coverageDate, "write:zen"));
+  await startEditorialStep(owner, coverageDate, "write:gaffer");
+  const revision = randomUUID();
+  await serviceRest(path, { method: "PATCH", body: { draft_revision: revision } });
+  await race(() => startEditorialStep(owner, coverageDate, "record:zen", revision));
+  const [logged] = await serviceRest<{ step_starts: Record<string, string> }[]>(
+    path + "&select=step_starts",
+  );
+  expect(Object.keys(logged.step_starts).sort()).toEqual([
+    "claims",
+    "record:zen",
+    "write:gaffer",
+    "write:zen",
+  ]);
+  expect(JSON.stringify(logged.step_starts)).not.toContain(owner.claimToken);
+  await finishRun({ ...owner, status: "failed" });
+  await expect(startEditorialStep(owner, coverageDate, "record:gaffer", revision)).rejects.toThrow(
+    /claim/,
+  );
 });

@@ -3,6 +3,8 @@
 -- not expire, even when a durable request is delivered again.
 alter table public.editorial_runs add column previous_attempts jsonb not null default '[]'
   check (jsonb_typeof(previous_attempts) = 'array');
+alter table public.editorial_runs add column step_starts jsonb not null default '{}'
+  check (jsonb_typeof(step_starts) = 'object');
 
 create or replace function public.claim_editorial_run(
   target_key text, target_coverage_date date, target_mode text,
@@ -44,7 +46,7 @@ begin
       request_key,now(),gen_random_uuid()
     ) on conflict(idempotency_key) do update
       set status='running',request_id=excluded.request_id,started_at=now(),claim_token=excluded.claim_token,
-          finished_at=null,failure=null,promise_checks='{}',match_id=null,draft_revision=null,
+          finished_at=null,failure=null,promise_checks='{}',match_id=null,draft_revision=null,step_starts='{}',
           -- Save only the previous receipt, never prompts, scripts or claim tokens.
           previous_attempts=case when current_run.status='queued' then current_run.previous_attempts
             else current_run.previous_attempts || jsonb_build_array(jsonb_build_object(
@@ -53,7 +55,8 @@ begin
               'finishedAt',current_run.finished_at,
               'matchId',current_run.match_id,
               'status',case when current_run.status='running' then 'interrupted' else current_run.status end,
-              'spend',current_run.promise_checks->'spend'
+              'spend',current_run.promise_checks->'spend',
+              'stepStarts',current_run.step_starts
             )) end
     -- A specific founder-approved repair can be judged at most once,
     -- including when an older script used a different request ID.
@@ -77,6 +80,39 @@ begin
   end if;
 end;
 $$;
+
+-- A queued step can outlive an attempt. Allocate the step once against
+-- the current claim, even when a replacement reuses the same row ID.
+-- Leave fifteen minutes of the three-hour lease for the longest paid
+-- operation (800 seconds), including its handoff. Never extend the lease.
+create function public.start_editorial_step(
+  target_run_id uuid, target_claim uuid, target_day date, target_mode text,
+  target_step text, target_revision uuid default null
+) returns boolean language plpgsql security invoker set search_path = '' as $$
+begin
+  if target_step is null or target_step !~ '^(claims|(write|record):(zen|gaffer|stats|romantic|doomer|banter))$'
+    then return false; end if;
+  update public.editorial_runs r
+    set step_starts=r.step_starts || jsonb_build_object(target_step,clock_timestamp())
+    where r.id=target_run_id and r.claim_token=target_claim and r.status='running'
+      and r.mode=target_mode and r.coverage_date=target_day
+      and r.started_at between clock_timestamp()-interval '165 minutes' and clock_timestamp()
+      and not (r.step_starts ? target_step)
+      and (
+        (target_step='claims' and target_revision is null and r.draft_revision is null)
+        or (starts_with(target_step,'write:') and target_revision is null
+          and r.draft_revision is null and r.step_starts ? 'claims')
+        or (starts_with(target_step,'record:') and r.mode<>'editorial'
+          and r.draft_revision=target_revision
+          and r.step_starts ? ('write:'||split_part(target_step,':',2)))
+      );
+  return found;
+end;
+$$;
+revoke all on function public.start_editorial_step(uuid,uuid,date,text,text,uuid)
+  from public,anon,authenticated;
+grant execute on function public.start_editorial_step(uuid,uuid,date,text,text,uuid)
+  to service_role;
 
 -- The private readiness row and the current run are one decision. A lost
 -- acknowledgement can be retried only with the same owner and payload.

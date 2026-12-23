@@ -1,4 +1,5 @@
 import { getStepMetadata } from "workflow";
+import type { EditorialOwner } from "@/lib/pundit/editorial-step.server";
 import type { GeneratedPunditVariant } from "@/lib/pundit/pundit-generator.server";
 import type { PunditId } from "@/lib/pundit/types";
 
@@ -32,7 +33,7 @@ export async function selectFeatureMatchStep(coverageDate: string, requireConfir
 export async function prepareEditorialStep(
   matchId: string,
   requestedCoverageDate: string,
-  requireConfirmation = true,
+  owner: EditorialOwner,
   pundits?: PunditId[],
 ) {
   "use step";
@@ -41,7 +42,7 @@ export async function prepareEditorialStep(
   const ready = await loadInputs(
     matchId,
     requestedCoverageDate,
-    requireConfirmation,
+    owner?.mode === "publication",
     pundits,
   ).catch((error: unknown) => ({
     failed: true as const,
@@ -54,10 +55,13 @@ export async function prepareEditorialStep(
   }));
   if ("failed" in ready) return ready;
 
-  const [{ generateClaimLaboratory }, { measureModelStep }] = await Promise.all([
-    import("@/lib/pundit/pundit-generator.server"),
-    import("@/lib/pundit/model-cost"),
-  ]);
+  const [{ generateClaimLaboratory }, { measureModelStep }, { startEditorialStep }] =
+    await Promise.all([
+      import("@/lib/pundit/pundit-generator.server"),
+      import("@/lib/pundit/model-cost"),
+      import("@/lib/pundit/editorial-step.server"),
+    ]);
+  await startEditorialStep(owner, requestedCoverageDate, "claims");
   const reading = await measureModelStep(() => generateClaimLaboratory(ready.pack), startedAt);
   if (reading.failed) return reading;
   return { ...ready, claimCostUsd: reading.costUsd, claims: reading.value };
@@ -115,6 +119,7 @@ async function loadInputs(
 type Prepared = Exclude<Awaited<ReturnType<typeof prepareEditorialStep>>, { failed: true }>;
 
 export async function generatePunditStep(input: {
+  owner: EditorialOwner;
   punditId: PunditId;
   pack: Prepared["pack"];
   claims: Prepared["claims"];
@@ -122,16 +127,20 @@ export async function generatePunditStep(input: {
   /** Everything the product published in the last fortnight, for every
    *  pundit. Narrowed to this one inside the step. */
   recentLines?: Prepared["recentLines"];
-  coverageDate?: string;
+  coverageDate: string;
   /** Fewer repair rounds than the environment allows, for a diagnostic run. */
   maxAttempts?: number;
 }) {
   "use step";
   const startedAt = Date.now();
-  const [{ generateMeasuredVariant }, { linesToAvoid }] = await Promise.all([
-    import("@/lib/pundit/pundit-generator.server"),
-    import("@/lib/pundit/self-originality"),
-  ]);
+  const { owner, ...writing } = input;
+  const [{ generateMeasuredVariant }, { linesToAvoid }, { startEditorialStep }] = await Promise.all(
+    [
+      import("@/lib/pundit/pundit-generator.server"),
+      import("@/lib/pundit/self-originality"),
+      import("@/lib/pundit/editorial-step.server"),
+    ],
+  );
   // Only this pundit's own lines. A persona is supposed to sound like itself,
   // so holding one pundit to another's phrasing would punish it for having a
   // voice.
@@ -139,7 +148,8 @@ export async function generatePunditStep(input: {
     input.recentLines?.length && input.coverageDate
       ? linesToAvoid(input.punditId, input.recentLines, input.coverageDate)
       : undefined;
-  return generateMeasuredVariant({ ...input, recentlyUsedLines }, startedAt);
+  await startEditorialStep(owner, input.coverageDate, `write:${input.punditId}`);
+  return generateMeasuredVariant({ ...writing, recentlyUsedLines }, startedAt);
 }
 generatePunditStep.maxRetries = 0;
 
@@ -205,6 +215,7 @@ type ProducedVariant = {
  *  that ships sharp and the ffmpeg binary. The step bundle calls it over HTTP
  *  with the cron bearer instead of importing the native modules itself. */
 export async function producePunditStep(input: {
+  owner: EditorialOwner;
   dropId: string;
   coverageDate: string;
   variantId: string;
@@ -216,14 +227,17 @@ export async function producePunditStep(input: {
   const base = (process.env.APP_URL ?? "https://fulltime.fm").replace(/\/$/, "");
   const secret = process.env.CRON_SECRET;
   if (!secret) throw new Error("CRON_SECRET is required to call variant production.");
+  const { owner, ...recording } = input;
+  const { startEditorialStep } = await import("@/lib/pundit/editorial-step.server");
+  const punditId = input.generated.candidate.punditId;
+  await startEditorialStep(owner, input.coverageDate, `record:${punditId}`, input.revision);
   const response = await fetch(`${base}/api/internal/produce-variant`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` },
-    body: JSON.stringify(input),
+    body: JSON.stringify(recording),
     signal: AbortSignal.timeout(800_000),
     redirect: "error",
   });
-  const punditId = input.generated.candidate.punditId;
   // An explicit refusal can be reported. A gateway failure or an unknown
   // response leaves the take unconfirmed until we check the saved revision.
   if ([400, 401, 403, 404, 409, 422].includes(response.status)) {

@@ -339,6 +339,7 @@ export type Database = {
           request_id: string | null
           started_at: string | null
           status: string
+          step_starts: Json
           updated_at: string
         }
         Insert: {
@@ -359,6 +360,7 @@ export type Database = {
           request_id?: string | null
           started_at?: string | null
           status?: string
+          step_starts?: Json
           updated_at?: string
         }
         Update: {
@@ -379,6 +381,7 @@ export type Database = {
           request_id?: string | null
           started_at?: string | null
           status?: string
+          step_starts?: Json
           updated_at?: string
         }
         Relationships: [
@@ -2677,6 +2680,7 @@ export type Database = {
           request_id: string | null
           started_at: string | null
           status: string
+          step_starts: Json
           updated_at: string
         }[]
         SetofOptions: {
@@ -2743,6 +2747,17 @@ export type Database = {
           target_run_id: string
         }
         Returns: string
+      }
+      start_editorial_step: {
+        Args: {
+          target_claim: string
+          target_day: string
+          target_mode: string
+          target_revision?: string
+          target_run_id: string
+          target_step: string
+        }
+        Returns: boolean
       }
       store_editorial_draft: {
         Args: {
