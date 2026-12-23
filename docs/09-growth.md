@@ -3,7 +3,7 @@
 - **Status:** Current
 - **Owner:** Product and growth
 - **Purpose:** Define the product metrics, event taxonomy, growth loops, and experiment rules.
-- **Last reviewed:** 2026-12-22
+- **Last reviewed:** 2026-12-23
 
 ## Measurement principle
 
@@ -119,7 +119,7 @@ Never test removal of AI disclosure, weaker evidence gates, hidden wrong receipt
 
 ## Weekly returning listeners
 
-The North Star reader in Control Center counts distinct signed-in users who
+The documented Control Center measure counts distinct signed-in users who
 listened on two or more UTC dates in the last seven days. A daily edition
 uses a published pundit variant ID. The older episode foreign key remains
 for archive clips. A zero-row read recorded on 22 December found `variant_id`.
@@ -138,18 +138,26 @@ separate `listen_completed` event. A database failure leaves playback intact.
 A single unfinished show can resume on the same browser for seven days.
 Its marker expires on read and clears when playback ends.
 
-Use this aggregate to cross-check the existing Control Center refresh.
+For an independent check, use the [aggregate query](../scripts/check-returning-listeners.sql)
+only with read-only authorisation and an existing operator role that can read
+all listens and confirm account status. Never grant extra access to run it.
 
-```sql
-with fans as (
-  select user_id, count(distinct (listened_at at time zone 'UTC')::date) as days
-  from public.listens
-  where listened_at >= now() - interval '7 days' and user_id is not null
-  group by user_id
-)
-select count(*) as listeners, count(*) filter (where days >= 2) as returning
-from fans;
+```sh
+psql -XqAt -f scripts/check-returning-listeners.sql
 ```
+
+The window ends at the database reading and extends back 168 hours.
+Two voices on one UTC date count as a single day. `returning` includes both
+archive and daily receipts. `dailyReturning` helps isolate the daily show.
+Both count only accounts currently marked non-anonymous. Historical account
+conversions and older client timestamps can limit interpretation. Presence
+of a user ID alone cannot establish a signed-in listen. Future timestamps
+and unknown accounts are excluded.
+
+Compare like-for-like windows with the existing reader. Record discrepancies
+for the owner before drawing conclusions. This check does not change the
+Control Center reader, the North Star or the separate beta measure of whether
+a tester who finishes a show starts another within seven days.
 
 On staging, verify two signed-in starts on the same edition and day produce
 one receipt. Recheck the next UTC day for a second row and one returning fan.

@@ -173,6 +173,25 @@ function checkDayTrace(copy) {
     "Read-only day trace verified both clock changes, holds, missing data, privacy and access.",
   );
   checkMatchMornings(copy);
+  checkListenerCount(copy);
+}
+
+function checkListenerCount(copy) {
+  const read = (role) =>
+    sql(copy, ["-At", "-c", "set role " + role, "-f", "scripts/check-returning-listeners.sql"]);
+  const { listeners, returning } = JSON.parse(read("local_admin"));
+  assert.deepEqual([listeners, returning], [0, 0]);
+  sql(copy, ["-f", "tests/listener-count.fixture.sql"]);
+  const { from, through, ...counts } = JSON.parse(read("local_admin"));
+  assert.equal(Date.parse(through) - Date.parse(from), 168 * 60 * 60 * 1000);
+  assert.deepEqual(counts, { listeners: 6, returning: 3, dailyListeners: 4, dailyReturning: 1 });
+  for (const role of ["anon", "authenticated"])
+    assert.throws(() => read(role), /row-filtered connection/);
+  // The local service role bypasses RLS but lacks access to auth.users.
+  assert.throws(() => read("service_role"), /permission denied/);
+  console.log(
+    "Listener totals verified mixed formats, multiple voices, guests, unknown accounts and time bounds.",
+  );
 }
 
 function checkMatchMornings(copy) {
