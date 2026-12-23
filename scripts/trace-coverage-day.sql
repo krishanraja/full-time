@@ -56,7 +56,7 @@ with clock as (
   select r.id, r.mode, r.status, r.match_id, r.started_at, r.finished_at, r.created_at,
     count(*) over() as total
   from public.editorial_runs r join clock c on r.coverage_date=c.day
-  order by r.created_at desc, r.id limit 10
+  order by coalesce(r.started_at,r.created_at) desc, r.id limit 10
 ), releases as (
   select d.id, d.status, d.published_at, count(v.id) as variants,
     count(*) filter (where v.status='published') as marked_published,
@@ -82,7 +82,7 @@ select jsonb_pretty(jsonb_build_object(
   ) order by started_at desc,id) from intake),'[]'),
   'storedResults', to_jsonb(results),
   'jobRows', coalesce((select max(total) from jobs),0),
-  'jobs', coalesce((select jsonb_agg(to_jsonb(j)-'total' order by created_at desc,id) from jobs j),'[]'),
+  'jobs', coalesce((select jsonb_agg(to_jsonb(j)-'total' order by coalesce(started_at,created_at) desc,id) from jobs j),'[]'),
   'drop', (select to_jsonb(r) from releases r),
   'firstPairByTarget', (select first_pair<=c.target from releases)
 )) from clock c cross join results;

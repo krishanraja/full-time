@@ -146,7 +146,12 @@ function checkDayTrace(copy) {
   assert.equal(spring.intake.length, 10);
   assert.equal(spring.intake[0].outcome, "no_finals");
   assert.equal(spring.intake[0].warnings, 1);
-  assert.equal(spring.jobs[0].status, "failed");
+  assert.equal(spring.jobRows, 12);
+  assert.equal(spring.jobs.length, 10);
+  assert.equal(spring.jobs[0].status, "running");
+  assert.equal(spring.jobs[0].started_at, "2021-03-28T04:30:00+00:00");
+  assert.equal(spring.jobs[1].status, "queued");
+  assert.equal(spring.jobs[2].status, "failed");
   assert.equal(spring.target, "2021-03-28T06:00:00+00:00");
   assert.equal(spring.firstPairByTarget, true);
   const autumn = JSON.parse(read("2021-10-30"));

@@ -52,7 +52,7 @@ The release operator owns the 00:15 UTC ingest and the 09:47 UTC show alarm. The
 psql -XqAt -v day="$DAY" -f scripts/trace-coverage-day.sql
 ```
 
-This takes one read-only snapshot, using the database clock. It refuses row-filtered connections. It shows totals and the ten most recent intake rows and editorial jobs, stored Premier League results, the parent and aggregate edition statuses. A job row can include earlier attempts in the database. Use its ID for a deeper review. The output excludes raw warnings, scripts, audio addresses, claim tokens and customer data. Missing fields on an older schema stay null.
+This takes one read-only snapshot, using the database clock. It refuses row-filtered connections. It shows totals and the ten most recent intake rows and editorial jobs, stored Premier League results, the parent and aggregate edition statuses. Jobs are ordered by the latest start, or creation time while queued. Reclaiming a job preserves its original creation time. A job row can include earlier attempts in the database. Use its ID for a deeper review. The output excludes raw warnings, scripts, audio addresses, claim tokens and customer data. Missing fields on an older schema stay null.
 
 1. Compare `intake` with the actual scheduler log by day, start and request ID. A missing row cannot distinguish a missed dispatch from a failed log write. A tie in start times has no reliable order. Compare `storedResults` with the confirmed results for the league before concluding the day was empty.
 2. Compare `jobs` by mode. A private rehearsal cannot establish a publication run. Check the worker or the [listening inbox](#morning-listening-handoff) if the job is waiting or missing. An `approved` parent can still be private and awaiting human review.
@@ -82,35 +82,14 @@ The proposed `ingest_runs.receipt` preserves the intake result after the host lo
 
 The `ingest_completed` line keeps the same receipt and a `ledgerConfirmed` flag. If false, look up the request independently. A lost response can follow a commit. A null `crosscheck` means the comparison never completed. Apply the receipt column before the handler. For a rollback, revert the handler and retain all historical rows.
 
-Use an authorised read for one date. Older deployments may lack the new columns. `select *` below is confined to the service-only run ledger.
+**Follow up in the same authorised environment.** The trace command exits after its snapshot. For the queries below open a new session with `psql -X -v ON_ERROR_STOP=1 -v day="$DAY"`, using the same validated date and role. Each block takes a fresh read-only snapshot. Keep warnings private. A row hidden by access rules or a table absent from an older installation cannot establish a clean day.
+
+The first block works with the original intake ledger (`20260921120000`) and later schemas. Only the service-only run ledger uses `select *` so old rows remain readable.
 
 ```sql
+begin isolation level repeatable read read only;
 select * from public.ingest_runs
-where coverage_date = :coverage_date order by started_at desc limit 10;
-
-select match_id, observed_at, previous_home, previous_away, home_score, away_score,
-       secondary_dispute, conflict, held_drops, held_episodes
-from public.match_score_observations
-where (kickoff_at at time zone 'Europe/London')::date=:coverage_date
-order by observed_at desc, match_id limit 120;
-
-select h.match_id, h.observed_at, h.changed, h.held_drops, h.held_episodes
-from public.match_detail_changes h join public.matches m on m.id=h.match_id
-where (m.kickoff_at at time zone 'Europe/London')::date=:coverage_date
-  and cardinality(h.held_drops)+cardinality(h.held_episodes)>0
-order by h.observed_at desc, h.match_id limit 120;
-
-select e.match_id, e.source_id, e.changed_at, e.intake_at, e.held_drops, e.held_episodes
-from public.match_estimate_changes e join public.matches m on m.id=e.match_id
-where (m.kickoff_at at time zone 'Europe/London')::date=:coverage_date
-order by e.changed_at desc limit 120;
-
-select t.match_id, t.observed_at, t.held_drops, t.held_episodes,
-       jsonb_array_length(t.previous_events) as retained,
-       jsonb_array_length(t.incoming_events) as rejected
-from public.match_timeline_conflicts t join public.matches m on m.id=t.match_id
-where (m.kickoff_at at time zone 'Europe/London')::date=:coverage_date
-order by t.observed_at desc, t.match_id limit 120;
+where coverage_date = :'day'::date order by started_at desc, id limit 10;
 
 select m.id, m.home_score, m.away_score, c.feeds_agree, c.updated_at,
        count(e.id) as events,
@@ -120,8 +99,39 @@ select m.id, m.home_score, m.away_score, c.feeds_agree, c.updated_at,
                             and e.team_id=m.away_team_id) as away_goals
 from public.matches m left join public.match_context c on c.match_id=m.id
 left join public.match_events e on e.match_id=m.id
-where m.league_id='af_39' and (m.kickoff_at at time zone 'Europe/London')::date=:coverage_date
+where m.league_id='af_39' and (m.kickoff_at at time zone 'Europe/London')::date = :'day'::date
 group by m.id,c.feeds_agree,c.updated_at;
+rollback;
+```
+
+Only run the next block on a database with the observation, atomic ingest and estimate migrations (`20261222084500`, `20261222090000` and `20261222123000`). If they are missing, record the gap and consult the original intake and host logs.
+
+```sql
+begin isolation level repeatable read read only;
+select match_id, observed_at, previous_home, previous_away, home_score, away_score,
+       secondary_dispute, conflict, held_drops, held_episodes
+from public.match_score_observations
+where (kickoff_at at time zone 'Europe/London')::date = :'day'::date
+order by observed_at desc, match_id limit 120;
+
+select h.match_id, h.observed_at, h.changed, h.held_drops, h.held_episodes
+from public.match_detail_changes h join public.matches m on m.id=h.match_id
+where (m.kickoff_at at time zone 'Europe/London')::date = :'day'::date
+  and cardinality(h.held_drops)+cardinality(h.held_episodes)>0
+order by h.observed_at desc, h.match_id limit 120;
+
+select e.match_id, e.source_id, e.changed_at, e.intake_at, e.held_drops, e.held_episodes
+from public.match_estimate_changes e join public.matches m on m.id=e.match_id
+where (m.kickoff_at at time zone 'Europe/London')::date = :'day'::date
+order by e.changed_at desc limit 120;
+
+select t.match_id, t.observed_at, t.held_drops, t.held_episodes,
+       jsonb_array_length(t.previous_events) as retained,
+       jsonb_array_length(t.incoming_events) as rejected
+from public.match_timeline_conflicts t join public.matches m on m.id=t.match_id
+where (m.kickoff_at at time zone 'Europe/London')::date = :'day'::date
+order by t.observed_at desc, t.match_id limit 120;
+rollback;
 ```
 
 Treat a failed day as a possible correction. A missing score in one game must not leave another game’s corrected result public. The intake checks fixture and club IDs across the whole response, including recognisable IDs in malformed rows. It records each unambiguous final in a separate database transaction. A duplicate fixture or team cannot establish a result. A bad batch returns 502, or 500 for a rejected database write, without writing new timelines. Check the warnings and `heldContent` even when the run failed. An oversized set of finals is refused. Compare it with the official day before attempting recovery.
