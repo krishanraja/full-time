@@ -451,7 +451,17 @@ Exercise `tests/prediction-lock.local.sql` in a fresh disposable migrated databa
 
 ### Raw forecast access is a release blocker
 
-On a fresh local schema, the policy named `Locked predictions and receipts are public` allows anonymous reads as soon as `locked_at` is present. That includes open rows, probabilities and stored scoring fields. `tests/prediction-lock.local.sql` demonstrates this without changing any grant. The compatibility `/predictions` endpoint also has a wider contract, including probability fields. Turning off score display only masks some returned fields. Keep registration, public scoring and training disabled.
+On a fresh local schema, the policy named `Locked predictions and receipts are public` allows anonymous reads as soon as `locked_at` is present. That includes open rows, probabilities and stored scoring fields. `tests/prediction-lock.local.sql` demonstrates this without changing any grant. The compatibility `/predictions` endpoint also has a wider contract, including probability fields. Keep registration, public scoring and training disabled.
+
+On the 23 December local branch the compatibility reader omits `brier_score`, `log_loss` and `settlement` from the query unless scores are explicitly enabled. It keeps the three response keys null by default. It still returns locked calls, probabilities and original text that could mention a score. It checks the response shape, rejects a mismatched AI Pundit or a failed read with 503, and prevents shared caching. No permission changed.
+
+| Simulated column denial on a disposable schema | Compatibility list with scoring off | Settled receipts |
+| --- | --- | --- |
+| Brier score and log loss | Available | Available |
+| Those fields and settlement | Available | Unavailable. The settlement is checked against the stored result. |
+| Pundit probabilities | Unavailable | Unavailable. Reconstructing the original call needs the probabilities. |
+
+The application must keep enough information to check a result privately. Removing columns from the public role without replacing that read would break the receipt check. A role that can read the current table directly can bypass the application entirely.
 
 Before activation, engineering and the founder must approve the public fields and any database access changes. Inventory existing readers. Provide a narrow reviewed projection for both routes before retiring raw reads. On the disposable schema check that anonymous, guest and ordinary account sessions cannot read open calls or hidden scores by table, RPC or either app route. Test wrong and partial results and a missing link. Preserve service access and immutable history. If a check fails, hold the rollout and retain the audit record. No live access check or policy change took place in the local work.
 

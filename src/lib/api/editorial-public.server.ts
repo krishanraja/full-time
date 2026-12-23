@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
   MATCH_LIMIT,
   completedMatchDay,
@@ -774,27 +775,45 @@ export async function getReporterFeed(limit = 100) {
   return released.filter((row) => eligible.has(row.drop_id));
 }
 
-export type PublicPrediction = {
-  id: string;
-  pundit_id: PunditId;
-  match_id: string;
-  kickoff_at: string;
-  locked_at: string;
-  shared_probabilities: Record<string, number>;
-  pundit_probabilities: Record<string, number>;
-  thesis: string;
-  measurable_advantage: string;
-  indicator: string;
-  expected_turning_point: string;
-  falsifier: string;
-  evaluation_rule: Record<string, unknown>;
-  settlement: { outcome?: "home" | "draw" | "away" } | null;
-  status: "open" | "correct" | "partly_correct" | "wrong" | "unjudgeable";
-  brier_score: number | null;
-  log_loss: number | null;
-  receipt: string | null;
-  settled_at: string | null;
-};
+// Compatibility fields only. Derive the database selection and the response
+// from the same schema so a disabled score never needs a read grant here.
+const forecastTime = z.iso.datetime({ offset: true });
+const forecastRule = z.object({
+  metric: z.string(),
+  operator: z.enum(["gt", "gte", "lt", "lte", "eq", "between"]),
+  value: z.union([z.number(), z.string(), z.tuple([z.number(), z.number()])]),
+  window: z.string().optional(),
+});
+const probabilities = z.object({ home: z.number(), draw: z.number(), away: z.number() });
+const publicPrediction = z.object({
+  id: z.uuid(),
+  pundit_id: z.enum(PUNDIT_IDS),
+  match_id: z.string(),
+  kickoff_at: forecastTime,
+  locked_at: forecastTime,
+  shared_probabilities: probabilities,
+  pundit_probabilities: probabilities,
+  thesis: z.string(),
+  measurable_advantage: z.string(),
+  indicator: z.string(),
+  expected_turning_point: z.string(),
+  falsifier: z.string(),
+  evaluation_rule: forecastRule,
+  settlement: z
+    .object({
+      outcome: z.enum(["home", "draw", "away"]).optional(),
+      rule: forecastRule.optional(),
+      observed: z.union([z.number(), z.string()]).nullish(),
+    })
+    .nullable(),
+  status: z.enum(["open", "correct", "partly_correct", "wrong", "unjudgeable"]),
+  brier_score: z.number().nullable(),
+  log_loss: z.number().nullable(),
+  receipt: z.string().nullable(),
+  settled_at: forecastTime.nullable(),
+});
+const unscored = publicPrediction.omit({ brier_score: true, log_loss: true, settlement: true });
+export type PublicPrediction = z.infer<typeof publicPrediction>;
 
 export async function getPublicReceipts(pundit: PunditId, id: string | null, offset: number) {
   const filter = id ? `&id=eq.${id}&limit=1` : `&offset=${offset}&limit=${RECEIPT_PAGE_SIZE + 1}`;
@@ -811,15 +830,17 @@ export async function getPublicReceipts(pundit: PunditId, id: string | null, off
   return { items, more: !id && rows.length > page.length, withheld: items.length < page.length };
 }
 
-export async function getPublicPredictions(pundit: PunditId) {
-  const predictions = await publicRest<PublicPrediction[]>(
-    `prediction_ledger?pundit_id=eq.${pundit}&select=id,pundit_id,match_id,kickoff_at,locked_at,shared_probabilities,pundit_probabilities,thesis,measurable_advantage,indicator,expected_turning_point,falsifier,evaluation_rule,settlement,status,brier_score,log_loss,receipt,settled_at&order=kickoff_at.desc&limit=100`,
+export async function getPublicPredictions(pundit: PunditId): Promise<PublicPrediction[]> {
+  const scores = process.env.PUBLIC_FORECAST_SCORES_ENABLED === "true";
+  const schema = scores ? publicPrediction : unscored;
+  const fields = Object.keys(schema.shape).join(",");
+  const rows = await publicRest<unknown>(
+    `prediction_ledger?pundit_id=eq.${pundit}&select=${fields}&order=kickoff_at.desc&limit=100`,
   );
-  if (process.env.PUBLIC_FORECAST_SCORES_ENABLED === "true") return predictions;
-  return predictions.map((prediction) => ({
-    ...prediction,
-    brier_score: null,
-    log_loss: null,
-    settlement: null,
-  }));
+  if (!Array.isArray(rows) || rows.length > 100) throw new Error("Invalid predictions.");
+  return rows.map((row) => {
+    const prediction = schema.parse(row);
+    if (prediction.pundit_id !== pundit) throw new Error("Unexpected pundit.");
+    return { brier_score: null, log_loss: null, settlement: null, ...prediction };
+  });
 }
