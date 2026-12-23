@@ -3,9 +3,11 @@
 - **Status:** Current
 - **Owner:** Engineering and product
 - **Purpose:** Let a new technical or commercial agent find current truth, act safely, and leave an auditable handoff.
-- **Last reviewed:** 2026-12-22
+- **Last reviewed:** 2026-12-23
 
 ## Start here
+
+For the coverage incident, start with the [engineering closeout](19-release-state.md#match-mornings-engineering-closeout). Use the [release checklist](launch-checklist.md) to record each decision. Keep diagnostic work read-only until the operator has identified the first failed step.
 
 Read in this order:
 

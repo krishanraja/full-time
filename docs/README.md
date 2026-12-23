@@ -2,6 +2,8 @@
 
 **Every page here serves one outcome: listeners who come back within the same week (target and deadline: [`NORTH_STAR.md`](./NORTH_STAR.md)). Where that stands today, and the next step, is in [`../NOW.md`](../NOW.md).**
 
+For the current coverage gap, see the [engineering closeout](19-release-state.md#match-mornings-engineering-closeout), [release checklist](launch-checklist.md) and [rollback steps](06-ops.md#rollback).
+
 This handbook is the operating contract for Full Time. It serves founders, product and engineering agents, operators, reviewers, support, marketers, sellers, and partners who need current answers without guessing from the codebase.
 
 - **Status:** Current documentation index

@@ -1,13 +1,13 @@
 # Full Time · a safe return to daily coverage
 
-- **Status:** Proposed checks for the local branch, 23 December 2026. Hold release.
+- **Status:** Release checks, 23 December 2026. Hold public launch.
 - **Owner:** Krish and the release operator
 - **Purpose:** Decide whether a fan can hear a checked show tomorrow and come back for another.
 - **Last reviewed:** 2026-12-23
 
 The web app runs on Vercel using Node 24 and TanStack Start. Supabase holds matches, sign-ins, recordings and approvals. GitHub Actions runs the morning alarm. The [last public check](19-release-state.md) on 21 December found four dates with a listed edition, most recently 19 October. Playback was unverified. That record does not establish the current cause.
 
-Allow **about 20–32 working hours, plus the observation periods below**. Allow extra time for repairs, rights review, provider lead time and the wait for two match mornings. These are planning estimates. The branch is local. None of the steps below authorises external access, account changes, paid calls, deployment or sending anything to listeners.
+Allow **about 20–32 working hours, plus the observation periods below**. Allow extra time for repairs, rights review, provider lead time and the wait for two match mornings. These are planning estimates. The [rehearsal results](19-release-state.md#match-mornings-engineering-closeout) cover isolated tests only. None of the steps below authorises external access, account changes, paid calls, deployment or sending anything to listeners.
 
 **🧑 You** make the decisions. **🤖 Agent** can do the technical work in the quoted brief. **🤝 Together** means a person controls access or signs off the result. Stop on any failed check.
 
