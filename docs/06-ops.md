@@ -3,7 +3,7 @@
 - **Status:** Current runbook
 - **Owner:** Release operator and on-call
 - **Purpose:** Operate rehearsals, publication, incidents, secrets, deployments, and rollback safely.
-- **Last reviewed:** 2026-12-23
+- **Last reviewed:** 2026-12-24
 
 ## Default posture
 
@@ -359,7 +359,7 @@ For a 409 or lost reply, stop and compare the revision, timestamp, snapshot hash
 Before diagnosing a failed run as six bad scripts, establish that the bar is one good writing can clear. Twelve dimensions gate publication at four out of five, and those floors were written from what the judges were already rejecting, so they record the judges' opinion until something independent is measured against them.
 
 1. Pick a published variant and a professional match report about the same fixture.
-2. Run the `Full Time - Calibrate The Judges` workflow with that `variantId` and the report pasted into `script`, or `POST /api/internal/judge-calibration` with the cron bearer.
+2. Run the `Full Time - Judge Calibration` workflow with that `variantId` to score the stored script. The workflow cannot take pasted text. To score the report beside it, `POST /api/internal/judge-calibration` with the cron bearer and the report in `subjects`.
 3. Read `verdict`, then the per-dimension table. `specBound` marks the two dimensions that grade against a pundit spec an outside writer never saw; ignore them when reading the comparison.
 4. A professional report averaging under 3.5 on the ten craft dimensions means the floors are wrong. Move the floors. It does not mean lowering them across the board: move the specific ones the verdict names.
 5. A professional report clearing the bar means the floors are right and the gap is in the writer prompt. Work the prompt against this corpus, not by firing paid runs.

@@ -104,8 +104,10 @@ character performance. Numerical quality floors remain unchanged.
 
 The release is a cumulative local candidate against committed `.1`, superseding
 uncommitted `.2`; it declares shared plus all six profile owners. Existing version
-files and the earlier local manifest are preserved. It is not deployed, and no new
-script or audio generation has established qualitative improvement.
+files and the earlier local manifest are preserved. It was merged to `main` on
+27 October 2026 (`ce10e52`). The running revision is read live in Vercel. One
+paid script on it was refused the same day (below), and no new recording has
+established qualitative improvement.
 
 The old shared file is retained. New scripts carry the new shared hash;
 historical scripts keep their original reference and need explicit re-review
