@@ -40,6 +40,7 @@ Objection it answers: "AI-generated editorial cannot be held to a standard." Her
 
 <!-- north-star-state {"week_of":"2026-12-21","week_target":214,"current":0,"current_as_of":"2026-12-21","current_source":"Supabase FullTime listens, read by the Control Center North Star reader, read-only","urgency":5,"urgency_reason":"under 40% of the week's target two weeks running (0% now)"} --> **North Star number: U5, stalled.** Listeners who come back within the same week: 0, against 214 this week, on the way to 10,000 by 31 May 2027. The 14 December checkpoint (169) was missed. Everything else pauses unless it moves the number.
 
+- The evidence pack keeps possession published in tenths, such as 68.4 and 31.6. The snapshot collected by the failed scheduled intake of 24 December passes when replayed: 12 of 12 facts are kept. No show was made or published. Model spend: $0. (2026-12-24)
 - `docs/QUALITY_MANUAL.md` gives each live part its bar, check and last result, and opens with the six steps between today and one published show. A pull request now also runs the handbook check and replays one whole reviewed script through the text gates. The start of the scheduled evidence intake, broken on main since 23 December by an import plain Node cannot read, passes again and is tested on every pull request. No show was made or published. Model spend: $0. (2026-12-24)
 - Two synthetic match mornings and withdrawal passed on a disposable database. A returning test account counted once. On 23 December the public Today endpoint still listed 19 October as the latest coverage. Direct reads exposed held material in local tests. Keep publication and new checkout on hold. (2026-12-23)
 - A day the match ingest could not read is now a failure, not an empty day: a refused fixtures request answers 502, a refused database write 500, and every run leaves a row in `ingest_runs` with the reason. A daily alarm (`show-alarm.yml`) is red until a show follows the match days being played: 26 have passed without one since 19 October. **Probable cause, not yet confirmed in production:** the free API-Football plan refuses this season, and until 22 December a refusal was recorded nowhere and answered as an empty day. No show is restored by this. (2026-12-22)
@@ -52,6 +53,7 @@ Objection it answers: "AI-generated editorial cannot be held to a standard." Her
 
 ## What changed recently
 
+- 2026-12-24 Since 22 December the pack had treated possession as a whole number and withheld both figures, which stopped the scheduled intake. A split that does not add up to 100 is still withheld. A test on every pull request now covers both.
 - 2026-12-24 The replay on real scripts was always skipped on a pull request and nothing ran the handbook check or the intake tests on a change to the evidence code. The new replay also found that a goal minute written as one ordinal word is not checked by the numeric gate; that is recorded, not fixed. The loudness, peak, pause and range limits had no test at their edges, so each could be loosened unseen; they do now.
 - 2026-12-22 Full sweep for silent failures, because two months without a show left every check green. The same change keeps a match's stored events when new ones are refused, reads the subscription from the invoice field Stripe now uses, passes the judge calibration concurrency input through, and keeps one answer brief open instead of a new one each week. Model spend: $0.
 - 2026-12-21 Documentation sweep: the README, handbook and handoffs now say that no show has published since the one for 19 October, that December will be missed, and what unblocks both. The likely link between the API-Football plan and the missing shows is written down for the first time. Model spend: $0.
@@ -64,7 +66,7 @@ Earlier bullets are archived verbatim in `docs/history/LOG.md`, newest first.
 
 ## What is next and what is waiting on Krish
 
-- Next (2026-12-24): With read-only approval, trace the first missing match day after 19 October across the deployed scheduler, intake receipt, stored match, editorial decision and public delivery using docs/06-ops.md.
+- Next (2026-12-24): Read the scheduled intake of Sunday 27 December, 08:00 London, to its end, including its live check.
 - Hold launch and new checkout. The [engineering closeout](docs/19-release-state.md#match-mornings-engineering-closeout) records a simulated return and a direct database access gap. Follow the [release checklist](docs/launch-checklist.md) before resuming publication.
 - Open: one signed-in test play, to prove the count works. Clears when that play appears in `listens`.
 - Waiting on Krish, not yet filed: a new target date for the release, and whether guests count towards the North Star number. Each clears with one dated ruling in `docs/12-roadmap.md`.
