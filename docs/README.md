@@ -9,7 +9,7 @@ This handbook is the operating contract for Full Time. It serves founders, produ
 - **Status:** Current documentation index
 - **Owner:** Founder and product
 - **Purpose:** Route every reader and autonomous agent to the right source of truth.
-- **Last reviewed:** 2026-12-23
+- **Last reviewed:** 2026-12-24
 - **Production authority:** GitHub `main` plus observed behavior on the current Vercel production deployment
 
 ## Source-of-truth order
@@ -27,6 +27,10 @@ When two records conflict, use this order:
 Never convert a roadmap decision into a live claim. Never convert an implemented control into proof that the product is reliable, loved, licensed, or ready to sell.
 
 ## Read by task
+
+Before you raise the quality of any part, or review work on one, read the [quality manual](./QUALITY_MANUAL.md). It opens with the six steps between today and one published show.
+
+Where a guide calls work of 22 or 23 December 2026 local, a branch or proposed, that work was merged to `main` on 23 December. The [engineering closeout](./19-release-state.md#match-mornings-engineering-closeout) says what is still read live.
 
 For scripts, voice performance and growth audio selection, read the [spoken production and listening standard](./24-listening-standard.md). It distinguishes an implementation candidate, an approved audition and a full-length listening verdict.
 
@@ -54,6 +58,7 @@ For the current alpha sprint, read the [alpha readiness handoff](./26-alpha-read
 | ---------------------------------------------------------------------- | -------------------------------- | -------------------------------------------------------------------------------------- |
 | [`../NOW.md`](../NOW.md)                                               | Current, steward-maintained      | Router: what Full Time is, where it is at the recorded head, what changed, and where the detail and history live |
 | [`NORTH_STAR.md`](./NORTH_STAR.md)                                     | Current, only Krish changes it   | The outcome, its number, target, deadline and weekly ladder |
+| [`QUALITY_MANUAL.md`](./QUALITY_MANUAL.md)                             | Current                          | What good means for each live part, the check that holds it, and what stands before the next show |
 | [`HARNESS_CONTEXT.md`](./HARNESS_CONTEXT.md)                           | Generated, do not edit           | This repository's operating context, written by the ai-harness workflow |
 | [`product-state.json`](./product-state.json)                           | Current, machine-readable        | Product facts, shipped behavior, known gaps, offer state, claims, and evidence paths   |
 | [`00-product.md`](./00-product.md)                                     | Current                          | Product promise, user experience, doctrine, scope, and launch standard                 |
@@ -71,9 +76,6 @@ For the current alpha sprint, read the [alpha readiness handoff](./26-alpha-read
 | [`11-legal.md`](./11-legal.md)                                         | Current posture, counsel pending | Privacy, rights, disclosure, processors, billing, and takedown rules                   |
 | [`12-roadmap.md`](./12-roadmap.md)                                     | Current                          | Remaining work, implementation gaps, deferrals, and decisions                          |
 | [`13-agent-handoff.md`](./13-agent-handoff.md)                         | Current                          | Fast orientation and safe handoff for engineering and commercial agents                |
-| [`14-build-plan.md`](./14-build-plan.md)                               | Historical                       | Original single-voice prototype and what replaced it                                   |
-| [`15-access-and-waitlist-plan.md`](./15-access-and-waitlist-plan.md)   | Historical                       | Previous access and billing experiments                                                |
-| [`16-ask-your-pundit.md`](./16-ask-your-pundit.md)                     | Proposal                         | Evidence-bounded interactive Q&A discovery spec                                        |
 | [`18-world-class-pundit-system.md`](./18-world-class-pundit-system.md) | Current                          | Implemented AI Pundit system and release controls                                      |
 | [`19-release-state.md`](./19-release-state.md)                         | Current                          | Live source, enabled state, gaps, blockers, and next operator sequence                 |
 | [`20-research-intake.md`](./20-research-intake.md)                     | Current                          | Private source intake, rights attestation, and corpus procedure                        |
@@ -85,9 +87,11 @@ For the current alpha sprint, read the [alpha readiness handoff](./26-alpha-read
 | [`26-alpha-readiness-handoff.md`](./26-alpha-readiness-handoff.md)     | Current continuation route       | Alpha decisions, evidence intake history, editorial limits and next sequence         |
 | [`27-voice-tools.md`](./27-voice-tools.md)                             | Current, local tools only        | Soundbites and the club opener cut at pauses with the disclosure burned in, the morning push disclosure, and the audio critic stop |
 | [`premier-league-evidence-actions.md`](./premier-league-evidence-actions.md) | Current, internal only | Scheduled private evidence intake to Drive: cadence, secrets by name, failure modes, cutover |
+| [`../src/routes/README.md`](../src/routes/README.md)                   | Current                          | Every route, who can reach it and what it returns |
+| [`../codex/README.md`](../codex/README.md)                             | Current                          | How a session queues art, motion and animation work for the build computer |
 | [`history/LOG.md`](./history/LOG.md)                                   | Append-only log                  | Dated record of reconciliations, moves, and archived documents; never describes current behavior |
 
-Number 17 remains intentionally unused.
+Three files in this folder never direct current work: `14-build-plan.md` and `15-access-and-waitlist-plan.md` are historical, and `16-ask-your-pundit.md` is a proposal that was not built. Number 17 remains intentionally unused.
 
 ## Shared vocabulary
 
@@ -117,7 +121,7 @@ Run:
 pnpm run docs:check
 ```
 
-The check validates the product-state schema, current-document metadata, navigation contract, `/feed` redirect, core terminology, and index coverage. It supplements review; it does not prove deployment parity or commercial readiness.
+The check validates the product-state schema, current-document metadata, navigation contract, `/feed` redirect, core terminology, relative links, and that this index names every guide in the folder. Since 2026-12-24 it runs on every pull request in `verify.yml`, with the check on the quality manual. It supplements review; it does not prove deployment parity or commercial readiness.
 
 ## Maintaining the handbook
 

@@ -79,27 +79,18 @@ for (const path of currentDocs) {
   requireText(path, /\*\*Status:\*\*/, "missing Status field");
   requireText(path, /\*\*Owner:\*\*/, "missing Owner field");
   requireText(path, /\*\*Purpose:\*\*/, "missing Purpose field");
-  // 2026-08-11 was the full handbook reconciliation. 2026-09-04 is the founder
-  // launch override; only the documents that changed carry that date. 2026-09-21
-  // is the league-table evidence tier and the consequence licence. 2026-09-22 is
-  // the shared judge cache fix, per-run spend recording, and the fixture field
-  // added to the public payload; only the documents that changed carry that date.
-  // 2026-09-27 is Premier League only, one match on Today, and the no-scroll frame.
-  // 2026-10-02 is the premium visual system: covers, seal, atmosphere, type.
-  // 2026-10-16 is the pilot beta, the December release target and its bar, and
-  // the feedback inbox.
-  // 2026-10-21 is the answer hub, the favicon set and the social card.
-  // 2026-10-26 records solo analysis before adoption-gated paid conversation.
-  // 2026-12-04 is the synthetic-voice disclosure on the morning push and on
-  // soundbite and opener clips; only the documents that changed carry that date.
-  // 2026-12-15 is the answer hub's Markdown copies and AI crawler visit counts.
-  // 2026-12-22 covers the local replay and daily playback checks.
-  // 2026-12-23 covers delayed withdrawals and local release readiness.
-  requireText(
-    path,
-    /\*\*Last (?:reviewed|verified):\*\* 2026-(?:0(?:8-11|9-04|9-07|9-21|9-22|9-27)|10-(?:02|16|21|26)|12-(?:04|15|22|23))/,
-    "review date is stale",
-  );
+  // The handbook was first reconciled on 2026-08-11, so nothing current is
+  // older. Until 2026-12-24 this was a list of allowed days, and a guide
+  // reviewed on any other day failed. One day of slack covers a reviewer ahead
+  // of the runner's clock.
+  const reviewed = read(path).match(
+    /\*\*Last (?:reviewed|verified):\*\* (\d{4}-\d{2}-\d{2})\b/,
+  )?.[1];
+  const time = Date.parse(`${reviewed}T00:00:00Z`);
+  const realDay = Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === reviewed;
+  if (!realDay || reviewed < "2026-08-11" || time > Date.now() + 86_400_000) {
+    failures.push(`${path}: review date must be a real day from 2026-08-11 to today`);
+  }
 }
 
 for (const path of [
@@ -137,6 +128,13 @@ const docsIndex = read("docs/README.md");
 for (const path of [...currentDocs, "docs/product-state.json"]) {
   const name = path.replace("docs/", "");
   if (!docsIndex.includes(name)) failures.push(`docs/README.md: missing ${name}`);
+}
+
+// A guide that the index never names is one a newcomer cannot find.
+for (const name of readdirSync(resolve(root, "docs"))) {
+  if (name.endsWith(".md") && name !== "README.md" && !docsIndex.includes(name)) {
+    failures.push(`docs/README.md: missing ${name}`);
+  }
 }
 
 const markdownFiles = [

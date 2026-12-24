@@ -23,6 +23,8 @@ dated external observations before treating them as current.
 
 Rules: `docs/19-release-state.md`.
 
+Read `docs/QUALITY_MANUAL.md` before you raise the quality of any part or review work on one: it holds the bar, the check and the last result for each, and the steps left before the next show.
+
 ## Pundit personality and creative continuity
 
 Read `docs/25-personality-system.md` before changing persona, tone, humour or

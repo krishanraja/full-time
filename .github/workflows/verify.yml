@@ -36,6 +36,14 @@ jobs:
         with:
           node-version: 24
 
+      # These three need only Node, so they run before the install and answer in
+      # seconds. The first proves the manual's own check can still fail.
+      - name: Quality manual and handbook
+        run: |
+          node scripts/check-quality-manual.mjs --self-test
+          node scripts/check-quality-manual.mjs
+          node scripts/check-documentation.mjs
+
       - uses: pnpm/action-setup@v4
         with:
           version: 11.20.0
