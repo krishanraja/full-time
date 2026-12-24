@@ -76,6 +76,18 @@ describe("a match and its measurements", () => {
     expect(index.get("stats.home_possession")?.value).toBe(45);
     expect(index.get("stats.away_possession")?.value).toBe(54);
   });
+  // The league publishes tenths. From 22 to 24 December 2026 these were withheld as incoherent.
+  it("keeps possession published in tenths, and still refuses a split that does not add up", () => {
+    const kept = evidenceById(
+      pack({}, [snapshot("home_possession", 68.4), snapshot("away_possession", 31.6)]),
+    );
+    expect(kept.get("stats.home_possession")?.value).toBe(68.4);
+    expect(kept.get("stats.away_possession")?.value).toBe(31.6);
+    const refused = evidenceById(
+      pack({}, [snapshot("home_possession", 68.4), snapshot("away_possession", 41.6)]),
+    );
+    expect(refused.has("stats.home_possession")).toBe(false);
+  });
   it("combines compatible counts without extending the calculation to another source", () => {
     const index = evidenceById(pack({ homeShots: 6 }, [snapshot("home_sot", 2)]));
     expect(index.get("stats.home_sot")?.source).toBe("second");
@@ -96,7 +108,7 @@ describe("a match and its measurements", () => {
       { homeShots: 10, homeShotsOnTarget: 8, homeShotsInsideBox: 7, homeShotsOutsideBox: 3 },
       [snapshot("home_shots", 6)],
     );
-    const index=evidenceById(result);
+    const index = evidenceById(result);
     expect(index.has("derived.home_inside_box_percent")).toBe(false);
     expect(index.has("stats.home_sot")).toBe(false);
     expect(index.has("stats.home_shots_outside_box")).toBe(false);

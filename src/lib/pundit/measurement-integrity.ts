@@ -2,6 +2,9 @@ type Issue = { group: string; ids: string[] };
 type Values = ReadonlyMap<string, unknown>;
 const count = (n: unknown): n is number =>
   typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
+// Possession is a share, not a count: the league publishes it as 68.4 and 31.6.
+const percent = (n: unknown): n is number =>
+  typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 100;
 
 // Use the same checks for a newly assembled pack and older, sealed proof.
 // Missing fields do not imply zero. A complete location split also supplies
@@ -55,11 +58,9 @@ export function inconsistentMeasurements(values: Values) {
   const possession = ["stats.home_possession", "stats.away_possession"];
   const [home, away] = possession.map((id) => values.get(id));
   if (
-    !possession.every(valid) ||
-    (count(home) && home > 100) ||
-    (count(away) && away > 100) ||
-    // Allow one point of rounding when both sides are whole percentages.
-    (count(home) && count(away) && Math.abs(home + away - 100) > 1)
+    !possession.every((id) => !values.has(id) || percent(values.get(id))) ||
+    // Allow one point of rounding between the two sides.
+    (percent(home) && percent(away) && Math.abs(home + away - 100) > 1)
   ) {
     issues.push({ group: "possession", ids: possession });
   }
