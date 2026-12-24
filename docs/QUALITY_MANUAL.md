@@ -6,12 +6,14 @@
 
 **Where it stands, 24 December 2026.** Far from that. No show has been published since the one covering 19 October, and the count of listeners who come back is 0 ([NOW.md](../NOW.md)). Between today and one published show, in order:
 
-1. **Find the break.** Trace the first missing match day after 19 October. It needs Krish's approval for one read of the live database (`scripts/trace-coverage-day.sql`).
+1. **Find the break.** Trace the first missing match day after 19 October. It needs Krish's approval for one read of the live database (`scripts/trace-coverage-day.sql`). Ask in the same request for the list of applied migrations, which answers step 3.
 2. **Get this season's match data.** The free plan refuses this season. That is the probable cause, unconfirmed in production. Krish chooses a paid plan or another source.
-3. **Match the database to the code.** Main has 16 migrations added since commit `1cdd416`. Nobody has recorded them as applied. The new listening step also needs private storage that somebody has checked.
+3. **Match the database to the code.** Main has 16 migrations added since commit `1cdd416`. Nobody has recorded them as applied. If the new code runs without them, the 00:15 UTC intake refuses to store a match ([operations](06-ops.md#match-intake-and-recovery)). The listening step also needs private storage that somebody has checked.
 4. **Close the direct reads.** Local tests read held shows straight from the database. Publication stays on hold until that is shut ([closeout](19-release-state.md#match-mornings-engineering-closeout)).
-5. **Write one show that passes.** It must clear every check on that edition. The last paid try, on 27 October, did not.
-6. **Krish hears the whole recording and names it.** Then somebody runs `.github/workflows/publish-drop.yml` by hand for that exact revision.
+5. **Write one show that passes.** Krish approves the spend first. The script must clear every check on that edition. The last paid try, on 27 October, did not.
+6. **Krish hears the whole recording and decides.** His decision is recorded against that exact recording. Then somebody runs `.github/workflows/publish-drop.yml` by hand with the show, the revision and the decision ([review and release](06-ops.md#review-and-release)).
+
+The same road with owners and hours is in the [release checklist](launch-checklist.md).
 
 ## How to use this
 
@@ -20,7 +22,7 @@
 3. Prove it with the named check and the named judge.
 4. Write the reading into **Last result** with its date. If something got through, add a row to the misses table.
 
-`pnpm test` is the main check on a pull request (`.github/workflows/verify.yml`). It proves the code refuses known faults. It cannot hear a show or tell whether one is worth hearing.
+`pnpm test` is the main check on a pull request (`.github/workflows/verify.yml`). It proves the code refuses known faults. It cannot hear a show or tell whether one is worth hearing. A pull request merges itself only when no check has failed (`AGENTS.md`, "Authority"). Whether GitHub also stops a merge by hand is read live in its settings.
 
 ## The parts
 
@@ -32,7 +34,7 @@
 - **Check.** Blocks the merge: `pnpm test` runs `src/lib/pundit/gate-regression.test.ts`, `src/lib/pundit/harness.test.ts`, `src/lib/pundit/claim-lab.test.ts` and `src/lib/pundit/reviewed-script-replay.test.ts`. The last takes each of 16 names and 12 numbers out of the evidence and expects a refusal. It also runs `node --test tests/pl-evidence-reliability.test.mjs`, on the second source that the evidence intake collects. None can tell that the evidence itself is wrong, and an ordinal alone ("the fourteenth minute") is not read as a number.
 - **Judge.** The factual judge, given the evidence and the script. It is a separate call from the writer. Krish then hears the recording.
 - **Last result.** 27 October: 11 of 11 fixed checks passed and the factual judge refused it. The two faults now have their own checks.
-- **Raise it.** Make `src/lib/pundit/numbers.ts` read a lone ordinal when "minute" or a table position follows, and add the case to `src/lib/pundit/gate-regression.test.ts`. Then check one finished show line by line against a second source.
+- **Raise it.** Make `src/lib/pundit/numbers.ts` read a goal minute ("the fourteenth minute") and a table place ("seventeenth") written as one word. Leave "the second half" and "the third goal" alone. Add both sides to `src/lib/pundit/gate-regression.test.ts`. Then check one finished show line by line against a second source.
 - **Stop when.** 20 published shows in a row hold no false claim against that second source.
 
 ### The script
@@ -51,10 +53,10 @@
 - **Bar.** Krish hears the whole recording and approves it. Before that: 120 to 180 seconds, -16 LUFS within 1, peak at or below -1 dBTP, pauses that vary by 80 ms, a dynamic range of 2.5 or more (`src/lib/pundit/audio-quality.ts`).
 - **Good.** The full recording he approved on 22 October ([the listening standard](24-listening-standard.md)). It covers one voice only.
 - **Bad.** 26 October: five auditions for the other voices. He accepted the casting and still found the delivery synthetic and not fluid enough ([the personality system](25-personality-system.md)).
-- **Check.** Blocks the merge: `pnpm test` runs `src/lib/pundit/quality-gates.test.ts`, `src/lib/pundit/audio-mastering.test.ts` and `src/lib/pundit/pronunciation.test.ts`. They prove the limits on examples. A flat, dull read can pass all of them.
+- **Check.** Blocks the merge: `pnpm test` runs `src/lib/pundit/quality-gates.test.ts`, `src/lib/pundit/audio-mastering.test.ts` and `src/lib/pundit/pronunciation.test.ts`. The first holds each limit above at its edge. The others cover reading the length of a file and matching names in the transcript. A flat, dull read can pass all three.
 - **Judge.** Krish, on the complete recording. No number stands in for him.
 - **Last result.** No recording has been approved since 22 October. The table of human listening reviews was empty on 4 December ([voice tools](27-voice-tools.md)).
-- **Raise it.** Re-voice one stored script with `.github/workflows/produce-variant.yml`, which spends voice credit and no model money, and change one direction. Play old and new to Krish unlabelled. Record his answer.
+- **Raise it.** Make one short audition in one voice with one direction changed, at a cost Krish has approved ([how a change moves](25-personality-system.md#how-a-future-improvement-moves)). Play old and new to him unlabelled and record his answer. `.github/workflows/produce-variant.yml` voices a full script for voice credit and no model money, but only one that has passed step 5 and has no recording yet. It takes no direction.
 - **Stop when.** He approves a full recording in that voice. Do not keep changing directions after that.
 
 ### Today and the player
@@ -65,7 +67,7 @@
 - **Check.** Blocks the merge: `pnpm test` runs `src/lib/today-show-model.test.ts`, `src/lib/player-store.test.ts`, `src/lib/api/today-opening.test.ts` and `src/lib/api/editorial-public.test.ts`. Run by hand: `pnpm run test:listener` opens a real browser. The layout is checked only there.
 - **Judge.** Somebody who has not seen the app, on a phone, asked which match this is and what the six covers do.
 - **Last result.** 23 December: the live page still opened on 19 October, and playback was not checked. The same day the score on short screens was made readable while the player loads (`72ceed9`).
-- **Raise it.** Run the browser check on pull requests that touch `src/routes/index.tsx` or `src/components/TodayShowPlayer.tsx`. Then do one real signed-in play and confirm it is counted.
+- **Raise it.** Run the browser check on pull requests that touch `src/routes/index.tsx` or `src/components/TodayShowPlayer.tsx`.
 - **Stop when.** Five new people name the match in five seconds and none asks how to play it. New features here wait for a published show.
 
 ### The morning run and its alarm
@@ -73,11 +75,22 @@
 - **Bar.** A show by 07:00 London on ten match days in a row (Krish, 16 October, [the release bar](22-vision-and-beta.md)). A day that could not be read is reported as a failure.
 - **Good.** Commit `dd763e5`, 22 December: a refused request now fails and leaves a reason.
 - **Bad.** Two months to 22 December: a refusal was answered as a day with no matches, and 26 match days passed while every check was green.
-- **Check.** Blocks the merge: `pnpm test` runs `src/lib/api/cron-ingest.test.ts` and `src/lib/show-alarm.test.ts`. Both use made-up replies. The real run is watched by `.github/workflows/show-alarm.yml`, which asks every day at 09:47 UTC whether a show followed the matches. It turns red on GitHub and sends no message of its own.
+- **Check.** Blocks the merge: `pnpm test` runs `src/lib/api/cron-ingest.test.ts` and `src/lib/show-alarm.test.ts`. Both use made-up replies. The real run is watched by `.github/workflows/show-alarm.yml`, which asks every day at 09:47 UTC whether a show followed the matches. One missed match day is a note; two turn it red on GitHub. It sends no message of its own.
 - **Judge.** The alarm, which reads the public site and the official results and never the run's own report.
 - **Last result.** No show for 26 match days by 22 December. The alarm stays red until one follows.
 - **Raise it.** Do step 1 of the list at the top. Then make the match data right once, by hand, for one approved day.
 - **Stop when.** Ten match days in a row have a show and the alarm is green each morning.
+
+### The count of listeners who come back
+
+- **Bar.** A signed-in person who starts a show on two different dates (UTC) within seven days counts once. A guest, a second tab or a second voice on the same date adds nothing ([growth](09-growth.md#weekly-returning-listeners)). Krish's target is 10,000 by 31 May 2027 ([North Star](NORTH_STAR.md)).
+- **Good.** In the rehearsal of 23 December, two made-up match mornings counted one test listener once ([release state](19-release-state.md#match-mornings-engineering-closeout)).
+- **Bad.** Until 20 December a play of a daily show could not be counted at all. The table took only the old recaps (`7e34b3f`).
+- **Check.** Blocks the merge: `pnpm test` runs `src/lib/daily-listen.test.ts`, against a made-up database. Run by hand: `pnpm run test:operations` tests the count itself on a real local database.
+- **Judge.** `scripts/check-returning-listeners.sql`, an approved read of the stored plays that ignores the app's own analytics.
+- **Last result.** 0 on 21 December. No real signed-in play has been confirmed ([NOW.md](../NOW.md)).
+- **Raise it.** Sign in, play the 19 October show once, and confirm one stored play by an approved read. That tests the count. A new show is what moves it.
+- **Stop when.** One real person is counted once after a second day. Whether guests count is Krish's to rule.
 
 ### The answer pages
 
@@ -148,18 +161,19 @@ Follow [the order of instruments](../AGENTS.md#the-order-of-instruments): read s
 
 | Date | What got through | The check now |
 |---|---|---|
-| 5 September | A missing statistic erased a stored one (`5329ec4`) | `src/lib/api/cron-ingest.test.ts` |
+| 5 September | A statistic the source stopped sending would have erased the stored one (`5329ec4`) | `src/lib/api/cron-ingest.test.ts` |
 | 6 September | The judges refused the show already published (`5ed4712`) | `src/lib/pundit/generator-path.test.ts` pins what a 4 is, and `.github/workflows/judge-calibration.yml` measures it by hand |
 | 6 September | Five of six voices opened on an empty page while a show was live (`407be64`) | `src/lib/api/editorial-public.test.ts` |
-| 21 September | Longer reads went flat, and two good scripts were refused for it (`38afbd4`) | `src/lib/api/narration.test.ts` |
+| 19 and 20 September | Longer reads went flat, and three scripts that had passed the editorial checks were refused for it (`7cedeea`, `38afbd4`) | `src/lib/api/narration.test.ts` |
 | 2 October | A show that had buffered could not be paused (`e67fa4f`) | `src/lib/player-store.test.ts` |
 | 27 October | Two factual slips passed all 11 fixed checks | `src/lib/pundit/claim-lab.test.ts` |
 | 22 December | 26 match days without a show, all checks green (`dd763e5`) | `.github/workflows/show-alarm.yml` |
+| 22 December | An import broke the start of the scheduled evidence intake (`90f58e4`), and no pull request ran that test | `node --test tests/pl-evidence-reliability.test.mjs` in `.github/workflows/verify.yml` |
+| 23 December | Scores were hard to read on short screens (`72ceed9`) | no check yet on a pull request; `pnpm run test:listener` by hand |
 | 24 December | The replay on real scripts was always skipped on a pull request | `src/lib/pundit/reviewed-script-replay.test.ts`, on one script |
 | 24 December | The handbook check was run by nothing, and refused any review date not on its list | `node scripts/check-documentation.mjs` in `.github/workflows/verify.yml` |
-| 22 December | An import broke the start of the scheduled evidence intake (`90f58e4`), and no pull request ran that test | `node --test tests/pl-evidence-reliability.test.mjs` in `.github/workflows/verify.yml` |
+| 24 December | The loudness, peak, pause and range limits could all be loosened with every test green | `src/lib/pundit/quality-gates.test.ts` |
 | 24 December | A goal minute written as one ordinal word is not checked | no check yet |
-| 23 December | Scores were hard to read on short screens (`72ceed9`) | no check yet on a pull request; `pnpm run test:listener` by hand |
 
 ## Open
 
@@ -171,4 +185,5 @@ Follow [the order of instruments](../AGENTS.md#the-order-of-instruments): read s
 - **Direct reads of held shows.** Engineering: prove each kind of visitor is refused, on the live schema.
 - **Five voices have no approved recording.** Krish hears them after one voice is reliable.
 - **The browser and database rehearsals run by hand only.** `pnpm run test:listener` and `pnpm run test:operations` need a browser and a database on the machine.
+- **Built and switched off.** Checkout, prediction registration and public forecast scores ([NOW.md](../NOW.md)). `/receipts` answers but nothing in the app links to it.
 - **The 11 out of 10 test has never been run.** It needs 20 published shows first.
