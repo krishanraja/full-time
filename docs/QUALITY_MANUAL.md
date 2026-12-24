@@ -174,6 +174,7 @@ Follow [the order of instruments](../AGENTS.md#the-order-of-instruments): read s
 | 24 December | The handbook check was run by nothing, and refused any review date not on its list | `node scripts/check-documentation.mjs` in `.github/workflows/verify.yml` |
 | 24 December | The loudness, peak, pause and range limits could all be loosened with every test green | `src/lib/pundit/quality-gates.test.ts` |
 | 24 December | A goal minute written as one ordinal word is not checked | no check yet |
+| 24 December | The scheduled intake stopped because possession in tenths (68.4) was refused as not a whole number (`365d826`) | `node --test tests/pl-evidence-reliability.test.mjs` in `.github/workflows/verify.yml` |
 
 ## Open
 
@@ -181,7 +182,7 @@ Follow [the order of instruments](../AGENTS.md#the-order-of-instruments): read s
 - **The probable cause is unconfirmed.** Krish: approve the read in step 1.
 - **Match data for this season.** Krish: a paid plan or another source, with its cost.
 - **The database and the deployment.** Read live, by a session with access: which of the 16 migrations are applied, and which revision is running.
-- **The evidence intake.** Read live, on GitHub: the first run after this fix. The change that broke it reached main on 23 December, so the 24 December run should have failed.
+- **The evidence intake.** Read live, on GitHub: the run of Sunday 27 December. The 24 December run started and collected, then failed because the evidence pack refused possession in tenths. Replaying its collected snapshot passes with the fix. A run that ends green, with its live check, is still to come.
 - **Direct reads of held shows.** Engineering: prove each kind of visitor is refused, on the live schema.
 - **Five voices have no approved recording.** Krish hears them after one voice is reliable.
 - **The browser and database rehearsals run by hand only.** `pnpm run test:listener` and `pnpm run test:operations` need a browser and a database on the machine.

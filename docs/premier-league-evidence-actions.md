@@ -127,4 +127,6 @@ An explicit season refusal can use the official Premier League calendar, with al
 
 After pull request #150, runs [50655467605](https://github.com/krishanraja/full-time/actions/runs/50655467605) and [50655587177](https://github.com/krishanraja/full-time/actions/runs/50655587177), both started by hand on `main`, passed end to end for 17 to 19 December: five fixtures, 60 measurements, both Drive hashes, and live product verification for all five. The scheduled run earlier that day (50635318201) failed before the fix. The next scheduled run is Tuesday 22 December, 08:00 London, and it is the one that proves the schedule. If it fails, start with the step its receipt names.
 
+The scheduled run of Thursday 24 December 2026 ([51614912400](https://github.com/krishanraja/full-time/actions/runs/51614912400)) collected one fixture, then failed in `verify-product.mjs`. A check added on 22 December accepted only whole numbers for possession, and the league publishes tenths. Possession is now read as a share from 0 to 100, and both sides must still add up to 100 within one point. The same snapshot passes when replayed. The next scheduled run is Sunday 27 December, 08:00 London.
+
 This restores evidence, not the daily show: match rows still come from the API-Football ingest ([`26-alpha-readiness-handoff.md`](./26-alpha-readiness-handoff.md), step 1).

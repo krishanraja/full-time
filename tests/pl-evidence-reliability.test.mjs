@@ -39,6 +39,17 @@ test('producer ledger reaches actual product evidence pack without shadow or est
   assert.equal(facts.length,1);assert.ok(!JSON.stringify(pack).includes('came from behind'));
   assert.ok(!pack.facts.some(f=>f.id.includes('xg')));
 });
+// The league publishes possession in tenths. The first scheduled run after 22 December 2026 lost both figures here.
+test('possession published in tenths reaches the evidence pack, and an impossible split does not',()=>{
+  const {raw,normal}=bundle();
+  const [shots]=productFacts(raw,normal,productMatch);
+  const share=(side,value)=>({...shots,id:`stats.${side}_possession`,label:`${side} possession`,value});
+  const kept=buildEvidencePack({match:productMatch,events:[],intakeEvidence:{facts:[share('home',68.4),share('away',31.6)],unavailable:[]}});
+  assert.equal(kept.facts.find(f=>f.id==='stats.home_possession')?.value,68.4);
+  assert.equal(kept.facts.find(f=>f.id==='stats.away_possession')?.value,31.6);
+  const refused=buildEvidencePack({match:productMatch,events:[],intakeEvidence:{facts:[share('home',68.4),share('away',41.6)],unavailable:[]}});
+  assert.ok(!refused.facts.some(f=>f.id.endsWith('_possession')));
+});
 test('recorded event shapes preserve named goals, assists and cards without inferring penalty assists',()=>{
   const event=(type,detail,name,assist)=>({type,detail,time:{elapsed:65,extra:0},team:{name:'Arsenal'},player:{id:1,name},assist:{name:assist}});
   const parsed=parseApiFootballEvents({response:[event('Goal','Normal Goal','Player One','Player Two'),event('Goal','Penalty','Player One','Player Two'),event('Card','Yellow Card','Player Three')]},f);
