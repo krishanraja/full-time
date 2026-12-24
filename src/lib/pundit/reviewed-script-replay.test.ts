@@ -5,8 +5,8 @@ import { REPLAYABLE_HARD_GATES } from "./gate-corpus-replay";
 import { runHardGates } from "./harness";
 import type { AnalysisClaim, EvidenceItem, EvidencePack, PunditVariantCandidate } from "./types";
 
-/** One whole script that a person reviewed, replayed through the text gates on
- *  every pull request.
+/** One whole reviewed script, replayed through the text gates on every pull
+ *  request.
  *
  *  The wide replay in `gate-corpus-replay.test.ts` reads an exported corpus
  *  that stays out of this public repository, so on a pull request it is
@@ -116,7 +116,9 @@ function gates(
   return runHardGates({ pack, claims, candidate });
 }
 
-/** Length is left out: the budget was shortened after this script was written,
+/** The refusal tests ask for the named gate and allow others beside it, so a
+ *  second gate that learns to catch the same fault does not turn them red.
+ *  Length is left out: the budget was shortened after this script was written,
  *  and a later change to the budget should not turn this replay red. */
 const refusedBy = (...args: Parameters<typeof gates>) =>
   gates(...args)
@@ -148,13 +150,13 @@ describe("the reviewed script, replayed", () => {
     "is refused when the evidence leaves out name %d",
     (_position, name) => {
       const without = NAMES.filter((other) => other !== name);
-      expect(refusedBy(script, without)).toEqual(["entity_licence"]);
+      expect(refusedBy(script, without)).toContain("entity_licence");
     },
   );
 
   it.each(NUMBERS)("is refused when the evidence leaves out the number %d", (number) => {
     const without = NUMBERS.filter((other) => other !== number);
-    expect(refusedBy(script, NAMES, without)).toEqual(["numeric_licence"]);
+    expect(refusedBy(script, NAMES, without)).toContain("numeric_licence");
   });
 
   it.each([
@@ -162,12 +164,12 @@ describe("the reviewed script, replayed", () => {
     ["unsupported_tactics", "Their pressing shape won it."],
     ["evidence_to_claim_entailment", "They are unbeaten since August."],
   ])("trips %s when one bad sentence is added", (gate, sentence) => {
-    expect(refusedBy(adding(sentence))).toEqual([gate]);
+    expect(refusedBy(adding(sentence))).toContain(gate);
   });
 
   it("is refused when the words to be spoken differ from the words shown", () => {
     expect(
       refusedBy({ ...script, spokenScript: script.spokenScript.replace("three-one", "two-one") }),
-    ).toEqual(["display_spoken_identity"]);
+    ).toContain("display_spoken_identity");
   });
 });
