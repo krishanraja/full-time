@@ -3,7 +3,7 @@
 - **Status:** Current
 - **Owner:** Founder and design
 - **Purpose:** Govern Full Time's visual language, AI Pundit identity, public voice, copy, and generated assets.
-- **Last reviewed:** 2026-10-21
+- **Last reviewed:** 2026-12-24
 
 ## Brand idea
 
@@ -92,7 +92,7 @@ Describe the covers as a **fresh generated look for each match**. Do not claim a
 
 Hero text must never leave a one-word orphan, hyphenate, or break a word unnaturally.
 
-- Use balanced wrapping and the `withoutOrphan` helper for dynamic titles.
+- Use balanced wrapping (`text-balance`) for dynamic titles.
 - Keep titles within roughly 18 to 20 characters per line at mobile sizes.
 - Use `hyphens: none` and normal overflow wrapping on display text.
 - Test real title extremes at 320, 393, tablet, and desktop widths.

@@ -214,7 +214,7 @@ Each voice needs a published parent and child dated from the close of the match 
 
 ## What a run costs, and how to spend less
 
-Measured per call from `anthropic_cache_usage` on 2026-09-06. A six-pundit run of two attempts cost **$2.14**:
+Measured per call on 2026-09-06, from the log line the code now calls `model_cache_usage`. A six-pundit run of two attempts cost **$2.14**:
 
 | | calls | cost | share |
 | --- | --- | --- | --- |
@@ -360,8 +360,8 @@ Before diagnosing a failed run as six bad scripts, establish that the bar is one
 
 1. Pick a published variant and a professional match report about the same fixture.
 2. Run the `Full Time - Judge Calibration` workflow with that `variantId` to score the stored script. The workflow cannot take pasted text. To score the report beside it, `POST /api/internal/judge-calibration` with the cron bearer and the report in `subjects`.
-3. Read `verdict`, then the per-dimension table. `specBound` marks the two dimensions that grade against a pundit spec an outside writer never saw; ignore them when reading the comparison.
-4. A professional report averaging under 3.5 on the ten craft dimensions means the floors are wrong. Move the floors. It does not mean lowering them across the board: move the specific ones the verdict names.
+3. Read `verdict`, then the per-dimension table. `comparability` reads `spec_bound` on the two dimensions that grade against a pundit spec an outside writer never saw, and `format_bound` on the two a match report does not attempt. Ignore all four when reading the comparison.
+4. A professional report averaging under 3.5 on the eight craft dimensions means the floors are wrong. Move the floors. It does not mean lowering them across the board: move the specific ones the verdict names.
 5. A professional report clearing the bar means the floors are right and the gap is in the writer prompt. Work the prompt against this corpus, not by firing paid runs.
 
 The harness judges only. No writer, no narration, no repair loop, and nothing is written to the database. It runs on its own spend meter with its own ceiling, so it cannot inherit or spend a pipeline step's budget.
