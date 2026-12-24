@@ -4,6 +4,12 @@ Newest first. Entries are written by the docs steward (see the steward link in
 NOW.md) and by humans doing the same job by hand. Nothing in this file
 describes current behaviour; NOW.md and `docs/19-release-state.md` do.
 
+## 2026-12-24
+
+- reconciled at `f89bdde`: the match-morning closeout and the banned-font check (PR #155) were already closed out in NOW.md by their sessions; re-stamped head and as_of. Fixed the audit: cut "Where it is right now" from eleven bullets to eight by merging the ingest-failure and probable-cause bullets and the live-beta and editorial-quality bullets, and rolling the 22 December coverage-alarm bullet into this entry. No other docs checked, no stamps bumped. The North Star check line is left as written.
+- rolled from NOW.md ("Where it is right now"):
+  > - Local coverage alarm and ingestion validation pass simulated refusal, rest, withholding, missed days, recovery and serial replay. The Today player identifies older editions as archive. No release, paid calls, new show or live season diagnosis. (2026-12-22)
+
 ## 2026-12-21
 
 - reconciled at `68bbb30`: documentation sweep. Live readback of fulltime.fm, the evidence intake runs of 20 December and the ingest code; no database or Vercel access. Review stamps in the handbook were left as they are, because `scripts/check-documentation.mjs` pins the dates it accepts; dated notes in each page carry the reading instead.
