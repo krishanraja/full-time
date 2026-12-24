@@ -36,13 +36,19 @@ jobs:
         with:
           node-version: 24
 
-      # These three need only Node, so they run before the install and answer in
+      # These need only Node, so they run before the install and answer in
       # seconds. The first proves the manual's own check can still fail.
       - name: Quality manual and handbook
         run: |
           node scripts/check-quality-manual.mjs --self-test
           node scripts/check-quality-manual.mjs
           node scripts/check-documentation.mjs
+
+      # The scheduled evidence intake runs these files with plain Node before it
+      # collects anything. On 22 December an import only Vite can read broke
+      # them, and no pull request ran them.
+      - name: Evidence intake tests, as the schedule runs them
+        run: node --test tests/pl-evidence.test.mjs tests/pl-evidence-reliability.test.mjs tests/pl-evidence-runtime-handoff.test.mjs
 
       - uses: pnpm/action-setup@v4
         with:

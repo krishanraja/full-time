@@ -1,4 +1,4 @@
-import { currentCoverageDate, londonDate } from "./london-date";
+import { currentCoverageDate, londonDate } from "./london-date.ts";
 
 export const MATCH_LIMIT = 8;
 // Even a paused element can replay buffered audio without an HTTP request.

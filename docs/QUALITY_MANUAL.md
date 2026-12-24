@@ -29,7 +29,7 @@
 - **Bar.** Every name, number, event and consequence is in the sealed evidence, and an estimate is called an estimate ([content safety](05-content-safety.md)). One false fact is a failure.
 - **Good.** The reviewed script for 19 October in `scripts/editorial-recovery`. It gives the expected-goals gap as close and says what the data cannot show.
 - **Bad.** 27 October 2026: a paid script called scorer and assister two substitutes, and gave the table after the match as the table before it ([the alpha handoff](26-alpha-readiness-handoff.md)). It was withheld.
-- **Check.** Blocks the merge: `pnpm test` runs `src/lib/pundit/gate-regression.test.ts`, `src/lib/pundit/harness.test.ts`, `src/lib/pundit/claim-lab.test.ts` and `src/lib/pundit/reviewed-script-replay.test.ts`. The last takes each of 16 names and 12 numbers out of the evidence and expects a refusal. None can tell that the evidence itself is wrong, and an ordinal alone ("the fourteenth minute") is not read as a number.
+- **Check.** Blocks the merge: `pnpm test` runs `src/lib/pundit/gate-regression.test.ts`, `src/lib/pundit/harness.test.ts`, `src/lib/pundit/claim-lab.test.ts` and `src/lib/pundit/reviewed-script-replay.test.ts`. The last takes each of 16 names and 12 numbers out of the evidence and expects a refusal. It also runs `node --test tests/pl-evidence-reliability.test.mjs`, on the second source that the evidence intake collects. None can tell that the evidence itself is wrong, and an ordinal alone ("the fourteenth minute") is not read as a number.
 - **Judge.** The factual judge, given the evidence and the script. It is a separate call from the writer. Krish then hears the recording.
 - **Last result.** 27 October: 11 of 11 fixed checks passed and the factual judge refused it. The two faults now have their own checks.
 - **Raise it.** Make `src/lib/pundit/numbers.ts` read a lone ordinal when "minute" or a table position follows, and add the case to `src/lib/pundit/gate-regression.test.ts`. Then check one finished show line by line against a second source.
@@ -157,6 +157,7 @@ Follow [the order of instruments](../AGENTS.md#the-order-of-instruments): read s
 | 22 December | 26 match days without a show, all checks green (`dd763e5`) | `.github/workflows/show-alarm.yml` |
 | 24 December | The replay on real scripts was always skipped on a pull request | `src/lib/pundit/reviewed-script-replay.test.ts`, on one script |
 | 24 December | The handbook check was run by nothing, and refused any review date not on its list | `node scripts/check-documentation.mjs` in `.github/workflows/verify.yml` |
+| 22 December | An import broke the start of the scheduled evidence intake (`90f58e4`), and no pull request ran that test | `node --test tests/pl-evidence-reliability.test.mjs` in `.github/workflows/verify.yml` |
 | 24 December | A goal minute written as one ordinal word is not checked | no check yet |
 | 23 December | Scores were hard to read on short screens (`72ceed9`) | no check yet on a pull request; `pnpm run test:listener` by hand |
 
@@ -166,6 +167,7 @@ Follow [the order of instruments](../AGENTS.md#the-order-of-instruments): read s
 - **The probable cause is unconfirmed.** Krish: approve the read in step 1.
 - **Match data for this season.** Krish: a paid plan or another source, with its cost.
 - **The database and the deployment.** Read live, by a session with access: which of the 16 migrations are applied, and which revision is running.
+- **The evidence intake.** Read live, on GitHub: the first run after this fix. The change that broke it reached main on 23 December, so the 24 December run should have failed.
 - **Direct reads of held shows.** Engineering: prove each kind of visitor is refused, on the live schema.
 - **Five voices have no approved recording.** Krish hears them after one voice is reliable.
 - **The browser and database rehearsals run by hand only.** `pnpm run test:listener` and `pnpm run test:operations` need a browser and a database on the machine.
