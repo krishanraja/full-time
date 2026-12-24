@@ -3,7 +3,7 @@
 - **Status:** Current
 - **Owner:** Founder and product
 - **Purpose:** Show what remains, what is deliberately deferred, and which product decisions govern the work.
-- **Last reviewed:** 2026-12-22
+- **Last reviewed:** 2026-12-24
 
 ## Current objective
 
@@ -45,7 +45,7 @@ an exactly quoted audio test after script acceptance.
 
 Get Full Time to release (targeted for December 2026, new date to be ruled) by meeting the bar in [`22-vision-and-beta.md`](./22-vision-and-beta.md) with invited Premier League fans: a show every match morning, no wrong facts reaching a listener, and testers who come back and try a second AI Pundit (Rulings, Krish, 2026-10-16). Underneath that sits the standing objective: prove, in public, that all six AI Pundits are consistently useful, distinct, funny, evidence-grounded, and listenable. Since the founder launch override of 2026-09-04 ([`19-release-state.md`](./19-release-state.md)) that proof happens on the live beta rather than before a launch.
 
-Today and the three-tab shell are live at fulltime.fm, and the 04:45 UTC workflow is built to publish every AI Pundit edition that passes its automated checks (migration `20260905060000_publish_the_variants_that_passed.sql`). Premier League only Teams, a one-match Today, the no-scroll frame, and the Settings screen shipped in code on 2026-09-27 (decision log below). The immediate implementation gaps are the quiet settled-only track record, which has no in-app entry, and the language pass on metadata, legal copy, sitemap, and machine-facing docs. The external critical path, licensed inputs, forecast proof, founder-approved scripts and voices, blind listener results, seven rehearsals, and revision-bound sign-offs, was waived as a launch condition by the override and remains open work.
+Today and the three-tab shell are live at fulltime.fm, and the 04:45 UTC workflow makes the day's editions. In `main` since 2026-12-23 it holds each one that passes its automated checks for a private listening review before a person releases it ([`06-ops.md`](./06-ops.md#review-and-release)). Premier League only Teams, a one-match Today, the no-scroll frame, and the Settings screen shipped in code on 2026-09-27 (decision log below). The immediate implementation gaps are the raw data behind the settled-only track record, which has no in-app entry, and the language pass on metadata, legal copy, sitemap, and machine-facing docs. The external critical path, licensed inputs, forecast proof, founder-approved scripts and voices, blind listener results, seven rehearsals, and revision-bound sign-offs, was waived as a launch condition by the override and remains open work.
 
 ## Workstreams
 
@@ -61,7 +61,7 @@ Today and the three-tab shell are live at fulltime.fm, and the 04:45 UTC workflo
 | Humour and editorial harnesses | Complete              | 360-script and human review                                | Gate waived 2026-09-04; open |
 | Narration and mastering        | Complete              | Licensed casting, quota, pronunciation, full-length panels | Gate waived 2026-09-04; open |
 | Forecasts and receipts         | Gated                 | Prove held-out baseline win and review visibility           | Keep registration off        |
-| Durable daily operation        | Complete              | Seven consecutive on-time rehearsals                       | Publishing per edition since 2026-09-05 |
+| Durable daily operation        | Complete              | Seven consecutive on-time rehearsals                       | Per edition since 2026-09-05; listening review in `main` since 2026-12-23 |
 | Legal, privacy, accessibility  | Controls present      | Revision-bound professional sign-off                       | Gate waived 2026-09-04; open |
 | Billing                        | Retained but disabled | Separate product and legal decision                        | Not in launch scope          |
 

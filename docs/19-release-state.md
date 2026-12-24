@@ -3,11 +3,11 @@
 - **Status:** Current release source of truth
 - **Owner:** Founder and release operator
 - **Purpose:** Record what is live, what is disabled, what remains inconsistent, and what must happen next.
-- **Last reviewed:** 2026-12-23
+- **Last reviewed:** 2026-12-24
 
 ## Match mornings engineering closeout
 
-The code at `72ceed9` was tested against a disposable database. On 23 December, before merging, the public Today endpoint returned HTTP 200, no drop for 22 December and a latest edition covering 19 October. Playback was not checked. A GitHub merge alone establishes neither the running revision nor the schema on Supabase.
+The code at `72ceed9` was tested against a disposable database. On 23 December, before merging, the public Today endpoint returned HTTP 200, no drop for 22 December and a latest edition covering 19 October. Playback was not checked. The branch was merged to `main` the same day (`109b1d4`, PR #154). Where another guide calls this work of 22 and 23 December local or proposed, it is now in `main`. A GitHub merge alone establishes neither the running revision (read live in Vercel) nor the schema (read live in Supabase).
 
 | Evidence | Result | What remains open |
 | --- | --- | --- |
@@ -52,7 +52,7 @@ The founder decided to launch publicly before the external launch gates are met.
 
 Waived by that snapshot: evaluation manifest and scripts, hard-gate evaluation approval, founder gold and humour samples, voice auditions and licensing review, forecast backtest and calibration, seven consecutive rehearsals, prediction receipts, the nine revision-bound sign-offs, research rights review, the 1.5 million character TTS floor, TTS alerting, and the pre-launch truthfulness gate.
 
-Still enforced on every drop by `publish_daily_drop()` and the workflow: sealed evidence and licensed claims, the 25 required harnesses per AI Pundit, distinct audio and a distinct licensed voice per published edition, transcript fidelity, script identity, loudness, true peak, speaking rate, five to eight minute duration, a measured 99 percent proper-name rate, share cards, asset reachability, and immutability after publication. Every one of those is a per-edition condition. From 2026-09-05 a drop publishes the editions that met them, and withholds the ones that did not, rather than withholding all six because one fell short.
+Still enforced on every drop by `publish_daily_drop()` and the workflow: sealed evidence and licensed claims, the 25 required harnesses per AI Pundit, distinct audio and a distinct licensed voice per published edition, transcript fidelity, script identity, loudness, true peak, speaking rate, five to eight minute duration, a measured 99 percent proper-name rate, share cards, asset reachability, and immutability after publication. Every one of those is a per-edition condition. From 2026-09-05 a drop publishes the editions that met them, and withholds the ones that did not, rather than withholding all six because one fell short. The length is now 120 to 180 seconds ([`24-listening-standard.md`](./24-listening-standard.md)).
 
 Code changes in the same revision:
 
@@ -81,7 +81,7 @@ Four rulings (Krish, 2026-09-27), recorded in the [roadmap decision log](./12-ro
 | Public navigation               | Today, Teams, Settings                                                            |
 | Today metadata                  | Six AI Pundits, one real match                                                    |
 | Public launch                   | Enabled by founder override; migration applied and read back as live on 2026-09-04 (`product-state.json`) |
-| Automated publication           | Per edition since 2026-09-05 (`publish_daily_drop()`); needs `PRELAUNCH_MODE=false` and `PUNDIT_PUBLICATION_ENABLED=true` in production |
+| Automated publication           | Per edition from 2026-09-05 (`publish_daily_drop()`). The code in `main` since 2026-12-23 stops at a private listening review instead, and a person releases each edition ([`06-ops.md`](./06-ops.md#review-and-release)). Which one production runs is read live in Vercel and Supabase |
 | New checkout and paid promotion | Disabled                                                                          |
 | AI Pundits                      | Six, free, selectable                                                             |
 | Reporter RSS                    | Retained                                                                          |
@@ -114,7 +114,7 @@ The table above was reconciled against the repository record at `adddf64` on 202
 
 These are implementation facts, not external launch gates:
 
-- **Track record:** `/receipts` has no in-app entry since Today's entry was removed on 2026-09-27, and the route still renders the legacy searchable prediction ledger and calls the broader predictions endpoint.
+- **Track record:** `/receipts` has no in-app entry since Today's entry was removed on 2026-09-27. In `main` since 2026-12-23 it shows only checked, settled results (`src/routes/receipts.tsx`). The raw table and the broader predictions endpoint still expose more and need review before registration is switched on.
 - **Legacy routes:** `/receipts`, `/archive`, `/episode/:id`, `/pro`, `/waitlist`, and the legal pages were not re-laid-out for the no-scroll frame and scroll inside the screen region.
 - **Personalization:** saved follows exist; a private club-built playlist does not.
 - **Local build limitation:** the 2026-08-11 Windows build emitted client, SSR, and Nitro bundles under Node 24.19.0, but Workflow registered zero steps and zero workflows. The manifest checker failed as designed. GitHub Actions run `31533126034` passed the same production gate on Ubuntu and Node 24 for merge `0933a63`; use Linux CI or a matching Vercel build as build authority.
@@ -147,7 +147,7 @@ The commit record shows steps 1 to 5 completed by 2026-09-05: the override migra
 4. Trigger `POST /api/internal/daily-rehearsal?date=<latest coverage date with finished matches>` with the cron bearer, or run the manual GitHub recovery workflow. Expect HTTP 202 and a `runId`.
 5. Follow the run: `editorial_runs.failure`, `harness_runs` where `passed = false`, `pundit_variants.audio_quality`, `daily_drops.promise_checks`. Fix the named gate input and rerun with the next date until `daily_drops.status = published`.
 6. Read back fulltime.fm in a private window: the show plays, `/api/public/feed.rss` lists it, and the header no longer says Pre-launch. That chip was hard-coded and read no flag, so no environment change could clear it; it was removed in code on 2026-09-27.
-7. Leave the 04:45 UTC cron to publish daily. A day whose drop fails any automated check stays unpublished and Today keeps the latest published edition.
+7. The 04:45 UTC cron makes each day's show. In `main` since 2026-12-23 it ends at a private listening review, and a person releases each edition ([`06-ops.md`](./06-ops.md#review-and-release)). A day that is not released stays unpublished and Today keeps the latest published edition.
 
 ## Pilot beta and December target, 2026-10-16
 
@@ -160,7 +160,7 @@ Three rulings (Krish, 2026-10-16), recorded in the [roadmap decision log](./12-r
 Second, open the beta: confirm `?utm_source=beta` reaches PostHog, then invite the first testers. Then:
 
 1. Read back the 2026-09-27 change on the matching deployment: twenty clubs on Teams, one Premier League match on Today, and no document scroll at phone sizes.
-2. Replace `/receipts` with the quiet settled-only **How did they do?** experience and deep links, and give it an entry in the product.
+2. Read back the settled-only `/receipts` page on the matching deployment, resolve the raw table and predictions endpoint, then decide whether to give it an entry in the product.
 3. Verify the sitemap, metadata, and legal copy against the matching deployment (`llms.txt`, Settings and the answer hub were read back on 2026-12-21).
 4. Backfill two seasons in bounded batches.
 5. Work the waived gates above in order of listener impact: voice review, humour review, legal and privacy sign-off, then evaluation and forecast evidence.

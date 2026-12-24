@@ -17,8 +17,9 @@ sentences, adding filler or asking the narrator to supply more expression is
 not sufficient. Local candidate release `product-personas-2026-10-26.3` now
 carries this criterion in shared version `1.1.0`, with anonymised contrast
 examples and a clarity-review instruction. The writer and reviewer consume
-the same pinned source. This is implemented locally, not deployed or proven
-effective by a fresh generated script or recording.
+the same pinned source. It was merged to `main` on 27 October 2026 (`ce10e52`)
+and is not proven effective by a fresh recording; the one paid script on it was
+refused ([`26-alpha-readiness-handoff.md`](./26-alpha-readiness-handoff.md)).
 
 The same candidate aligns new alpha reviews to 120-180 seconds for every pundit.
 Drafting budgets are 330-450 words, or 420-500 for the faster calibrated Reporter.
@@ -58,7 +59,7 @@ The executable owner is now the versioned product [personality registry](./25-pe
 | Doomer | Conversational deadpan; precise timing and a concrete failure mode, never sluggish recital | Short audition; flat affect can be intentional and must be judged as character |
 | Wind-Up | Gleeful and teasing; a specific contradiction, punchline, then supporting fact | Short audition with a sting that survives without shouting |
 
-Do not give every persona the Reporter's speed or argument. Audition the other five before full episodes. Existing locked fictional growth treatments have their own dialogue and casting approvals; this standard does not rewrite them or turn fictional comedy into product evidence.
+Do not give every persona the Reporter's speed or argument. The other five were auditioned and heard on 26 October 2026; casting was accepted and the performances were not ([`25-personality-system.md`](./25-personality-system.md#owner-feedback-after-the-five-auditions-26-october-2026)). Each still needs an accepted performance before full episodes. Existing locked fictional growth treatments have their own dialogue and casting approvals; this standard does not rewrite them or turn fictional comedy into product evidence.
 
 ## Bounded production sequence
 

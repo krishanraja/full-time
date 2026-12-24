@@ -1,7 +1,7 @@
-import { previousResults, validResult } from "./dated-results";
-import { sha256Hex } from "./hash";
-import { estimateProvider, isXg } from "./expected-goals";
-import { inconsistentMeasurements } from "./measurement-integrity";
+import { previousResults, validResult } from "./dated-results.ts";
+import { sha256Hex } from "./hash.ts";
+import { estimateProvider, isXg } from "./expected-goals.ts";
+import { inconsistentMeasurements } from "./measurement-integrity.ts";
 import type { EvidenceItem, EvidencePack } from "./types";
 
 export function evidenceHash(pack: EvidencePack) {

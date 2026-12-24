@@ -3,7 +3,7 @@
 - **Status:** Current
 - **Owner:** Founder and product
 - **Purpose:** Define the product, its user promise, evidence boundary, and launch standard.
-- **Last reviewed:** 2026-12-22
+- **Last reviewed:** 2026-12-24
 
 ## Product in one sentence
 
@@ -138,7 +138,7 @@ Full Time is a live beta by founder override since 2026-09-04, run as a pilot be
 - All six AI Pundits are free and selectable without an account.
 - Testers send feedback to krish@fulltime.fm, from Settings or directly.
 - Public release was targeted for December 2026, will miss that date, and waits for the bar in [`22-vision-and-beta.md`](./22-vision-and-beta.md).
-- Automated publication is built to run daily and publish each AI Pundit edition that passes its checks; an edition that falls short is withheld. Nothing has published since the show covering 2026-10-19 (public readback, 2026-12-21; [`19-release-state.md`](./19-release-state.md)).
+- The daily run makes each AI Pundit edition and withholds one that falls short. In `main` since 2026-12-23, an edition that passes waits for a private listening review before a person releases it. Nothing has published since the show covering 2026-10-19 (public readback, 2026-12-21; [`19-release-state.md`](./19-release-state.md)).
 - New checkout, paid promotion, prediction registration, and public forecast scores remain disabled.
 - Existing subscribers can still manage billing.
 - Archive and demo material stay labelled and never impersonate today's edition.

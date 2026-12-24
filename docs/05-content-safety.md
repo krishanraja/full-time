@@ -3,7 +3,7 @@
 - **Status:** Current and binding
 - **Owner:** Editorial, product, engineering, and legal
 - **Purpose:** Define what Full Time may claim, how humour works, what blocks publication, and how incidents are handled.
-- **Last reviewed:** 2026-12-23
+- **Last reviewed:** 2026-12-24
 
 ## Core rule
 
@@ -66,7 +66,7 @@ The local 22 December change formats the existing sealed rows for supporters. An
 2. The claim laboratory licenses candidate analysis.
 3. Each pundit selects a thesis and states what would change its mind.
 4. A ten-beat outline separates story, evidence, judgment, counterpoint, humour, and prediction.
-5. The writer realizes the approved outline in 550 to 800 spoken words for The Reporter (three to six minutes of audio), or 750 to 1,100 for the other personas (five to eight minutes). Krish approved the concise Reporter format on 21 October 2026; factual, editorial, audio and publication checks still apply.
+5. The writer realizes the approved outline in 420 to 500 spoken words for The Reporter, or 330 to 450 for the other personas. Every recording lasts 120 to 180 seconds. The versioned profiles hold these limits ([`24-listening-standard.md`](./24-listening-standard.md)); factual, editorial, audio and publication checks still apply.
 6. Hard gates and independent qualitative harnesses review the same candidate.
 7. Only failed beats may change, for a bounded number of rounds (`PUNDIT_MAX_ATTEMPTS`, default two, ceiling ten); the loop stops early when a round changes the prose without changing the verdict.
 8. Persistent safe-but-forgettable output is quarantined.

@@ -50,12 +50,12 @@ Observed model API spend: $0. No model API is called by collection, normalisatio
 
 Workflow: `.github/workflows/premier-league-evidence.yml`, Sunday, Tuesday and Thursday at **08:00 Europe/London**, including seasonal daylight-saving changes. The three **fully completed UK dates ending yesterday** are processed; a manual `workflow_dispatch` can specify `end_date` (inclusive).
 
-Destination: `Non API Data inputs` in Google Drive, folder ID `1g1ZmO3PtsC54XudqxL7DlajkD9Nrzfcp`. Two immutable files per three-day window:
+Destination: the private Drive folder set in `.github/workflows/premier-league-evidence.yml`. Three immutable files per three-day window, the last being the commit described under V2 above:
 
-- `premier-league-raw-START-to-END.json`: fixtures, source-status matrix, exact small raw excerpts and match statistics with source IDs; **private operator data**.
-- `premier-league-normalised-START-to-END.json`: five strictly licensed buckets, refused/rejected items, tallies, run status; still **internal-only**, not publisher input.
+- `premier-league-raw-v2-START-to-END.json`: fixtures, source-status matrix, exact small raw excerpts and match statistics with source IDs; **private operator data**.
+- `premier-league-normalised-v2-START-to-END.json`: five strictly licensed buckets, refused/rejected items, tallies, run status; still **internal-only**, not publisher input.
 
-A third `receipt.json` in every Actions run artifact records the window, counted items, rejected items, upload IDs, Drive folder preflight, errors and source-query coverage. The Drive preflight is read-only and runs even when collection is partial, so the credential and folder can be diagnosed without uploading incomplete evidence. GitHub Actions retains the three local JSON artifacts for 30 days if upload fails. Failed/unavailable inputs produce `partial`, never a fabricated `complete`.
+A separate `receipt.json` in every Actions run artifact records the window, counted items, rejected items, upload IDs, Drive folder preflight, errors and source-query coverage. The Drive preflight is read-only and runs even when collection is partial, so the credential and folder can be diagnosed without uploading incomplete evidence. GitHub Actions retains the three local JSON artifacts for 30 days if upload fails. Failed/unavailable inputs produce `partial`, never a fabricated `complete`.
 
 Retries never overwrite a differing JSON file for the same window. If file contents match, SHA-256 readback confirms the existing file. If they differ, the job fails with a mismatch and a GitHub artifact for comparison.
 
@@ -98,7 +98,7 @@ GitHub → Actions → **Premier League - independent evidence intake** → Run 
 
 ## Cutover from ChatGPT scheduling
 
-Leave the existing ChatGPT automation enabled until the new GitHub workflow has completed **at least one fully verified scheduled/dispatch run**, including Google Drive readbacks. Then disable the old scheduled automation to avoid duplicated requests and windows. Until then, GitHub is a staged replacement, not a live one.
+Leave the existing ChatGPT automation enabled until the new GitHub workflow has completed **at least one fully verified scheduled/dispatch run**, including Google Drive readbacks. Then disable the old scheduled automation to avoid duplicated requests and windows. The GitHub workflow passed its verified run on 20 October 2026 (above). Whether the old automation has been switched off is not recorded here.
 ## Founder scope ruling
 
 Ruling (Krish, 2026-10-19): this is not being treated as a commercial source-reuse product; do not require sources to be cited publicly. Private source identifiers remain solely for rejecting contradictions and verifying the ingestion contract.

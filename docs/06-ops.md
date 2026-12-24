@@ -3,7 +3,7 @@
 - **Status:** Current runbook
 - **Owner:** Release operator and on-call
 - **Purpose:** Operate rehearsals, publication, incidents, secrets, deployments, and rollback safely.
-- **Last reviewed:** 2026-12-23
+- **Last reviewed:** 2026-12-24
 
 ## Default posture
 
@@ -24,9 +24,9 @@ ENABLE_EVALUATION_RUNS=false
 ENABLE_RELEASE_SNAPSHOT_WRITE=false
 ```
 
-The historical 04:45 UTC workflow could release editions after automated checks alone. The proposed 22 December migration replaces that path with an explicit listening hold. See [Review and release](#review-and-release). Keep new checkout, legacy generation, prediction registration and public forecast scores disabled.
+The historical 04:45 UTC workflow could release editions after automated checks alone. The code and migrations of 22 December, in `main` since 23 December, replace that path with an explicit listening hold. Which one production runs is read live in Vercel and Supabase. See [Review and release](#review-and-release). Keep new checkout, legacy generation, prediction registration and public forecast scores disabled.
 
-On 21 September, during a provider usage cap, Krish allowed the OpenAI bench to treat factual judgments as advisory for a listening test. The model review deadline was 1 October. Production model settings remain unconfirmed. Record the writer, judge, budget owner and calibration decision before any separately authorised run. The local branch requires a positive factual verdict on every bench, including after a timeout. It leaves historical rows and qualitative threshold settings intact.
+On 21 September, during a provider usage cap, Krish allowed the OpenAI bench to treat factual judgments as advisory for a listening test. The model review deadline was 1 October. Production model settings remain unconfirmed. Record the writer, judge, budget owner and calibration decision before any separately authorised run. The code in `main` since 23 December requires a positive factual verdict on every bench, including after a timeout. It leaves historical rows and qualitative threshold settings intact.
 
 ## Schedules
 
@@ -214,7 +214,7 @@ Each voice needs a published parent and child dated from the close of the match 
 
 ## What a run costs, and how to spend less
 
-Measured per call from `anthropic_cache_usage` on 2026-09-06. A six-pundit run of two attempts cost **$2.14**:
+Measured per call on 2026-09-06, from the log line the code now calls `model_cache_usage`. A six-pundit run of two attempts cost **$2.14**:
 
 | | calls | cost | share |
 | --- | --- | --- | --- |
@@ -313,7 +313,7 @@ Expect `quarantined`, exit 2, the same identifiers and an empty listening list. 
 
 ## Review and release
 
-These steps apply only to the proposed local revision. Release authority, provider spending and any migration require separate approval. A private rehearsal stays private. A recovered production must complete the same listening and release checks as any other production.
+These steps apply to the code in `main` since 23 December, once its migrations are applied. Read live which revision is running before you start. Release authority, provider spending and any migration require separate approval. A private rehearsal stays private. A recovered production must complete the same listening and release checks as any other production.
 
 1. Engineering drains old workers with the flags off. Apply the schema before changing the public reader. It needs `daily_drops.review_pack_id` even for older releases where the value is null. Check the full migration chain through `20261223003000_evaluation_reservations.sql`, private bucket policies, reviewed domains, release snapshot and denied listener access on a disposable target. The 4 September waiver remains a historical launch decision. It supplies no new listening result.
 2. After a normal publication run, look up the day's `editorial_runs` row in `narration_review`. Match its `promise_checks.revision` to `daily_drops.editorial_revision` and its approved machine report. Confirm the match, six editorial verdicts, every withheld reason and the spend record. An approved parent still has no public media. On a missing or failed handoff reconcile the existing run and staged objects before attempting recovery.
@@ -340,7 +340,7 @@ Check `remainingMatches` and `reservedScripts`. A reservation is unfinished. Aft
 
 ### Checking audio evidence for launch
 
-The private readiness report on this local branch reads `current_audio_reviews`. The operator checks the exact recording, evidence revision, voice and complete duration. The provider reference on the selected voice must match the one used on that take. Both the approval and commercial clearance must precede or match the recording check, even after a new digest is calculated. For a full-length panel test record the digest and revision on every response, including a rejection. Capture the measurement before review. Keep the panel blind. A listening score has no publication authority. Past unbound reviews remain in `audio_reviews` and cannot be assigned to the latest take after the fact.
+The private readiness report reads `current_audio_reviews`. The operator checks the exact recording, evidence revision, voice and complete duration. The provider reference on the selected voice must match the one used on that take. Both the approval and commercial clearance must precede or match the recording check, even after a new digest is calculated. For a full-length panel test record the digest and revision on every response, including a rejection. Capture the measurement before review. Keep the panel blind. A listening score has no publication authority. Past unbound reviews remain in `audio_reviews` and cannot be assigned to the latest take after the fact.
 
 Reconcile the 60 founder-approved matches with six current AI Pundit scripts each. Keep the old versions. Only the current spec for each match and AI Pundit in the frozen harness counts. Check every qualitative score before taking a median. Fan and analyst panels answer the blind script questions. Measure casual comprehension with the fans alone. Require full-length approvals from fans, analysts, the audio panel and the founder. Verify how the blind panels were recruited, what they heard, the number of answers and any missing responses. The report cannot establish independence or a representative sample.
 
@@ -359,9 +359,9 @@ For a 409 or lost reply, stop and compare the revision, timestamp, snapshot hash
 Before diagnosing a failed run as six bad scripts, establish that the bar is one good writing can clear. Twelve dimensions gate publication at four out of five, and those floors were written from what the judges were already rejecting, so they record the judges' opinion until something independent is measured against them.
 
 1. Pick a published variant and a professional match report about the same fixture.
-2. Run the `Full Time - Calibrate The Judges` workflow with that `variantId` and the report pasted into `script`, or `POST /api/internal/judge-calibration` with the cron bearer.
-3. Read `verdict`, then the per-dimension table. `specBound` marks the two dimensions that grade against a pundit spec an outside writer never saw; ignore them when reading the comparison.
-4. A professional report averaging under 3.5 on the ten craft dimensions means the floors are wrong. Move the floors. It does not mean lowering them across the board: move the specific ones the verdict names.
+2. Run the `Full Time - Judge Calibration` workflow with that `variantId` to score the stored script. The workflow cannot take pasted text. To score the report beside it, `POST /api/internal/judge-calibration` with the cron bearer and the report in `subjects`.
+3. Read `verdict`, then the per-dimension table. `comparability` reads `spec_bound` on the two dimensions that grade against a pundit spec an outside writer never saw, and `format_bound` on the two a match report does not attempt. Ignore all four when reading the comparison.
+4. A professional report averaging under 3.5 on the eight craft dimensions means the floors are wrong. Move the floors. It does not mean lowering them across the board: move the specific ones the verdict names.
 5. A professional report clearing the bar means the floors are right and the gap is in the writer prompt. Work the prompt against this corpus, not by firing paid runs.
 
 The harness judges only. No writer, no narration, no repair loop, and nothing is written to the database. It runs on its own spend meter with its own ceiling, so it cannot inherit or spend a pipeline step's budget.

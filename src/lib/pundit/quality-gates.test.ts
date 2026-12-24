@@ -78,25 +78,46 @@ describe("launch evaluation gates", () => {
     expect(result.expectedScripts).toBe(360);
   });
 
+  const recording = {
+    integratedLufs: -16,
+    truePeakDb: -1.2,
+    durationSec: 150,
+    speakingRateWpm: 150,
+    pauseVariationMs: 120,
+    dynamicRangeDb: 4,
+    properNamesVerified: 10,
+    properNamesTotal: 10,
+    transcriptVerified: true,
+    numbersVerified: true,
+    performanceProfileVerified: true,
+    clippedWords: false,
+    repeatedPhrases: false,
+    misplacedEmphasis: false,
+    monotone: false,
+    overactedPunchlines: false,
+    synthesisArtifacts: false,
+  };
+
+  /** Until 24 December 2026 each of these limits could be loosened with every
+   *  test green. Each row is the last value that passes and one that must not.
+   *  A commit that moves a limit on purpose moves its row. */
+  it.each([
+    ["integratedLufs", -17, -17.1, "Loudness must be -16 LUFS +/-1."],
+    ["integratedLufs", -15, -14.9, "Loudness must be -16 LUFS +/-1."],
+    ["truePeakDb", -1, -0.9, "True peak must not exceed -1 dBTP."],
+    ["pauseVariationMs", 80, 79, "Pause distribution is too uniform."],
+    ["dynamicRangeDb", 2.5, 2.4, "Delivery dynamic range is too narrow."],
+  ] as const)("holds %s at %d and refuses %d", (measure, edge, beyond, failure) => {
+    expect(evaluateAudioQuality({ ...recording, [measure]: edge }).failures).toEqual([]);
+    expect(evaluateAudioQuality({ ...recording, [measure]: beyond }).failures).toContain(failure);
+  });
+
   it("fails audio closed when verification or performance is weak", () => {
     const result = evaluateAudioQuality({
-      integratedLufs: -16,
-      truePeakDb: -1.2,
-      durationSec: 150,
-      speakingRateWpm: 150,
-      pauseVariationMs: 120,
-      dynamicRangeDb: 4,
+      ...recording,
       properNamesVerified: 98,
       properNamesTotal: 100,
       transcriptVerified: false,
-      numbersVerified: true,
-      performanceProfileVerified: true,
-      clippedWords: false,
-      repeatedPhrases: false,
-      misplacedEmphasis: false,
-      monotone: false,
-      overactedPunchlines: false,
-      synthesisArtifacts: false,
     });
     expect(result.passed).toBe(false);
     expect(result.failures).toContain("Proper-name verification is below 99%.");

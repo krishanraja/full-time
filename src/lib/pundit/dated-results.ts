@@ -1,5 +1,5 @@
-import { londonDate } from "@/lib/london-date";
-import { calendarDay } from "@/lib/published-show";
+import { londonDate } from "../london-date.ts";
+import { calendarDay } from "../published-show.ts";
 
 /** Prior results from the cache are examples. Even the latest three
  * verified rows cannot establish that a fixture in between wasn't missed. */
