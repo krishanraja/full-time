@@ -2,8 +2,9 @@ import { useHydrated } from "@tanstack/react-router";
 import { Pause, Play } from "lucide-react";
 import type { Episode } from "../data/mockEpisodes";
 import { canPause, playerStore, usePlayer } from "../lib/player-store";
-import { HapticButton } from "./HapticButton";
 import { cn } from "../lib/utils";
+import { HapticButton } from "./HapticButton";
+import { MatchSplit } from "./MatchSplit";
 
 function fmt(sec: number) {
   const m = Math.floor(sec / 60);
@@ -27,66 +28,38 @@ export function AudioCard({
   const playing = active && canPause({ status });
 
   return (
-    <div
-      className={cn(
-        "surface relative [overflow-wrap:anywhere] overflow-hidden rounded-[var(--radius-lg)] p-5",
-        hero && "min-h-[260px] p-6",
+    // No card frame: the recap sits straight on the ground, under the split
+    // board for its match. This page carries no crests, so the board has none.
+    <div className="relative [overflow-wrap:anywhere]">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[15px] text-ink-2">
+        <span>
+          {episode.competition}, {episode.audioUrl ? fmt(episode.durationSec) : "Transcript"}
+        </span>
+        {episode.badge && <span>{episode.badge}</span>}
+      </div>
+
+      <p className="sr-only">
+        {episode.scoreKnown === false
+          ? `${episode.homeTeam} against ${episode.awayTeam}. Score unavailable.`
+          : `${episode.homeTeam} ${episode.homeScore}, ${episode.awayTeam} ${episode.awayScore}`}
+      </p>
+      <MatchSplit
+        fixture={{
+          homeTeam: episode.homeTeam,
+          awayTeam: episode.awayTeam,
+          homeScore: episode.scoreKnown === false ? null : episode.homeScore,
+          awayScore: episode.scoreKnown === false ? null : episode.awayScore,
+        }}
+        seed={episode.id}
+        crests={false}
+        className={cn("-mx-4 mt-3", hero ? "h-[clamp(220px,34dvh,300px)]" : "h-[180px]")}
+      />
+      {episode.scoreKnown === false && (
+        <p className="mt-2 text-[15px] text-ink-2">Score unavailable</p>
       )}
-    >
-      {/* corner ticker */}
-      <div className="flex flex-wrap gap-2 items-center justify-between">
-        <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums text-ink-2">
-          <span>{episode.competition}</span>
-          <span className="opacity-40">/</span>
-          <span>{episode.audioUrl ? fmt(episode.durationSec) : "Transcript"}</span>
-        </div>
-        {episode.badge && (
-          <div className="inline-flex items-center rounded-sm border border-[var(--pitch-line)] px-1.5 py-0.5 text-xs text-ink-2">
-            {episode.badge}
-          </div>
-        )}
-      </div>
 
-      {/* score block: the visual anchor */}
-      <div className={cn("mt-5 flex flex-wrap items-end gap-4", hero ? "mt-7" : "mt-5")}>
-        <div className="min-w-24 flex-1">
-          <div className={cn("serif leading-tight", hero ? "text-2xl" : "text-xl")}>
-            {episode.homeTeam}
-          </div>
-          <div
-            className={cn("serif mt-0.5 leading-tight text-ink-2", hero ? "text-2xl" : "text-xl")}
-          >
-            {episode.awayTeam}
-          </div>
-        </div>
-        {episode.scoreKnown === false ? (
-          <span className="max-w-24 text-right text-sm text-ink-2">Score unavailable</span>
-        ) : (
-          <div
-            className={cn(
-              "serif flex shrink-0 items-baseline gap-1 leading-none tabular-nums",
-              hero ? "text-[44px]" : "text-3xl",
-            )}
-          >
-            <span>{episode.homeScore}</span>
-            <span className="text-muted-foreground/60">·</span>
-            <span className="text-muted-foreground">{episode.awayScore}</span>
-          </div>
-        )}
-      </div>
-
-      {/* divider */}
-      <div className="mt-5 h-px bg-[var(--pitch-line)]" />
-
-      <h2
-        className={cn(
-          "mt-4 font-semibold leading-tight tracking-tight",
-          hero ? "text-xl" : "text-base",
-        )}
-      >
-        {episode.title}
-      </h2>
-      <p className="mt-1.5 text-sm leading-snug text-muted-foreground">{episode.hook}</p>
+      <h2 className={cn("serif mt-5", hero ? "text-[32px]" : "text-[24px]")}>{episode.title}</h2>
+      <p className="mt-2 text-[17px] leading-[1.35] text-ink-2">{episode.hook}</p>
 
       {/* transport */}
       {episode.audioUrl ? (
@@ -97,35 +70,39 @@ export function AudioCard({
               active ? playerStore.toggle() : playerStore.play(episode, queue ?? [episode])
             }
             aria-label={playing ? "Pause" : active && status === "error" ? "Retry" : "Play"}
-            className="transport-button grid h-12 w-12 shrink-0 place-items-center rounded-full bg-[var(--lime)] text-[var(--primary-foreground)]"
+            className="transport-button grid h-[62px] w-[62px] shrink-0 place-items-center bg-primary text-primary-foreground disabled:opacity-60"
           >
             {playing ? (
-              <Pause className="size-5" fill="currentColor" />
+              <Pause className="h-[44%] w-[44%]" fill="currentColor" strokeWidth={0} />
             ) : (
-              <Play className="size-5 translate-x-[1px]" fill="currentColor" />
+              <Play
+                className="h-[44%] w-[44%] translate-x-[6%]"
+                fill="currentColor"
+                strokeWidth={0}
+              />
             )}
           </HapticButton>
 
           <div className="min-w-28 flex-1">
-            <div className="relative h-[3px] w-full overflow-hidden rounded-full bg-white/8">
+            <div className="relative h-2 w-full overflow-hidden bg-[var(--track)]">
               <div
-                className="h-full origin-left rounded-full bg-[var(--lime)] motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-linear"
+                className="h-full origin-left bg-ink motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-linear"
                 style={{
                   transform: `scaleX(${active ? progress : 0})`,
                 }}
               />
             </div>
-            <div className="mt-2 flex flex-wrap justify-between gap-x-1 text-xs tabular-nums text-ink-2">
+            <div className="mt-2 flex flex-wrap justify-between gap-x-1 text-[15px]">
               <span>{fmt(active ? progress * episode.durationSec : 0)}</span>
               <span>AI · {fmt(episode.durationSec)}</span>
             </div>
           </div>
         </div>
       ) : (
-        <p className="mt-5 text-sm text-ink-2">Audio unavailable. Read the transcript below.</p>
+        <p className="mt-5 text-[15px] text-ink-2">Audio unavailable. Read the transcript below.</p>
       )}
       {active && status === "error" && error && (
-        <p role="alert" className="mt-3 text-xs leading-snug text-[color:#ff8a8a]">
+        <p role="alert" className="mt-3 text-[14px] leading-snug text-[color:#ff8a8a]">
           {error}
         </p>
       )}

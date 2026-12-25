@@ -2,6 +2,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ShareLink } from "@/components/ShareLink";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { PairBlocks } from "@/components/MatchSplit";
 import { PERSONALITIES, type PersonalityId } from "@/components/PersonalitySelector";
 import { PunditCover } from "@/components/PunditCover";
 import { coverageDateShortLabel, londonDate, londonTimeLabel } from "@/lib/london-date";
@@ -45,31 +46,34 @@ function Result({ item }: { item: PublicReceipt }) {
       tabIndex={-1}
       className="border-t border-[var(--pitch-line)] pb-4 pt-6 [overflow-wrap:anywhere]"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm text-ink-2">
-        <time dateTime={item.kickoff_at}>{matchDay(item.kickoff_at)}</time>
+      <div className="flex flex-wrap items-center gap-x-3 text-[15px] text-ink-2">
+        <PairBlocks homeTeam={item.home} awayTeam={item.away} />
+        <time dateTime={item.kickoff_at} className="mr-auto">
+          {matchDay(item.kickoff_at)}
+        </time>
         <strong className={item.status === "wrong" ? "text-[#ff998a]" : "text-foreground"}>
           {{ correct: "Right", partly_correct: "Partly right", wrong: "Wrong" }[item.status]}
         </strong>
       </div>
       <h2
         id={title}
-        className="serif mt-2 text-[clamp(28px,6vw,36px)] leading-tight [overflow-wrap:anywhere]"
+        className="serif mt-3 text-[clamp(28px,6vw,40px)] [overflow-wrap:anywhere]"
       >
         {item.home}{" "}
-        <span className="whitespace-nowrap tabular-nums">
+        <span className="whitespace-nowrap">
           {item.homeScore}–{item.awayScore}
         </span>{" "}
         {item.away}
       </h2>
-      <div className="mt-5 max-w-prose text-[15px] leading-relaxed">
-        <h3 className="text-sm font-semibold text-ink-2">Before kickoff</h3>
+      <div className="mt-5 max-w-prose text-[17px] leading-[1.45]">
+        <h3 className="text-[15px] font-semibold">Before kickoff</h3>
         <p className="mt-1">{item.call}</p>
-        <h3 className="mt-4 text-sm font-semibold text-ink-2">At full time</h3>
+        <h3 className="mt-4 text-[15px] font-semibold">At full time</h3>
         <p className="mt-1">
           {item.observation} {item.verdict}
         </p>
       </div>
-      <details className="mt-2 text-sm text-ink-2">
+      <details className="mt-2 text-[15px] text-ink-2">
         <summary className="cursor-pointer py-3">When was it recorded?</summary>
         <p>
           Full Time locked this call on{" "}
@@ -185,20 +189,20 @@ function Receipts() {
     <div className="grid min-w-0 gap-x-12 pb-4 pt-6 md:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)] md:pt-12">
       <div className="min-w-0 pb-6 md:sticky md:top-6 md:self-start">
         <div className="eyebrow">Premier League · AI Pundits</div>
-        <h1 className="serif mt-2 text-[clamp(38px,8vw,52px)] leading-[1.03]">
+        <h1 className="serif mt-3 text-[clamp(40px,8vw,64px)]">
           {showResults ? "How did they do?" : "Match calls"}
         </h1>
         {!missing && (
           <div className="mt-5 flex items-center gap-3">
-            <span className="relative h-14 w-11 shrink-0 overflow-hidden rounded-[2px]">
+            <span className="relative h-14 w-11 shrink-0 overflow-hidden">
               <PunditCover seed="receipts" punditId={pundit} />
             </span>
             {receipt ? (
-              <h2 className="serif text-2xl">{selected.name}</h2>
+              <h2 className="serif text-[28px]">{selected.name}</h2>
             ) : (
               <select
                 aria-label="AI Pundit"
-                className="min-h-11 min-w-0 flex-1 rounded-sm border border-[var(--pitch-line)] bg-card px-3 text-base text-foreground"
+                className="min-h-11 min-w-0 flex-1 border border-[var(--pitch-line)] bg-card px-3 text-base text-foreground"
                 value={pundit}
                 onChange={(event) =>
                   void navigate({ to: "/receipts", search: { pundit: event.target.value } })
@@ -227,13 +231,13 @@ function Receipts() {
           </p>
         )}
         {missing && (
-          <p role="status" className="serif py-2 text-3xl">
+          <p role="status" className="serif py-2 text-[32px]">
             This call isn’t available
           </p>
         )}
         {!pending && !failed && !missing && !showResults && (
           <div role="status" className="pb-5">
-            <h2 className="serif text-3xl">
+            <h2 className="serif text-[32px]">
               {withheld ? "Results are still being checked" : "No settled calls yet"}
             </h2>
             <p className="mt-3 text-[15px] leading-relaxed text-ink-2">
@@ -244,18 +248,18 @@ function Receipts() {
         )}
         {showResults && rows.map((item) => <Result key={item.id} item={item} />)}
         {showResults && withheld && (
-          <p className="py-4 text-sm text-ink-2">Some results still need checking.</p>
+          <p className="py-4 text-[15px] text-ink-2">Some results still need checking.</p>
         )}
         {failed ? (
           <div role="alert">
-            <h2 className="serif text-3xl">
+            <h2 className="serif text-[32px]">
               {query.isFetchNextPageError
                 ? "We couldn’t load earlier results"
                 : "We couldn’t load the results"}
             </h2>
             <button
               type="button"
-              className="mt-2 min-h-11 font-semibold underline underline-offset-4"
+              className="textlink mt-2 min-h-11"
               onClick={(event) => {
                 if (query.isFetchNextPageError) earlier(event.currentTarget);
                 else void query.refetch();
@@ -271,7 +275,7 @@ function Receipts() {
               type="button"
               aria-disabled={query.isFetchingNextPage}
               onClick={(event) => earlier(event.currentTarget)}
-              className="min-h-11 text-sm font-semibold underline underline-offset-4"
+              className="textlink min-h-11 text-[15px]"
             >
               {query.isFetchingNextPage ? "Loading…" : "Show earlier results"}
             </button>
@@ -281,7 +285,7 @@ function Receipts() {
           <Link
             to="/receipts"
             search={{ pundit: requested ?? "zen" }}
-            className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
+            className="textlink inline-flex min-h-11 items-center text-[15px]"
           >
             All match calls
           </Link>
@@ -289,7 +293,7 @@ function Receipts() {
         {!showResults && (
           <Link
             to="/"
-            className="flex min-h-11 items-center text-sm font-semibold text-ink-2 underline underline-offset-4"
+            className="textlink flex min-h-11 items-center text-[15px]"
           >
             Back to Today
           </Link>

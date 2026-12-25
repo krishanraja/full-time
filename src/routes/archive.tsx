@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Lock, Play, Pause, Sparkle } from "lucide-react";
 import { HapticButton } from "../components/HapticButton";
+import { PairBlocks } from "@/components/MatchSplit";
 import { cn } from "../lib/utils";
 import { useAuth } from "../hooks/use-auth";
 import { canPause, playerStore } from "../lib/player-store";
@@ -47,7 +48,7 @@ function ArchivePage() {
     return (
       <div role="status" className="pb-6 pt-4">
         <span className="sr-only">Checking your account…</span>
-        <div className="h-4 w-32 animate-pulse rounded bg-white/5" />
+        <div className="h-4 w-32 animate-pulse bg-white/5" />
       </div>
     );
   return user ? (
@@ -74,28 +75,28 @@ function ArchiveLocked() {
   return (
     <div className="pb-6 pt-4">
       <div className="eyebrow">Archive</div>
-      <h1 className="serif my-2 text-[36px] leading-tight">Past matches</h1>
-      <p className="text-sm leading-relaxed text-muted-foreground">
+      <h1 className="serif my-3 text-[clamp(40px,10vw,56px)]">Past matches</h1>
+      <p className="text-[17px] leading-[1.35] text-ink-2">
         Browse older Premier League recaps and demo recordings. You can listen to the latest AI
         Pundit show without an account.
       </p>
 
-      <div className="surface mt-6 rounded-[var(--radius-lg)] p-5">
+      <div className="mt-6 border-y border-[var(--pitch-line)] py-5">
         <div className="flex items-center gap-2">
-          <Lock className="h-3.5 w-3.5 text-muted-foreground" />
-          <span className="text-sm font-semibold tracking-tight">Free account</span>
+          <Lock className="h-4 w-4" />
+          <span className="text-[17px] font-semibold">Free account</span>
         </div>
-        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+        <p className="mt-2 text-[15px] leading-relaxed text-ink-2">
           {overview.data
             ? `${overview.data.narrated} of the ${overview.data.finishedMatches} recent matches have audio. `
             : ""}
           Sign in free to browse the archive.
         </p>
         {overview.isError && (
-          <p role="alert" className="mt-3 text-sm text-ink-2">
+          <p role="alert" className="mt-3 text-[15px] text-ink-2">
             Match counts are unavailable.{" "}
             <button
-              className="min-h-11 underline"
+              className="textlink min-h-11"
               type="button"
               onClick={() => void overview.refetch()}
             >
@@ -106,7 +107,7 @@ function ArchiveLocked() {
         <Link
           to="/auth"
           search={{ redirect: "/archive" }}
-          className="mt-4 flex min-h-11 w-full items-center justify-center rounded-[3px] bg-foreground px-5 py-3 text-sm font-semibold text-[var(--ground-2)]"
+          className="mt-4 flex min-h-12 w-full items-center justify-center bg-foreground px-5 py-3 text-[16px] font-semibold text-[var(--ground)]"
         >
           Sign in free
         </Link>
@@ -114,7 +115,7 @@ function ArchiveLocked() {
       <div className="mt-6 text-center">
         <Link
           to="/"
-          className="inline-flex min-h-11 items-center px-2 text-sm text-muted-foreground underline-offset-2 hover:underline"
+          className="textlink inline-flex min-h-11 items-center px-2 text-[15px]"
         >
           Back to Today
         </Link>
@@ -211,19 +212,19 @@ function ArchiveSignedIn({ account, entry }: { account: string; entry?: string }
   return (
     <div className="pb-6 pt-4">
       <div className="eyebrow">Archive</div>
-      <h1 className="serif my-2 text-[36px] leading-tight">Past matches</h1>
-      <p className="text-sm leading-relaxed text-muted-foreground">
+      <h1 className="serif my-3 text-[clamp(40px,10vw,56px)]">Past matches</h1>
+      <p className="text-[17px] leading-[1.35] text-ink-2">
         Premier League recaps and demo recordings.{" "}
         {generationEnabled
           ? "Choose a match to hear its recap."
           : "New recordings on request are paused."}
       </p>
       {archive.data?.allowanceUnavailable && (
-        <div role="status" className="flex flex-wrap items-center gap-x-3 text-sm">
+        <div role="status" className="flex flex-wrap items-center gap-x-3 text-[15px]">
           <span>Couldn’t check your narration allowance.</span>
           <button
             type="button"
-            className="min-h-11 underline underline-offset-4"
+            className="textlink min-h-11"
             onClick={() => void archive.refetch()}
             disabled={archive.isFetching}
           >
@@ -232,13 +233,13 @@ function ArchiveSignedIn({ account, entry }: { account: string; entry?: string }
         </div>
       )}
       {generationEnabled && (
-        <p className="mt-2 text-xs tabular-nums text-ink-2">
+        <p className="mt-2 text-[14px] tabular-nums text-ink-2">
           {remaining} of {dailyLimit} narrations left today
         </p>
       )}
 
       {matches.length > 0 && (
-        <label className="mt-5 block text-sm text-ink-2">
+        <label className="mt-5 block text-[15px] text-ink-2">
           Find a team or date
           <input
             type="search"
@@ -250,12 +251,12 @@ function ArchiveSignedIn({ account, entry }: { account: string; entry?: string }
               setFilter(value);
               rememberArchiveVisit(account, entry, { filter: value });
             }}
-            className="mt-2 block min-h-11 w-full rounded-sm border border-[var(--pitch-line)] bg-card px-3 text-base text-foreground"
+            className="mt-2 block min-h-11 w-full border border-[var(--pitch-line)] bg-card px-3 text-base text-foreground"
           />
         </label>
       )}
       {err && (
-        <p role="alert" className="mt-4 text-xs text-[color:#ff6b6b]">
+        <p role="alert" className="mt-4 text-[14px] text-[color:#ff6b6b]">
           {err}
         </p>
       )}
@@ -266,7 +267,7 @@ function ArchiveSignedIn({ account, entry }: { account: string; entry?: string }
           <button
             type="button"
             onClick={() => void archive.refetch()}
-            className="mt-2 min-h-11 underline underline-offset-4"
+            className="textlink mt-2 min-h-11"
           >
             Try again
           </button>
@@ -275,17 +276,17 @@ function ArchiveSignedIn({ account, entry }: { account: string; entry?: string }
         <div role="status" className="mt-6 flex flex-col gap-2">
           <span className="sr-only">Loading the archive…</span>
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-16 animate-pulse rounded-[var(--radius-lg)] bg-card" />
+            <div key={i} className="h-16 animate-pulse bg-card" />
           ))}
         </div>
       ) : shown.length === 0 ? (
-        <p role="status" className="mt-10 text-sm text-muted-foreground">
+        <p role="status" className="mt-10 text-[15px] text-muted-foreground">
           {search
             ? "No matches found. Try another team or date."
             : "No past matches available yet."}
         </p>
       ) : (
-        <div className="mt-5 flex flex-col gap-1.5">
+        <div className="mt-5 flex flex-col border-t border-[var(--pitch-line)]">
           {shown.map((m) => (
             <ArchiveRow
               key={m.matchId}
@@ -332,7 +333,7 @@ function ArchiveRow({
   const active = status !== null;
   const playing = active && canPause({ status });
   const date = (
-    <time dateTime={match.kickoffAt} className="block text-xs text-ink-2">
+    <time dateTime={match.kickoffAt} className="block text-[14px] text-ink-2">
       {dateLabel(match.kickoffAt)}
     </time>
   );
@@ -340,10 +341,11 @@ function ArchiveRow({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center gap-3 rounded-[var(--radius-lg)] border border-transparent p-3 transition-colors",
-        active ? "border-foreground/45 bg-card/80" : "hover:bg-card/40",
+        "flex flex-wrap items-center gap-3 border-b border-[var(--pitch-line)] py-3 transition-colors",
+        active ? "-mx-4 bg-card px-4" : "",
       )}
     >
+      <PairBlocks homeTeam={match.homeTeam} awayTeam={match.awayTeam} />
       <div className="min-w-24 flex-1">
         {ep ? (
           <Link
@@ -357,33 +359,28 @@ function ArchiveRow({
             className="flex min-h-11 flex-col justify-center gap-1"
           >
             {date}
-            <span className="text-sm font-semibold underline decoration-[var(--pitch-line)] underline-offset-4 [overflow-wrap:anywhere]">
-              {match.matchLabel}
-            </span>
+            <span className="textlink text-[17px] [overflow-wrap:anywhere]">{match.matchLabel}</span>
           </Link>
         ) : (
           <>
             {date}
-            <p className="mt-1 text-sm font-semibold [overflow-wrap:anywhere]">
+            <p className="mt-1 text-[17px] font-semibold [overflow-wrap:anywhere]">
               {match.matchLabel}
             </p>
           </>
         )}
-        {!match.scoreKnown && <p className="mt-1 text-xs text-ink-2">Score unavailable</p>}
+        {!match.scoreKnown && <p className="mt-1 text-[14px] text-ink-2">Score unavailable</p>}
       </div>
       {ep?.audioUrl ? (
         <HapticButton
           onClick={() => (active ? playerStore.toggle() : playerStore.play(ep))}
           aria-label={`${playing ? "Pause" : status === "error" ? "Retry" : "Play"} ${match.matchLabel} · ${dateLabel(match.kickoffAt)}`}
-          className={cn(
-            "grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[var(--pitch-line)] bg-card text-foreground",
-            playing && "border-transparent bg-[var(--lime)] text-[var(--primary-foreground)]",
-          )}
+          className="grid h-11 w-11 shrink-0 place-items-center bg-primary text-primary-foreground"
         >
           {playing ? (
-            <Pause className="h-4 w-4" fill="currentColor" />
+            <Pause className="h-5 w-5" fill="currentColor" strokeWidth={0} />
           ) : (
-            <Play className="h-4 w-4 translate-x-[1px]" fill="currentColor" />
+            <Play className="h-5 w-5 translate-x-[1px]" fill="currentColor" strokeWidth={0} />
           )}
         </HapticButton>
       ) : match.generatable && generationEnabled ? (
@@ -393,7 +390,7 @@ function ArchiveRow({
           disabled={generateDisabled && !generating}
           aria-label="Narrate this match"
           className={cn(
-            "flex min-h-11 shrink-0 items-center gap-1.5 rounded-[3px] border border-[var(--pitch-line)] px-3 py-2 text-xs font-semibold tracking-tight hover:border-foreground/30",
+            "flex min-h-11 shrink-0 items-center gap-1.5 border border-[var(--pitch-line)] px-3 py-2 text-[14px] font-semibold hover:border-foreground/30",
             generating && "border-foreground/45",
             generateDisabled && !generating && "opacity-40",
           )}
@@ -401,7 +398,7 @@ function ArchiveRow({
           {generating ? (
             <>
               <Loader2 className="h-3.5 w-3.5 motion-safe:animate-spin" />
-              <span className="text-xs">Checking facts…</span>
+              <span className="text-[14px]">Checking facts…</span>
             </>
           ) : (
             <>
@@ -411,7 +408,7 @@ function ArchiveRow({
           )}
         </HapticButton>
       ) : (
-        <span className="max-w-24 shrink-0 text-right text-xs text-ink-2">
+        <span className="max-w-24 shrink-0 text-right text-[14px] text-ink-2">
           {ep ? "Transcript only" : "No recording"}
         </span>
       )}

@@ -7,10 +7,10 @@ import { cn } from "@/lib/utils";
 // and on the legal pages together.
 export const COMPANY_NOTE = "Full Time is a Mindmaker LLC company. Mindmaker Ltd in the UK.";
 
-/** The one-line company note, in the smallest muted text the app already uses. */
+/** The one-line company note, in the smallest text the app sets (14px). */
 export function CompanyNote({ className }: { className?: string }) {
   return (
-    <p className={cn("text-balance text-[11px] leading-snug text-muted-foreground", className)}>
+    <p className={cn("text-balance text-[14px] leading-snug text-ink-2", className)}>
       {COMPANY_NOTE}
     </p>
   );
@@ -24,7 +24,7 @@ export function CompanyNote({ className }: { className?: string }) {
  */
 export function SiteFooter() {
   return (
-    <footer className="mt-auto border-t border-[var(--pitch-line)] pb-4 pt-3 text-[11px] text-muted-foreground">
+    <footer className="mt-auto border-t border-[var(--pitch-line)] pb-4 pt-3 text-[14px] text-ink-2">
       <div className="flex gap-4">
         <Link to="/legal/terms" className="inline-flex min-h-11 items-center hover:text-foreground">
           Terms

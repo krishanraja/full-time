@@ -71,12 +71,12 @@ export function EmailLinkForm({ destination }: { destination: Destination }) {
     return (
       <div
         role="status"
-        className="mt-6 rounded-[3px] bg-card p-4 text-[15px] leading-relaxed text-ink-2"
+        className="mt-6 border-y border-[var(--pitch-line)] py-4 text-[15px] leading-relaxed text-ink-2"
       >
         Sign-in is unavailable in this browser. You can still listen without an account.
         <Link
           to="/"
-          className="mt-1 flex min-h-11 items-center font-semibold text-foreground underline underline-offset-4"
+          className="textlink mt-1 flex min-h-11 items-center"
         >
           Back to Today
         </Link>
@@ -86,8 +86,8 @@ export function EmailLinkForm({ destination }: { destination: Destination }) {
 
   if (sent) {
     return (
-      <section className="mt-6 rounded-[3px] border border-[var(--pitch-line)] bg-card p-5 text-[15px] leading-relaxed text-ink-2">
-        <h2 ref={message} tabIndex={-1} className="serif text-[28px] leading-tight text-foreground">
+      <section className="mt-6 border-y border-[var(--pitch-line)] py-5 text-[15px] leading-relaxed text-ink-2">
+        <h2 ref={message} tabIndex={-1} className="serif text-[32px] text-foreground">
           Check your inbox.
         </h2>
         <p role="status" className="mt-2">
@@ -104,7 +104,7 @@ export function EmailLinkForm({ destination }: { destination: Destination }) {
               entry.current?.select();
             });
           }}
-          className="mt-2 min-h-11 font-semibold text-foreground underline underline-offset-4"
+          className="textlink mt-2 min-h-11"
         >
           Change email
         </button>
@@ -113,7 +113,7 @@ export function EmailLinkForm({ destination }: { destination: Destination }) {
   }
   return (
     <form onSubmit={send} className="mt-6 flex flex-col gap-3" aria-busy={busy}>
-      <label htmlFor={id} className="text-sm font-semibold">
+      <label htmlFor={id} className="text-[15px] font-semibold">
         Email address
       </label>
       <input
@@ -134,17 +134,17 @@ export function EmailLinkForm({ destination }: { destination: Destination }) {
           setEmail(e.target.value);
           setIssue("");
         }}
-        className="min-h-12 rounded-[3px] border border-[var(--pitch-line)] bg-card px-4 text-base placeholder:text-ink-3 focus:border-foreground"
+        className="min-h-12 border border-[var(--pitch-line)] bg-card px-4 text-base placeholder:text-ink-3 focus:border-foreground"
       />
       {issue && (
-        <p role="alert" id={id + "-error"} className="text-sm text-foreground">
+        <p role="alert" id={id + "-error"} className="text-[15px] text-foreground">
           {issue}
         </p>
       )}
       <HapticButton
         type="submit"
         disabled={busy || !available}
-        className="min-h-12 rounded-[3px] bg-foreground px-5 text-[15px] font-semibold text-[var(--ground-2)] disabled:opacity-60"
+        className="min-h-12 bg-foreground px-5 text-[16px] font-semibold text-[var(--ground)] disabled:opacity-60"
       >
         {busy ? "Sending…" : "Email me a sign-in link"}
       </HapticButton>

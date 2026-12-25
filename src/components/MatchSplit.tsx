@@ -93,3 +93,26 @@ export const MatchSplit = memo(function MatchSplit({
     </div>
   );
 });
+
+/** A match in miniature for a list row: two small blocks in the grounds the
+ *  board would take for this pair, home then away. */
+export function PairBlocks({
+  homeTeam,
+  awayTeam,
+  className,
+}: {
+  homeTeam: string;
+  awayTeam: string;
+  className?: string;
+}) {
+  const split = splitGrounds(homeTeam, awayTeam);
+  return (
+    <span
+      className={cn("inline-flex h-7 shrink-0 border border-[var(--pitch-line)]", className)}
+      aria-hidden
+    >
+      <span className="w-2.5" style={{ background: split.home.bg }} />
+      <span className="w-2.5" style={{ background: split.away.bg }} />
+    </span>
+  );
+}
