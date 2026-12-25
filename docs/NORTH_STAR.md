@@ -8,9 +8,9 @@ Last verified: 2026-10-18
 
 Set by Krish on 18 October 2026. It is not reached yet. It is what every session in this repository works toward.
 
-Serves: the goal "A dynasty that lasts" in Krish's goals (ai-harness `state/goals.yaml`), and through it the Ikigai's "What the company is worth, sold or held".
+Serves: the goal "He owns a group of companies built to last for generations", which is one of Krish's goals (they are kept in ai-harness `state/goals.yaml`). Full Time, a football show, is one of Krish's four smaller products, which have to run by themselves. The goal comes from this line of his Ikigai, which is his written purpose, in his own words: "What the company is worth, sold or held."
 
-Job: make a checked football show the morning after each match day, with no asks to Krish.
+Job: make a football show the morning after each match day, with its facts checked, without asking Krish for anything.
 
 ## The number
 
