@@ -78,7 +78,7 @@ src/components/                 product components and UI primitives
 src/components/TodayShowPlayer.tsx  player-first Today experience
 src/components/PunditCover.tsx      generated AI Pundit covers (src/lib/pundit-cover.ts)
 src/components/MatchSeal.tsx        the engraved score seal (src/lib/match-seal.ts)
-src/components/MatchAtmosphere.tsx  club floodlight behind the seal (src/lib/match-atmosphere.ts)
+src/components/MatchSplit.tsx       the club-colour split board (src/lib/match-split.ts)
 src/hooks/                      auth, entitlement and feed hooks
 src/lib/pundit/                 current six-pundit intelligence system
 src/lib/api/                    application services and legacy recap path
