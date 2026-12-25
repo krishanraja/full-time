@@ -20,18 +20,15 @@ import { coverageDateLabel, coverageDateShortLabel } from "@/lib/london-date";
 import type { Episode } from "@/data/mockEpisodes";
 import { canPause, playerStore, usePlayer, usePlayerControls } from "@/lib/player-store";
 import { isPreviewAudio } from "@/lib/playback-evidence";
+import { splitGrounds } from "@/lib/match-split";
 import { clubDisplayName } from "@/lib/premier-league";
-import { PUNDIT_HUES } from "@/lib/pundit-cover";
 import type { PunditId } from "@/lib/pundit/types";
 import { resumeSeconds, watchProgress } from "@/lib/resume";
 import { editionEpisode, matchLabel, type TodayShow } from "@/lib/today-show-model";
 import { cn } from "@/lib/utils";
-import { Backdrop } from "./Backdrop";
-import { CrestDisc } from "./CrestDisc";
 import { ExpandedPlayer } from "./ExpandedPlayer";
 import { HapticButton } from "./HapticButton";
-import { MatchAtmosphere } from "./MatchAtmosphere";
-import { MatchSeal } from "./MatchSeal";
+import { MatchSplit } from "./MatchSplit";
 import { PERSONALITIES } from "./PersonalitySelector";
 import { ShowScript } from "./ShowScript";
 import { PunditCover } from "./PunditCover";
@@ -59,8 +56,14 @@ import {
  * matches are one tap away on either side of the date, one at a time.
  *
  * Ruling (Krish, 2026-10-02): adopt the premium design. The score sits in an
- * engraved seal woven in the two clubs' colours, the clubs' floodlight comes
- * in from each side, and each AI Pundit is a printed cover for this match.
+ * engraved seal woven in the two clubs' colours, and each AI Pundit is a
+ * printed cover for this match.
+ *
+ * Ruling (Krish, 2026-12-25): upgrade Full Time to the club-colour split
+ * look. The match is a board split into the two clubs' colours, edge to edge
+ * under the header, with the date in the header row. Below it the covers,
+ * then the chosen AI Pundit and a cream play square: stacked on a phone,
+ * side by side from 960px. Play and progress are cream, not lime.
  */
 
 function fmt(seconds: number) {
@@ -95,76 +98,43 @@ function personality(id: PunditId) {
   return PERSONALITIES.find((item) => item.id === id)!;
 }
 
-/** The longest word in a club's name, in em of Instrument Serif. Measured
- *  at up to 0.448em a character (Bournemouth); 0.46 keeps a margin for
- *  renderers that round glyph advances. */
-function longestWordEm(name: string) {
-  return Math.max(...name.split(/\s+/).map((word) => word.length)) * 0.46;
-}
+/** Each AI Pundit's name and one-line description in em of the face it is
+ *  set in, measured (the serif at 760 and -0.022em; the sans at 480), so the
+ *  longest of each shrinks to its column instead of wrapping and the rows
+ *  under the board never change height from one AI Pundit to the next. */
+const PUNDIT_LINE_EM: Record<PunditId, { name: number; tag: number }> = {
+  zen: { name: 5.35, tag: 16.4 },
+  gaffer: { name: 4.25, tag: 19.57 },
+  stats: { name: 7.35, tag: 19.5 },
+  romantic: { name: 5.72, tag: 19.83 },
+  doomer: { name: 5.03, tag: 17.24 },
+  banter: { name: 5.5, tag: 21.12 },
+};
 
-function Side({ name, crest, lost }: { name: string; crest?: string | null; lost: boolean }) {
-  const display = clubDisplayName(name);
-  return (
-    // A width container: a long name wraps at its spaces, and its longest
-    // word sets a ceiling on the size (cqi), so "Bournemouth" on a 320px
-    // phone shrinks to fit rather than pushing the seal off-centre. Both
-    // sides start from the same top line, set so a crest and a one-line
-    // name sit centred on the seal; a name that wraps hangs below without
-    // moving its crest, so the two crests stay level.
-    <div
-      className="flex min-w-0 flex-col items-center gap-[var(--crest-gap)] text-center [container-type:inline-size]"
-      style={{
-        paddingTop:
-          "max(0px, calc((var(--seal) - var(--crest) - var(--crest-gap) - var(--club) * 1.02) / 2))",
-      }}
-    >
-      <CrestDisc
-        club={name}
-        crest={crest}
-        ringWidth={3}
-        className="h-[var(--crest)] w-[var(--crest)]"
-      />
-      <span
-        className={cn(
-          "serif max-w-full leading-[1.02] [text-shadow:0_1px_10px_rgba(12,9,7,0.7)] [text-wrap:balance]",
-          lost && "text-ink-2",
-        )}
-        style={{
-          fontSize: `min(var(--club), calc(100cqi / ${longestWordEm(display).toFixed(2)}))`,
-        }}
-      >
-        {display}
-      </span>
-    </div>
-  );
-}
-
-/** The scoreboard: both clubs either side of the seal that holds the score.
- *  The visible board is decorative; the h1 says the same thing in words.
- *  Memoised: Today re-renders on every playback tick and the board only
- *  changes with the match. */
+/** The board: the two clubs' colours either side of the seal that holds the
+ *  score. The visible board is decorative; the h1 says the same thing in
+ *  words. Memoised: Today re-renders on every playback tick and the board
+ *  only changes with the match. */
 const Board = memo(function Board({ fixture, seed }: { fixture: PublicFixture; seed: string }) {
-  const seal = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const [compact, setCompact] = useState(false);
   // The plain score reserves its own space, even when zoom or a wrapped
-  // error uses the room normally available to the seal. Toggling visibility
-  // leaves both sizes unchanged, so measuring cannot cause a layout loop.
+  // error uses the room normally available to the board. Toggling
+  // visibility leaves both sizes unchanged, so measuring cannot cause a
+  // layout loop.
   useEffect(() => {
     const frame = panel.current;
-    const board = frame?.firstElementChild;
-    if (!frame || !board || typeof ResizeObserver === "undefined") return;
+    if (!frame || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => {
       setCompact(
         frame.clientHeight < 102 ||
           frame.clientWidth < 266 ||
-          board.clientHeight > frame.clientHeight ||
-          [...board.children].some((side) => side.scrollWidth > side.clientWidth + 1),
+          [...frame.querySelectorAll<HTMLElement>(".match-split-name")].some(
+            (name) => name.offsetWidth > (name.parentElement?.clientWidth ?? 0),
+          ),
       );
     });
     observer.observe(frame);
-    observer.observe(board);
-    for (const side of board.children) observer.observe(side);
     return () => observer.disconnect();
   }, [fixture.homeTeam, fixture.awayTeam]);
   const { homeScore: home, awayScore: away } = fixture;
@@ -176,54 +146,16 @@ const Board = memo(function Board({ fixture, seed }: { fixture: PublicFixture; s
           ? `${fixture.homeTeam} ${home}, ${fixture.awayTeam} ${away}`
           : `${fixture.homeTeam} against ${fixture.awayTeam}`}
       </h1>
-      {/* The seal takes the height the board section was left (cqh), capped
-          by the width, so it is as large as the screen allows and never
-          pushes the player off a short one. */}
-      <div
-        ref={panel}
-        aria-hidden
-        className={cn(
-          "today-graphic absolute inset-0 flex items-center [container-type:size]",
-          compact && "invisible overflow-clip",
-        )}
-      >
-        <div className="relative grid w-full grid-cols-[minmax(0,1fr)_var(--seal)_minmax(0,1fr)] items-start px-0 [--club:clamp(17px,calc(var(--seal)*0.102),21px)] [--crest-gap:clamp(7px,1.3dvh,11px)] [--crest:max(44px,calc(var(--seal)*0.3))] [--seal:min(47vw,88cqh,248px)]">
-          <Side name={fixture.homeTeam} crest={fixture.homeCrest} lost={known && home! < away!} />
-          <div ref={seal} className="relative">
-            <MatchSeal
-              seed={seed}
-              homeTeam={fixture.homeTeam}
-              awayTeam={fixture.awayTeam}
-              homeScore={home}
-              awayScore={away}
-              className="w-[var(--seal)]"
-            />
-          </div>
-          <Side name={fixture.awayTeam} crest={fixture.awayCrest} lost={known && away! < home!} />
-        </div>
+      {/* The board takes the height the section was left, so it is as large
+          as the screen allows and never pushes the player off a short one. */}
+      <div ref={panel} className={cn("today-graphic", compact && "invisible overflow-clip")}>
+        <MatchSplit fixture={fixture} seed={seed} className="h-full" />
       </div>
-      {/* Measure the lighting after React attaches the seal ref above. */}
-      {!compact && (
-        <MatchAtmosphere
-          seed={seed}
-          homeTeam={fixture.homeTeam}
-          awayTeam={fixture.awayTeam}
-          homeScore={home}
-          awayScore={away}
-          sealRef={seal}
-        />
-      )}
-      <p
-        className={cn(
-          "serif flex w-full flex-wrap items-center justify-center gap-x-[0.4em] py-1 text-center text-[clamp(18px,4.4vw,26px)] leading-tight [overflow-wrap:anywhere]",
-          !compact && "invisible",
-        )}
-        aria-hidden
-      >
+      {/* Too small for the board: the plain score, under a bar in the two
+          clubs' colours. */}
+      <p className={cn("serif", !compact && "invisible")} aria-hidden>
         <span className="min-w-0 max-w-full">{clubDisplayName(fixture.homeTeam)}</span>
-        <span className="text-[1.3em] [font-variant-numeric:lining-nums]">
-          {known ? `${home}–${away}` : "v"}
-        </span>
+        <span className="text-[1.3em]">{known ? `${home}–${away}` : "v"}</span>
         <span className="min-w-0 max-w-full">{clubDisplayName(fixture.awayTeam)}</span>
       </p>
     </>
@@ -244,31 +176,29 @@ function ShowProgress({
   const progress = active ? player.progress : resume ? resume / episode.durationSec : 0;
   const elapsed = progress * episode.durationSec;
   const playerState = !ready
-    ? "LOADING"
+    ? "Loading"
     : active
       ? {
-          playing: "PLAYING",
-          paused: player.started ? "PAUSED" : progress > 0 ? "RESUME" : "READY",
-          loading: "LOADING",
-          error: "RETRY",
-          ended: "REPLAY",
-          idle: "READY",
+          playing: "Playing",
+          paused: player.started ? "Paused" : progress > 0 ? "Resume" : "Ready",
+          loading: "Loading",
+          error: "Retry",
+          ended: "Replay",
+          idle: "Ready",
         }[player.status]
       : resume > 0
-        ? "RESUME"
-        : "READY";
+        ? "Resume"
+        : "Ready";
   return (
     <div className="min-w-0 flex-1">
       <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-        <span role="status" className="text-[12.5px] font-semibold tracking-[0.07em]">
-          {playerState}
-        </span>
-        <span className="text-[14px] text-ink-2 [font-variant-numeric:tabular-nums]">
-          <b className="font-medium text-foreground">{fmt(elapsed)}</b> / {fmt(episode.durationSec)}
+        <span role="status">{playerState}</span>
+        <span>
+          {fmt(elapsed)} / {fmt(episode.durationSec)}
         </span>
       </div>
       <input
-        className="today-progress -mb-[13px] -mt-[9px] w-full"
+        className="today-progress -mb-[18px] -mt-[8px] w-full"
         type="range"
         min="0"
         max={episode.durationSec || 1}
@@ -296,7 +226,7 @@ function StepButton({
   onStep: (match: PublicMatch) => void;
 }) {
   const Icon = direction === "earlier" ? ChevronLeft : ChevronRight;
-  if (!target) return <span className="h-11 w-11 shrink-0" aria-hidden />;
+  if (!target) return null;
   const label = matchLabel(target.fixture) ?? "another match";
   return (
     <HapticButton
@@ -306,10 +236,10 @@ function StepButton({
         if (!disabled) onStep(target);
       }}
       aria-disabled={disabled}
-      className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-2 hover:text-foreground aria-disabled:opacity-40"
+      className="grid h-11 w-11 place-items-center aria-disabled:opacity-40"
       aria-label={`${direction === "earlier" ? "Earlier" : "Later"} match: ${label}, ${coverageDateLabel(target.coverageDate)}`}
     >
-      <Icon className="h-[22px] w-[22px]" strokeWidth={1.6} />
+      <Icon className="h-[26px] w-[26px] lg:h-10 lg:w-10" strokeWidth={2.25} />
     </HapticButton>
   );
 }
@@ -361,9 +291,9 @@ function ProofSheet({
           ref={trigger}
           type="button"
           disabled={disabled}
-          className="serif col-start-2 row-start-1 inline-flex min-h-11 items-center justify-center px-1 text-[clamp(17px,2.5dvh,19px)] italic text-ink-2 hover:text-foreground"
+          className="tap inline-flex min-h-11 items-center disabled:opacity-50"
         >
-          <span className="border-b border-[rgb(241_233_218/28%)] pb-px">Show me why</span>
+          <span className="textlink">Show me why</span>
         </button>
       </DrawerTrigger>
       <DrawerContent
@@ -373,16 +303,14 @@ function ProofSheet({
           event.preventDefault();
           onMissingTrigger();
         }}
-        className="mx-auto max-h-[86dvh] max-w-[560px] [@media(max-height:420px)]:max-h-[96dvh] rounded-t-[10px] border-[var(--pitch-line)] bg-card px-4 pb-[max(20px,env(safe-area-inset-bottom))]"
+        className="mx-auto max-h-[86dvh] max-w-[560px] [@media(max-height:420px)]:max-h-[96dvh] rounded-none border-[var(--pitch-line)] bg-card px-[18px] pb-[max(20px,env(safe-area-inset-bottom))]"
       >
         <DrawerHeader className="grid shrink-0 grid-cols-[1fr_44px] items-start gap-3 px-0 pb-3 pt-4 text-left">
-          <DrawerTitle className="serif text-[28px] font-normal leading-tight">
-            Show me why
-          </DrawerTitle>
+          <DrawerTitle className="serif text-[32px]">Show me why</DrawerTitle>
           <button
             type="button"
             onClick={() => setOpen(false)}
-            className="grid h-11 w-11 place-items-center rounded-full border border-[var(--pitch-line)]"
+            className="grid h-11 w-11 place-items-center border border-[var(--pitch-line)]"
             aria-label="Close the proof"
           >
             <X className="h-4 w-4" />
@@ -400,15 +328,13 @@ function ProofSheet({
             aria-label={`Evidence ${index + 1} of ${cards.length}`}
             className="min-h-0 overflow-y-auto overscroll-contain [overflow-wrap:anywhere]"
           >
-            <DrawerDescription className="mb-3 text-[13px] text-ink-2 [@media(max-height:420px)]:sr-only">
+            <DrawerDescription className="mb-4 text-[15px] leading-snug text-ink-2 [@media(max-height:420px)]:sr-only">
               What {punditName} said, and the match facts behind it.
             </DrawerDescription>
-            <article className="rounded-[3px] border border-[var(--pitch-line)] bg-[var(--ground-2)] p-4 text-[14px] leading-[1.45]">
-              <p className="text-[12px] font-semibold tracking-[0.06em] text-ink-2">THE CLAIM</p>
-              <p className="serif mt-1 text-[19px] leading-snug">{card.claim}</p>
-              <p className="mt-3 text-[12px] font-semibold tracking-[0.06em] text-ink-2">
-                THE EVIDENCE
-              </p>
+            <article className="border-t border-[var(--pitch-line)] pt-4 text-[16px] leading-[1.45]">
+              <h3 className="text-[15px] font-semibold">The claim</h3>
+              <p className="serif-reading mt-1 text-[22px]">{card.claim}</p>
+              <h3 className="mt-4 text-[15px] font-semibold">The evidence</h3>
               <ul className="mt-1 list-disc space-y-1 pl-5">
                 {card.evidence.map((line) => (
                   <li key={line}>{line}</li>
@@ -416,9 +342,7 @@ function ProofSheet({
               </ul>
               {card.boundary && (
                 <>
-                  <p className="mt-3 text-[12px] font-semibold tracking-[0.06em] text-ink-2">
-                    WHAT THIS CANNOT PROVE
-                  </p>
+                  <h3 className="mt-4 text-[15px] font-semibold">What this cannot prove</h3>
                   <p className="mt-1 text-ink-2">{card.boundary}</p>
                 </>
               )}
@@ -426,18 +350,18 @@ function ProofSheet({
           </div>
         )}
         {cards.length > 1 && (
-          <div className="mt-3 flex shrink-0 items-center justify-between">
+          <div className="mt-3 flex shrink-0 items-center justify-between border-t border-[var(--pitch-line)] pt-1">
             <button
               type="button"
               onClick={() => step(index - 1)}
               disabled={index === 0}
-              className="min-h-11 px-2 text-sm font-semibold disabled:opacity-30"
+              className="min-h-11 pr-2 text-[15px] font-semibold disabled:opacity-30"
             >
               Back
             </button>
             <span
               role="status"
-              className="text-[12px] text-ink-2 [font-variant-numeric:tabular-nums]"
+              className="text-[15px] text-ink-2 [font-variant-numeric:tabular-nums]"
             >
               {index + 1} of {cards.length}
             </span>
@@ -445,7 +369,7 @@ function ProofSheet({
               type="button"
               onClick={() => step(index + 1)}
               disabled={index >= cards.length - 1}
-              className="min-h-11 px-2 text-sm font-semibold text-foreground disabled:opacity-30"
+              className="min-h-11 pl-2 text-[15px] font-semibold text-foreground disabled:opacity-30"
             >
               Next
             </button>
@@ -470,16 +394,9 @@ function MatchDate({
 }) {
   const archive = due !== null && date < due;
   return (
-    <span
-      aria-live="polite"
-      className="min-w-0 text-balance text-center text-[14px] leading-snug text-ink-2"
-    >
-      <b className="font-semibold text-foreground">
-        {due === null ? "Match" : archive ? "Archive" : competition}
-      </b>
-      <span className="px-[0.4em]">·</span>
-      <wbr />
-      <time dateTime={date}>
+    <span aria-live="polite" className="min-w-0 text-balance">
+      {due === null ? "Match" : archive ? "Archive" : competition},{" "}
+      <time dateTime={date} className="whitespace-nowrap">
         {coverageDateShortLabel(date)}
         {(archive || due === null) && ` ${date.slice(0, 4)}`}
       </time>
@@ -563,7 +480,7 @@ export function TodayShowPlayer({
   const hydrated = useHydrated();
   const ready = hydrated && !opening;
   const options = useRef<HTMLButtonElement>(null);
-  const navigation = useRef<HTMLDivElement>(null);
+  const navigation = useRef<HTMLElement>(null);
   const focusStep = useRef<"earlier" | "later" | null>(null);
   const step = (target: PublicMatch) => {
     const active = document.activeElement;
@@ -628,41 +545,44 @@ export function TodayShowPlayer({
       ? { title: "Match unavailable", body: "We couldn’t find a checked show for this link." }
       : emptyStateCopy(state);
     return (
-      <main className="flex min-h-0 flex-1 flex-col justify-center py-4 [@media(max-height:440px)]:py-0">
+      <main className="today-empty">
+        {/* The board's place, with no club named: the two grounds an
+            unlisted club would take. */}
+        <div className="today-empty-band" aria-hidden />
         {!missingMatch && (
           <p className="eyebrow">
-            Premier League ·{" "}
+            Premier League,{" "}
             <time dateTime={coverageDate}>
               {coverageDateShortLabel(coverageDate)} {coverageDate.slice(0, 4)}
             </time>
           </p>
         )}
-        <h1 className="serif mt-2 max-w-[14ch] text-[clamp(38px,11vw,50px)] leading-[0.98] [@media(max-height:440px)]:max-w-full [@media(max-height:440px)]:text-[32px]">
+        <h1 className="serif mt-3 text-[clamp(44px,12vw,104px)] [@media(max-height:440px)]:mt-1 [@media(max-height:440px)]:text-[32px]">
           {empty.title}
         </h1>
-        <p className="mt-4 max-w-[34ch] text-[15px] leading-relaxed text-ink-2 [@media(max-height:440px)]:mt-1 [@media(max-height:440px)]:max-w-full">
+        <p className="mt-4 max-w-[34ch] text-ink-2 [@media(max-height:440px)]:mt-1 [@media(max-height:440px)]:max-w-full">
           {empty.body}
         </p>
-        <div className="mt-5 flex flex-wrap items-center gap-x-5 [@media(max-height:440px)]:mt-1">
+        <div className="mt-5 flex flex-wrap items-center gap-x-6 [@media(max-height:440px)]:mt-1">
           {missingMatch && (
             <Link
               ref={latestLink}
               to="/"
               search={{ pundit: requested }}
-              className="inline-flex min-h-11 items-center rounded-[3px] bg-foreground px-4 font-semibold text-[var(--ground-2)]"
+              className="inline-flex min-h-11 items-center bg-foreground px-5 font-semibold text-[var(--ground)]"
             >
               {matches.length ? "Open latest show" : "Go to Today"}
             </Link>
           )}
           <noscript>
-            <a href="" className="inline-flex min-h-11 items-center font-semibold underline">
+            <a href="" className="textlink inline-flex min-h-11 items-center">
               Check again
             </a>
           </noscript>
           <button
             ref={checkButton}
             type="button"
-            className="min-h-11 font-semibold underline underline-offset-4 aria-disabled:opacity-70"
+            className="textlink min-h-11 aria-disabled:opacity-70"
             onClick={async (event) => {
               if (checking) return;
               focusAfterCheck.current = document.activeElement === event.currentTarget;
@@ -680,7 +600,7 @@ export function TodayShowPlayer({
             {checking ? "Checking…" : "Check again"}
           </button>
         </div>
-        <p role="status" className="mt-2 min-h-5 text-sm text-ink-2">
+        <p role="status" className="mt-2 min-h-6 text-[15px] text-ink-2">
           {checking ? "" : refreshFailed ? "Couldn’t refresh matches." : notice}
         </p>
       </main>
@@ -743,7 +663,7 @@ export function TodayShowPlayer({
       <button
         type="button"
         onClick={onRetry}
-        className="inline-flex min-h-11 min-w-11 items-center justify-center font-semibold text-foreground underline"
+        className="textlink inline-flex min-h-11 min-w-11 items-center justify-center"
       >
         Retry
       </button>
@@ -762,39 +682,29 @@ export function TodayShowPlayer({
   );
 
   const partial = match.pundits.length < PERSONALITIES.length;
-  const hue = PUNDIT_HUES[madeBy];
+  // The arrows sit on the two halves of the board and take each half's ink.
+  const split = fixture ? splitGrounds(fixture.homeTeam, fixture.awayTeam) : null;
 
   return (
-    <main className="today-screen flex min-h-0 flex-1 flex-col" aria-labelledby="today-match">
-      {/* The selected AI Pundit's paper washes the lower ground, faintly. */}
-      <Backdrop>
-        <div
-          className="absolute inset-0"
-          style={{
-            background: `radial-gradient(110% 34% at 50% 80%, color-mix(in srgb, ${hue} 12%, transparent), transparent 72%)`,
-          }}
-        />
-      </Backdrop>
-
-      <div
-        ref={navigation}
-        className="today-navigation mt-[clamp(0px,0.6dvh,6px)] flex min-h-11 shrink-0 items-center justify-between"
-      >
-        <StepButton target={earlier} direction="earlier" disabled={busy} onStep={step} />
+    <main className="today-screen" aria-labelledby="today-match">
+      {/* In the header row: centred beside the navigation, or at the right
+          on a phone. Fixed there from this tree, so the server sends it with
+          the match and the header needs to know nothing about Today. */}
+      <div className="today-date">
         {canRefresh && !later && due && show.coverageDate < due ? (
           <button
             type="button"
             aria-disabled={checking || busy}
             aria-busy={checking}
             title="Check for a newer match"
-            className="flex min-h-11 min-w-0 items-center gap-1.5 rounded-sm text-ink-2 hover:text-foreground"
+            className="inline-flex min-h-11 min-w-0 items-center gap-2"
             onClick={async () => {
               if (!checking && !busy) setNotice(await onCheck());
             }}
           >
             {date}
             <RefreshCw
-              className={cn("size-3.5 shrink-0", checking && "motion-safe:animate-spin")}
+              className={cn("size-4 shrink-0", checking && "motion-safe:animate-spin")}
               aria-hidden
             />
             <span className="sr-only">
@@ -804,20 +714,34 @@ export function TodayShowPlayer({
         ) : (
           date
         )}
-        <StepButton target={later} direction="later" disabled={busy} onStep={step} />
       </div>
 
-      <section className="today-board relative flex flex-auto items-center justify-center">
+      <section
+        ref={navigation}
+        className="today-board"
+        style={
+          split
+            ? ({
+                "--home-bg": split.home.bg,
+                "--home-ink": split.home.ink,
+                "--away-bg": split.away.bg,
+                "--away-ink": split.away.ink,
+              } as CSSProperties)
+            : undefined
+        }
+      >
         {fixture ? (
           <Board fixture={fixture} seed={match.dropId} />
         ) : (
-          <div className="text-center">
-            <h1 id="today-match" className="serif text-[clamp(20px,3dvh,34px)]">
+          <div className="today-unknown">
+            <h1 id="today-match" className="serif text-[clamp(26px,5.4dvh,56px)]">
               {coverageDateLabel(match.coverageDate)}
             </h1>
-            <p className="mt-1 text-sm text-ink-2">Match details unavailable</p>
+            <p className="mt-2 text-ink-2">Match details unavailable</p>
           </div>
         )}
+        <StepButton target={earlier} direction="earlier" disabled={busy} onStep={step} />
+        <StepButton target={later} direction="later" disabled={busy} onStep={step} />
       </section>
 
       {/* Only the exact released edition in the opening HTML is playable
@@ -825,13 +749,11 @@ export function TodayShowPlayer({
       {!hydrated && episode.audioUrl && !isPreviewAudio(episode.audioUrl) && (
         <noscript>
           <section className="native-show pb-4 pt-3" aria-label="Recording">
-            <h2 className="serif text-[clamp(24px,4dvh,30px)] leading-tight">
-              {episode.punditName}
-            </h2>
+            <h2 className="serif text-[clamp(28px,5dvh,46px)]">{episode.punditName}</h2>
             {requested && !match.pundits.includes(requested) && (
-              <p className="text-sm">No show from {personality(requested).name} for this match.</p>
+              <p className="mt-2">No show from {personality(requested).name} for this match.</p>
             )}
-            <p className="mt-1 text-sm text-ink-2">
+            <p className="mt-2 text-ink-2">
               AI Pundit · Synthetic voice · {fmt(episode.durationSec)}
             </p>
             <audio
@@ -844,7 +766,7 @@ export function TodayShowPlayer({
             </audio>
             <div className="mt-2 flow-root">
               <a
-                className="float-right ml-3 inline-flex min-h-11 items-center font-semibold underline"
+                className="textlink float-right ml-3 inline-flex min-h-11 items-center"
                 href={episode.audioUrl}
                 rel="noreferrer"
               >
@@ -861,32 +783,19 @@ export function TodayShowPlayer({
                 </details>
               )}
             </div>
-            <p className="mt-1 text-sm text-ink-2">
+            <p className="mt-1 text-[15px] text-ink-2">
               Turn on JavaScript for other voices and match evidence.
             </p>
           </section>
         </noscript>
       )}
 
-      <section aria-labelledby="pundit-rail-label" className="today-rail shrink-0">
-        <h2
-          id="pundit-rail-label"
-          className="serif mb-[clamp(8px,1.4dvh,12px)] text-[clamp(17px,2.6dvh,20px)] italic"
-        >
+      <section aria-labelledby="pundit-rail-label" className="today-rail">
+        <h2 id="pundit-rail-label" className={cn("serif", partial && "today-rail-counted")}>
           {match.pundits.length === 1 ? "This match’s AI Pundit" : "Pick your AI Pundit"}
-          {partial && match.pundits.length > 1 && (
-            <span className="text-[#b3a690] [word-spacing:0.1em]">
-              {" · "}
-              {match.pundits.length} on this match
-            </span>
-          )}
+          {partial && match.pundits.length > 1 && <>, {match.pundits.length} on this match</>}
         </h2>
-        {/* Five gaps share only the space left by six 44px targets. */}
-        <div
-          role="group"
-          aria-labelledby="pundit-rail-label"
-          className="grid grid-cols-6 gap-[clamp(4px,20%-53px,7px)]"
-        >
+        <div role="group" aria-labelledby="pundit-rail-label" className="today-covers">
           {PERSONALITIES.map((item) => {
             const available = match.pundits.includes(item.id);
             const checked = item.id === madeBy;
@@ -910,10 +819,7 @@ export function TodayShowPlayer({
                   onOpen(match.dropId, item.id);
                 }}
                 className={cn(
-                  "relative h-[clamp(48px,8.8dvh,68px)] w-full rounded-[2px]",
-                  "after:pointer-events-none after:absolute after:inset-0 after:z-[2] after:rounded-[2px]",
-                  checked &&
-                    "shadow-[0_8px_20px_rgba(0,0,0,0.4)] after:border-2 after:border-foreground",
+                  "relative after:pointer-events-none after:absolute after:inset-0 after:z-[2]",
                   !available && "after:border after:border-[#3a332c]",
                   loading && "animate-pulse",
                 )}
@@ -922,49 +828,40 @@ export function TodayShowPlayer({
                   punditId={item.id}
                   seed={match.dropId}
                   fixture={fixture}
-                  className={cn(
-                    available && !checked && "[&>svg]:[filter:saturate(0.62)_brightness(0.9)]",
-                    !available && "[filter:grayscale(1)_brightness(0.35)]",
-                  )}
+                  className={cn(!available && "[filter:grayscale(1)_brightness(0.35)]")}
                 />
               </HapticButton>
             );
           })}
         </div>
-        <div
-          className="mt-[clamp(14px,2.5dvh,22px)] min-h-[52px] [@media(max-height:600px)]:mt-2"
-          aria-live="polite"
-        >
-          <p className="serif text-[clamp(25px,4dvh,31px)] leading-[1.02]">
-            {shown.name.startsWith("The ") ? (
-              <>
-                <i className="pr-[0.04em] text-ink-2">The</i> {shown.name.slice(4)}
-              </>
-            ) : (
-              shown.name
-            )}
-          </p>
-          <p
-            className={cn(
-              "mt-[clamp(2px,0.5dvh,5px)] text-[clamp(13.5px,2dvh,15px)] leading-[1.3] text-ink-2",
-              switchError && "flex items-center",
-            )}
-          >
-            {status}
-          </p>
-        </div>
       </section>
 
-      <section
-        aria-label="Player"
-        className="today-transport mt-[clamp(10px,3dvh,26px)] flex shrink-0 items-center gap-4 [@media(max-height:600px)]:mt-2"
-      >
+      <div className="today-voice" aria-live="polite">
+        <p
+          className="serif"
+          style={{ "--em": (PUNDIT_LINE_EM[madeBy].name + 0.1).toFixed(2) } as CSSProperties}
+        >
+          {shown.name}
+        </p>
+        <p
+          className={cn(switchError && "flex items-center")}
+          style={
+            status === shown.tag
+              ? ({ "--em": (PUNDIT_LINE_EM[madeBy].tag + 0.2).toFixed(2) } as CSSProperties)
+              : undefined
+          }
+        >
+          {status}
+        </p>
+      </div>
+
+      <section aria-label="Player" className="today-transport">
         <HapticButton
           ref={play}
           hapticPattern={pause ? "soft" : "tap"}
           onClick={toggle}
           disabled={!ready}
-          className="transport-button grid h-[clamp(52px,7.6dvh,58px)] w-[clamp(52px,7.6dvh,58px)] shrink-0 place-items-center rounded-full border-0 bg-[var(--lime)] text-[var(--primary-foreground)] disabled:opacity-60"
+          className="transport-button grid shrink-0 place-items-center border-0 bg-primary text-primary-foreground disabled:opacity-60"
           aria-label={
             !ready
               ? "Loading player"
@@ -974,10 +871,10 @@ export function TodayShowPlayer({
           }
         >
           {pause ? (
-            <Pause className="h-[38%] w-[38%]" fill="currentColor" strokeWidth={0} />
+            <Pause className="h-[44%] w-[44%]" fill="currentColor" strokeWidth={0} />
           ) : (
             <Play
-              className="h-[38%] w-[38%] translate-x-[1px]"
+              className="h-[44%] w-[44%] translate-x-[6%]"
               fill="currentColor"
               strokeWidth={0}
             />
@@ -986,20 +883,11 @@ export function TodayShowPlayer({
         <ShowProgress episode={episode} resume={resume} ready={ready} />
       </section>
       {active && player.status === "error" && player.error && (
-        <p role="alert" className="mt-2 shrink-0 text-xs text-[#ff8877]">
+        <p role="alert" className="today-alert text-[15px] text-[#ff8877]">
           {player.error}
         </p>
       )}
-      <div className="today-options mt-[clamp(2px,1.2dvh,10px)] grid min-h-11 shrink-0 grid-cols-[minmax(min-content,1fr)_minmax(min-content,max-content)_minmax(min-content,1fr)] items-center gap-x-2 [@media(max-height:600px)]:mt-0">
-        <ShowScript
-          episode={episode}
-          open={expanded && panel?.name === "script"}
-          onOpenChange={setVisible("script")}
-          disabled={busy}
-          action={action}
-          onToggle={toggle}
-          error={active && player.status === "error" ? player.error : null}
-        />
+      <div className="today-options">
         {show.proofCards.length > 0 && (
           <ProofSheet
             onMissingTrigger={() => options.current?.focus()}
@@ -1010,6 +898,15 @@ export function TodayShowPlayer({
             disabled={busy}
           />
         )}
+        <ShowScript
+          episode={episode}
+          open={expanded && panel?.name === "script"}
+          onOpenChange={setVisible("script")}
+          disabled={busy}
+          action={action}
+          onToggle={toggle}
+          error={active && player.status === "error" ? player.error : null}
+        />
         <Dialog.Root
           open={expanded && panel?.name === "controls"}
           onOpenChange={setVisible("controls")}
@@ -1018,11 +915,11 @@ export function TodayShowPlayer({
             ref={options}
             type="button"
             disabled={busy}
-            className="col-start-3 row-start-1 inline-flex min-h-11 min-w-11 items-center justify-center gap-1 justify-self-end whitespace-nowrap rounded-sm text-[13px] font-semibold tabular-nums text-ink-2 hover:text-foreground disabled:opacity-50"
+            className="ml-auto inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 whitespace-nowrap font-semibold disabled:opacity-50"
             title="Playback speed and skip controls"
             aria-label={`${player.playbackRate}× playback speed and skip controls`}
           >
-            <Gauge className="size-4" aria-hidden />
+            <Gauge className="size-[1.1em]" aria-hidden />
             {player.playbackRate}×
           </Dialog.Trigger>
           <ExpandedPlayer
@@ -1038,7 +935,7 @@ export function TodayShowPlayer({
           />
         </Dialog.Root>
       </div>
-      <div className="today-spacer shrink-0 basis-[clamp(4px,2dvh,18px)] [@media(max-height:600px)]:basis-1" />
+      <div className="today-spacer" />
     </main>
   );
 }

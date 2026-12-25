@@ -15,13 +15,14 @@ function initials(club: string) {
 }
 
 /** A club's crest on a cream plate, ringed in the club's own colour, so a
- *  dark crest (Spurs, Newcastle) reads on any ground and every club is
- *  recognisable by its colour before its badge. */
+ *  dark crest (Spurs, Newcastle) reads on the umber ground. On a club's own
+ *  colour (the split board, a followed club's tile) the plate has no ring. */
 export function CrestDisc({
   club,
   crest,
   className,
   ringWidth,
+  ring = true,
   plain = false,
 }: {
   /** The club's name, as stored or as shown. */
@@ -29,12 +30,19 @@ export function CrestDisc({
   crest?: string | null;
   className?: string;
   ringWidth?: number;
+  /** The ring in the club's colour. Off where the ground is that colour. */
+  ring?: boolean;
   /** No drop shadow: for a disc on a cream card. */
   plain?: boolean;
 }) {
   return (
     <span
-      className={cn("crest-disc shrink-0", plain && "!shadow-none", className)}
+      className={cn(
+        "crest-disc shrink-0",
+        plain && "!shadow-none",
+        !ring && "before:hidden",
+        className,
+      )}
       style={
         {
           "--ring": ringColour(club),

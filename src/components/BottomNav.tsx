@@ -8,9 +8,9 @@ const ITEMS = [
   { to: "/settings", label: "Settings" },
 ] as const;
 
-/** The tab bar: three words, the current one in cream and underlined.
- *  Text only since 2026-10-02: the icons and the glowing lime bar were part
- *  of what read as a generated template. */
+/** The tab bar: three words at reading size, the current one in cream with
+ *  a 3px cream bar under it. Text only since 2026-10-02: the icons and the
+ *  glowing lime bar were part of what read as a generated template. */
 export function BottomNav() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
@@ -22,7 +22,7 @@ export function BottomNav() {
       className="relative z-40 shrink-0 md:hidden [@media(min-width:500px)_and_(max-height:440px)]:hidden"
       style={{
         paddingBottom: "env(safe-area-inset-bottom)",
-        background: "rgb(21 17 13 / 90%)",
+        background: "var(--ground-2)",
         borderTop: "1px solid var(--pitch-line)",
       }}
     >
@@ -36,15 +36,15 @@ export function BottomNav() {
                 onClick={() => haptic("tap")}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "tap flex min-h-11 flex-1 items-center justify-center text-[14.5px] font-medium tracking-[0.01em] transition-colors",
-                  active ? "text-foreground" : "text-ink-3 hover:text-ink-2",
+                  "tap flex min-h-11 flex-1 items-center justify-center text-[16px] transition-colors",
+                  active ? "font-semibold text-foreground" : "font-medium text-ink-2",
                 )}
               >
                 <span
                   className={cn(
                     "relative px-0.5 py-1.5",
                     active &&
-                      "after:absolute after:inset-x-0 after:bottom-px after:h-0.5 after:rounded-[1px] after:bg-foreground",
+                      "after:absolute after:inset-x-0 after:-bottom-0.5 after:h-[3px] after:bg-foreground",
                   )}
                 >
                   {label}

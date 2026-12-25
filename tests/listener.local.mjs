@@ -362,7 +362,7 @@ async function resumeBookmark(context) {
   await button(page, /^Resume The Reporter from 0:06/).waitFor({ timeout: 5000 });
   await button(page, /playback speed and skip/i).press("Enter");
   const dialog = page.getByRole("dialog");
-  await dialog.getByText("RESUME", { exact: true }).waitFor({ timeout: 5000 });
+  await dialog.getByText("Resume", { exact: true }).waitFor({ timeout: 5000 });
   assert.equal(await dialog.getByRole("slider").inputValue(), "6");
   await button(dialog, "Resume").press("Enter");
   await page.waitForFunction(() =>
@@ -488,6 +488,72 @@ async function replayAfterMidnight(context) {
   await page.close();
 }
 
+// The split board sizes each club's name from a measured width, with no
+// measuring in the browser. Prove it on the three fixture matches: no name
+// meets the seal, each stays inside its own half, and nothing scrolls.
+async function splitBoardFits(context) {
+  const page = await context.newPage();
+  try {
+    await page.goto(today);
+    await button(page, /^Play The Reporter/).waitFor();
+    for (const [index, home] of ["Man City", "Tottenham", "Arsenal"].entries()) {
+      if (index) await button(page, /^Earlier match:/).press("Enter");
+      await page.waitForFunction(
+        (name) => document.querySelector(".match-split-name")?.textContent === name,
+        home,
+      );
+      for (const [width, height] of [
+        [320, 568],
+        [390, 844],
+        [768, 1024],
+        [1440, 900],
+      ]) {
+        await page.setViewportSize({ width, height });
+        const sides = await page.evaluate(async () => {
+          await document.fonts.ready;
+          await new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          );
+          const seal = document.querySelector(".match-split-seal").getBoundingClientRect();
+          const x = seal.left + seal.width / 2;
+          const y = seal.top + seal.height / 2;
+          return [...document.querySelectorAll(".match-split-half")].map((half) => {
+            const name = half.querySelector(".match-split-name");
+            const box = name.getBoundingClientRect();
+            const side = half.getBoundingClientRect();
+            const nearX = Math.max(box.left, Math.min(x, box.right));
+            const nearY = Math.max(box.top, Math.min(y, box.bottom));
+            return {
+              name: name.textContent,
+              shown: getComputedStyle(name).visibility === "visible" && box.height >= 20,
+              inside:
+                box.left >= side.left && box.right <= side.right && box.bottom <= side.bottom,
+              clear: Math.hypot(nearX - x, nearY - y) >= seal.width / 2,
+            };
+          });
+        });
+        assert.equal(sides.length, 2);
+        for (const side of sides) {
+          const where = `${side.name} at ${width}x${height}`;
+          assert(side.shown, `${where} is not drawn`);
+          assert(side.inside, `${where} leaves its half`);
+          assert(side.clear, `${where} meets the seal`);
+        }
+        assert(
+          await page
+            .locator("#screen")
+            .evaluate(
+              (el) => el.clientWidth === el.scrollWidth && el.clientHeight === el.scrollHeight,
+            ),
+          `unexpected scrolling on ${home} at ${width}x${height}`,
+        );
+      }
+    }
+  } finally {
+    await page.close();
+  }
+}
+
 // Force a paint between server-rendered sections. Ordinary localhost loads
 // can deliver the whole document in one frame and hide a 200+ px jump.
 async function streamedLayout(context, width, height, html) {
@@ -526,9 +592,8 @@ async function streamedLayout(context, width, height, html) {
       await page.evaluate(() =>
         Promise.all(
           [
-            "400 20px Instrument Serif",
-            "italic 400 18px Instrument Serif",
-            "400 20px Schibsted Grotesk",
+            "760 20px Ancizar Serif Variable",
+            "480 20px Schibsted Grotesk Variable",
           ].map((font) => document.fonts.load(font)),
         ),
       );
@@ -583,7 +648,8 @@ async function streamedLayout(context, width, height, html) {
 
 test(
   "a guest can open the development edition without a connection to any service",
-  { timeout: 120000 },
+  // Raised from 120 seconds on 25 Dec 2026 for the board check added below.
+  { timeout: 180000 },
   async (t) => {
     await startFixture(t);
     const browser = await launchBrowser();
@@ -629,6 +695,9 @@ test(
       await t.test(
         "Back restores a missing shared match after pause while playing stays controllable",
         () => sharedHistory(context),
+      );
+      await t.test("every club name fits its half of the board and clears the seal", () =>
+        splitBoardFits(context),
       );
       const response = await fetch(today, { redirect: "error" });
       assert.equal(response.status, 200);

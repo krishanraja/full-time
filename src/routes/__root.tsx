@@ -82,14 +82,14 @@ function NotFoundComponent() {
     <div className="flex flex-1 items-center py-4">
       <div className="max-w-md">
         <p className="eyebrow">404</p>
-        <h1 className="serif mt-2 text-[38px] leading-none">Page unavailable</h1>
-        <p className="mt-4 text-[15px] leading-relaxed text-ink-2">
+        <h1 className="serif mt-2 text-[clamp(40px,10vw,56px)]">Page unavailable</h1>
+        <p className="mt-4 text-[17px] leading-[1.35] text-ink-2">
           Check the address or return to Today.
         </p>
         <div className="mt-6">
           <Link
             to="/"
-            className="inline-flex min-h-11 items-center justify-center rounded-[3px] bg-foreground px-5 text-sm font-semibold text-[var(--ground-2)]"
+            className="inline-flex min-h-11 items-center justify-center bg-foreground px-5 font-semibold text-[var(--ground)]"
           >
             Go to Today
           </Link>
@@ -109,10 +109,10 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
   }, [error]);
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md items-center px-4 py-6">
+    <div className="mx-auto flex min-h-dvh max-w-md items-center px-[18px] py-6">
       <div>
         <div role="alert">
-          <h1 className="serif text-[38px] leading-none">We couldn’t load this page</h1>
+          <h1 className="serif text-[clamp(40px,10vw,56px)]">We couldn’t load this page</h1>
         </div>
         <button
           type="button"
@@ -120,7 +120,7 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
             router.invalidate();
             reset();
           }}
-          className="mt-6 min-h-11 rounded-[3px] bg-foreground px-5 text-sm font-semibold text-[var(--ground-2)]"
+          className="mt-6 min-h-11 bg-foreground px-5 font-semibold text-[var(--ground)]"
         >
           Try again
         </button>
@@ -272,13 +272,6 @@ function RootComponent() {
             a last resort, for legal text or when a listener zooms in, but no
             tab is allowed to need it at a phone's default size. */}
       <div className="app-frame relative">
-        {/* Behind everything: a screen's light (the floodlit match on Today,
-              the followed clubs on Teams) draws here, so it reaches the top. */}
-        <div
-          id="app-backdrop"
-          className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
-          aria-hidden
-        />
         <a
           href="#screen"
           className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-sm focus:bg-card focus:px-4 focus:py-3"
@@ -294,14 +287,18 @@ function RootComponent() {
           className="relative z-[1] flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-contain"
         >
           <div
-            className={`mx-auto flex w-full flex-1 flex-col px-4 ${
-              wideLayout
-                ? "max-w-5xl"
-                : readingLayout
-                  ? "max-w-2xl"
-                  : pathname === "/settings"
-                    ? "settings-column max-w-md"
-                    : "max-w-md"
+            // Today runs edge to edge, with its own gutter on each row.
+            // Every other route keeps its column.
+            className={`mx-auto flex w-full flex-1 flex-col ${
+              pathname === "/"
+                ? ""
+                : wideLayout
+                  ? "max-w-5xl px-4"
+                  : readingLayout
+                    ? "max-w-2xl px-4"
+                    : pathname === "/settings"
+                      ? "settings-column max-w-md px-4"
+                      : "max-w-md px-4"
             }`}
           >
             {pathname === "/" ? (
@@ -316,7 +313,6 @@ function RootComponent() {
         </div>
         <MiniPlayer onToday={pathname === "/"} />
         <BottomNav />
-        <div className="app-grain" aria-hidden />
       </div>
     </QueryClientProvider>
   );

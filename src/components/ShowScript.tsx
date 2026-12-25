@@ -9,7 +9,7 @@ import { HapticButton } from "./HapticButton";
 // delivery instructions can contain pronunciation errors or stage directions.
 const Text = memo(function Text({ script }: { script: string }) {
   return script ? (
-    <article className="space-y-4 text-base leading-relaxed">
+    <article className="space-y-4 text-[17px] leading-[1.5]">
       {script.split(/\n\s*\n/).map((paragraph, index) => (
         <p key={index} className="whitespace-pre-line [overflow-wrap:anywhere]">
           {paragraph}
@@ -17,7 +17,7 @@ const Text = memo(function Text({ script }: { script: string }) {
       ))}
     </article>
   ) : (
-    <p className="text-base leading-relaxed">The written version of this show is unavailable.</p>
+    <p className="text-[17px] leading-[1.5]">The written version of this show is unavailable.</p>
   );
 });
 
@@ -46,9 +46,9 @@ export function ShowScript({
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Trigger
         disabled={disabled}
-        className="tap col-start-1 row-start-1 inline-flex min-h-11 min-w-11 items-center justify-self-start rounded-sm text-[13px] font-semibold text-ink-2 hover:text-foreground disabled:opacity-50"
+        className="tap inline-flex min-h-11 min-w-11 items-center disabled:opacity-50"
       >
-        {script ? "Read show" : "About this show"}
+        <span className="textlink">{script ? "Read show" : "About this show"}</span>
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/80" />
@@ -57,30 +57,30 @@ export function ShowScript({
             event.preventDefault();
             reading.current?.focus({ preventScroll: true });
           }}
-          className="player-sheet fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[91dvh] w-full max-w-[560px] flex-col rounded-t-[10px] border border-[var(--pitch-line)] bg-card px-4 pb-[max(20px,env(safe-area-inset-bottom))]"
+          className="player-sheet fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[91dvh] w-full max-w-[560px] flex-col border border-[var(--pitch-line)] bg-card px-[18px] pb-[max(20px,env(safe-area-inset-bottom))]"
         >
           <header className="flex shrink-0 items-center gap-3 border-b border-[var(--pitch-line)] py-3">
-            <Dialog.Title className="serif mr-auto text-[24px] font-normal leading-tight">
+            <Dialog.Title className="serif mr-auto text-[28px]">
               {script ? "Show script" : "About this show"}
             </Dialog.Title>
             <HapticButton
               type="button"
               onClick={onToggle}
-              className="inline-flex min-h-11 shrink-0 items-center gap-2 text-[14px] font-semibold"
+              className="inline-flex min-h-11 shrink-0 items-center gap-2 text-[16px] font-semibold"
             >
-              <Icon className="size-4 text-[var(--lime)]" fill="currentColor" aria-hidden />
+              <Icon className="size-4" fill="currentColor" strokeWidth={0} aria-hidden />
               {action}
             </HapticButton>
             <Dialog.Close
               type="button"
               aria-label="Close"
-              className="grid size-11 shrink-0 place-items-center rounded-full border border-[var(--pitch-line)]"
+              className="grid size-11 shrink-0 place-items-center border border-[var(--pitch-line)]"
             >
               <X className="size-4" aria-hidden />
             </Dialog.Close>
           </header>
           {error && (
-            <p role="alert" className="mt-2 text-sm text-[#ff8877]">
+            <p role="alert" className="mt-2 text-[15px] text-[#ff8877]">
               {error}
             </p>
           )}
@@ -91,12 +91,11 @@ export function ShowScript({
             aria-label="Written show"
             className="mt-3 min-h-0 overflow-y-auto overscroll-contain px-1 pb-3 [overflow-wrap:anywhere]"
           >
-            <Dialog.Description className="text-[14px] leading-relaxed text-ink-2">
+            <Dialog.Description className="text-[15px] leading-relaxed text-ink-2">
               {episode.punditName}
               {date && (
                 <>
-                  {" "}
-                  ·{" "}
+                  ,{" "}
                   <time dateTime={date}>
                     {coverageDateShortLabel(date)} {date.slice(0, 4)}
                   </time>
@@ -104,11 +103,9 @@ export function ShowScript({
               )}
             </Dialog.Description>
             {episode.matchLabel && (
-              <h3 className="serif mt-2 text-[28px] font-normal leading-tight">
-                {episode.matchLabel}
-              </h3>
+              <h3 className="serif mt-2 text-[32px]">{episode.matchLabel}</h3>
             )}
-            <p className="my-4 text-[14px] leading-relaxed text-ink-2">
+            <p className="my-4 text-[15px] leading-relaxed text-ink-2">
               AI Pundits write from checked match data. The voice is synthetic. We use no broadcast
               audio.
             </p>

@@ -71,11 +71,28 @@ async function checkFocusRing(control) {
   assert(visible, `Clipped or missing focus ring for ${control}`);
 }
 
-// A scoring draw between two unknown clubs puts both cream floodlights at
-// full strength. Contrast against the ground token alone misses this case.
+// The header sits on the flat ground, directly above the split board. Measure
+// what is painted behind the text; contrast against the ground token alone
+// would miss a board or a light drawn under the header.
 async function checkHeaderContrast(page) {
-  await page.locator("#atmLA").waitFor({ state: "attached" });
+  await page.locator(".match-split").waitFor({ state: "attached" });
   await page.evaluate(() => document.fonts.ready);
+  // Each club's name is set on its own ground. Two unknown clubs take the
+  // warm cream and the warm grey, the lightest and the dullest pair.
+  const names = await page.locator(".match-split-half").evaluateAll((halves) =>
+    halves.map((half) => {
+      const linear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+      const luminance = (colour) => {
+        const [r, g, b] = colour.match(/[\d.]+/g).map(Number);
+        return 0.2126 * linear(r / 255) + 0.7152 * linear(g / 255) + 0.0722 * linear(b / 255);
+      };
+      const ground = luminance(getComputedStyle(half).backgroundColor);
+      const ink = luminance(getComputedStyle(half.querySelector(".match-split-name")).color);
+      return (Math.max(ground, ink) + 0.05) / (Math.min(ground, ink) + 0.05);
+    }),
+  );
+  assert.equal(names.length, 2);
+  for (const ratio of names) assert(ratio >= 4.5, `Club name contrast was ${ratio.toFixed(2)}:1`);
   const label = page.getByRole("link", { name: "Settings", exact: true }).locator("span");
   const background = await label.screenshot({
     animations: "disabled",

@@ -79,9 +79,9 @@ function ArchiveReleaseCheck({
 function MiniProgress() {
   const { progress } = usePlayer();
   return (
-    <div className="absolute inset-x-0 bottom-0 h-[2px] bg-white/5">
+    <div className="absolute inset-x-0 top-0 h-[3px] bg-[var(--track)]">
       <div
-        className="h-full bg-[var(--lime)] origin-left transition-transform duration-200 motion-reduce:transition-none"
+        className="h-full origin-left bg-ink transition-transform duration-200 motion-reduce:transition-none"
         style={{ transform: `scaleX(${progress})` }}
       />
     </div>
@@ -134,7 +134,7 @@ export function MiniPlayer({ onToday = false }: { onToday?: boolean }) {
 
   if (!visible && withdrawal && (!onToday || withdrawal.archive))
     return (
-      <div className="relative z-[1] mx-auto mb-1 flex w-[calc(100%-32px)] max-w-[416px] shrink-0 items-center justify-between gap-3 border-t border-[var(--pitch-line)] text-sm">
+      <div className="relative z-[1] mx-auto mb-1 flex w-[calc(100%-36px)] max-w-[416px] shrink-0 items-center justify-between gap-3 border-t border-[var(--pitch-line)] text-[15px]">
         <p id="unavailable-show" role="status">
           {withdrawal.archive
             ? "That recording is no longer available."
@@ -144,7 +144,7 @@ export function MiniPlayer({ onToday = false }: { onToday?: boolean }) {
           ref={dismiss}
           type="button"
           aria-describedby="unavailable-show"
-          className="tap min-h-11 shrink-0 px-1 font-semibold text-foreground underline underline-offset-4"
+          className="tap textlink min-h-11 shrink-0 px-1"
           onClick={() => {
             setWithdrawal(null);
             document.getElementById("screen")?.focus({ preventScroll: true });
@@ -169,14 +169,14 @@ export function MiniPlayer({ onToday = false }: { onToday?: boolean }) {
       `${episode.homeTeam} ${episode.homeScore}-${episode.awayScore} ${episode.awayTeam}`);
   const byline = daily ? episode.punditName : episode.competition;
   const state = isPlaying
-    ? "PLAYING"
+    ? "Playing"
     : status === "loading"
-      ? "LOADING"
+      ? "Loading"
       : status === "ended"
-        ? "REPLAY"
+        ? "Replay"
         : status === "error"
-          ? "RETRY"
-          : "PAUSED";
+          ? "Retry"
+          : "Paused";
 
   return (
     <Dialog.Root open={expanded} onOpenChange={setExpanded}>
@@ -192,19 +192,18 @@ export function MiniPlayer({ onToday = false }: { onToday?: boolean }) {
       {episode.format === "match" && !isPreviewAudio(episode.audioUrl) && (
         <ArchiveReleaseCheck key={episode.id} episode={episode} onWithdrawn={onWithdrawn} />
       )}
-      <div
-        ref={row}
-        className="relative z-[1] mx-auto mb-[clamp(8px,1.4dvh,12px)] mt-1 w-[calc(100%-32px)] max-w-[416px] shrink-0 [@media(max-height:440px)]:mt-0 [@media(max-height:440px)]:mb-1"
-      >
-        <div className="relative flex items-center gap-3 overflow-hidden rounded-[3px] bg-card p-[7px] [@media(max-height:440px)]:py-[3px] shadow-[inset_0_0_0_1px_rgba(241,233,218,0.06)]">
-          <MiniProgress />
+      {/* A row of the frame on the ground itself, under its own progress
+          line: no card. */}
+      <div ref={row} className="relative z-[1] w-full shrink-0 bg-[var(--ground)]">
+        <MiniProgress />
+        <div className="relative mx-auto flex w-full max-w-md items-center gap-3 px-[18px] pb-2 pt-[11px] [@media(max-height:440px)]:pb-[3px] [@media(max-height:440px)]:pt-[6px]">
           <Dialog.Trigger
             type="button"
             className="tap flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left"
             aria-label={`Open player for ${headline}${byline ? `, ${byline}` : ""}`}
           >
             {episode.punditId && episode.coverSeed && (
-              <span className="relative h-[clamp(44px,6.3dvh,48px)] w-11 shrink-0 rounded-[2px]">
+              <span className="relative h-[clamp(44px,6.3dvh,48px)] w-11 shrink-0">
                 <PunditCover
                   punditId={episode.punditId}
                   seed={episode.coverSeed}
@@ -222,11 +221,11 @@ export function MiniPlayer({ onToday = false }: { onToday?: boolean }) {
               </span>
             )}
             <span className="min-w-0">
-              <span className="block truncate text-[11.5px] font-semibold tracking-[0.06em] text-[#b3a690]">
+              <span className="block truncate text-[14px] text-ink-2">
                 {state}
-                {byline ? ` · ${byline.toUpperCase()}` : ""}
+                {byline ? `, ${byline}` : ""}
               </span>
-              <span className="serif mt-px block truncate text-[18px] leading-[1.1]">
+              <span className="serif mt-0.5 block truncate text-[20px] leading-[1.1]">
                 {headline}
               </span>
             </span>
@@ -245,12 +244,12 @@ export function MiniPlayer({ onToday = false }: { onToday?: boolean }) {
                     ? "Replay"
                     : "Play"
             }
-            className="transport-button grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--lime)] text-[var(--primary-foreground)]"
+            className="transport-button grid h-11 w-11 shrink-0 place-items-center bg-primary text-primary-foreground"
           >
             {canPause({ status }) ? (
-              <Pause className="h-4 w-4" fill="currentColor" strokeWidth={0} />
+              <Pause className="h-5 w-5" fill="currentColor" strokeWidth={0} />
             ) : (
-              <Play className="h-4 w-4 translate-x-[1px]" fill="currentColor" strokeWidth={0} />
+              <Play className="h-5 w-5 translate-x-[1px]" fill="currentColor" strokeWidth={0} />
             )}
           </HapticButton>
         </div>

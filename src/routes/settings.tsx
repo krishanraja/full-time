@@ -38,8 +38,9 @@ const SETTINGS_SEED = "settings";
 
 const row = "settings-row flex w-full items-center justify-between gap-3 text-left";
 const action =
-  "min-h-11 min-w-11 shrink-0 px-1 text-[13px] font-medium text-ink-2 underline underline-offset-4 disabled:opacity-60";
-const rowLabel = "text-[11.5px] font-semibold tracking-[0.06em] text-ink-2";
+  "textlink min-h-11 min-w-11 shrink-0 pl-1 text-[15px] disabled:opacity-60";
+// The line over each row's name: plain text at reading size, no tracking.
+const rowLabel = "text-[14px] leading-[1.25] text-ink-2";
 
 function PunditRow({
   ready,
@@ -79,21 +80,19 @@ function PunditRow({
             </span>
             <span className="min-w-0">
               <span className={cn(rowLabel, "block")}>{label}</span>
-              <span className="serif mt-0.5 block text-[19px] leading-tight">
+              <span className="serif mt-1 block text-[21px]">
                 {ready ? selected.name : "Loading…"}
               </span>
             </span>
           </span>
-          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+          <ChevronRight className="h-5 w-5 shrink-0" aria-hidden />
         </HapticButton>
       </DrawerTrigger>
-      <DrawerContent className="mx-auto max-h-[88dvh] max-w-[560px] rounded-t-[10px] border-[var(--pitch-line)] bg-card px-[16px] pb-[max(18px,env(safe-area-inset-bottom))]">
+      <DrawerContent className="mx-auto max-h-[88dvh] max-w-[560px] border-[var(--pitch-line)] bg-card px-[18px] pb-[max(18px,env(safe-area-inset-bottom))]">
         <DrawerHeader className="grid shrink-0 grid-cols-[minmax(0,1fr)_44px] items-start gap-[12px] px-0 pb-[12px] pt-[16px] text-left [@media(max-height:440px)]:py-[6px]">
           <div>
-            <DrawerTitle className="serif text-[28px] font-normal leading-tight">
-              Pick your AI Pundit
-            </DrawerTitle>
-            <DrawerDescription className="mt-1 text-[13px]">
+            <DrawerTitle className="serif text-[32px]">Pick your AI Pundit</DrawerTitle>
+            <DrawerDescription className="mt-2 text-[15px] leading-snug">
               {canSave
                 ? "Choose a name to save it to your account. You can keep the current pick."
                 : "Each AI Pundit takes a different angle on the same match."}
@@ -102,7 +101,7 @@ function PunditRow({
           <button
             type="button"
             onClick={() => setOpen(false)}
-            className="grid h-[44px] w-[44px] place-items-center rounded-full border border-[var(--pitch-line)]"
+            className="grid h-[44px] w-[44px] place-items-center border border-[var(--pitch-line)]"
             aria-label="Close AI Pundit picker"
           >
             <X className="h-4 w-4" />
@@ -112,7 +111,7 @@ function PunditRow({
             or zoom), so the last AI Pundits stay reachable. */}
         <div
           data-vaul-no-drag=""
-          className="grid min-h-0 auto-rows-max gap-[6px] overflow-y-auto overscroll-contain"
+          className="grid min-h-0 auto-rows-max overflow-y-auto overscroll-contain border-t border-[var(--pitch-line)]"
           role="group"
           aria-label="AI Pundits"
         >
@@ -127,34 +126,33 @@ function PunditRow({
                   setOpen(false);
                   if (!checked || canSave) onChoose(item.id);
                 }}
-                className={cn(
-                  "grid min-h-[58px] w-full grid-cols-[40px_minmax(0,1fr)_22px] items-center gap-x-[12px] rounded-[3px] border px-[12px] py-[6px] text-left [overflow-wrap:anywhere]",
-                  checked
-                    ? "border-foreground bg-[var(--ground-2)]"
-                    : "border-[var(--pitch-line)] bg-[var(--ground)]",
-                )}
+                className="grid min-h-[64px] w-full grid-cols-[46px_minmax(0,1fr)_24px] items-center gap-x-[12px] border-b border-[var(--pitch-line)] py-[6px] text-left [overflow-wrap:anywhere]"
               >
-                <span className="relative h-[48px] w-[40px]">
+                {/* The chosen cover takes a 3px cream edge, as on Today. */}
+                <span
+                  className={cn(
+                    "relative h-[52px] w-[46px] border-[3px]",
+                    checked ? "border-foreground" : "border-transparent",
+                  )}
+                >
                   <PunditCover punditId={item.id} seed={SETTINGS_SEED} />
                 </span>
                 <span className="min-w-0">
-                  <strong className="serif block text-[1.125rem] font-normal leading-tight">
-                    {item.name}
-                  </strong>
-                  <small className="mt-0.5 block text-xs text-muted-foreground">
+                  <strong className="serif block text-[21px]">{item.name}</strong>
+                  <small className="mt-1 block text-[14px] leading-[1.25] text-ink-2">
                     {checked && canSave ? "Save to your account" : item.tag}
                   </small>
                 </span>
                 <span
                   className={cn(
-                    "grid h-[21px] w-[21px] place-items-center rounded-full border",
+                    "grid h-[22px] w-[22px] place-items-center border",
                     checked
-                      ? "border-foreground bg-foreground text-[var(--ground-2)]"
+                      ? "border-foreground bg-foreground text-[var(--ground)]"
                       : "border-[rgb(241_233_218/30%)]",
                   )}
                   aria-hidden
                 >
-                  {checked && <Check className="h-[12px] w-[12px]" strokeWidth={3} />}
+                  {checked && <Check className="h-[14px] w-[14px]" strokeWidth={3} />}
                 </span>
               </HapticButton>
             );
@@ -241,7 +239,7 @@ function RecapRow({ owner }: { owner?: string }) {
         <span className={cn(rowLabel, "block")} role={issue ? "alert" : "status"}>
           {label}
         </span>
-        <span className="serif mt-0.5 block text-[19px] leading-tight">Morning recap</span>
+        <span className="serif mt-1 block text-[21px]">Morning recap</span>
       </span>
       {issue ? (
         <button type="button" className={action} onClick={change} aria-label="Retry morning recap">
@@ -267,15 +265,12 @@ function RecapRow({ owner }: { owner?: string }) {
           className="recap-switch flex min-h-11 w-12 shrink-0 items-center disabled:opacity-50"
         >
           <span
-            className={cn(
-              "relative block h-7 w-full rounded-full",
-              on ? "bg-foreground" : "bg-white/20",
-            )}
+            className={cn("relative block h-7 w-full", on ? "bg-foreground" : "bg-[var(--track)]")}
           >
             <span
               className={cn(
-                "absolute left-0 top-0.5 h-6 w-6 rounded-full shadow motion-safe:transition-transform",
-                on ? "translate-x-[22px] bg-[var(--ground-2)]" : "translate-x-0.5 bg-foreground",
+                "absolute left-0 top-0.5 h-6 w-6 motion-safe:transition-transform",
+                on ? "translate-x-[22px] bg-[var(--ground)]" : "translate-x-0.5 bg-foreground",
               )}
             />
           </span>
@@ -321,8 +316,9 @@ function Settings() {
   return (
     <div className="settings-screen flex min-h-0 flex-1 flex-col">
       <div className="settings-body">
-        <h1 className="settings-heading serif leading-[0.95]">Settings</h1>
-        <div className="settings-card divide-y divide-[var(--pitch-line)] rounded-[3px] bg-card shadow-[inset_0_0_0_1px_rgba(241,233,218,0.06)]">
+        <h1 className="settings-heading serif">Settings</h1>
+        {/* Rows on hairlines, straight on the ground: no card. */}
+        <div className="settings-card divide-y divide-[var(--pitch-line)] border-y border-[var(--pitch-line)]">
           <PunditRow
             ready={preference.ready}
             active={preference.choice}
@@ -330,7 +326,7 @@ function Settings() {
             onChoose={preference.choose}
           />
           {preference.issue && (
-            <div role="status" className={cn(row, "text-sm text-ink-2")}>
+            <div role="status" className={cn(row, "text-[15px] text-ink-2")}>
               {preference.issue}
               <button type="button" onClick={preference.retry} className={action}>
                 Retry
@@ -338,7 +334,7 @@ function Settings() {
             </div>
           )}
           {auth.loading || auth.error ? (
-            <div className={cn(row, "text-sm text-ink-2")} role="status">
+            <div className={cn(row, "text-[15px] text-ink-2")} role="status">
               {auth.error || "Checking your account…"}
               {auth.linkFailed && (
                 <Link
@@ -354,7 +350,7 @@ function Settings() {
             <div className={row}>
               <span className="min-w-0">
                 <span className={cn(rowLabel, "block")}>Signed in</span>
-                <span className="mt-0.5 block break-all text-sm font-semibold tracking-tight">
+                <span className="mt-1 block break-all text-[16px] font-semibold">
                   {user.email}
                 </span>
               </span>
@@ -371,15 +367,13 @@ function Settings() {
             <Link to="/auth" className={row}>
               <span>
                 <span className={cn(rowLabel, "block")}>Account</span>
-                <span className="serif mt-0.5 block text-[19px] leading-tight">
-                  Sign in by email
-                </span>
+                <span className="serif mt-1 block text-[21px]">Sign in by email</span>
               </span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+              <ChevronRight className="h-5 w-5 shrink-0" aria-hidden />
             </Link>
           )}
           {message && (
-            <p role="status" className="px-4 py-2 text-sm">
+            <p role="status" className="py-2 text-[15px]">
               {message}
             </p>
           )}
@@ -387,12 +381,12 @@ function Settings() {
           <a href={FEEDBACK_MAILTO} className={cn(row, "settings-feedback")}>
             <span>
               <span className={cn(rowLabel, "block")}>By email</span>
-              <span className="serif mt-0.5 block text-[19px] leading-tight">Send feedback</span>
+              <span className="serif mt-1 block text-[21px]">Send feedback</span>
             </span>
-            <Mail className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+            <Mail className="h-5 w-5 shrink-0" aria-hidden />
           </a>
           {billing.lookupFailed ? (
-            <div className={cn(row, "text-sm")} role="alert">
+            <div className={cn(row, "text-[15px]")} role="alert">
               Couldn’t check billing.
               <button type="button" className={action} onClick={billing.retry}>
                 Retry
@@ -404,7 +398,7 @@ function Settings() {
                 <span className={cn(rowLabel, "block")}>
                   {billing.entitlement.isPro ? "Existing Pro account" : "Existing account"}
                 </span>
-                <span className="serif mt-0.5 block text-[19px] leading-tight">Billing</span>
+                <span className="serif mt-1 block text-[21px]">Billing</span>
               </span>
               <HapticButton
                 hapticPattern="soft"
@@ -417,7 +411,7 @@ function Settings() {
             </div>
           ) : null}
           {billing.issue && (
-            <p role="alert" className="px-4 py-2 text-sm">
+            <p role="alert" className="py-2 text-[15px]">
               {billing.issue}
             </p>
           )}
@@ -426,16 +420,13 @@ function Settings() {
         <section className="settings-note text-ink-2">
           <div className="settings-legal flex flex-wrap items-center justify-between gap-x-2">
             <h2 className="eyebrow">How Full Time works</h2>
-            <div className="flex gap-3 text-[13px]">
-              <Link
-                to="/legal/privacy"
-                className="inline-flex min-h-11 items-center hover:text-foreground"
-              >
+            <div className="flex gap-4 text-[15px]">
+              <Link to="/legal/privacy" className="textlink inline-flex min-h-11 items-center">
                 Privacy
               </Link>
               <Link
                 to="/legal/terms"
-                className="inline-flex min-h-11 min-w-11 items-center hover:text-foreground"
+                className="textlink inline-flex min-h-11 min-w-11 items-center"
               >
                 Terms
               </Link>
@@ -447,7 +438,7 @@ function Settings() {
           </p>
           <CompanyNote className="mt-1.5" />
           <a
-            className="settings-side-feedback hidden min-h-11 items-center gap-2 font-semibold text-foreground underline underline-offset-4"
+            className="settings-side-feedback textlink hidden min-h-11 items-center gap-2"
             href={FEEDBACK_MAILTO}
           >
             <Mail className="h-4 w-4" aria-hidden /> Send feedback
