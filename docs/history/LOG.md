@@ -4,6 +4,10 @@ Newest first. Entries are written by the docs steward (see the steward link in
 NOW.md) and by humans doing the same job by hand. Nothing in this file
 describes current behaviour; NOW.md and `docs/19-release-state.md` do.
 
+## 2026-12-25
+
+- reconciled at `f46c683`: PR #156 (quality manual) and PR #157 (possession in tenths) were already closed out in NOW.md by their sessions; re-stamped head and as_of, and corrected the waiting line for the 22 December intake, which the record shows failed and was fixed. NOW.md audit passed with no findings. No other docs checked, no stamps bumped. The North Star check line is left as written.
+
 ## 2026-12-24
 
 - reconciled at `f89bdde`: the match-morning closeout and the banned-font check (PR #155) were already closed out in NOW.md by their sessions; re-stamped head and as_of. Fixed the audit: cut "Where it is right now" from eleven bullets to eight by merging the ingest-failure and probable-cause bullets and the live-beta and editorial-quality bullets, and rolling the 22 December coverage-alarm bullet into this entry. No other docs checked, no stamps bumped. The North Star check line is left as written.
