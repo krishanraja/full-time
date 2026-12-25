@@ -8,6 +8,10 @@ Last verified: 2026-10-18
 
 Set by Krish on 18 October 2026. It is not reached yet. It is what every session in this repository works toward.
 
+Serves: the goal "A dynasty that lasts" in Krish's goals (ai-harness `state/goals.yaml`), and through it the Ikigai's "What the company is worth, sold or held".
+
+Job: make a checked football show the morning after each match day, with no asks to Krish.
+
 ## The number
 
 **Listeners who come back within the same week**: 10,000 by 31 May 2027, on a front-loaded weekly ladder. Checkpoints: 16 Nov 2026: 55; 14 Dec 2026: 169; 11 Jan 2027: 408; 8 Feb 2027: 872; 5 Apr 2027: 3,222; 31 May 2027: 10,000.
