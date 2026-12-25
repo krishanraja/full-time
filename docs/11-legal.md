@@ -142,7 +142,7 @@ Current or retained integrations include:
 | Google     | Web analytics (Google Analytics 4, gtag.js)              | Pseudonymous page views, referrer and device metadata, first-party `_ga` cookies  |
 | FotMob     | Second expected-goals model, read-only, unlicensed       | No data sent; match identifiers requested. See the free-to-access note above      |
 
-Since 2026-12-25 the app uses Ancizar Serif and Schibsted Grotesk, both under the SIL Open Font License 1.1, bundled from the `@fontsource-variable` packages and served from Full Time's own origin, with each licence at `public/licenses/`. No request goes to Google Fonts or any other web-font provider, so there is no font processor to list.
+Since 2026-12-25 the app uses Ancizar Serif and Schibsted Grotesk, both under the SIL Open Font License 1.1, bundled from the `@fontsource-variable` packages and served from Full Time's own origin, with each licence at `public/licenses/`. No request goes to Google Fonts or any other web-font provider, so there is no font processor to list. The share image stored with each show draws its letters as outlines cut from the same two faces (`src/lib/pundit/card-glyphs.json`), which the licence allows; no font file is sent with the image.
 
 Confirm contracts, regions, retention, subprocessors, and deletion behavior before launch. The public privacy page must match reality.
 

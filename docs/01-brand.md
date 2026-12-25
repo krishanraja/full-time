@@ -160,6 +160,8 @@ Motion explains state. Drawers and disclosures may use short transitions. Avoid 
 
 Share cards are generated at 1200 by 630. They may contain the Full Time mark, AI Pundit identity, one approved line or settled record, match identity, and coverage date. Shared links may preview the chosen AI Pundit but must not overwrite the recipient's saved choice.
 
+Since 2026-12-25 the image stored with each published show (`src/lib/pundit/share-card.server.ts`) is the AI Pundit's own paper, flat, with white type: the AI Pundit's name in Ancizar Serif 700 at 88 pixels, the show's title at 62, its portable line in Schibsted Grotesk 500 at 36, and "Full Time" with the coverage date along the foot under a hairline. Lines break by measured width; a title runs to two lines and the portable line to three, and text cut short ends in three dots. The image renderer cannot load a web font, so every letter is an outline from `src/lib/pundit/card-glyphs.json`, which `scripts/generate-card-glyphs.py` cuts from the same two font packages the site ships; rerun it when either package changes. A character with no outline is drawn as a visible box. Images stored for shows published before that date are not redrawn.
+
 ## Review checklist
 
 - Says AI Pundit everywhere.
