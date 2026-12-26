@@ -1,23 +1,26 @@
 import { coverageDateShortLabel } from "@/lib/london-date";
 import { isValidDropId } from "@/lib/published-show";
 import { renderPunditShareCard } from "@/lib/pundit/share-card.server";
-import { matchLabel } from "@/lib/today-show-model";
-import { readVariant } from "./edition-response.server";
-import { parsePunditId } from "./editorial-public.server";
+import { matchLabel, showFrom } from "@/lib/today-show-model";
+import { getPublicToday, parsePunditId } from "./editorial-public.server";
 
 const empty = (status: number) =>
   new Response(null, { status, headers: { "Cache-Control": "no-store" } });
 
 /** Draws the picture for a published show when it is asked for. Reading the
  *  show through the public release check means a withheld or withdrawn show has
- *  no picture, and nothing is stored. */
+ *  no picture, and nothing is stored. It is the same read the page's tags use:
+ *  some older shows only have their match name there. */
 export async function showCard(params: { id: string; file: string }) {
   const pundit = parsePunditId(/^([a-z]+)\.png$/.exec(params.file)?.[1]);
   if (!pundit || !isValidDropId(params.id)) return empty(404);
   try {
-    const show = await readVariant(params.id.toLowerCase(), pundit);
+    const drop = params.id.toLowerCase();
+    const show = showFrom(await getPublicToday(pundit, drop));
     const match = matchLabel(show?.fixture);
-    if (!show?.variant || !match) return empty(404);
+    // A missing voice falls back to another one. Its picture has its own address.
+    if (!show || !match || show.variant.drop_id !== drop || show.variant.pundit_id !== pundit)
+      return empty(404);
     const card = await renderPunditShareCard({
       punditId: pundit,
       title: match,
