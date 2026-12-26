@@ -26,6 +26,8 @@
 // Event taxonomy lives in `docs/09-growth.md`. Add an event only if it
 // changes a decision.
 
+import { analyticsConsent } from "./consent";
+
 type PostHog = {
   capture?: (event: string, properties?: Record<string, unknown>) => void;
 };
@@ -88,6 +90,8 @@ function startWaiting() {
 
 export function track(event: string, props?: Record<string, unknown>): void {
   if (typeof window === "undefined") return;
+  // Without a yes, nothing is sent and nothing is held to send later.
+  if (analyticsConsent() !== "yes") return;
   try {
     if (send(event, props)) return;
     if (pending.length < MAX_PENDING) pending.push({ event, props });

@@ -74,7 +74,7 @@ Four product steps that hold whichever show Krish chooses. A step is ticked when
 - [x] **FT1, the match data.** Why the match-data service refuses requests, and what restoring it costs: [`28-match-data-access.md`](./28-match-data-access.md). The payment itself is Krish's.
 - [x] **FT3, the preview card.** A shared link to a show previews that show's match and AI Pundit, not the site. Live since 26 December 2026 (pull request 162).
 - [ ] **FT2, the share count.** A shared link carries a random code, and a weekly export counts new listeners who arrived through one. Built and switched off until the consent item in [`11-legal.md`](./11-legal.md) is closed.
-- [ ] **FT4, the consent banner.** Drafted for counsel, with nothing loading before a yes.
+- [x] **FT4, the consent banner.** Google Analytics and PostHog load only after a yes. Live since 26 December 2026 (pull request 164) by Krish's ruling, before counsel has checked the wording; the open questions are in [`11-legal.md`](./11-legal.md).
 
 ## Delivery sequence
 
