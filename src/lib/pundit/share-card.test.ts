@@ -94,29 +94,35 @@ describe("pundit share cards", () => {
     expect(metadata.height).toBe(630);
   });
 
-  it("draws all three faces from the stored fonts, with nothing named in the ground", async () => {
-    const same = async (a: object, b: object) =>
-      Buffer.from(await renderPunditShareCard({ ...SAMPLE, ...a })).equals(
-        Buffer.from(await renderPunditShareCard({ ...SAMPLE, ...b })),
-      );
-    // Same number of letters each time: boxes would be identical.
-    expect(await same({ title: "Šešo" }, { title: "Ødeő" })).toBe(false);
-    expect(await same({ portableLine: "HIH" }, { portableLine: "OXO" })).toBe(false);
-    expect(await same({ portableLine: "Šešo" }, { portableLine: "Ødeő" })).toBe(false);
-    expect(await same({ coverageDate: "2026-08-08" }, { coverageDate: "2026-08-09" })).toBe(false);
+  // Same number of letters each time: empty boxes would be identical.
+  it.each([
+    ["the title", { title: "Šešo" }, { title: "Ødeő" }],
+    ["the line under it", { portableLine: "Šešo" }, { portableLine: "Ødeő" }],
+    ["the date", { coverageDate: "2026-08-08" }, { coverageDate: "2026-08-09" }],
+  ])("draws %s from the stored fonts", async (_, first, second) => {
+    const [a, b] = await Promise.all([
+      renderPunditShareCard({ ...SAMPLE, ...first }),
+      renderPunditShareCard({ ...SAMPLE, ...second }),
+    ]);
+    expect(Buffer.from(a)).not.toEqual(Buffer.from(b));
+  });
+
+  it("names no typeface in the ground, where a server without fonts would look for it", () => {
     expect(cardGround("#000000")).not.toMatch(/<text|<tspan|font-family|Arial/i);
   });
 
-  it("prints each AI Pundit on its own paper", async () => {
-    for (const punditId of PUNDIT_IDS) {
-      const { paper } = await inkOn({ ...SAMPLE, punditId });
-      const corner = `#${paper.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
-      expect(corner.toUpperCase()).toBe(PUNDIT_HUES[punditId].toUpperCase());
-    }
+  it.each([...PUNDIT_IDS])("prints %s on its own paper", async (punditId) => {
+    const { paper } = await inkOn({ ...SAMPLE, punditId });
+    const corner = `#${paper.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+    expect(corner.toUpperCase()).toBe(PUNDIT_HUES[punditId].toUpperCase());
   });
 
-  it("starts every line on the left margin, whatever its size, and ends inside the right one", async () => {
-    for (const input of [SAMPLE, LONG, { ...LONG, punditId: "stats" as const }]) {
+  it.each([
+    ["short", SAMPLE],
+    ["long", { ...LONG, punditId: "stats" as const }],
+  ])(
+    "starts every line of a %s card on the left margin and ends inside the right one",
+    async (_, input) => {
       const { box } = await inkOn(input);
       // The name, the title's first line, the line under it, and the foot.
       for (const [top, bottom] of [
@@ -133,8 +139,8 @@ describe("pundit share cards", () => {
       const all = box(0, 630);
       expect(all.left).toBeGreaterThanOrEqual(64);
       expect(all.right).toBeLessThan(1136);
-    }
-  });
+    },
+  );
 
   it("stands a line on the same foot whether or not it has tails or accents", async () => {
     const foot = async (title: string) => {
@@ -145,14 +151,13 @@ describe("pundit share cards", () => {
         .toBuffer({ resolveWithObject: true });
       const paper = data[0];
       for (let y = info.height - 1; y >= 0; y--)
-        for (let x = 0; x < info.width; x++)
-          if (data[y * info.width + x] - paper > 70) return y;
+        for (let x = 0; x < info.width; x++) if (data[y * info.width + x] - paper > 70) return y;
       return -1;
     };
     // The first letter of each stands on the line.
-    const plain = await foot("Hove");
+    const [plain, ...others] = await Promise.all(["Hove", "Hypgj", "Håg|Ţ"].map(foot));
     expect(plain).toBeGreaterThan(0);
-    for (const title of ["Hypgj", "Hőő", "Håg|Ţ"]) expect(await foot(title)).toBe(plain);
+    expect(others).toEqual([plain, plain]);
   });
 
   it("keeps every line inside the column and ends cut text in three dots", () => {

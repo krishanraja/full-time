@@ -285,6 +285,16 @@ test(
       await page.getByRole("link", { name: "Today", exact: true }).press("Enter");
       await button(/^(Play|Resume) The Reporter on North Town/).waitFor();
       assert(await page.evaluate(() => window.sounds.length === 1 && window.sounds[0].paused));
+      // Playing, pausing and two pages later, nothing measures anyone until the
+      // listener says yes. Then each service loads once, without a reload.
+      assert.deepEqual({ tags, products }, { tags: 0, products: 0 }, "analytics before a yes");
+      const loaded = Promise.all([
+        page.waitForRequest("https://www.googletagmanager.com/gtag/js*"),
+        page.waitForRequest("https://us-assets.i.posthog.com/static/array.js"),
+      ]);
+      await button("Allow").press("Enter");
+      await loaded;
+      await page.getByRole("region", { name: "Analytics choice" }).waitFor({ state: "detached" });
       const once = { tags: 1, products: 1 };
       assert.deepEqual({ tags, products }, once);
       // Browser Back while a reloaded page is waiting for its entry script.

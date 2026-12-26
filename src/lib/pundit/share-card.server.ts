@@ -205,26 +205,32 @@ async function drawLine(text: string, style: Style, baseline: number, alignRight
   })
     .raw()
     .toBuffer({ resolveWithObject: true });
-  const inked = (x: number, y: number) =>
-    data[(y * info.width + x) * info.channels + info.channels - 1] > 0;
-  const columnInked = (x: number) => {
-    for (let y = 0; y < info.height; y++) if (inked(x, y)) return true;
-    return false;
+  // Which columns hold ink, in one pass down the picture.
+  const alpha = info.channels - 1;
+  const ink = new Uint8Array(info.width);
+  for (let i = 0, cell = alpha; cell < data.length; i++, cell += info.channels)
+    if (data[cell] > 0) ink[i % info.width] = 1;
+  const next = (from: number, inked: 0 | 1) => {
+    const at = ink.indexOf(inked, from);
+    return at < 0 ? info.width : at;
   };
-  let x = 0;
-  while (x < info.width && !columnInked(x)) x++;
-  const guide = x;
-  while (x < info.width && columnInked(x)) x++;
-  let feet = info.height - 1;
-  while (feet > 0 && !Array.from({ length: x - guide }, (_, i) => guide + i).some((c) => inked(c, feet)))
+  const guide = next(0, 1);
+  const guideEnd = next(guide, 0);
+  let feet = info.height;
+  while (feet > 1) {
+    const row = (feet - 1) * info.width;
+    let found = false;
+    for (let c = guide; c < guideEnd && !found; c++)
+      found = data[(row + c) * info.channels + alpha] > 0;
+    if (found) break;
     feet--;
-  while (x < info.width && !columnInked(x)) x++;
-  let right = info.width;
-  while (right > x + 1 && !columnInked(right - 1)) right--;
+  }
+  const x = next(guideEnd, 1);
+  const right = ink.lastIndexOf(1) + 1;
   if (x >= info.width) return null;
 
   // Whole card pixels: the feet of the letters end one exactly.
-  const above = feet + 1;
+  const above = feet;
   const padTop = (FINE - (above % FINE)) % FINE;
   const below = info.height - above;
   const width = right - x;
@@ -239,16 +245,23 @@ async function drawLine(text: string, style: Style, baseline: number, alignRight
       right: alignRight ? 0 : (FINE - (width % FINE)) % FINE,
       background: { r: 255, g: 255, b: 255, alpha: 0 },
     })
-    .png()
+    .raw()
     .toBuffer({ resolveWithObject: true });
   const natural = letters.info.width / FINE;
   const shrink = Math.min(1, COLUMN / natural);
-  const drawn = await sharp(letters.data)
+  const drawn = await sharp(letters.data, {
+    raw: {
+      width: letters.info.width,
+      height: letters.info.height,
+      channels: letters.info.channels,
+    },
+  })
     .resize({ width: Math.floor(natural * shrink) })
-    .png()
+    .raw()
     .toBuffer({ resolveWithObject: true });
   return {
     input: drawn.data,
+    raw: { width: drawn.info.width, height: drawn.info.height, channels: drawn.info.channels },
     left: alignRight ? WIDTH - MARGIN - drawn.info.width : MARGIN,
     top: Math.round(baseline - ((above + padTop) / FINE) * shrink),
   };
@@ -261,21 +274,11 @@ export function cardGround(paper: string) {
 
 export async function renderPunditShareCard(input: PunditShareCardInput) {
   const layout = layoutPunditShareCard(input);
-  const parts = [
-    layout.name,
-    layout.title,
-    layout.quote,
-    layout.brand,
-    layout.date,
-  ].flatMap((part) =>
-    part.lines.map((line, index) =>
-      drawLine(
-        line.text,
-        part.style,
-        part.baseline + part.leading * index,
-        part === layout.date,
+  const parts = [layout.name, layout.title, layout.quote, layout.brand, layout.date].flatMap(
+    (part) =>
+      part.lines.map((line, index) =>
+        drawLine(line.text, part.style, part.baseline + part.leading * index, part === layout.date),
       ),
-    ),
   );
   const letters = (await Promise.all(parts)).filter((part) => part !== null);
   return new Uint8Array(
