@@ -188,7 +188,7 @@ function Receipts() {
   return (
     <div className="grid min-w-0 gap-x-12 pb-4 pt-6 md:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)] md:pt-12">
       <div className="min-w-0 pb-6 md:sticky md:top-6 md:self-start">
-        <div className="eyebrow">Premier League · AI Pundits</div>
+        <div className="eyebrow">Premier League, AI Pundits</div>
         <h1 className="serif mt-3 text-[clamp(40px,8vw,64px)]">
           {showResults ? "How did they do?" : "Match calls"}
         </h1>

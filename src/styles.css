@@ -621,6 +621,22 @@ button.settings-row:focus-visible {
   outline-offset: -3px;
 }
 
+/* A cover's ring sits on its artwork, clear of the edge: the chosen cover's
+   edge is the same cream as the ring, and the artwork paints over the
+   button's own outline. So the ring is drawn on the cover's overlay, 5px in,
+   with the ground's colour between it and the edge. Forced colours keep the
+   button's own outline above. */
+@media not (forced-colors: active) {
+  .today-covers > button:focus-visible {
+    outline: none;
+  }
+  .today-covers > button:focus-visible::after {
+    outline: 2px solid var(--ink);
+    outline-offset: -7px;
+    box-shadow: inset 0 0 0 5px var(--ground);
+  }
+}
+
 /* On a club's ground the ring takes that half's ink, so it shows on white. */
 .today-board > [data-match-step]:focus-visible {
   outline-color: currentColor;
@@ -817,6 +833,18 @@ button.settings-row:focus-visible {
     justify-content: center;
     font-size: 17px;
     text-align: center;
+  }
+}
+
+/* Up to about 880px the centred box above is too narrow (148px at 768), and
+   the date broke onto two lines under the refresh icon. Here the box runs
+   from the wordmark to the navigation, which holds the widest date and the
+   icon on one line. */
+@media (min-width: 48rem) and (max-width: 54.99rem) and (min-height: 481px) {
+  .today-date {
+    right: 306px;
+    left: 212px;
+    white-space: nowrap;
   }
 }
 
@@ -1041,7 +1069,11 @@ button.settings-row:focus-visible {
 /* From 960px: the board across the top, the covers on the left and the
    chosen AI Pundit with the player in a column on the right. The rows are
    always explicit, so nothing moves while the page streams in. The last row
-   takes whatever the left column needs beyond the first two. */
+   takes whatever the left column needs beyond the first two. Both columns
+   keep the page's gutter at every width, so the covers start under the home
+   club's name and the player ends under the away club's, as the header does;
+   on a very wide screen the covers take the spare width, never wider than
+   they are tall. */
 @media (min-width: 60rem) and (min-height: 481px) {
   .today-screen {
     --col: clamp(320px, 30.5vw, 440px);
@@ -1063,8 +1095,7 @@ button.settings-row:focus-visible {
 
     display: grid;
     grid-template-columns:
-      minmax(var(--gutter), 1fr) minmax(0, 1020px) var(--col-gap) var(--col)
-      minmax(var(--gutter), 1fr);
+      var(--gutter) minmax(0, 1fr) var(--col-gap) var(--col) var(--gutter);
     grid-template-rows:
       minmax(0, 1fr) minmax(var(--voice-h), auto) minmax(var(--transport-h), auto)
       minmax(calc(var(--rail-h) + var(--end-gap) - var(--voice-h) - var(--transport-h)), auto);
@@ -1079,6 +1110,9 @@ button.settings-row:focus-visible {
     grid-column: 2;
     align-self: start;
     padding-inline: 0;
+  }
+  .today-covers {
+    max-width: calc(6 * var(--cover) + 5 * var(--cover-gap));
   }
   .today-voice,
   .today-transport,

@@ -5,7 +5,7 @@ export function CompletionToast() {
   const [message, setMessage] = useState<string | null>(null);
   useOnComplete((episode) => {
     const match = episode.matchLabel ?? episode.punditName ?? episode.title;
-    setMessage(`Finished · ${match}`);
+    setMessage(`Finished, ${match}`);
   });
   useEffect(() => {
     if (!message) return;

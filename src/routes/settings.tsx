@@ -57,11 +57,11 @@ function PunditRow({
   const selected = PERSONALITIES.find((item) => item.id === active)!;
   const canSave = sync === "unset";
   const label = canSave
-    ? "AI Pundit · Save to account"
+    ? "AI Pundit, Save to account"
     : sync === "saving"
-      ? "AI Pundit · Saving…"
+      ? "AI Pundit, Saving…"
       : sync === "saved"
-        ? "AI Pundit · Saved"
+        ? "AI Pundit, Saved"
         : "Your AI Pundit";
   return (
     <Drawer open={open} onOpenChange={setOpen} shouldScaleBackground={false}>
@@ -91,7 +91,9 @@ function PunditRow({
       <DrawerContent className="mx-auto max-h-[88dvh] max-w-[560px] border-[var(--pitch-line)] bg-card px-[18px] pb-[max(18px,env(safe-area-inset-bottom))]">
         <DrawerHeader className="grid shrink-0 grid-cols-[minmax(0,1fr)_44px] items-start gap-[12px] px-0 pb-[12px] pt-[16px] text-left [@media(max-height:440px)]:py-[6px]">
           <div>
-            <DrawerTitle className="serif text-[32px]">Pick your AI Pundit</DrawerTitle>
+            <DrawerTitle className="serif text-[32px] font-[760] leading-[0.95] tracking-[-0.022em]">
+              Pick your AI Pundit
+            </DrawerTitle>
             <DrawerDescription className="mt-2 text-[15px] leading-snug">
               {canSave
                 ? "Choose a name to save it to your account. You can keep the current pick."
@@ -228,7 +230,7 @@ function RecapRow({ owner }: { owner?: string }) {
         ? "Saving…"
         : !state?.key
           ? on
-            ? "Paused · saved on this device"
+            ? "Paused, saved on this device"
             : "Currently unavailable"
           : on
             ? "On for this device"

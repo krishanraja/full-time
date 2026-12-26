@@ -547,6 +547,37 @@ async function splitBoardFits(context) {
             ),
           `unexpected scrolling on ${home} at ${width}x${height}`,
         );
+        // On a tablet the date sits between the wordmark and the navigation.
+        // It broke onto two lines there, under the refresh icon.
+        if (width === 768) {
+          const date = await page.evaluate(() => {
+            const el = document.querySelector(".today-date");
+            const words = document.createRange();
+            words.selectNodeContents(el.querySelector("time")?.parentElement ?? el);
+            const lines = new Set(
+              [...words.getClientRects()]
+                .filter((box) => box.width > 0)
+                .map((box) => Math.round(box.top / 4)),
+            );
+            const text = words.getBoundingClientRect();
+            const icon = el.querySelector("svg")?.getBoundingClientRect();
+            const home = document.querySelector('header a[aria-label="Full Time home"]');
+            const nav = document.querySelector('header nav[aria-label="Primary"] a');
+            return {
+              lines: lines.size,
+              left: text.left,
+              right: Math.max(text.right, icon?.right ?? 0),
+              iconGap: icon ? icon.left - text.right : null,
+              homeRight: home.getBoundingClientRect().right,
+              navLeft: nav.getBoundingClientRect().left,
+            };
+          });
+          assert.equal(date.lines, 1, `the date takes ${date.lines} lines at ${width}x${height}`);
+          assert(date.left >= date.homeRight, "the date runs under the wordmark at 768px");
+          assert(date.right <= date.navLeft, "the date runs under the navigation at 768px");
+          if (date.iconGap !== null)
+            assert(date.iconGap >= 0, "the refresh icon sits on the date at 768px");
+        }
       }
     }
   } finally {

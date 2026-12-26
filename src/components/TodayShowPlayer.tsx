@@ -306,7 +306,9 @@ function ProofSheet({
         className="mx-auto max-h-[86dvh] max-w-[560px] [@media(max-height:420px)]:max-h-[96dvh] rounded-none border-[var(--pitch-line)] bg-card px-[18px] pb-[max(20px,env(safe-area-inset-bottom))]"
       >
         <DrawerHeader className="grid shrink-0 grid-cols-[1fr_44px] items-start gap-3 px-0 pb-3 pt-4 text-left">
-          <DrawerTitle className="serif text-[32px]">Show me why</DrawerTitle>
+          <DrawerTitle className="serif text-[32px] font-[760] leading-[0.95] tracking-[-0.022em]">
+            Show me why
+          </DrawerTitle>
           <button
             type="button"
             onClick={() => setOpen(false)}
@@ -754,7 +756,7 @@ export function TodayShowPlayer({
               <p className="mt-2">No show from {personality(requested).name} for this match.</p>
             )}
             <p className="mt-2 text-ink-2">
-              AI Pundit · Synthetic voice · {fmt(episode.durationSec)}
+              AI Pundit, Synthetic voice, {fmt(episode.durationSec)}
             </p>
             <audio
               className="mt-3 w-full"

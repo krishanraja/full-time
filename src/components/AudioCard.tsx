@@ -94,7 +94,7 @@ export function AudioCard({
             </div>
             <div className="mt-2 flex flex-wrap justify-between gap-x-1 text-[15px]">
               <span>{fmt(active ? progress * episode.durationSec : 0)}</span>
-              <span>AI · {fmt(episode.durationSec)}</span>
+              <span>AI, {fmt(episode.durationSec)}</span>
             </div>
           </div>
         </div>
