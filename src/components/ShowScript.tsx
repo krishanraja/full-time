@@ -1,9 +1,10 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { Pause, Play, X } from "lucide-react";
+import { X } from "lucide-react";
 import { memo, useRef } from "react";
 import type { Episode } from "@/data/mockEpisodes";
 import { coverageDateShortLabel } from "@/lib/london-date";
 import { HapticButton } from "./HapticButton";
+import { PauseGlyph, PlayGlyph } from "./TransportGlyphs";
 
 // Only the released reading script belongs here. Raw transcription and
 // delivery instructions can contain pronunciation errors or stage directions.
@@ -41,7 +42,7 @@ export function ShowScript({
   const script = episode.script ?? "";
   const reading = useRef<HTMLDivElement>(null);
   const date = episode.coverageDate;
-  const Icon = action === "Pause" ? Pause : Play;
+  const Icon = action === "Pause" ? PauseGlyph : PlayGlyph;
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Trigger
@@ -68,7 +69,7 @@ export function ShowScript({
               onClick={onToggle}
               className="inline-flex min-h-11 shrink-0 items-center gap-2 text-[16px] font-semibold"
             >
-              <Icon className="size-4" fill="currentColor" strokeWidth={0} aria-hidden />
+              <Icon className="size-3.5" />
               {action}
             </HapticButton>
             <Dialog.Close

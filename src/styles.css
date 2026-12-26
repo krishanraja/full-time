@@ -699,6 +699,18 @@ button.settings-row:focus-visible {
   }
 }
 
+/* A tablet held upright gives the board as much height as a phone does, so
+   the phone's arrangement returns at a larger cut: the names run nearly to
+   the seam and the seal fills what is left above their line. */
+@container (min-width: 700px) and (max-aspect-ratio: 2 / 1) {
+  .match-split > div {
+    --club: min(8.6cqw, 13.5cqh);
+    --foot: 5.5cqh;
+    --seal: min(46cqw, calc(100cqh - 2 * var(--foot) - 1.8 * var(--club) - 16px));
+    --room: calc(50cqw - var(--pad) - 12px);
+  }
+}
+
 .match-split-half {
   position: relative;
   min-width: 0;
@@ -726,6 +738,15 @@ button.settings-row:focus-visible {
 .match-split-half + .match-split-half > :is(.match-split-name, .match-split-crest) {
   right: var(--pad);
   left: auto;
+}
+
+/* A crest is rarely square. It stands on the same edge as the name below. */
+span.match-split-crest > img {
+  object-position: left center;
+}
+
+.match-split-half + .match-split-half > span.match-split-crest > img {
+  object-position: right center;
 }
 
 .match-split-seal {
@@ -823,6 +844,7 @@ button.settings-row:focus-visible {
 }
 
 .today-date > * {
+  text-align: inherit;
   pointer-events: auto;
 }
 
@@ -942,6 +964,16 @@ button.settings-row:focus-visible {
 .today-board > [data-match-step="later"] {
   right: max(0px, calc(var(--gutter) - 22px));
   color: var(--away-ink, var(--ink));
+}
+
+/* With a wide gutter the arrow's own edge meets it, over the club's name. */
+@media (min-width: 48rem) and (min-height: 481px) {
+  .today-board > [data-match-step="earlier"] {
+    left: calc(var(--gutter) - 15px);
+  }
+  .today-board > [data-match-step="later"] {
+    right: calc(var(--gutter) - 15px);
+  }
 }
 
 .today-board:has(> .today-graphic.invisible) > [data-match-step] {
@@ -1069,11 +1101,12 @@ button.settings-row:focus-visible {
 /* From 960px: the board across the top, the covers on the left and the
    chosen AI Pundit with the player in a column on the right. The rows are
    always explicit, so nothing moves while the page streams in. The last row
-   takes whatever the left column needs beyond the first two. Both columns
+   takes whatever the left column needs beyond the first two, or the options
+   and the same clear foot (their 44px targets hold 14px of it). Both columns
    keep the page's gutter at every width, so the covers start under the home
    club's name and the player ends under the away club's, as the header does;
    on a very wide screen the covers take the spare width, never wider than
-   they are tall. */
+   they are tall, and on a tall narrow one they stop short of slivers. */
 @media (min-width: 60rem) and (min-height: 481px) {
   .today-screen {
     --col: clamp(320px, 30.5vw, 440px);
@@ -1081,7 +1114,7 @@ button.settings-row:focus-visible {
     --pad-top: 32px;
     --rail-head: clamp(24px, 3.8dvh, 34px);
     --rail-head-gap: clamp(10px, 2dvh, 18px);
-    --cover: clamp(110px, 26.4dvh, 290px);
+    --cover: clamp(110px, min(26.4dvh, 17vw), 290px);
     --cover-edge: 4px;
     --cover-gap: 12px;
     --voice-gap: var(--pad-top);
@@ -1098,7 +1131,13 @@ button.settings-row:focus-visible {
       var(--gutter) minmax(0, 1fr) var(--col-gap) var(--col) var(--gutter);
     grid-template-rows:
       minmax(0, 1fr) minmax(var(--voice-h), auto) minmax(var(--transport-h), auto)
-      minmax(calc(var(--rail-h) + var(--end-gap) - var(--voice-h) - var(--transport-h)), auto);
+      minmax(
+        max(
+          var(--rail-h) + var(--end-gap) - var(--voice-h) - var(--transport-h),
+          var(--options-h) + var(--end-gap) - 14px
+        ),
+        auto
+      );
     font-size: 20px;
   }
   .today-board {
@@ -1133,6 +1172,9 @@ button.settings-row:focus-visible {
     grid-row: 4;
     align-self: start;
   }
+  .today-options {
+    font-size: clamp(17px, 1.5vw, 20px);
+  }
   .today-screen:has(> .today-alert) > .today-options {
     margin-top: 40px;
   }
@@ -1145,9 +1187,6 @@ button.settings-row:focus-visible {
    height to stack a full board, six covers and a player. Keep the same
    reading and tab order. A zoomed view can grow past the viewport. */
 @media (min-width: 500px) and (max-height: 480px) {
-  #screen > div:has(.today-screen) {
-    max-width: 48rem;
-  }
   .today-screen {
     --pad-top: 0px;
     --rail-head: 18px;
@@ -1236,6 +1275,28 @@ button.settings-row:focus-visible {
   }
   .today-spacer {
     display: none;
+  }
+}
+
+/* From 768px the sideways header has room for the date, as everywhere else,
+   and the row it leaves goes to the board, the covers and the player. */
+@media (min-width: 48rem) and (max-height: 480px) {
+  .today-screen {
+    --rail-head: 20px;
+    --rail-head-gap: 8px;
+    --cover: clamp(48px, calc(100dvh - 234px), 190px);
+    --voice-gap: 10px;
+    --voice-name: 30px;
+    --voice-tag: 17px;
+    --transport-h: 72px;
+    padding-bottom: 0;
+  }
+  .today-date {
+    position: fixed;
+    right: 222px;
+    left: 222px;
+    height: var(--header-h);
+    font-size: 16px;
   }
 }
 

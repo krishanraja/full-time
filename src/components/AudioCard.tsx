@@ -1,10 +1,10 @@
 import { useHydrated } from "@tanstack/react-router";
-import { Pause, Play } from "lucide-react";
 import type { Episode } from "../data/mockEpisodes";
 import { canPause, playerStore, usePlayer } from "../lib/player-store";
 import { cn } from "../lib/utils";
 import { HapticButton } from "./HapticButton";
 import { MatchSplit } from "./MatchSplit";
+import { PauseGlyph, PlayGlyph } from "./TransportGlyphs";
 
 function fmt(sec: number) {
   const m = Math.floor(sec / 60);
@@ -73,13 +73,9 @@ export function AudioCard({
             className="transport-button grid h-[62px] w-[62px] shrink-0 place-items-center bg-primary text-primary-foreground disabled:opacity-60"
           >
             {playing ? (
-              <Pause className="h-[44%] w-[44%]" fill="currentColor" strokeWidth={0} />
+              <PauseGlyph className="size-[41%]" />
             ) : (
-              <Play
-                className="h-[44%] w-[44%] translate-x-[6%]"
-                fill="currentColor"
-                strokeWidth={0}
-              />
+              <PlayGlyph className="size-[41%]" />
             )}
           </HapticButton>
 

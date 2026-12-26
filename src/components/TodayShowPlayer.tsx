@@ -1,6 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { Link, useHydrated } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, Gauge, Pause, Play, RefreshCw, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Gauge, RefreshCw, X } from "lucide-react";
 import {
   memo,
   useEffect,
@@ -32,6 +32,7 @@ import { MatchSplit } from "./MatchSplit";
 import { PERSONALITIES } from "./PersonalitySelector";
 import { ShowScript } from "./ShowScript";
 import { PunditCover } from "./PunditCover";
+import { PauseGlyph, PlayGlyph } from "./TransportGlyphs";
 import {
   Drawer,
   DrawerContent,
@@ -873,13 +874,9 @@ export function TodayShowPlayer({
           }
         >
           {pause ? (
-            <Pause className="h-[44%] w-[44%]" fill="currentColor" strokeWidth={0} />
+            <PauseGlyph className="size-[41%]" />
           ) : (
-            <Play
-              className="h-[44%] w-[44%] translate-x-[6%]"
-              fill="currentColor"
-              strokeWidth={0}
-            />
+            <PlayGlyph className="size-[41%]" />
           )}
         </HapticButton>
         <ShowProgress episode={episode} resume={resume} ready={ready} />

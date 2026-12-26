@@ -5,9 +5,10 @@ import { opensInPlace, readArchiveVisit, rememberArchiveVisit } from "@/lib/arch
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2, Lock, Play, Pause, Sparkle } from "lucide-react";
+import { Loader2, Lock, Sparkle } from "lucide-react";
 import { HapticButton } from "../components/HapticButton";
 import { PairBlocks } from "@/components/MatchSplit";
+import { PauseGlyph, PlayGlyph } from "@/components/TransportGlyphs";
 import { cn } from "../lib/utils";
 import { useAuth } from "../hooks/use-auth";
 import { canPause, playerStore } from "../lib/player-store";
@@ -378,9 +379,9 @@ function ArchiveRow({
           className="grid h-11 w-11 shrink-0 place-items-center bg-primary text-primary-foreground"
         >
           {playing ? (
-            <Pause className="h-5 w-5" fill="currentColor" strokeWidth={0} />
+            <PauseGlyph className="size-[18px]" />
           ) : (
-            <Play className="h-5 w-5 translate-x-[1px]" fill="currentColor" strokeWidth={0} />
+            <PlayGlyph className="size-[18px]" />
           )}
         </HapticButton>
       ) : match.generatable && generationEnabled ? (

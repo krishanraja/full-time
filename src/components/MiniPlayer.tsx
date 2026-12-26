@@ -7,13 +7,13 @@ import { fetchShow, forgetWithdrawn } from "@/lib/fetch-show";
 import { isPreviewAudio } from "@/lib/playback-evidence";
 import { RELEASE_CHECK_MS } from "@/lib/published-show";
 import type { PunditId } from "@/lib/pundit/types";
-import { Pause, Play } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { canPause, playerStore, usePlayer, usePlayerControls } from "../lib/player-store";
 import { watchProgress } from "../lib/resume";
 import { HapticButton } from "./HapticButton";
 import { ExpandedPlayer } from "./ExpandedPlayer";
 import { PunditCover } from "./PunditCover";
+import { PauseGlyph, PlayGlyph } from "./TransportGlyphs";
 
 /** Today owns its own refresh. The mini player also needs confirmation
  * when a listener returns to another tab after a match has been held. */
@@ -247,9 +247,9 @@ export function MiniPlayer({ onToday = false }: { onToday?: boolean }) {
             className="transport-button grid h-11 w-11 shrink-0 place-items-center bg-primary text-primary-foreground"
           >
             {canPause({ status }) ? (
-              <Pause className="h-5 w-5" fill="currentColor" strokeWidth={0} />
+              <PauseGlyph className="size-[18px]" />
             ) : (
-              <Play className="h-5 w-5 translate-x-[1px]" fill="currentColor" strokeWidth={0} />
+              <PlayGlyph className="size-[18px]" />
             )}
           </HapticButton>
         </div>

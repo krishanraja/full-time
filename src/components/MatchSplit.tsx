@@ -75,7 +75,7 @@ export const MatchSplit = memo(function MatchSplit({
               className="match-split-name serif"
               style={{ "--em": nameEm(club).toFixed(2) } as CSSProperties}
             >
-              {clubDisplayName(club)}
+              {clubDisplayName(club).replace("'", "’")}
             </span>
           </div>
         ))}

@@ -1,11 +1,12 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { ChevronDown, Pause, Play, RotateCcw, RotateCw } from "lucide-react";
+import { ChevronDown, RotateCcw, RotateCw } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { Episode } from "@/data/mockEpisodes";
 import { coverageDateShortLabel } from "@/lib/london-date";
 import { canPause, playerStore, usePlayer } from "../lib/player-store";
 import { HapticButton } from "./HapticButton";
 import { MatchSplit } from "./MatchSplit";
+import { PauseGlyph, PlayGlyph } from "./TransportGlyphs";
 
 // A time scale, with longer marks at each skip interval. We have the
 // recording duration but no amplitude data for a real waveform.
@@ -235,13 +236,9 @@ function PlayerControls({ preview }: { preview?: Preview }) {
               className="transport-button grid h-[clamp(60px,12dvh,80px)] w-[clamp(60px,12dvh,80px)] place-items-center bg-primary text-primary-foreground"
             >
               {canPause({ status }) ? (
-                <Pause className="h-[44%] w-[44%]" fill="currentColor" strokeWidth={0} />
+                <PauseGlyph className="size-[41%]" />
               ) : (
-                <Play
-                  className="h-[44%] w-[44%] translate-x-[6%]"
-                  fill="currentColor"
-                  strokeWidth={0}
-                />
+                <PlayGlyph className="size-[41%]" />
               )}
             </HapticButton>
             <HapticButton
