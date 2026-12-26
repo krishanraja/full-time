@@ -86,6 +86,7 @@ For the current alpha sprint, read the [alpha readiness handoff](./26-alpha-read
 | [`25-personality-system.md`](./25-personality-system.md)               | Current                          | Versioned product persona ownership, voice continuity and growth boundary            |
 | [`26-alpha-readiness-handoff.md`](./26-alpha-readiness-handoff.md)     | Current continuation route       | Alpha decisions, evidence intake history, editorial limits and next sequence         |
 | [`27-voice-tools.md`](./27-voice-tools.md)                             | Current, local tools only        | Soundbites and the club opener cut at pauses with the disclosure burned in, the morning push disclosure, and the audio critic stop |
+| [`28-match-data-access.md`](./28-match-data-access.md)                 | Finding, payment open           | Why the match-data service has refused requests since October, and the priced options |
 | [`premier-league-evidence-actions.md`](./premier-league-evidence-actions.md) | Current, internal only | Scheduled private evidence intake to Drive: cadence, secrets by name, failure modes, cutover |
 | [`../src/routes/README.md`](../src/routes/README.md)                   | Current                          | Every route, who can reach it and what it returns |
 | [`../codex/README.md`](../codex/README.md)                             | Current                          | How a session queues art, motion and animation work for the build computer |
