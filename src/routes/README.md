@@ -119,6 +119,7 @@ The direct variant path returns `400` for an unknown voice or malformed drop ID 
 | ------------------------------------ | -------------------------------------------------------------------------------------- |
 | `/api/public/cron/ingest`            | Scheduled GET defaults to yesterday in London. A recovery POST requires `date` in the query, optional `season` and an empty body or `{}`. Score observations precede detail writes. Stop on a hold or unconfirmed `ledgerConfirmed`, even after score recovery.                                         |
 | `/api/public/cron/daily-drop`        | Disabled legacy recovery generator                                                     |
+| `/api/public/share-count`            | Records a first visit, first finish or new share link. Switched off: answers 404 without reading the request (`docs/29-share-count.md`) |
 | `/api/internal/daily-rehearsal`      | One scheduled claim per day and mode. Manual POST needs a completed London date. Repeated options reuse the attempt unless a fresh token is supplied.                                                           |
 | `/api/internal/preflight`            | Checks the requested voices, providers, release, match and existing evidence on that date. No dispatch                             |
 | `/api/internal/evidence-intake`      | Authenticated read-only verification of Drive evidence through the product match loader |
@@ -132,6 +133,7 @@ The direct variant path returns `400` for an unknown voice or malformed drop ID 
 | `/api/internal/evaluation-corpus`    | Initial evaluation set only. Any existing selection stops work.                        |
 | `/api/internal/evaluation-run`       | Private evaluation of missing current scripts on approved matches                       |
 | `/api/internal/release-readiness`    | GET survey. POST records a private check for the deployed revision only                 |
+| `/api/internal/share-week`           | `?start=YYYY-MM-DD` returns the weekly shared-link count for seven finished London days. A week not fully covered is missing, never zero |
 
 Internal and cron handlers use the shared timing-safe bearer validator. The release, evaluation, training and rehearsal features also have explicit controls. See [Operations](../../docs/06-ops.md).
 

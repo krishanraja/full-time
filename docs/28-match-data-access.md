@@ -30,7 +30,7 @@ So the paid access ended between 14:00 on 20 October and 12:49 on 22 October. "S
 ### What is not proven
 
 - The refusals in October did not record a reason. That they had the same cause as the December ones is an inference from the dates.
-- The refusals were given to the key that GitHub uses. The live product has its own copy of `API_FOOTBALL_KEY`. Its logs could not be read from this session, so nobody has confirmed that both copies belong to the same account. The show alarm fits the same cause: [run 51971375356](https://github.com/krishanraja/full-time/actions/runs/51971375356) on 26 December counts 26 Premier League match days without a show since 19 October.
+- Settled on 26 December: the live product's own key is refused too. Its receipt in the live database, written at 00:15 UTC on 23 December, holds the sentence quoted above. The show alarm fits the same cause: [run 51971375356](https://github.com/krishanraja/full-time/actions/runs/51971375356) on 26 December counts 26 Premier League match days without a show since 19 October.
 
 ## The options
 
@@ -51,6 +51,7 @@ Option 1 is the cheapest of the three that bring shows back, and the only one th
 
 1. **Krish** renews the plan on the account whose key is stored as `API_FOOTBALL_KEY`. If it is a different account, the key must be replaced in both places: the GitHub repository secrets and the Vercel project settings.
 2. **A session** runs the evidence intake (`premier-league-evidence.yml`) for one recent match day. It writes no match rows. The check is that its receipt says API-Football answered for the 2026 season.
-3. **Krish** says yes to applying the 16 database changes added since commit `1cdd416`. A read-only look on 26 December 2026, with his approval, found that none of them are in the live database, and the import refuses to store a match without them ([quality manual](./QUALITY_MANUAL.md), step 3). They are rehearsed first, and follow the [rollout order](./06-ops.md).
-4. **Krish** says yes to one run of `daily-ingest.yml`, because it writes match rows to the live database. The check is a receipt with `ok: true`, which also proves that the live product's own key works.
+3. **Done on 26 December.** The live database lacked 16 changes the import needs. With Krish's yes they were applied at 22:08 UTC, in one step that would have undone itself on any error. Row counts were the same before and after.
+4. **The import then runs by itself** at 00:15 UTC each night. `daily-ingest.yml` is needed only to fetch an earlier day, and needs Krish's yes. The check is a receipt with no refusal, which also proves that the live product's own key works.
+   **Before paying, settle the model spend.** Once a match is stored, the 04:45 UTC run can write and record a show by itself, and that costs model money each match day.
 5. The next match morning then has its data. A show still has to pass its own checks and the private listening review before anyone hears it ([operations](./06-ops.md#review-and-release)).
