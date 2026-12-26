@@ -42,9 +42,11 @@ import { Route as ApiInternalProduceVariantRouteImport } from './routes/api/inte
 import { Route as ApiInternalPublishDropRouteImport } from './routes/api/internal/publish-drop'
 import { Route as ApiInternalRehearsalRouteImport } from './routes/api/internal/rehearsal'
 import { Route as ApiInternalReleaseReadinessRouteImport } from './routes/api/internal/release-readiness'
+import { Route as ApiInternalShareWeekRouteImport } from './routes/api/internal/share-week'
 import { Route as ApiProfilePunditRouteImport } from './routes/api/profile/pundit'
 import { Route as ApiPublicFeedDotrssRouteImport } from './routes/api/public/feed[.]rss'
 import { Route as ApiPublicPunditsRouteImport } from './routes/api/public/pundits'
+import { Route as ApiPublicShareCountRouteImport } from './routes/api/public/share-count'
 import { Route as ApiStripeWebhookRouteImport } from './routes/api/stripe/webhook'
 import { Route as ApiPublicCronDailyDropRouteImport } from './routes/api/public/cron.daily-drop'
 import { Route as ApiPublicCronIngestRouteImport } from './routes/api/public/cron.ingest'
@@ -230,6 +232,11 @@ const ApiInternalReleaseReadinessRoute =
     path: '/api/internal/release-readiness',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiInternalShareWeekRoute = ApiInternalShareWeekRouteImport.update({
+  id: '/api/internal/share-week',
+  path: '/api/internal/share-week',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiProfilePunditRoute = ApiProfilePunditRouteImport.update({
   id: '/api/profile/pundit',
   path: '/api/profile/pundit',
@@ -243,6 +250,11 @@ const ApiPublicFeedDotrssRoute = ApiPublicFeedDotrssRouteImport.update({
 const ApiPublicPunditsRoute = ApiPublicPunditsRouteImport.update({
   id: '/api/public/pundits',
   path: '/api/public/pundits',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicShareCountRoute = ApiPublicShareCountRouteImport.update({
+  id: '/api/public/share-count',
+  path: '/api/public/share-count',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiStripeWebhookRoute = ApiStripeWebhookRouteImport.update({
@@ -324,9 +336,11 @@ export interface FileRoutesByFullPath {
   '/api/internal/publish-drop': typeof ApiInternalPublishDropRoute
   '/api/internal/rehearsal': typeof ApiInternalRehearsalRoute
   '/api/internal/release-readiness': typeof ApiInternalReleaseReadinessRoute
+  '/api/internal/share-week': typeof ApiInternalShareWeekRoute
   '/api/profile/pundit': typeof ApiProfilePunditRoute
   '/api/public/feed.rss': typeof ApiPublicFeedDotrssRoute
   '/api/public/pundits': typeof ApiPublicPunditsRouteWithChildren
+  '/api/public/share-count': typeof ApiPublicShareCountRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/api/public/cron/daily-drop': typeof ApiPublicCronDailyDropRoute
   '/api/public/cron/ingest': typeof ApiPublicCronIngestRoute
@@ -370,9 +384,11 @@ export interface FileRoutesByTo {
   '/api/internal/publish-drop': typeof ApiInternalPublishDropRoute
   '/api/internal/rehearsal': typeof ApiInternalRehearsalRoute
   '/api/internal/release-readiness': typeof ApiInternalReleaseReadinessRoute
+  '/api/internal/share-week': typeof ApiInternalShareWeekRoute
   '/api/profile/pundit': typeof ApiProfilePunditRoute
   '/api/public/feed.rss': typeof ApiPublicFeedDotrssRoute
   '/api/public/pundits': typeof ApiPublicPunditsRouteWithChildren
+  '/api/public/share-count': typeof ApiPublicShareCountRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/api/public/cron/daily-drop': typeof ApiPublicCronDailyDropRoute
   '/api/public/cron/ingest': typeof ApiPublicCronIngestRoute
@@ -417,9 +433,11 @@ export interface FileRoutesById {
   '/api/internal/publish-drop': typeof ApiInternalPublishDropRoute
   '/api/internal/rehearsal': typeof ApiInternalRehearsalRoute
   '/api/internal/release-readiness': typeof ApiInternalReleaseReadinessRoute
+  '/api/internal/share-week': typeof ApiInternalShareWeekRoute
   '/api/profile/pundit': typeof ApiProfilePunditRoute
   '/api/public/feed.rss': typeof ApiPublicFeedDotrssRoute
   '/api/public/pundits': typeof ApiPublicPunditsRouteWithChildren
+  '/api/public/share-count': typeof ApiPublicShareCountRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/api/public/cron/daily-drop': typeof ApiPublicCronDailyDropRoute
   '/api/public/cron/ingest': typeof ApiPublicCronIngestRoute
@@ -465,9 +483,11 @@ export interface FileRouteTypes {
     | '/api/internal/publish-drop'
     | '/api/internal/rehearsal'
     | '/api/internal/release-readiness'
+    | '/api/internal/share-week'
     | '/api/profile/pundit'
     | '/api/public/feed.rss'
     | '/api/public/pundits'
+    | '/api/public/share-count'
     | '/api/stripe/webhook'
     | '/api/public/cron/daily-drop'
     | '/api/public/cron/ingest'
@@ -511,9 +531,11 @@ export interface FileRouteTypes {
     | '/api/internal/publish-drop'
     | '/api/internal/rehearsal'
     | '/api/internal/release-readiness'
+    | '/api/internal/share-week'
     | '/api/profile/pundit'
     | '/api/public/feed.rss'
     | '/api/public/pundits'
+    | '/api/public/share-count'
     | '/api/stripe/webhook'
     | '/api/public/cron/daily-drop'
     | '/api/public/cron/ingest'
@@ -557,9 +579,11 @@ export interface FileRouteTypes {
     | '/api/internal/publish-drop'
     | '/api/internal/rehearsal'
     | '/api/internal/release-readiness'
+    | '/api/internal/share-week'
     | '/api/profile/pundit'
     | '/api/public/feed.rss'
     | '/api/public/pundits'
+    | '/api/public/share-count'
     | '/api/stripe/webhook'
     | '/api/public/cron/daily-drop'
     | '/api/public/cron/ingest'
@@ -604,9 +628,11 @@ export interface RootRouteChildren {
   ApiInternalPublishDropRoute: typeof ApiInternalPublishDropRoute
   ApiInternalRehearsalRoute: typeof ApiInternalRehearsalRoute
   ApiInternalReleaseReadinessRoute: typeof ApiInternalReleaseReadinessRoute
+  ApiInternalShareWeekRoute: typeof ApiInternalShareWeekRoute
   ApiProfilePunditRoute: typeof ApiProfilePunditRoute
   ApiPublicFeedDotrssRoute: typeof ApiPublicFeedDotrssRoute
   ApiPublicPunditsRoute: typeof ApiPublicPunditsRouteWithChildren
+  ApiPublicShareCountRoute: typeof ApiPublicShareCountRoute
   ApiStripeWebhookRoute: typeof ApiStripeWebhookRoute
   ApiPublicCronDailyDropRoute: typeof ApiPublicCronDailyDropRoute
   ApiPublicCronIngestRoute: typeof ApiPublicCronIngestRoute
@@ -848,6 +874,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiInternalReleaseReadinessRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/internal/share-week': {
+      id: '/api/internal/share-week'
+      path: '/api/internal/share-week'
+      fullPath: '/api/internal/share-week'
+      preLoaderRoute: typeof ApiInternalShareWeekRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/profile/pundit': {
       id: '/api/profile/pundit'
       path: '/api/profile/pundit'
@@ -867,6 +900,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/pundits'
       fullPath: '/api/public/pundits'
       preLoaderRoute: typeof ApiPublicPunditsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/share-count': {
+      id: '/api/public/share-count'
+      path: '/api/public/share-count'
+      fullPath: '/api/public/share-count'
+      preLoaderRoute: typeof ApiPublicShareCountRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/stripe/webhook': {
@@ -975,9 +1015,11 @@ const rootRouteChildren: RootRouteChildren = {
   ApiInternalPublishDropRoute: ApiInternalPublishDropRoute,
   ApiInternalRehearsalRoute: ApiInternalRehearsalRoute,
   ApiInternalReleaseReadinessRoute: ApiInternalReleaseReadinessRoute,
+  ApiInternalShareWeekRoute: ApiInternalShareWeekRoute,
   ApiProfilePunditRoute: ApiProfilePunditRoute,
   ApiPublicFeedDotrssRoute: ApiPublicFeedDotrssRoute,
   ApiPublicPunditsRoute: ApiPublicPunditsRouteWithChildren,
+  ApiPublicShareCountRoute: ApiPublicShareCountRoute,
   ApiStripeWebhookRoute: ApiStripeWebhookRoute,
   ApiPublicCronDailyDropRoute: ApiPublicCronDailyDropRoute,
   ApiPublicCronIngestRoute: ApiPublicCronIngestRoute,

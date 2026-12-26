@@ -9,7 +9,7 @@ This handbook is the operating contract for Full Time. It serves founders, produ
 - **Status:** Current documentation index
 - **Owner:** Founder and product
 - **Purpose:** Route every reader and autonomous agent to the right source of truth.
-- **Last reviewed:** 2026-12-24
+- **Last reviewed:** 2026-12-26
 - **Production authority:** GitHub `main` plus observed behavior on the current Vercel production deployment
 
 ## Source-of-truth order
@@ -86,6 +86,7 @@ For the current alpha sprint, read the [alpha readiness handoff](./26-alpha-read
 | [`25-personality-system.md`](./25-personality-system.md)               | Current                          | Versioned product persona ownership, voice continuity and growth boundary            |
 | [`26-alpha-readiness-handoff.md`](./26-alpha-readiness-handoff.md)     | Current continuation route       | Alpha decisions, evidence intake history, editorial limits and next sequence         |
 | [`27-voice-tools.md`](./27-voice-tools.md)                             | Current, local tools only        | Soundbites and the club opener cut at pauses with the disclosure burned in, the morning push disclosure, and the audio critic stop |
+| [`29-share-count.md`](./29-share-count.md) | Built, switched off | Counting new listeners who arrive from a shared link: the rules, the two locks, what it would store and what must happen first |
 | [`premier-league-evidence-actions.md`](./premier-league-evidence-actions.md) | Current, internal only | Scheduled private evidence intake to Drive: cadence, secrets by name, failure modes, cutover |
 | [`../src/routes/README.md`](../src/routes/README.md)                   | Current                          | Every route, who can reach it and what it returns |
 | [`../codex/README.md`](../codex/README.md)                             | Current                          | How a session queues art, motion and animation work for the build computer |

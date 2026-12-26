@@ -22,6 +22,8 @@ import { hasClientSupabaseConfig } from "@/lib/supabase-availability";
 import { SITE_URL, DEFAULT_COVER_IMAGE_URL, LOGO_URL, SOCIAL_IMAGE } from "@/lib/site-url";
 import { ldJson } from "@/lib/seo";
 import { GOOGLE_TAG_INIT, guardAnalytics } from "@/lib/google-tag";
+import { playerStore } from "@/lib/player-store";
+import { SHARE_ARRIVAL_INIT, shareCountingSince, startShareCount } from "@/lib/share-count";
 
 const SITE_NAME_TITLE = "Full Time - Six AI Pundits, one real football match";
 const SITE_DESCRIPTION =
@@ -216,6 +218,9 @@ function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="en-GB">
       <head>
+        {shareCountingSince() && (
+          <script dangerouslySetInnerHTML={{ __html: SHARE_ARRIVAL_INIT }} />
+        )}
         {/* Account callbacks must be recognised before loading either analytics library. */}
         <script dangerouslySetInnerHTML={{ __html: GOOGLE_TAG_INIT }} />
         <script dangerouslySetInnerHTML={{ __html: POSTHOG_INIT }} />
@@ -241,6 +246,8 @@ function RootComponent() {
   const readingLayout = pathname === "/answers" || pathname.startsWith("/answers/");
   // The three tabs fit one screen and never scroll, so they carry no footer.
   const oneScreenTab = pathname === "/" || pathname === "/following" || pathname === "/settings";
+
+  useEffect(() => startShareCount(playerStore.onComplete), []);
 
   useEffect(() => {
     if (!hasClientSupabaseConfig()) return;
