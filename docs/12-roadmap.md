@@ -3,7 +3,7 @@
 - **Status:** Current
 - **Owner:** Founder and product
 - **Purpose:** Show what remains, what is deliberately deferred, and which product decisions govern the work.
-- **Last reviewed:** 2026-12-24
+- **Last reviewed:** 2026-12-26
 
 ## Current objective
 
@@ -66,6 +66,15 @@ Today and the three-tab shell are live at fulltime.fm, and the 04:45 UTC workflo
 | Billing                        | Retained but disabled | Separate product and legal decision                        | Not in launch scope          |
 
 The sequence below was written before the 2026-09-04 override. Steps 2 to 6 remain the order in which the waived gates are worked after launch; the launch decision in step 7 has been taken and is recorded in the decision log.
+
+## Growth plan build list, from 26 December 2026
+
+Four product steps that hold whichever show Krish chooses. A step is ticked when its pull request is merged. Steps 2 to 4 carry the `keep` label, so they wait for his yes.
+
+- [x] **FT1, the match data.** Why the match-data service refuses requests, and what restoring it costs: [`28-match-data-access.md`](./28-match-data-access.md). The payment itself is Krish's.
+- [ ] **FT3, the preview card.** A shared link to a show previews that show's match and AI Pundit, not the site.
+- [ ] **FT2, the share count.** A shared link carries a random code, and a weekly export counts new listeners who arrived through one. Built and switched off until the consent item in [`11-legal.md`](./11-legal.md) is closed.
+- [ ] **FT4, the consent banner.** Drafted for counsel, with nothing loading before a yes.
 
 ## Delivery sequence
 
