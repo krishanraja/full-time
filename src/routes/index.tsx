@@ -14,6 +14,7 @@ import { fetchShow, forgetWithdrawn } from "@/lib/fetch-show";
 import { canPause, playerStore } from "@/lib/player-store";
 import { editionEpisode, parseToday, showFrom, type TodayShow } from "@/lib/today-show-model";
 import { pageSeo } from "@/lib/seo";
+import { showPreview } from "@/lib/show-preview";
 import { PLAYER_RELOAD } from "@/lib/player-reload";
 import type { PublicMatch, PublicToday } from "@/lib/api/editorial-public.server";
 import { fixtureVariant, todayFixture } from "@/fixtures/today";
@@ -79,7 +80,10 @@ export const Route = createFileRoute("/")({
     drop: isValidDropId(search.drop) ? search.drop.toLowerCase() : undefined,
     fixture: import.meta.env.DEV && search.fixture === "today" ? "today" : undefined,
   }),
-  head: () =>
+  // A link to one show previews that show. Every other visit keeps the site's
+  // own title, description and picture.
+  head: ({ loaderData }) =>
+    showPreview(loaderData) ??
     pageSeo({
       path: "/",
       title: "Full Time - Six AI Pundits, one real match",
