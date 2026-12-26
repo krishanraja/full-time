@@ -646,6 +646,32 @@ button.settings-row:focus-visible {
   outline-offset: 2px;
 }
 
+/* The question stands before the screen in the document and at the foot of the
+   frame on the page, above the tabs (ConsentBanner.tsx). */
+.app-frame > .consent-banner {
+  order: 1;
+}
+
+.app-frame > nav {
+  order: 2;
+}
+
+.app-frame::after {
+  order: 3;
+}
+
+/* Already answered, or no scripts to answer with: the server's copy never
+   shows and takes no room. */
+[data-analytics-answered] .consent-banner {
+  display: none;
+}
+
+@media not all and (scripting: enabled) {
+  .consent-banner {
+    display: none;
+  }
+}
+
 /* The analytics question: words over the two buttons on a phone, beside them
    from 500px. The buttons are the same size as each other either way. */
 .consent-row {
@@ -693,7 +719,7 @@ button.settings-row:focus-visible {
 
 .match-split > div {
   --pad: 18px;
-  --seal: min(58cqw, 62cqh);
+  --seal: min(58cqw, 62cqh, calc(100cqh - 2 * var(--foot) - 1.8 * var(--club) - 8px));
   --club: clamp(24px, 9.3cqw, 36px);
   --foot: min(16px, 5cqh);
   --room: calc(50cqw - var(--pad) - 8px);
@@ -767,6 +793,14 @@ span.match-split-crest > img {
   object-position: right center;
 }
 
+/* On a pale ground (Newcastle's, or an unlisted club's) the cream plate needs
+   an edge. It takes the half's ink, so on a dark ground it all but goes. */
+.match-split-half .crest-disc,
+.team-choice[aria-pressed="true"] .crest-disc {
+  outline: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  outline-offset: -1px;
+}
+
 .match-split-seal {
   position: absolute;
   top: 50%;
@@ -775,22 +809,16 @@ span.match-split-crest > img {
   transform: translate(-50%, -50%);
 }
 
-/* A band too short for a crest above a name keeps the name under a smaller
-   seal, and in the shortest band the names sit beside it. */
+/* A band too short for a crest above a name drops the crests, and the names
+   sit beside a seal of nearly its whole height rather than under it. */
 @container (max-height: 150px) {
-  .match-split > div {
-    --seal: min(58cqw, 56cqh);
-  }
-  .match-split-crest {
-    display: none;
-  }
-}
-
-@container (max-height: 130px) {
   .match-split > div {
     --seal: min(30cqw, 84cqh);
     --club: min(6.5cqw, 26cqh);
     --room: calc(50cqw - var(--pad) - 0.5 * var(--seal) - 8px);
+  }
+  .match-split-crest {
+    display: none;
   }
 }
 
@@ -1070,6 +1098,11 @@ span.match-split-crest > img {
   font-size: clamp(13.2px, calc(100cqi / var(--em, 1)), var(--voice-tag));
 }
 
+/* Its size is known before its face arrives, so it never wraps in the wait. */
+.today-voice > p + p[style] {
+  white-space: nowrap;
+}
+
 .today-transport {
   display: flex;
   flex: none;
@@ -1334,15 +1367,26 @@ span.match-split-crest > img {
 /* While the analytics question is on a short screen, the covers and the gaps
    give up what the board cannot, so the whole player stays above it. */
 @media (max-height: 600px) and (max-width: 47.99rem) {
-  .app-frame:has(> .consent-banner) .today-screen {
+  :root:not([data-analytics-answered]) .app-frame:has(> .consent-banner) .today-screen {
     --pad-top: 6px;
     --rail-head-gap: 4px;
     --cover: 44px;
   }
 }
 
+/* A phone tall enough for the board keeps it: the rows under it close up. */
+@media (max-width: 47.99rem) and (min-height: 601px) and (max-height: 760px) {
+  :root:not([data-analytics-answered]) .app-frame:has(> .consent-banner) .today-screen {
+    --pad-top: 8px;
+    --rail-head-gap: 6px;
+    --cover: clamp(44px, calc(30dvh - 155px), 90px);
+    --voice-gap: 8px;
+    --player-gap: 8px;
+  }
+}
+
 @media (min-width: 48rem) and (max-height: 480px) {
-  .app-frame:has(> .consent-banner) .today-screen {
+  :root:not([data-analytics-answered]) .app-frame:has(> .consent-banner) .today-screen {
     --rail-head-gap: 6px;
     --cover: clamp(44px, calc(100dvh - 312px), 190px);
     --voice-gap: 6px;
@@ -1352,11 +1396,34 @@ span.match-split-crest > img {
 /* A sideways phone can be too short for all of it. The page behind the
    question scrolls, and Play stays in sight at its foot. */
 @media (min-width: 500px) and (max-height: 480px) {
-  .app-frame:has(> .consent-banner) .today-transport {
+  :root:not([data-analytics-answered]) .app-frame:has(> .consent-banner) .today-transport {
     position: sticky;
     z-index: 1;
     bottom: 0;
     background: var(--ground);
+  }
+}
+
+/* On the shortest of them the match is one line, straight under the date, so
+   both names and the score stand clear of Play. */
+@media (min-width: 500px) and (max-width: 47.99rem) and (max-height: 340px) {
+  :root:not([data-analytics-answered]) .app-frame:has(> .consent-banner) .today-board {
+    align-items: flex-start;
+  }
+  :root:not([data-analytics-answered]) .app-frame:has(> .consent-banner) .today-board > p {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    column-gap: 0.35em;
+    padding: 4px 0 0 var(--gutter);
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  :root:not([data-analytics-answered])
+    .app-frame:has(> .consent-banner)
+    .today-board
+    > p::before {
+    display: none;
   }
 }
 
@@ -1507,6 +1574,15 @@ span.match-split-crest > img {
   }
   .team-choice .crest-disc {
     display: none;
+  }
+}
+
+/* As short and narrow at once: five names to a row broke inside a word. */
+@container teams (height < 345px) and (width < 430px) {
+  .teams-grid {
+    min-height: 220px;
+    grid-template-rows: repeat(5, minmax(44px, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 

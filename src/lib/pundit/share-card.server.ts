@@ -90,11 +90,13 @@ function widthOf(text: string, style: Style) {
   return (letters + style.tracking * Math.max(0, chars.length - 1)) * style.size;
 }
 
-/** Text as it will be set: composed accents, single spaces, nothing invisible. */
+/** Text as it will be set: composed accents, real apostrophes, single spaces,
+ *  nothing invisible. */
 function clean(value: string) {
   return value
     .normalize("NFC")
     .replace(/[\u00AD\u200B-\u200D\uFEFF]/g, "")
+    .replace(/'/g, "’")
     .replace(/\s+/g, " ")
     .trim();
 }

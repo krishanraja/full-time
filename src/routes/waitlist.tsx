@@ -42,7 +42,7 @@ function WaitlistPage() {
         <>
           <h1 className="serif mt-3 text-[clamp(36px,9vw,48px)]">Get the launch note.</h1>
           <p className="mt-3 text-[15px] leading-relaxed text-ink-2">
-            Sign in by email, then confirm you want one message when Full Time launches.
+            Sign in by email, then confirm you want one message when Full&nbsp;Time launches.
           </p>
           <EmailLinkForm destination="/waitlist?join=1" />
         </>
@@ -57,10 +57,7 @@ function WaitlistPage() {
           We’re checking the match facts, writing and narration.
         </div>
       </div>
-      <Link
-        to="/"
-        className="textlink mt-3 inline-flex min-h-11 items-center text-[15px]"
-      >
+      <Link to="/" className="textlink mt-3 inline-flex min-h-11 items-center text-[15px]">
         Back to Today
       </Link>
     </div>
@@ -143,7 +140,7 @@ function Membership({
           <p className="mt-4 text-lg tabular-nums">Your place in line, #{status.data.position}</p>
         )}
         <p className="mt-3 text-[15px] leading-relaxed text-ink-2">
-          We’ll send one email when Full Time launches.
+          We’ll send one email when Full&nbsp;Time launches.
         </p>
       </section>
     );
@@ -152,8 +149,8 @@ function Membership({
       <h1 className="serif mt-3 text-[clamp(36px,9vw,48px)]">Get the launch note.</h1>
       <p className="mt-3 text-[15px] leading-relaxed text-ink-2">
         Send one email to{" "}
-        <strong className="break-all text-foreground">{email ?? "my account"}</strong> when Full
-        Time launches.
+        <strong className="break-all text-foreground">{email ?? "my account"}</strong> when
+        Full&nbsp;Time launches.
       </p>
       {uncertain && (
         <p role="alert" className="mt-3 text-[15px]">

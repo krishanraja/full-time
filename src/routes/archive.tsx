@@ -361,12 +361,12 @@ function ArchiveRow({
             className="flex min-h-11 flex-col justify-center gap-1"
           >
             {date}
-            <span className="textlink text-[17px] [overflow-wrap:anywhere]"><MatchLine label={match.matchLabel} /></span>
+            <span className="textlink text-balance text-[17px] [overflow-wrap:anywhere]"><MatchLine label={match.matchLabel} /></span>
           </Link>
         ) : (
           <>
             {date}
-            <p className="mt-1 text-[17px] font-semibold [overflow-wrap:anywhere]">
+            <p className="mt-1 text-balance text-[17px] font-semibold [overflow-wrap:anywhere]">
               <MatchLine label={match.matchLabel} />
             </p>
           </>

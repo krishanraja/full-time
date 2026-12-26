@@ -24,6 +24,16 @@ export function answerConsent(answer: ConsentAnswer) {
   window.dispatchEvent(new Event(CONSENT_CHANGED));
 }
 
+/** On the page's root element while the server's copy of the question is on
+ *  screen for someone who has already answered. styles.css hides the question
+ *  then, and gives its row back. */
+export const ANSWERED_MARK = "data-analytics-answered";
+
+/** Runs in the head, before anything is drawn. It only reads whether an answer
+ *  is stored; it loads nothing and measures nothing. The question itself then
+ *  removes the mark once the page is live (ConsentBanner.tsx). */
+export const ANSWERED_MARK_SCRIPT = `try{var a=localStorage.getItem('${CONSENT_KEY}');if(a==='yes'||a==='no')document.documentElement.setAttribute('${ANSWERED_MARK}','')}catch(_){}`;
+
 /** Runs now and again whenever the answer changes, here or in another tab. */
 export function watchConsent(callback: (answer: ConsentAnswer | null) => void) {
   const report = () => callback(analyticsConsent());

@@ -180,6 +180,11 @@ describe("pundit share cards", () => {
     expect(short.quote.lines.map((line) => line.text)).toEqual([SAMPLE.portableLine]);
   });
 
+  it("sets a real apostrophe", () => {
+    const layout = layoutPunditShareCard({ ...SAMPLE, title: "Nott'm Forest 1-0 Leeds" });
+    expect(layout.title.lines[0].text).toBe("Nott’m Forest 1-0 Leeds");
+  });
+
   it("shrinks one unbroken word that is wider than the card, without cutting it", () => {
     const word = "Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch";
     const layout = layoutPunditShareCard({ ...SAMPLE, title: word });

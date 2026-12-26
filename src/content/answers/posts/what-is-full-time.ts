@@ -26,7 +26,7 @@ const post: AnswerPost = {
     {
       heading: "Made by AI, and honest about it",
       paragraphs: [
-        "AI writes every show from checked, structured match data, and the voices are synthetic. Full Time uses no broadcast audio and does not copy a living pundit's words, style or voice.",
+        "AI writes every show from checked, structured match data, and the voices are synthetic. Full Time uses no broadcast audio and does not copy a living pundit’s words, style or voice.",
         "Important claims can carry a Show me why card: the claim in plain English, the recorded facts behind it, and a short note on what those facts cannot prove.",
       ],
     },

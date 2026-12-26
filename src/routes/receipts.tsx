@@ -1,4 +1,5 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
+import { ChevronDown } from "lucide-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ShareLink } from "@/components/ShareLink";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -56,10 +57,7 @@ function Result({ item }: { item: PublicReceipt }) {
           {{ correct: "Right", partly_correct: "Partly right", wrong: "Wrong" }[item.status]}
         </strong>
       </div>
-      <h2
-        id={title}
-        className="serif mt-3 text-[clamp(28px,6vw,40px)] [overflow-wrap:anywhere]"
-      >
+      <h2 id={title} className="serif mt-3 text-[clamp(28px,6vw,40px)] [overflow-wrap:anywhere]">
         {curly(item.home)}{" "}
         <span className="whitespace-nowrap">
           {item.homeScore}–{item.awayScore}
@@ -201,20 +199,26 @@ function Receipts() {
             {receipt ? (
               <h2 className="serif text-[28px]">{selected.name}</h2>
             ) : (
-              <select
-                aria-label="AI Pundit"
-                className="min-h-11 min-w-0 flex-1 border border-[var(--pitch-line)] bg-card px-3 text-base text-foreground"
-                value={pundit}
-                onChange={(event) =>
-                  void navigate({ to: "/receipts", search: { pundit: event.target.value } })
-                }
-              >
-                {PERSONALITIES.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
+              <span className="relative min-w-0 flex-1">
+                <select
+                  aria-label="AI Pundit"
+                  className="min-h-11 w-full appearance-none border border-[var(--pitch-line)] bg-card pl-3 pr-11 text-base text-foreground"
+                  value={pundit}
+                  onChange={(event) =>
+                    void navigate({ to: "/receipts", search: { pundit: event.target.value } })
+                  }
+                >
+                  {PERSONALITIES.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-3 top-1/2 size-5 -translate-y-1/2"
+                  aria-hidden
+                />
+              </span>
             )}
           </div>
         )}
@@ -292,10 +296,7 @@ function Receipts() {
           </Link>
         )}
         {!showResults && (
-          <Link
-            to="/"
-            className="textlink flex min-h-11 items-center text-[15px]"
-          >
+          <Link to="/" className="textlink flex min-h-11 items-center text-[15px]">
             Back to Today
           </Link>
         )}

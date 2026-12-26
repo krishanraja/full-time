@@ -34,11 +34,10 @@ export function AnswerArticle({ post }: { post: AnswerPost }) {
         Published <time dateTime={post.datePublished}>{dateLabel(post.datePublished)}</time>
         {post.dateModified !== post.datePublished && (
           <>
-            {" "}
-            · Updated <time dateTime={post.dateModified}>{dateLabel(post.dateModified)}</time>
+            , Updated <time dateTime={post.dateModified}>{dateLabel(post.dateModified)}</time>
           </>
-        )}{" "}
-        · Full Time
+        )}
+        , Full Time
       </p>
 
       {/* The direct answer: the first thing on the page, 40 to 60 words. Set
@@ -49,9 +48,7 @@ export function AnswerArticle({ post }: { post: AnswerPost }) {
 
       {post.sections.map((section) => (
         <section key={section.heading} className="mt-8">
-          <h2 className="serif text-[28px] text-foreground">
-            {section.heading}
-          </h2>
+          <h2 className="serif text-[28px] text-foreground">{section.heading}</h2>
           {section.paragraphs.map((paragraph) => (
             <p key={paragraph.slice(0, 40)} className="mt-3 text-ink-2">
               {paragraph}
@@ -68,9 +65,7 @@ export function AnswerArticle({ post }: { post: AnswerPost }) {
       ))}
 
       <section className="mt-10">
-        <h2 className="serif text-[28px] text-foreground">
-          Questions people also ask
-        </h2>
+        <h2 className="serif text-[28px] text-foreground">Questions people also ask</h2>
         <dl className="mt-3 space-y-4">
           {post.faq.map((faq) => (
             <div key={faq.question}>
@@ -122,8 +117,8 @@ export function AnswerArticle({ post }: { post: AnswerPost }) {
           className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
         >
           All answers
-        </Link>{" "}
-        · Spotted something wrong? Email{" "}
+        </Link>
+        . Spotted something wrong? Email{" "}
         <a
           href="mailto:krish@fulltime.fm"
           className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
@@ -161,7 +156,7 @@ export function AnswersIndexArticle({ posts }: { posts: readonly AnswerPost[] })
             </h2>
             <p className="mt-1.5 text-ink-2">{post.answer}</p>
             <p className="mt-1.5 text-[14px] text-ink-2">
-              Updated <time dateTime={post.dateModified}>{post.dateModified}</time>
+              Updated <time dateTime={post.dateModified}>{dateLabel(post.dateModified)}</time>
             </p>
           </li>
         ))}

@@ -1,7 +1,15 @@
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { track } from "./analytics";
 import { applyAnalyticsAnswer } from "./analytics-switch";
-import { analyticsConsent, answerConsent, watchConsent } from "./consent";
+import {
+  ANSWERED_MARK,
+  ANSWERED_MARK_SCRIPT,
+  analyticsConsent,
+  answerConsent,
+  watchConsent,
+} from "./consent";
 import { GOOGLE_TAG_ID } from "./google-tag";
 
 let saved: Map<string, string>;
@@ -87,5 +95,47 @@ describe("the listener's analytics answer", () => {
     );
     const cleared = new Set(cookies.map((cookie) => cookie.split("=")[0]));
     expect(cleared).toEqual(new Set(["_ga", "_ga_ABC", "ph_x_posthog"]));
+  });
+});
+
+describe("the mark that hides the question from someone who has answered", () => {
+  function mark(getItem: () => string | null) {
+    const set: string[] = [];
+    const requests: unknown[] = [];
+    runInNewContext(ANSWERED_MARK_SCRIPT, {
+      localStorage: { getItem },
+      document: {
+        documentElement: { setAttribute: (name: string) => set.push(name) },
+        createElement: (name: string) => requests.push(name),
+      },
+      fetch: (url: string) => requests.push(url),
+    });
+    expect(requests).toEqual([]);
+    return set;
+  }
+
+  it("marks the page for a yes or a no, and for nothing else", () => {
+    expect(mark(() => "yes")).toEqual([ANSWERED_MARK]);
+    expect(mark(() => "no")).toEqual([ANSWERED_MARK]);
+    expect(mark(() => null)).toEqual([]);
+    expect(mark(() => "sure")).toEqual([]);
+  });
+
+  it("asks when the browser will not say what is stored", () => {
+    expect(
+      mark(() => {
+        throw new Error("blocked");
+      }),
+    ).toEqual([]);
+  });
+
+  it("is the first thing in the head, and styles.css hides the question by the same name", () => {
+    const root = readFileSync("src/routes/__root.tsx", "utf8");
+    const head = root.slice(root.indexOf("<head>"));
+    expect(head.indexOf("ANSWERED_MARK_SCRIPT")).toBeGreaterThan(0);
+    expect(head.indexOf("ANSWERED_MARK_SCRIPT")).toBeLessThan(head.indexOf("GOOGLE_TAG_INIT"));
+    expect(readFileSync("src/styles.css", "utf8")).toMatch(
+      new RegExp(`\\[${ANSWERED_MARK}\\] \\.consent-banner \\{\\s*display: none;`),
+    );
   });
 });
