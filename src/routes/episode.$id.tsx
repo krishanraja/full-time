@@ -168,7 +168,7 @@ function RecapBack({ arrow, ...props }: BackLinkProps) {
         router.history.back();
       }}
     >
-      {arrow && <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" />}
+      {arrow && <ChevronLeft aria-hidden="true" className="-ml-1 h-3.5 w-3.5" />}
       {restore ? "Back to Archive" : "Back to Today"}
     </Link>
   );
@@ -178,15 +178,15 @@ function ArchiveError() {
   const router = useRouter();
   return (
     <div role="alert" className="py-8">
-      <h1 className="serif text-[36px] leading-tight">We couldn’t load this recap</h1>
+      <h1 className="serif text-[clamp(36px,9vw,48px)]">We couldn’t load this recap</h1>
       <button
         type="button"
-        className="mt-4 min-h-11 font-semibold underline underline-offset-4"
+        className="textlink mt-4 min-h-11"
         onClick={() => void router.invalidate()}
       >
         Try again
       </button>
-      <RecapBack className="flex min-h-11 items-center text-ink-2 underline underline-offset-4" />
+      <RecapBack className="textlink flex min-h-11 items-center" />
     </div>
   );
 }
@@ -215,14 +215,14 @@ function EpisodePage() {
     return (
       <div className="py-8">
         <div role="status">
-          <h1 id="recap-withdrawn" className="serif text-[36px] leading-tight">
+          <h1 id="recap-withdrawn" className="serif text-[clamp(36px,9vw,48px)]">
             This recap is no longer available.
           </h1>
         </div>
         <RecapBack
           ref={back}
           aria-describedby="recap-withdrawn"
-          className="mt-4 inline-flex min-h-11 items-center underline underline-offset-4"
+          className="textlink mt-4 inline-flex min-h-11 items-center"
         />
       </div>
     );
@@ -232,12 +232,12 @@ function EpisodePage() {
     <div className="pb-6 pt-4">
       <RecapBack
         arrow
-        className="inline-flex min-h-11 items-center gap-1 text-sm text-ink-2 hover:text-foreground"
+        className="inline-flex min-h-11 items-center gap-1 text-[15px] text-ink-2 hover:text-foreground"
       />
 
       <div className="mt-4">
-        <p className="eyebrow mb-4">
-          Archive ·{" "}
+        <p className="eyebrow mb-1">
+          Archive,{" "}
           <time dateTime={episode.coverageDate}>
             {coverageDateShortLabel(episode.coverageDate)} {episode.coverageDate.slice(0, 4)}
           </time>
@@ -255,10 +255,10 @@ function EpisodePage() {
           the content ships in the HTML either way. */}
       {episode.script ? (
         <details className="mt-6 border-t border-[var(--pitch-line)] pt-4">
-          <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-ink-2">
+          <summary className="min-h-11 cursor-pointer py-2 text-[15px] font-semibold text-ink-2">
             Read the transcript
           </summary>
-          <div className="mt-3 space-y-3 text-sm [overflow-wrap:anywhere] leading-relaxed text-muted-foreground">
+          <div className="mt-3 space-y-3 text-[17px] leading-[1.5] [overflow-wrap:anywhere]">
             {episode.script
               .split(/\n{2,}/)
               .map((para) => para.trim())

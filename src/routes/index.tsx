@@ -98,21 +98,21 @@ export const Route = createFileRoute("/")({
 function OpeningHelp({ audioUrl }: { audioUrl?: string | null }) {
   return (
     <>
-      <div className="opening-help mx-auto w-full max-w-md bg-card px-4 pt-2 text-sm">
+      <div className="opening-help mx-auto w-full max-w-md bg-card px-[18px] pt-2 text-[15px]">
         <p>Still waiting for the player?</p>
         <div className="flex flex-wrap items-center justify-between gap-x-4">
           {audioUrl && (
             <a
               href={audioUrl}
               rel="noreferrer"
-              className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+              className="textlink inline-flex min-h-11 items-center"
             >
               Open audio
             </a>
           )}
           <a
             href=""
-            className="inline-flex min-h-11 shrink-0 items-center font-semibold underline underline-offset-4"
+            className="textlink inline-flex min-h-11 shrink-0 items-center"
           >
             Reload page
           </a>
@@ -120,10 +120,10 @@ function OpeningHelp({ audioUrl }: { audioUrl?: string | null }) {
         </div>
       </div>
       <noscript>
-        <div role="main" className="native-hint my-4">
-          <h1 className="serif text-[30px] leading-tight">We couldn’t open the player</h1>
+        <div role="main" className="native-hint my-4 px-[var(--gutter)]">
+          <h1 className="serif text-[clamp(32px,8vw,56px)]">We couldn’t open the player</h1>
           <p className="mt-3 text-ink-2">Turn on JavaScript for the full player.</p>
-          <a href="" className="mt-2 inline-flex min-h-11 items-center font-semibold underline">
+          <a href="" className="textlink mt-2 inline-flex min-h-11 items-center">
             Check again
           </a>
         </div>
@@ -463,17 +463,16 @@ function Home() {
   // control while the audio kept playing.
   if (!useFixture && today.isError && !today.data && !view) {
     return (
-      <main className="flex min-h-0 flex-1 flex-col justify-center py-4">
-        <h1 className="serif text-[clamp(38px,11vw,50px)] leading-[0.98] [text-wrap:balance]">
+      <main className="today-empty">
+        <div className="today-empty-band" aria-hidden />
+        <h1 className="serif text-[clamp(44px,12vw,104px)] [text-wrap:balance]">
           We couldn’t load the show
         </h1>
-        <p className="mt-4 text-[15px] leading-relaxed text-ink-2">
-          Check your connection and try again.
-        </p>
+        <p className="mt-4 text-ink-2">Check your connection and try again.</p>
         <button
           type="button"
           onClick={() => void today.refetch()}
-          className="mt-5 min-h-11 self-start rounded-[3px] bg-foreground px-5 text-sm font-semibold text-[var(--ground-2)]"
+          className="mt-5 min-h-11 self-start bg-foreground px-5 font-semibold text-[var(--ground)]"
         >
           Try again
         </button>
@@ -484,21 +483,27 @@ function Home() {
   if (!data && !view) {
     return (
       <>
-        <main
-          className="flex min-h-0 flex-1 flex-col items-center justify-center gap-[clamp(16px,4dvh,40px)] py-4"
-          aria-label="Loading today's show"
-          aria-busy="true"
-        >
-          <div className="h-[min(47vw,26.4dvh,206px)] w-[min(47vw,26.4dvh,206px)] animate-pulse rounded-full bg-white/[0.04]" />
-          <div className="grid w-full grid-cols-6 gap-[7px]">
-            {PERSONALITIES.map((item) => (
-              <div
-                key={item.id}
-                className="h-[clamp(48px,8.8dvh,68px)] animate-pulse rounded-[2px] bg-white/[0.04]"
-              />
-            ))}
+        {/* The same rows as the loaded screen, so nothing moves when the
+            match arrives: the board's box, six covers and a square for play. */}
+        <main className="today-screen" aria-label="Loading today's show" aria-busy="true">
+          <div className="today-board">
+            <div className="today-unknown">
+              <div className="aspect-square h-[min(58cqw,24dvh)] animate-pulse rounded-full bg-white/[0.05]" />
+            </div>
           </div>
-          <div className="h-[clamp(52px,7.6dvh,58px)] w-full animate-pulse rounded-full bg-white/[0.04]" />
+          <div className="today-rail">
+            <div className="today-covers mt-[calc(var(--rail-head)*0.95+var(--rail-head-gap))]">
+              {PERSONALITIES.map((item) => (
+                <div key={item.id} className="animate-pulse bg-white/[0.05]" />
+              ))}
+            </div>
+          </div>
+          <div className="today-voice" />
+          <div className="today-transport">
+            <div className="transport-button animate-pulse bg-white/[0.05]" />
+          </div>
+          <div className="today-options" />
+          <div className="today-spacer" />
         </main>
         {!hydrated && <OpeningHelp />}
       </>

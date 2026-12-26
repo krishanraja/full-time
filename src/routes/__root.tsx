@@ -22,6 +22,7 @@ import { hasClientSupabaseConfig } from "@/lib/supabase-availability";
 import { SITE_URL, DEFAULT_COVER_IMAGE_URL, LOGO_URL, SOCIAL_IMAGE } from "@/lib/site-url";
 import { ldJson } from "@/lib/seo";
 import { ConsentBanner } from "@/components/ConsentBanner";
+import { ANSWERED_MARK_SCRIPT } from "@/lib/consent";
 import { GOOGLE_TAG_INIT, guardAnalytics } from "@/lib/google-tag";
 import { playerStore } from "@/lib/player-store";
 import { SHARE_ARRIVAL_INIT, shareCountingSince, startShareCount } from "@/lib/share-count";
@@ -85,14 +86,14 @@ function NotFoundComponent() {
     <div className="flex flex-1 items-center py-4">
       <div className="max-w-md">
         <p className="eyebrow">404</p>
-        <h1 className="serif mt-2 text-[38px] leading-none">Page unavailable</h1>
-        <p className="mt-4 text-[15px] leading-relaxed text-ink-2">
+        <h1 className="serif mt-2 text-[clamp(40px,10vw,56px)]">Page unavailable</h1>
+        <p className="mt-4 text-[17px] leading-[1.35] text-ink-2">
           Check the address or return to Today.
         </p>
         <div className="mt-6">
           <Link
             to="/"
-            className="inline-flex min-h-11 items-center justify-center rounded-[3px] bg-foreground px-5 text-sm font-semibold text-[var(--ground-2)]"
+            className="inline-flex min-h-11 items-center justify-center bg-foreground px-5 font-semibold text-[var(--ground)]"
           >
             Go to Today
           </Link>
@@ -112,10 +113,10 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
   }, [error]);
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md items-center px-4 py-6">
+    <div className="mx-auto flex min-h-dvh max-w-md items-center px-[18px] py-6">
       <div>
         <div role="alert">
-          <h1 className="serif text-[38px] leading-none">We couldn’t load this page</h1>
+          <h1 className="serif text-[clamp(40px,10vw,56px)]">We couldn’t load this page</h1>
         </div>
         <button
           type="button"
@@ -123,7 +124,7 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
             router.invalidate();
             reset();
           }}
-          className="mt-6 min-h-11 rounded-[3px] bg-foreground px-5 text-sm font-semibold text-[var(--ground-2)]"
+          className="mt-6 min-h-11 bg-foreground px-5 font-semibold text-[var(--ground)]"
         >
           Try again
         </button>
@@ -217,8 +218,10 @@ const POSTHOG_INIT = guardAnalytics(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en-GB">
+    // The first script marks this element before React arrives.
+    <html lang="en-GB" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: ANSWERED_MARK_SCRIPT }} />
         {shareCountingSince() && (
           <script dangerouslySetInnerHTML={{ __html: SHARE_ARRIVAL_INIT }} />
         )}
@@ -280,13 +283,6 @@ function RootComponent() {
             a last resort, for legal text or when a listener zooms in, but no
             tab is allowed to need it at a phone's default size. */}
       <div className="app-frame relative">
-        {/* Behind everything: a screen's light (the floodlit match on Today,
-              the followed clubs on Teams) draws here, so it reaches the top. */}
-        <div
-          id="app-backdrop"
-          className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
-          aria-hidden
-        />
         <a
           href="#screen"
           className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-sm focus:bg-card focus:px-4 focus:py-3"
@@ -294,6 +290,7 @@ function RootComponent() {
           Skip to content
         </a>
         <AppHeader />
+        <ConsentBanner />
         {/* Full width, so a legacy page that does need the last-resort
               scroll scrolls wherever the pointer is; the column sits inside. */}
         <div
@@ -302,14 +299,21 @@ function RootComponent() {
           className="relative z-[1] flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-contain"
         >
           <div
-            className={`mx-auto flex w-full flex-1 flex-col px-4 ${
-              wideLayout
-                ? "max-w-5xl"
-                : readingLayout
-                  ? "max-w-2xl"
-                  : pathname === "/settings"
-                    ? "settings-column max-w-md"
-                    : "max-w-md"
+            // Today runs edge to edge, with its own gutter on each row.
+            // Teams does the same from 768px. Every other route keeps a
+            // column whose text starts at the header's own margin on a phone.
+            className={`mx-auto flex w-full flex-1 flex-col ${
+              pathname === "/"
+                ? ""
+                : wideLayout
+                  ? "max-w-6xl px-[var(--gutter)]"
+                  : readingLayout
+                    ? "max-w-[calc(40rem+2*var(--gutter))] px-[var(--gutter)]"
+                    : pathname === "/following"
+                      ? "max-w-md px-[var(--gutter)] md:max-w-none"
+                      : `max-w-[calc(34rem+2*var(--gutter))] px-[var(--gutter)] ${
+                          pathname === "/settings" ? "settings-column" : ""
+                        }`
             }`}
           >
             {pathname === "/" ? (
@@ -323,9 +327,7 @@ function RootComponent() {
           </div>
         </div>
         <MiniPlayer onToday={pathname === "/"} />
-        <ConsentBanner />
         <BottomNav />
-        <div className="app-grain" aria-hidden />
       </div>
     </QueryClientProvider>
   );

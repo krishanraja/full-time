@@ -33,6 +33,7 @@ Ruling (Krish, 2026-12-26): put the banner live before counsel has checked it. N
 What it does:
 
 - Google Analytics and PostHog load only after a yes. No answer counts as a no. Events before a yes are dropped, not saved up.
+- The server draws the question, so the page does not move when it appears. A small script in the head reads only whether an answer is stored and hides the question if one is; it loads nothing.
 - The question sits at the foot of the screen and does not cover the player. The two buttons look the same, and shows play either way.
 - The Privacy page shows the current answer and changes it. A no stops both services on that page and removes their cookies and storage from the device.
 - The answer is kept on the device only (`full-time:analytics-consent`), so each browser asks once.
@@ -165,7 +166,7 @@ Current or retained integrations include:
 | Google     | Web analytics (Google Analytics 4, gtag.js)              | Pseudonymous page views, referrer and device metadata, first-party `_ga` cookies  |
 | FotMob     | Second expected-goals model, read-only, unlicensed       | No data sent; match identifiers requested. See the free-to-access note above      |
 
-Since 2026-10-02 the app uses Instrument Serif and Schibsted Grotesk, both under the SIL Open Font License 1.1, bundled from the `@fontsource` packages and served from Full Time's own origin. No request goes to Google Fonts or any other web-font provider, so there is no font processor to list.
+Since 2026-12-25 the app uses Ancizar Serif and Schibsted Grotesk, both under the SIL Open Font License 1.1, bundled from the `@fontsource-variable` packages and served from Full Time's own origin, with each licence at `public/licenses/`. No request goes to Google Fonts or any other web-font provider, so there is no font processor to list. The share image of a show is drawn on the server from fixed-weight copies of the same two faces stored in the code (`src/lib/pundit/share-card-fonts.ts`, which names both projects and the licence); no font file is sent with the image.
 
 Confirm contracts, regions, retention, subprocessors, and deletion behavior before launch. The public privacy page must match reality.
 

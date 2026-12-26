@@ -11,16 +11,16 @@ export const Route = createFileRoute("/legal/privacy")({
       description: "How Full Time handles your data.",
     }),
   component: () => (
-    <article className="prose prose-invert py-6 text-sm leading-relaxed">
-      <Link to="/settings" className="inline-flex min-h-11 items-center text-sm text-ink-2">
+    <article className="prose prose-invert py-6 text-[15px] leading-relaxed">
+      <Link to="/settings" className="inline-flex min-h-11 items-center text-[15px] text-ink-2">
         ← Back
       </Link>
       <div className="eyebrow mt-4">Legal</div>
-      <h1 className="mt-2 text-[28px] font-semibold leading-tight tracking-tight">Privacy</h1>
-      <p className="mt-1 text-xs text-muted-foreground">Updated 26 December 2026</p>
+      <h1 className="serif mt-3 text-[clamp(36px,9vw,48px)]">Privacy</h1>
+      <p className="mt-1 text-[14px] text-muted-foreground">Updated 26 December 2026</p>
       <p className="mt-4 text-muted-foreground">
         Full Time is operated by Mindmaker LLC, a United States company, and Mindmaker Ltd, a United
-        Kingdom company (together, "Mindmaker", "we", "us").
+        Kingdom company (together, “Mindmaker”, “we”, “us”).
       </p>
       <p className="mt-3 text-muted-foreground">
         Mindmaker LLC and Mindmaker Ltd are responsible for the personal information described in

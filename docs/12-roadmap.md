@@ -159,6 +159,20 @@ Use: **Decision - Context - Tradeoff - Reversible?** Add new entries at the top.
 - **Tradeoff:** Money is spent on days when no show passes its checks. The code caps each step, not the whole run. Nothing is released without Krish hearing it.
 - **Reversible?** Yes. Pause the 04:45 UTC schedule.
 
+### 2026-12-25 - The club-colour split look
+
+- **Decision:** Ruling (Krish, 2026-12-25): this venture takes the look he approved from
+  pictures ("The rest you can upgrade"). The match is a board split into the two clubs'
+  colours with the score in the seal over the seam. Ancizar Serif replaces the earlier serif,
+  play and progress are cream, lime stays on the brand mark only, and corners are square.
+- **Context:** He approved rendered pictures of Today at desktop and phone size and five
+  social cards. No two of his ventures share a headline font.
+- **Tradeoff:** It replaces the serif and the lime play button of 2 October 2026. In about one
+  pairing in five the away club is shown in its second colour so the two halves can be told
+  apart; nothing on screen says it is a kit. The look does not move the returning-listener
+  number, and a published show still comes first.
+- **Reversible?** Yes. It is styling and one pure colour module; no data changed.
+
 ### 2026-10-26 - Solo analysis first; paid conversation after quality and adoption
 
 - **Decision:** Ruling (Krish, 2026-10-26): the alpha delivers one pundit's

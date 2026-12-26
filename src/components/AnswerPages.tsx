@@ -18,8 +18,8 @@ export function AnswerArticle({ post }: { post: AnswerPost }) {
   const related = relatedPosts(post);
 
   return (
-    <article className="py-6 text-[15px] leading-relaxed">
-      <nav aria-label="Breadcrumb" className="text-sm text-ink-2">
+    <article className="py-6 text-[17px] leading-[1.5]">
+      <nav aria-label="Breadcrumb" className="text-[15px] text-ink-2">
         <Link to="/" className="inline-flex min-h-11 items-center hover:text-foreground">
           Full Time
         </Link>{" "}
@@ -29,28 +29,32 @@ export function AnswerArticle({ post }: { post: AnswerPost }) {
         </Link>
       </nav>
 
-      <h1 className="serif mt-4 text-[34px] leading-[1.08] text-foreground">{post.question}</h1>
-      <p className="mt-2 text-[12px] text-ink-3">
-        Published <time dateTime={post.datePublished}>{dateLabel(post.datePublished)}</time>
+      <h1 className="serif mt-4 text-[clamp(34px,7vw,48px)] text-foreground">{post.question}</h1>
+      <p className="mt-3 text-[14px] text-ink-2">
+        Published{" "}
+        <time className="whitespace-nowrap" dateTime={post.datePublished}>
+          {dateLabel(post.datePublished)}
+        </time>
         {post.dateModified !== post.datePublished && (
           <>
-            {" "}
-            · Updated <time dateTime={post.dateModified}>{dateLabel(post.dateModified)}</time>
+            , Updated{" "}
+            <time className="whitespace-nowrap" dateTime={post.dateModified}>
+              {dateLabel(post.dateModified)}
+            </time>
           </>
-        )}{" "}
-        · Full Time
+        )}
+        , Full Time
       </p>
 
-      {/* The direct answer: the first thing on the page, 40 to 60 words. */}
-      <p className="mt-5 border-l-2 border-ink-2 pl-4 text-[17px] leading-relaxed text-foreground">
+      {/* The direct answer: the first thing on the page, 40 to 60 words. Set
+          large between two hairlines, with no coloured edge. */}
+      <p className="mt-5 border-y border-[var(--pitch-line)] py-4 text-[20px] leading-[1.45] text-foreground">
         {post.answer}
       </p>
 
       {post.sections.map((section) => (
         <section key={section.heading} className="mt-8">
-          <h2 className="text-[20px] font-semibold leading-snug text-foreground">
-            {section.heading}
-          </h2>
+          <h2 className="serif text-[28px] text-foreground">{section.heading}</h2>
           {section.paragraphs.map((paragraph) => (
             <p key={paragraph.slice(0, 40)} className="mt-3 text-ink-2">
               {paragraph}
@@ -67,9 +71,7 @@ export function AnswerArticle({ post }: { post: AnswerPost }) {
       ))}
 
       <section className="mt-10">
-        <h2 className="text-[20px] font-semibold leading-snug text-foreground">
-          Questions people also ask
-        </h2>
+        <h2 className="serif text-[28px] text-foreground">Questions people also ask</h2>
         <dl className="mt-3 space-y-4">
           {post.faq.map((faq) => (
             <div key={faq.question}>
@@ -115,14 +117,14 @@ export function AnswerArticle({ post }: { post: AnswerPost }) {
         </section>
       )}
 
-      <p className="mt-10 text-[13px] text-ink-3">
+      <p className="mt-10 text-[14px] text-ink-2">
         <Link
           to="/answers"
           className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
         >
           All answers
-        </Link>{" "}
-        · Spotted something wrong? Email{" "}
+        </Link>
+        . Spotted something wrong? Email{" "}
         <a
           href="mailto:krish@fulltime.fm"
           className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
@@ -137,19 +139,19 @@ export function AnswerArticle({ post }: { post: AnswerPost }) {
 
 export function AnswersIndexArticle({ posts }: { posts: readonly AnswerPost[] }) {
   return (
-    <article className="py-6 text-[15px] leading-relaxed">
-      <nav aria-label="Breadcrumb" className="text-sm text-ink-2">
+    <article className="py-6 text-[17px] leading-[1.5]">
+      <nav aria-label="Breadcrumb" className="text-[15px] text-ink-2">
         <Link to="/" className="inline-flex min-h-11 items-center hover:text-foreground">
           Full Time
         </Link>{" "}
         / Answers
       </nav>
-      <h1 className="serif mt-4 text-[34px] leading-[1.08] text-foreground">{ANSWERS_TITLE}</h1>
+      <h1 className="serif mt-4 text-[clamp(34px,7vw,48px)] text-foreground">{ANSWERS_TITLE}</h1>
       <p className="mt-3 text-ink-2">{ANSWERS_DESCRIPTION}</p>
       <ul className="mt-6 space-y-5">
         {posts.map((post) => (
           <li key={post.slug} className="border-t border-white/10 pt-5">
-            <h2 className="text-[18px] font-semibold leading-snug text-foreground">
+            <h2 className="serif text-[24px] text-foreground">
               <Link
                 to="/answers/$slug"
                 params={{ slug: post.slug }}
@@ -159,13 +161,16 @@ export function AnswersIndexArticle({ posts }: { posts: readonly AnswerPost[] })
               </Link>
             </h2>
             <p className="mt-1.5 text-ink-2">{post.answer}</p>
-            <p className="mt-1.5 text-[12px] text-ink-3">
-              Updated <time dateTime={post.dateModified}>{post.dateModified}</time>
+            <p className="mt-1.5 text-[14px] text-ink-2">
+              Updated{" "}
+              <time className="whitespace-nowrap" dateTime={post.dateModified}>
+                {dateLabel(post.dateModified)}
+              </time>
             </p>
           </li>
         ))}
       </ul>
-      <p className="mt-8 text-[13px] text-ink-3">
+      <p className="mt-8 text-[14px] text-ink-2">
         New answers also arrive in the{" "}
         <a
           href={ANSWERS_FEED_PATH}

@@ -36,20 +36,20 @@ export function ShareLink({ path, label, title, context }: Props) {
         type="button"
         hapticPattern="soft"
         disabled={!ready}
-        className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-ink-2 hover:text-foreground disabled:opacity-50"
+        className="inline-flex min-h-11 items-center gap-2 text-[15px] font-semibold text-ink-2 hover:text-foreground disabled:opacity-50"
         onClick={() => void share()}
       >
         <Icon aria-hidden className="size-4" />
         {canShare ? label : "Copy link"}
         <span className="sr-only"> for {context}</span>
       </HapticButton>
-      <span role="status" className="ml-3 text-sm text-ink-2">
+      <span role="status" className="ml-3 text-[15px] text-ink-2">
         {copied ? "Link copied" : manual ? "Select and copy the link below." : ""}
       </span>
       {manual && (
         <input
           readOnly
-          className="min-h-11 w-full border-b border-[var(--pitch-line)] text-sm"
+          className="min-h-11 w-full border-b border-[var(--pitch-line)] text-[15px]"
           aria-label="Link to copy"
           onFocus={(event) => event.target.select()}
           value={manual}

@@ -5,7 +5,7 @@ export function CompletionToast() {
   const [message, setMessage] = useState<string | null>(null);
   useOnComplete((episode) => {
     const match = episode.matchLabel ?? episode.punditName ?? episode.title;
-    setMessage(`Finished · ${match}`);
+    setMessage(`Finished, ${match}`);
   });
   useEffect(() => {
     if (!message) return;
@@ -13,11 +13,11 @@ export function CompletionToast() {
     return () => window.clearTimeout(timer);
   }, [message]);
   return (
-    <div role="status" aria-atomic="true" className="completion-slot min-w-0 flex-1 text-right">
+    <div role="status" aria-atomic="true" className="completion-slot min-w-0 flex-1 text-right md:text-center">
       {message && (
         <span key={message} className="player-complete">
           <span className="sr-only">{message}</span>
-          <span aria-hidden className="mx-3 text-[13px] font-semibold text-ink-2">
+          <span aria-hidden className="text-[16px] font-semibold md:text-[17px]">
             Finished
           </span>
         </span>

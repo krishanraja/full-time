@@ -397,7 +397,7 @@ export function answerMarkdown(post: AnswerPost, posts: readonly AnswerPost[] = 
     "",
     `# ${post.question}`,
     "",
-    `${dates.join(" · ")} · Full Time`,
+    `${dates.join(", ")}, Full Time`,
     "",
     post.answer,
     "",
@@ -425,7 +425,7 @@ export function answerMarkdown(post: AnswerPost, posts: readonly AnswerPost[] = 
     );
   }
   lines.push(
-    `[All answers](${SITE_URL}${ANSWERS_PATH}) · Spotted something wrong? Email [krish@fulltime.fm](mailto:krish@fulltime.fm).`,
+    `[All answers](${SITE_URL}${ANSWERS_PATH}). Spotted something wrong? Email [krish@fulltime.fm](mailto:krish@fulltime.fm).`,
     "",
   );
   return lines.join("\n");
@@ -447,7 +447,7 @@ export function answersIndexMarkdown(posts: readonly AnswerPost[] = ANSWER_POSTS
       "",
       post.answer,
       "",
-      `Updated ${post.dateModified}`,
+      `Updated ${dateLabel(post.dateModified)}`,
       "",
     );
   }

@@ -2,6 +2,7 @@
 // inject real .env values or rewrite the working tree's generated routes.
 import assert from "node:assert/strict";
 import { cpSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { createServer as listen, request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -362,7 +363,7 @@ async function resumeBookmark(context) {
   await button(page, /^Resume The Reporter from 0:06/).waitFor({ timeout: 5000 });
   await button(page, /playback speed and skip/i).press("Enter");
   const dialog = page.getByRole("dialog");
-  await dialog.getByText("RESUME", { exact: true }).waitFor({ timeout: 5000 });
+  await dialog.getByText("Resume", { exact: true }).waitFor({ timeout: 5000 });
   assert.equal(await dialog.getByRole("slider").inputValue(), "6");
   await button(dialog, "Resume").press("Enter");
   await page.waitForFunction(() =>
@@ -488,9 +489,259 @@ async function replayAfterMidnight(context) {
   await page.close();
 }
 
+// Both names of a board: drawn, inside their own half, clear of the seal.
+async function namesFit(page, board, where, smallest = 20) {
+  const sides = await page.evaluate(async (selector) => {
+    await document.fonts.ready;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const root = document.querySelector(selector);
+    const seal = root.querySelector(".match-split-seal").getBoundingClientRect();
+    const x = seal.left + seal.width / 2;
+    const y = seal.top + seal.height / 2;
+    return [...root.querySelectorAll(".match-split-half")].map((half) => {
+      const name = half.querySelector(".match-split-name");
+      const box = name.getBoundingClientRect();
+      const side = half.getBoundingClientRect();
+      const nearX = Math.max(box.left, Math.min(x, box.right));
+      const nearY = Math.max(box.top, Math.min(y, box.bottom));
+      return {
+        name: name.textContent,
+        shown: getComputedStyle(name).visibility === "visible",
+        height: box.height,
+        inside: box.left >= side.left && box.right <= side.right && box.bottom <= side.bottom,
+        clear: Math.hypot(nearX - x, nearY - y) >= seal.width / 2,
+      };
+    });
+  }, board);
+  assert.equal(sides.length, 2);
+  for (const side of sides) {
+    assert(side.shown, `${side.name} is not drawn ${where}`);
+    assert(side.height >= smallest, `${side.name} is ${side.height}px high ${where}`);
+    assert(side.inside, `${side.name} leaves its half ${where}`);
+    assert(side.clear, `${side.name} meets the seal ${where}`);
+  }
+}
+
+// The split board sizes each club's name from a measured width, with no
+// measuring in the browser. Prove it on the three fixture matches: no name
+// meets the seal, each stays inside its own half, and nothing scrolls. First
+// on a first visit, while the analytics question takes part of the screen,
+// then without it, and in the full player.
+async function splitBoardFits(context) {
+  const page = await context.newPage();
+  try {
+    await page.goto(today);
+    await button(page, /^Play The Reporter/).waitFor();
+    const refuse = button(page, "No, thanks");
+    await refuse.waitFor();
+    for (const [index, home] of ["Man City", "Tottenham", "Arsenal"].entries()) {
+      if (index) await button(page, /^Earlier match:/).press("Enter");
+      await page.waitForFunction(
+        (name) => document.querySelector(".match-split-name")?.textContent === name,
+        home,
+      );
+      for (const [width, height] of [
+        [360, 640],
+        [390, 664],
+        [375, 667],
+        [375, 812],
+        [390, 844],
+        [393, 852],
+      ]) {
+        await page.setViewportSize({ width, height });
+        await namesFit(page, ".today-graphic", `on a first visit at ${width}x${height}`);
+      }
+      await button(page, /playback speed and skip/).press("Enter");
+      await page.getByRole("dialog").waitFor();
+      for (const [width, height] of [
+        [320, 568],
+        [390, 664],
+        [375, 667],
+        [390, 844],
+        [844, 390],
+        [1440, 900],
+      ]) {
+        await page.setViewportSize({ width, height });
+        await namesFit(page, ".expanded-player", `in the full player at ${width}x${height}`, 16);
+        // Its seal must not draw from the ids of the board hidden behind it.
+        assert(
+          await page.evaluate(() => {
+            const ids = [...document.querySelectorAll("svg [id]")].map((el) => el.id);
+            return new Set(ids).size === ids.length;
+          }),
+          `two seals share an id at ${width}x${height}`,
+        );
+        // The line that says the voice is synthetic is on screen with it.
+        assert(
+          await page
+            .getByText("Synthetic voice. No broadcast audio.")
+            .evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight),
+          `the synthetic voice line is off the full player at ${width}x${height}`,
+        );
+      }
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog").waitFor({ state: "hidden" });
+    }
+    await refuse.click();
+    await page.reload();
+    await button(page, /^Play The Reporter/).waitFor();
+    for (const [index, home] of ["Man City", "Tottenham", "Arsenal"].entries()) {
+      if (index) await button(page, /^Earlier match:/).press("Enter");
+      await page.waitForFunction(
+        (name) => document.querySelector(".match-split-name")?.textContent === name,
+        home,
+      );
+      for (const [width, height] of [
+        [320, 568],
+        [390, 844],
+        [768, 1024],
+        [844, 390],
+        [1440, 900],
+      ]) {
+        await page.setViewportSize({ width, height });
+        await namesFit(page, ".today-graphic", `at ${width}x${height}`);
+        assert(
+          await page
+            .locator("#screen")
+            .evaluate(
+              (el) => el.clientWidth === el.scrollWidth && el.clientHeight === el.scrollHeight,
+            ),
+          `unexpected scrolling on ${home} at ${width}x${height}`,
+        );
+        // On a tablet the date sits between the wordmark and the navigation.
+        // It broke onto two lines there, under the refresh icon.
+        if (width === 768) {
+          const date = await page.evaluate(() => {
+            const el = document.querySelector(".today-date");
+            const words = document.createRange();
+            words.selectNodeContents(el.querySelector("time")?.parentElement ?? el);
+            const lines = new Set(
+              [...words.getClientRects()]
+                .filter((box) => box.width > 0)
+                .map((box) => Math.round(box.top / 4)),
+            );
+            const text = words.getBoundingClientRect();
+            const icon = el.querySelector("svg")?.getBoundingClientRect();
+            const home = document.querySelector('header a[aria-label="Full Time home"]');
+            const nav = document.querySelector('header nav[aria-label="Primary"] a');
+            return {
+              lines: lines.size,
+              left: text.left,
+              right: Math.max(text.right, icon?.right ?? 0),
+              iconGap: icon ? icon.left - text.right : null,
+              homeRight: home.getBoundingClientRect().right,
+              navLeft: nav.getBoundingClientRect().left,
+            };
+          });
+          assert.equal(date.lines, 1, `the date takes ${date.lines} lines at ${width}x${height}`);
+          assert(date.left >= date.homeRight, "the date runs under the wordmark at 768px");
+          assert(date.right <= date.navLeft, "the date runs under the navigation at 768px");
+          if (date.iconGap !== null)
+            assert(date.iconGap >= 0, "the refresh icon sits on the date at 768px");
+        }
+      }
+    }
+  } finally {
+    await page.close();
+  }
+}
+
+// The analytics question takes a row of the screen. On every phone Play must
+// stay in sight and pressable while it is there, and answering by keyboard
+// must not throw the listener back to the top of the page.
+async function analyticsQuestion(context) {
+  const page = await context.newPage();
+  try {
+    // An answer given earlier in this run would hide the question.
+    await page.addInitScript(() => {
+      if (!sessionStorage.getItem("asked")) {
+        sessionStorage.setItem("asked", "1");
+        localStorage.removeItem("full-time:analytics-consent");
+      }
+    });
+    await page.goto(today);
+    await button(page, /^Play The Reporter/).waitFor();
+    const banner = page.getByRole("region", { name: "Analytics choice" });
+    await banner.waitFor();
+    for (const [width, height] of [
+      [320, 568],
+      [360, 640],
+      [390, 844],
+      [568, 320],
+      [667, 375],
+      [844, 390],
+      [768, 1024],
+      [1440, 900],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const seen = await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const play = document.querySelector(".today-transport .transport-button");
+        const box = play.getBoundingClientRect();
+        const banner = document.querySelector(".consent-banner").getBoundingClientRect();
+        const reaches = (x, y) => play.contains(document.elementFromPoint(x, y));
+        const [no, yes] = [...document.querySelectorAll(".consent-banner button")].map((b) =>
+          b.getBoundingClientRect(),
+        );
+        return {
+          whole:
+            reaches(box.left + 2, box.top + 2) &&
+            reaches(box.right - 2, box.bottom - 2) &&
+            box.bottom <= banner.top,
+          inside: banner.left >= 0 && banner.right <= innerWidth && banner.bottom <= innerHeight,
+          equal: Math.abs(no.width - yes.width) < 1 && Math.abs(no.height - yes.height) < 1,
+          target: Math.min(no.height, yes.height),
+        };
+      });
+      const where = `at ${width}x${height}`;
+      assert(seen.whole, `the analytics question covers Play ${where}`);
+      assert(seen.inside, `the analytics question leaves the screen ${where}`);
+      assert(seen.equal, `one answer is drawn larger than the other ${where}`);
+      assert(seen.target >= 44, `an answer is under 44px ${where}`);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await banner.getByRole("link", { name: "Privacy" }).focus();
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), "No, thanks");
+    assert.equal(
+      await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle),
+      "solid",
+    );
+    await page.keyboard.press("Enter");
+    await banner.waitFor({ state: "detached" });
+    assert.equal(await page.evaluate(() => document.activeElement.id), "screen");
+    await page.reload();
+    await button(page, /^Play The Reporter/).waitFor();
+    assert.equal(await banner.count(), 0);
+    // A browser that will not store the answer still takes it, for this page.
+    await page.evaluate(() => {
+      Storage.prototype.setItem = () => {
+        throw new DOMException("blocked", "SecurityError");
+      };
+    });
+    await page.evaluate(() => {
+      localStorage.removeItem("full-time:analytics-consent");
+      dispatchEvent(new Event("storage"));
+    });
+    await button(page, "No, thanks").press("Enter");
+    await banner.waitFor({ state: "detached" });
+    await button(page, /^Earlier match:/).press("Enter");
+    await button(page, /^Play .* on Tottenham/).waitFor();
+    assert.equal(await banner.count(), 0);
+  } finally {
+    await page.close();
+  }
+}
+
 // Force a paint between server-rendered sections. Ordinary localhost loads
 // can deliver the whole document in one frame and hide a 200+ px jump.
-async function streamedLayout(context, width, height, html) {
+//
+// Once as someone who has answered the analytics question sees it, with the
+// mark the head script sets, and once with the question on screen.
+async function streamedLayout(context, width, height, served, asked) {
+  const html = asked ? served : served.replace("<html ", '<html data-analytics-answered="" ');
+  assert(asked || html !== served, "mark the page as answered");
   const page = await context.newPage();
   await page.setViewportSize({ width, height });
   await page.route(origin + "/blank", (r) =>
@@ -525,11 +776,9 @@ async function streamedLayout(context, width, height, html) {
       );
       await page.evaluate(() =>
         Promise.all(
-          [
-            "400 20px Instrument Serif",
-            "italic 400 18px Instrument Serif",
-            "400 20px Schibsted Grotesk",
-          ].map((font) => document.fonts.load(font)),
+          ["760 20px Ancizar Serif Variable", "480 20px Schibsted Grotesk Variable"].map((font) =>
+            document.fonts.load(font),
+          ),
         ),
       );
     }
@@ -553,6 +802,7 @@ async function streamedLayout(context, width, height, html) {
   // An enabled browser can be waiting for its scripts, or never get them.
   // In a narrow landscape column the two crests can cover the score and a
   // long club name can shrink below seven pixels until ResizeObserver runs.
+  assert.equal(await page.locator(".consent-banner").isVisible(), asked);
   if (width === 500 || width === 568) {
     assert.equal(await page.locator(".today-graphic").isVisible(), false);
     const score = page.locator(".today-board > p");
@@ -572,18 +822,155 @@ async function streamedLayout(context, width, height, html) {
         );
     });
   }
-  assert(
-    await page
-      .locator("#screen")
-      .evaluate((el) => el.clientWidth === el.scrollWidth && el.clientHeight === el.scrollHeight),
-    "unexpected scrolling",
-  );
+  // The shortest sideways phone scrolls behind the question. Nothing else may.
+  if (!asked || height > 480)
+    assert(
+      await page
+        .locator("#screen")
+        .evaluate((el) => el.clientWidth === el.scrollWidth && el.clientHeight === el.scrollHeight),
+      "unexpected scrolling",
+    );
   await page.close();
+}
+
+// A slow line delivers the page in pieces. Hold each one long enough to paint:
+// the question must appear at the foot and stay there, not fall from the top.
+async function arrivesInParts(context, served) {
+  const cuts = [
+    '<section aria-label="Analytics choice"',
+    '<div id="screen"',
+    '<section aria-labelledby="pundit-rail-label"',
+    '<section aria-label="Player"',
+    '<nav aria-label="Primary" class="',
+  ];
+  const pieces = [];
+  let start = 0;
+  for (const cut of cuts) {
+    const end = served.indexOf(cut, start + 1);
+    if (end < 0) continue;
+    pieces.push(served.slice(start, end));
+    start = end;
+  }
+  pieces.push(served.slice(start));
+  assert(pieces.length >= 5, `the page came in ${pieces.length} pieces`);
+  const slow = "http://127.0.0.1:3481";
+  const server = listen(async (req, res) => {
+    if (req.url !== "/?fixture=today") {
+      const passed = request(origin + req.url, { headers: req.headers }, (answer) => {
+        res.writeHead(answer.statusCode, answer.headers);
+        answer.pipe(res);
+      });
+      passed.on("error", () => res.destroy());
+      return void passed.end();
+    }
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    for (const piece of pieces) {
+      res.write(piece);
+      await new Promise((resolve) => setTimeout(resolve, 350));
+    }
+    res.end();
+  });
+  await new Promise((resolve) => server.listen(3481, "127.0.0.1", resolve));
+  const page = await context.newPage();
+  try {
+    await page.route(slow + "/**", (route) => route.continue());
+    await page.addInitScript(() => {
+      localStorage.removeItem("full-time:analytics-consent");
+      window.seen = { shift: 0, feet: [] };
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) window.seen.shift += entry.value;
+      }).observe({ type: "layout-shift", buffered: true });
+      const look = () => {
+        const box = document.querySelector(".consent-banner")?.getBoundingClientRect();
+        if (box?.height) window.seen.feet.push(Math.round(box.bottom));
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    for (const [width, height] of [
+      [390, 844],
+      [1440, 900],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(slow + "/?fixture=today");
+      await page.locator(".consent-banner").waitFor();
+      const seen = await page.evaluate(() => ({
+        shift: window.seen.shift,
+        frames: window.seen.feet.length,
+        moved: Math.max(...window.seen.feet) - Math.min(...window.seen.feet),
+      }));
+      const where = `at ${width}x${height}, in parts`;
+      assert(seen.frames > 10, `the question was only watched for ${seen.frames} frames ${where}`);
+      assert(seen.moved <= 4, `the question moved ${seen.moved}px ${where}`);
+      assert(seen.shift < 0.02, `the page shifted by ${seen.shift} ${where}`);
+    }
+  } finally {
+    await page.close();
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
+// The server draws the analytics question, so nothing may move when the page
+// comes to life, and someone who has answered must never see a frame of it.
+async function holdsStill(context, answered) {
+  const page = await context.newPage();
+  try {
+    await page.addInitScript((answer) => {
+      const key = "full-time:analytics-consent";
+      if (answer) localStorage.setItem(key, answer);
+      else localStorage.removeItem(key);
+      window.seen = { shift: 0, tops: new Set(), question: false };
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) window.seen.shift += entry.value;
+      }).observe({ type: "layout-shift", buffered: true });
+      const look = () => {
+        const play = document.querySelector(".today-transport .transport-button");
+        if (play) window.seen.tops.add(Math.round(play.getBoundingClientRect().top));
+        if (document.querySelector(".consent-banner")?.getClientRects().length)
+          window.seen.question = true;
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    }, answered);
+    const sizes = [
+      [390, 844],
+      [1440, 900],
+    ];
+    if (!answered) sizes.push([320, 568], [390, 664], [768, 1024]);
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      await page.goto(today);
+      await button(page, /^Play The Reporter/).waitFor();
+      await page.waitForFunction(
+        (gone) =>
+          !document.documentElement.hasAttribute("data-analytics-answered") &&
+          (!gone || !document.querySelector(".consent-banner")),
+        !!answered,
+      );
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      });
+      const seen = await page.evaluate(() => ({
+        shift: window.seen.shift,
+        question: window.seen.question,
+        moved: Math.max(...window.seen.tops) - Math.min(...window.seen.tops),
+      }));
+      const where = `at ${width}x${height}, ${answered ? "answered" : "first visit"}`;
+      assert(seen.shift < 0.02, `the page shifted by ${seen.shift} ${where}`);
+      assert(seen.moved <= 4, `Play moved ${seen.moved}px ${where}`);
+      assert.equal(seen.question, !answered, `the analytics question ${where}`);
+    }
+  } finally {
+    await page.close();
+  }
 }
 
 test(
   "a guest can open the development edition without a connection to any service",
-  { timeout: 120000 },
+  // The checks of what is on screen have tests of their own below.
+  { timeout: 180000 },
   async (t) => {
     await startFixture(t);
     const browser = await launchBrowser();
@@ -630,25 +1017,78 @@ test(
         "Back restores a missing shared match after pause while playing stays controllable",
         () => sharedHistory(context),
       );
-      const response = await fetch(today, { redirect: "error" });
-      assert.equal(response.status, 200);
-      const html = (await response.text())
-        .replace(/<script[ >].*?<\/script>/gs, "")
-        .replace(/<link [^>]*rel="modulepreload"[^>]*>/g, "");
-      for (const [width, height] of [
-        [320, 568],
-        [390, 844],
-        [500, 440],
-        [568, 320],
-        [1440, 900],
-      ]) {
-        await t.test(`stable before hydration at ${width}x${height}`, () =>
-          streamedLayout(context, width, height, html),
-        );
-      }
       assert.deepEqual(unexpected, []);
     } finally {
       await browser.close();
     }
   },
+);
+
+// The page as a guest sees it, with every request that leaves it recorded.
+async function asGuest(t, run) {
+  await startFixture(t);
+  const browser = await launchBrowser();
+  try {
+    const context = await browser.newContext({
+      serviceWorkers: "block",
+      reducedMotion: "reduce",
+      viewport: { width: 390, height: 844 },
+    });
+    context.setDefaultTimeout(45000);
+    const unexpected = [];
+    await context.route("**/*", (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (url.origin === origin && request.method() === "GET" && !url.pathname.startsWith("/api/"))
+        return route.continue();
+      unexpected.push(request.method() + " " + url.pathname);
+      return route.abort();
+    });
+    await run(context);
+    assert.deepEqual(unexpected, []);
+  } finally {
+    await browser.close();
+  }
+}
+
+test("the page fits every screen", { timeout: 120000 }, (t) =>
+  asGuest(t, async (context) => {
+    await t.test("every club name fits its half of the board and clears the seal", () =>
+      splitBoardFits(context),
+    );
+    await t.test("the analytics question never covers Play and works by keyboard", () =>
+      analyticsQuestion(context),
+    );
+  }),
+);
+
+test("the page holds still while it loads", { timeout: 120000 }, (t) =>
+  asGuest(t, async (context) => {
+    await t.test("nothing moves on a first visit", () => holdsStill(context, null));
+    await t.test("nothing moves, and nothing is asked again, after an answer", () =>
+      holdsStill(context, "no"),
+    );
+    const response = await fetch(today, { redirect: "error" });
+    assert.equal(response.status, 200);
+    const whole = await response.text();
+    await t.test("nothing moves while a slow page arrives in parts", () =>
+      arrivesInParts(context, whole),
+    );
+    const html = whole
+      .replace(/<script[ >].*?<\/script>/gs, "")
+      .replace(/<link [^>]*rel="modulepreload"[^>]*>/g, "");
+    for (const [width, height] of [
+      [320, 568],
+      [390, 844],
+      [500, 440],
+      [568, 320],
+      [1440, 900],
+    ]) {
+      for (const asked of [false, true])
+        await t.test(
+          `stable before hydration at ${width}x${height}${asked ? ", first visit" : ""}`,
+          () => streamedLayout(context, width, height, html, asked),
+        );
+    }
+  }),
 );

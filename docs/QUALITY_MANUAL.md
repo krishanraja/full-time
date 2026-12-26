@@ -62,11 +62,11 @@ The same road with owners and hours is in the [release checklist](launch-checkli
 ### Today and the player
 
 - **Bar.** One match on one screen with no scrolling, and a person can say which match it is (Krish, 27 September 2026, [decision log](12-roadmap.md)). Play, pause, switching voice and resuming always do what the button says.
-- **Good.** The 27 September rebuild, commit `29dd5ad`: date, crests and score first, then the six voices.
+- **Good.** The 27 September rebuild, commit `29dd5ad`: date, crests and score first, then the six voices. Since 25 December the match is a board split into the two clubs' colours, with each club's name on its own half (`src/lib/match-split.ts`, Krish, 25 December, [decision log](12-roadmap.md)).
 - **Bad.** Before it, Today was "so hard to figure out what game I'm looking at" (Krish, 27 September, [decision log](12-roadmap.md)).
-- **Check.** Blocks the merge: `pnpm test` runs `src/lib/today-show-model.test.ts`, `src/lib/player-store.test.ts`, `src/lib/api/today-opening.test.ts` and `src/lib/api/editorial-public.test.ts`. Run by hand: `pnpm run test:listener` opens a real browser. The layout is checked only there.
+- **Check.** Blocks the merge: `pnpm test` runs `src/lib/today-show-model.test.ts`, `src/lib/player-store.test.ts`, `src/lib/api/today-opening.test.ts`, `src/lib/api/editorial-public.test.ts` and `src/lib/match-split.test.ts` (every pair of clubs readable and apart). Run by hand: `pnpm run test:listener` opens a real browser. The layout is checked only there, including that every club name fits its half and clears the seal.
 - **Judge.** Somebody who has not seen the app, on a phone, asked which match this is and what the six covers do.
-- **Last result.** 23 December: the live page still opened on 19 October, and playback was not checked. The same day the score on short screens was made readable while the player loads (`72ceed9`).
+- **Last result.** 23 December: the live page still opened on 19 October, and playback was not checked. The same day the score on short screens was made readable while the player loads (`72ceed9`). 25 December: the split look was built and `pnpm run test:listener` passed on the build machine; the live page was not looked at and playback there was not checked.
 - **Raise it.** Run the browser check on pull requests that touch `src/routes/index.tsx` or `src/components/TodayShowPlayer.tsx`.
 - **Stop when.** Five new people name the match in five seconds and none asks how to play it. New features here wait for a published show.
 
@@ -117,7 +117,7 @@ The same road with owners and hours is in the [release checklist](launch-checkli
 ### Covers, share pictures and the feed
 
 - **Bar.** The picture is made from the match and never changes for that match (Krish, 2 October, [brand](01-brand.md)). Each feed item gives the match day and says the voice is synthetic.
-- **Good.** `src/lib/pundit-cover.ts` and `src/lib/match-seal.ts`.
+- **Good.** `src/lib/pundit-cover.ts`, `src/lib/match-seal.ts` and `src/lib/match-split.ts`.
 - **Bad.** Until 22 December the feed promised a receipt for every prediction, while predictions were switched off (`3fd7231`).
 - **Check.** Blocks the merge: `pnpm test` runs `src/lib/premium-art.test.ts`, `src/lib/pundit/share-card.test.ts`, `src/lib/brand-assets.test.ts` and `src/lib/pundit/reporter-rss.test.ts`. None looks at the finished picture.
 - **Judge.** Somebody shown two matches side by side, asked which is which.
