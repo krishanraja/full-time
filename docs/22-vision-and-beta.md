@@ -3,7 +3,7 @@
 - **Status:** Current
 - **Owner:** Founder
 - **Purpose:** Say what Full Time is for, where it is going, and how the pilot beta decides when it releases.
-- **Last reviewed:** 2026-10-16
+- **Last reviewed:** 2026-12-26
 
 Three rulings set this page (Krish, 2026-10-16). Full Time is a B2C product for football fans, now in a pilot beta. Public release was targeted for December 2026, against the written bar below. Testers send feedback to **krish@fulltime.fm**. The [roadmap decision log](./12-roadmap.md) records all three.
 
@@ -56,7 +56,7 @@ The lines stay where the roadmap draws them, whatever happens: no betting, no li
 
 The first shows whether the six really feel different. The second catches anything the automated checks let through. The third is the Sean Ellis test, and the release bar reads it.
 
-**Telling testers apart.** Invite links carry `?utm_source=beta`. PostHog captures the page view with its URL (`capture_pageview` in `src/routes/__root.tsx`), which lets the release numbers count testers apart from everyone else. Confirm the tag arrives in PostHog with one test visit before the first invite goes out.
+**Telling testers apart.** Invite links carry `?utm_source=beta`. PostHog captures the page view with its URL (`capture_pageview` in `src/routes/__root.tsx`), which lets the release numbers count testers apart from everyone else. Confirm the tag arrives in PostHog with one test visit, pressing Allow on the consent banner, before the first invite goes out. Since 26 December 2026 PostHog sees only visitors who said yes. A tester who says no, or does not answer, can use everything and is not counted.
 
 **What we promise testers.** Only what is true today ([`product-state.json`](./product-state.json), `commercialState`): free, no account, and a show on mornings when one passes its checks. Not every AI Pundit appears every day, because Full Time withholds an edition that falls short rather than publishing it. Say so in the invite, so a dimmed AI Pundit reads as the standard working, not the app breaking.
 
@@ -80,5 +80,7 @@ Krish confirmed these numbers on 2026-10-16. Only a ruling from him, recorded in
 | Consent is in place               | The PostHog and Google Analytics consent item in [`11-legal.md`](./11-legal.md) is closed before open marketing starts | `11-legal.md`, the live privacy page                        |
 
 The release claims none of the gates the 2026-09-04 override waived. They stay open work, listed in [`19-release-state.md`](./19-release-state.md).
+
+**What PostHog can and cannot see.** Since 26 December 2026 PostHog loads only after a yes on the consent banner, and anything played before that yes is lost, not sent later. For "Enough testers", "They come back" and "They use the idea", PostHog therefore shows only the testers who said yes. The count of testers is a minimum. The two percentages describe those testers, not all of them. The bar itself has not changed. Record how many testers were invited beside each reading.
 
 Read the bar every week of the beta from the sources in the table, and record each reading with its date in [`../NOW.md`](../NOW.md). None had been recorded by 21 December 2026. Start with the first row: until it moves, the other seven cannot.

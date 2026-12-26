@@ -3,7 +3,7 @@
 - **Status:** Current release source of truth
 - **Owner:** Founder and release operator
 - **Purpose:** Record what is live, what is disabled, what remains inconsistent, and what must happen next.
-- **Last reviewed:** 2026-12-24
+- **Last reviewed:** 2026-12-26
 
 ## Match mornings engineering closeout
 
@@ -155,9 +155,9 @@ Three rulings (Krish, 2026-10-16), recorded in the [roadmap decision log](./12-r
 
 ## Next product sequence
 
-**First, publish a show again.** Confirm why no match reaches the daily run, fix it, and read a new coverage date back from `/api/public/drops/today` ([`../NOW.md`](../NOW.md), "What is next"). Nothing below brings a listener back while the newest show is from October.
+**First, publish a show again.** No match reaches the daily run because the match-data account is on a free plan that refuses this season ([`28-match-data-access.md`](./28-match-data-access.md)). Krish decides on the plan, and a session checks one match day with the evidence intake. The 16 waiting migrations were applied on 26 December, so the nightly import can store a match once the plan is paid. The proof is a new coverage date read back from `/api/public/drops/today` ([`../NOW.md`](../NOW.md), "What is next"). Nothing below brings a listener back while the newest show is from October.
 
-Second, open the beta: confirm `?utm_source=beta` reaches PostHog, then invite the first testers. Then:
+Second, open the beta: confirm `?utm_source=beta` reaches PostHog, with one test visit that presses Allow on the consent banner, then invite the first testers. Then:
 
 1. Read back the 2026-09-27 change on the matching deployment: twenty clubs on Teams, one Premier League match on Today, and no document scroll at phone sizes.
 2. Read back the settled-only `/receipts` page on the matching deployment, resolve the raw table and predictions endpoint, then decide whether to give it an entry in the product.
