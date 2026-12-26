@@ -155,7 +155,7 @@ Use: **Decision - Context - Tradeoff - Reversible?** Add new entries at the top.
 ### 2026-12-26 - The nightly run may spend about $6 on models each match day
 
 - **Decision:** Ruling (Krish, 2026-12-26): once match data is back, the nightly run may spend about $6 on models each match day.
-- **Context:** The 16 waiting database changes went live that evening, so the 04:45 UTC run can work again as soon as a match is stored. About $6 is this repository's figure for a full six-pundit run.
+- **Context:** The 16 waiting database changes went live that evening, so the 04:45 UTC run can work again once a match is stored and one voice passes the voice check. About $6 was this repository's older figure. Read after the ruling, the four October runs with a recorded cost came to $5.12 to $8.99.
 - **Tradeoff:** Money is spent on days when no show passes its checks. The code caps each step, not the whole run. Nothing is released without Krish hearing it.
 - **Reversible?** Yes. Pause the 04:45 UTC schedule.
 
