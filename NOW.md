@@ -40,6 +40,7 @@ Objection it answers: "AI-generated editorial cannot be held to a standard." Her
 
 <!-- north-star-state {"week_of":"2026-12-21","week_target":214,"current":0,"current_as_of":"2026-12-21","current_source":"Supabase FullTime listens, read by the Control Center North Star reader, read-only","urgency":5,"urgency_reason":"under 40% of the week's target two weeks running (0% now)"} --> **North Star number: U5, stalled.** Listeners who come back within the same week: 0, against 214 this week, on the way to 10,000 by 31 May 2027. The 14 December checkpoint (169) was missed. Everything else pauses unless it moves the number.
 
+- The count of new listeners who arrive from a link a fan shared is built and switched off. With the switch off nothing is sent or stored, and with it on nothing happens until the listener says yes. All nineteen of the growth repository's test cases give the right number, using invented listeners. The live database was not changed, and no page has a share button that carries the code yet. Model spend: $0. (2026-12-26)
 - The consent banner has been live since 26 December (pull request 164), by Krish's ruling, before counsel has checked it. Google Analytics and PostHog load only after a listener says yes. Model spend: $0. (2026-12-26)
 - The match-data service, API-Football, refuses our requests because the account behind the key GitHub uses is on its free plan, which cannot read the 2026 season. It last answered at 14:00 UTC on 20 October. `docs/28-match-data-access.md` shows the evidence and prices four options. Nothing was paid, no show was made and no live data changed. Model spend: $0. (2026-12-26)
 - A link to one show previews that show, with the match, the score and the AI Pundit, instead of the site. It has been live since 26 December (pull request 162). The tags and picture were checked on the hosted preview, before it went live, with the real show of 19 October. Model spend: $0. (2026-12-26)
@@ -71,12 +72,8 @@ Earlier bullets are archived verbatim in `docs/history/LOG.md`, newest first.
 
 ## What is next and what is waiting on Krish
 
-<<<<<<< HEAD
-- Next (2026-12-26): Counsel checks the wording and answers the questions.
-- Waiting on Krish, separate from the next show: choose a lawyer to check the consent banner's wording and answer the open questions in `docs/11-legal.md`. The banner is already live. Clears when the answers are recorded there.
-=======
 - Next (2026-12-26): Get a show out again. Krish decides on the API-Football plan (`docs/28-match-data-access.md` recommends renewing it). A session runs the evidence intake for one recent match day. With Krish's yes the 16 newest database changes are applied, because none are live and the import refuses to store a match without them. Last, Krish says yes to one run of `daily-ingest.yml`. The proof is a coverage date after 19 October on `/api/public/drops/today`.
->>>>>>> origin/main
+- Waiting on Krish, separate from the next show: choose a lawyer to check the consent banner's wording and answer the open questions in `docs/11-legal.md`. The banner is already live. Clears when the answers are recorded there.
 - Hold launch and new checkout. The [engineering closeout](docs/19-release-state.md#match-mornings-engineering-closeout) records a simulated return and a direct database access gap. Follow the [release checklist](docs/launch-checklist.md) before resuming publication.
 - Open: one signed-in test play, to prove the count works. Clears when that play appears in `listens`.
 - Waiting on Krish, not yet filed: a new target date for the release, and whether guests count towards the North Star number. Each clears with one dated ruling in `docs/12-roadmap.md`.
