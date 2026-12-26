@@ -46,10 +46,10 @@ function lines(value: string, maxCharacters: number, maxLines: number) {
   return output;
 }
 
-// The server has no fonts installed. Until 26 December 2026 the card asked it
-// for Arial and every letter came out as an empty box. The card now brings its
-// own typeface, and each line is drawn straight from the font file. Naming the
-// font inside the SVG is not enough: it works only if nothing was drawn before.
+// The card brings its own typeface. On a machine with no fonts installed,
+// asking for Arial prints every letter as an empty box. Each line is drawn
+// straight from the font file. Naming the font inside the SVG is not enough:
+// it works only if nothing was drawn before.
 let fontFiles: Promise<Record<Weight, string>> | undefined;
 type Weight = "FT Card 500" | "FT Card 700";
 function loadFonts() {

@@ -1,6 +1,6 @@
 """Builds src/lib/pundit/share-card-fonts.ts, the typeface the share cards are drawn in.
 
-The image library reads TTF files only, and the server has no fonts installed,
+The image library reads TTF files only, and a server may have no fonts installed,
 so the cards carry their own. This takes the app's Schibsted Grotesk (SIL Open
 Font License 1.1) from node_modules, fixes two weights, joins the Latin and
 extended Latin files and stores the result as text. Run it by hand after the
