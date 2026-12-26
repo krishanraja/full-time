@@ -1,8 +1,8 @@
 ---
 repo: krishanraja/full-time
 product: Full Time
-as_of: 2026-12-25
-head: f46c683
+as_of: 2026-12-26
+head: 84f1037
 lifecycle: beta
 production_url: https://fulltime.fm
 state_doc: docs/19-release-state.md
@@ -36,14 +36,10 @@ It is also proof, and that part survives anonymisation. The room_face buyer (`co
 Objection it answers: "AI-generated editorial cannot be held to a standard." Here is one held to twenty-five of them, every edition, with the ledger open.
 
 
-## Where it is right now (as of 2026-12-25)
+## Where it is right now (as of 2026-12-26)
 
 <!-- north-star-state {"week_of":"2026-12-21","week_target":214,"current":0,"current_as_of":"2026-12-21","current_source":"Supabase FullTime listens, read by the Control Center North Star reader, read-only","urgency":5,"urgency_reason":"under 40% of the week's target two weeks running (0% now)"} --> **North Star number: U5, stalled.** Listeners who come back within the same week: 0, against 214 this week, on the way to 10,000 by 31 May 2027. The 14 December checkpoint (169) was missed. Everything else pauses unless it moves the number.
 
-- The two lines in the North Star file that say which of Krish's goals this project helps, and what the project is for, are now plain sentences that make sense to someone who has never seen it. The North Star, its number, target and date are unchanged. (2026-12-25)
-- The North Star file now names the goal of Krish's that this repository serves, and says in one line what the repository is there to do. Its North Star, number, target and date are unchanged. (2026-12-25)
-- The evidence pack keeps possession published in tenths, such as 68.4 and 31.6. The snapshot collected by the failed scheduled intake of 24 December passes when replayed: 12 of 12 facts are kept. No show was made or published. Model spend: $0. (2026-12-24)
-- `docs/QUALITY_MANUAL.md` gives each live part its bar, check and last result, and opens with the six steps between today and one published show. A pull request now also runs the handbook check and replays one whole reviewed script through the text gates. The start of the scheduled evidence intake, broken on main since 23 December by an import plain Node cannot read, passes again and is tested on every pull request. No show was made or published. Model spend: $0. (2026-12-24)
 - Two synthetic match mornings and withdrawal passed on a disposable database. A returning test account counted once. On 23 December the public Today endpoint still listed 19 October as the latest coverage. Direct reads exposed held material in local tests. Keep publication and new checkout on hold. (2026-12-23)
 - A day the match ingest could not read is now a failure, not an empty day: a refused fixtures request answers 502, a refused database write 500, and every run leaves a row in `ingest_runs` with the reason. A daily alarm (`show-alarm.yml`) is red until a show follows the match days being played: 26 have passed without one since 19 October. **Probable cause, not yet confirmed in production:** the free API-Football plan refuses this season, and until 22 December a refusal was recorded nowhere and answered as an empty day. No show is restored by this. (2026-12-22)
 - **No new show since 19 October.** The public API lists four matches with a show (coverage dates 19 September, 20 September, 11 October and 19 October 2026), one AI Pundit of six on each; the newest item in the feed was published on 22 October. Read from fulltime.fm. (2026-12-21)
