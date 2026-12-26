@@ -94,6 +94,10 @@ type Meter = {
   unpriced: number;
   parent?: Meter;
   closed: boolean;
+  /** An amount this job can never pass, even with calls in flight. */
+  limitUsd?: number;
+  heldUsd: number;
+  waiting: Array<() => void>;
 };
 
 const meters = new AsyncLocalStorage<Meter>();
@@ -125,8 +129,12 @@ export async function onOwnMeter<T>(
   ceilingUsd: number,
   work: () => Promise<T>,
   startedAt = Date.now(),
+  limitUsd?: number,
 ): Promise<{ result: T; costUsd: number }> {
   const meter: Meter = {
+    limitUsd: limitUsd === undefined ? undefined : validCeiling(limitUsd),
+    heldUsd: 0,
+    waiting: [],
     spentUsd: 0,
     ceilingUsd: validCeiling(ceilingUsd),
     parent: meters.getStore(),
@@ -142,11 +150,72 @@ export async function onOwnMeter<T>(
     return { result, costUsd: meter.spentUsd };
   } finally {
     meter.closed = true;
+    wake(meter);
   }
 }
 
-export async function onStepMeter<T>(work: () => Promise<T>, startedAt = Date.now()) {
-  return onOwnMeter(stepCeilingUsd(), work, startedAt);
+export async function onStepMeter<T>(
+  work: () => Promise<T>,
+  startedAt = Date.now(),
+  limitUsd?: number,
+) {
+  return onOwnMeter(stepCeilingUsd(), work, startedAt, limitUsd);
+}
+
+function wake(meter: Meter) {
+  for (const resume of meter.waiting.splice(0)) resume();
+}
+
+/** The most one request can cost. A token is at least one byte of text, so the
+ * byte count is never below the input token count. The fixed allowance covers
+ * the provider's own message framing. All input takes the dearer cache-write
+ * rate and the answer is taken to use its whole token allowance. */
+export function worstCallCostUsd(model: string, text: readonly string[], maxTokens: number) {
+  const bytes = text.reduce((sum, part) => sum + new TextEncoder().encode(part).length, 0);
+  return callCostUsd(model, {
+    cache_creation_input_tokens: bytes + 1_000,
+    output_tokens: maxTokens,
+  });
+}
+
+/** Set money aside before a request. The step ceiling only notices a cost once
+ * it has arrived, so calls in flight can pass it. This limit cannot be passed:
+ * a request waits while earlier ones could still use the money, and is refused
+ * if there is not enough once they have all settled. */
+export async function reserveSpend(worstUsd: number): Promise<{ settle: () => void }> {
+  const limited: Meter[] = [];
+  for (let meter = meters.getStore(); meter; meter = meter.parent)
+    if (meter.limitUsd !== undefined) limited.push(meter);
+  for (;;) {
+    assertWithinBudget();
+    const full = limited.find(
+      (meter) => meter.spentUsd + meter.heldUsd + worstUsd > meter.limitUsd!,
+    );
+    if (!full) break;
+    if (!full.heldUsd) throw new RunLimitError(full.spentUsd, full.limitUsd!);
+    const wait = remainingModelTime();
+    await new Promise<void>((resolve) => {
+      const timeout = setTimeout(resolve, wait);
+      full.waiting.push(() => {
+        clearTimeout(timeout);
+        resolve();
+      });
+    });
+  }
+  for (const meter of limited) meter.heldUsd += worstUsd;
+  let settled = false;
+  return {
+    settle() {
+      if (settled) return;
+      settled = true;
+      for (const meter of limited) {
+        meter.heldUsd -= worstUsd;
+        // Rounding must not leave a trace that looks like a call in flight.
+        if (meter.heldUsd < 1e-9) meter.heldUsd = 0;
+        wake(meter);
+      }
+    },
+  };
 }
 
 export function recordSpend(model: string, usage: CallUsage | undefined): number {
@@ -179,7 +248,11 @@ export class UnknownUsageError extends Error {
 export function recordUnknownUsage(): void {
   let meter = meters.getStore();
   if (!meter) unscopedUnpriced++;
-  for (; meter; meter = meter.parent) meter.unpriced++;
+  for (; meter; meter = meter.parent) {
+    meter.unpriced++;
+    // A waiting request must notice the failure now, not at the deadline.
+    wake(meter);
+  }
 }
 
 export function unpricedRequests(): number {
@@ -210,6 +283,16 @@ export class BudgetExceededError extends Error {
   }
 }
 
+export class RunLimitError extends Error {
+  constructor(spent: number, limit: number) {
+    super(
+      `The run's model spending limit was reached. This step spent $${spent.toFixed(2)} ` +
+        `of its $${limit.toFixed(2)} share, and the next call could pass it.`,
+    );
+    this.name = "RunLimitError";
+  }
+}
+
 /** Called before every request. Throws rather than returning a flag, so a new
  *  call site cannot forget to check it. */
 export function assertWithinBudget(): void {
@@ -231,7 +314,11 @@ export function assertWithinBudget(): void {
 
 /** Convert expected model failures into a serializable receipt before the
  * step boundary. Keep any charges to date and never return raw response data. */
-export async function measureModelStep<T>(work: () => Promise<T>, startedAt = Date.now()) {
+export async function measureModelStep<T>(
+  work: () => Promise<T>,
+  startedAt = Date.now(),
+  limitUsd?: number,
+) {
   const { result } = await onStepMeter(async () => {
     try {
       const value = await work();
@@ -240,7 +327,9 @@ export async function measureModelStep<T>(work: () => Promise<T>, startedAt = Da
     } catch (error) {
       const failure = unpricedRequests()
         ? "Unconfirmed model usage. Reconcile before retrying."
-        : error instanceof BudgetExceededError || error instanceof ModelDeadlineError
+        : error instanceof BudgetExceededError ||
+            error instanceof RunLimitError ||
+            error instanceof ModelDeadlineError
           ? error.message
           : "The model did not produce a verified result.";
       return {
@@ -250,6 +339,6 @@ export async function measureModelStep<T>(work: () => Promise<T>, startedAt = Da
         unpricedRequests: unpricedRequests(),
       };
     }
-  }, startedAt);
+  }, startedAt, limitUsd);
   return result;
 }
