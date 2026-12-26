@@ -6,9 +6,9 @@
 
 **Where it stands, 24 December 2026.** Far from that. No show has been published since the one covering 19 October, and the count of listeners who come back is 0 ([NOW.md](../NOW.md)). Between today and one published show, in order:
 
-1. **Find the break.** Trace the first missing match day after 19 October. It needs Krish's approval for one read of the live database (`scripts/trace-coverage-day.sql`). Ask in the same request for the list of applied migrations, which answers step 3.
+1. **Find the break.** Trace the first missing match day after 19 October. It needs Krish's approval for one read of the live database (`scripts/trace-coverage-day.sql`). The list of applied migrations was read on 26 December (step 3).
 2. **Get this season's match data.** The free plan refuses this season. That is the probable cause, unconfirmed in production. Krish chooses a paid plan or another source.
-3. **Match the database to the code.** Main has 16 migrations added since commit `1cdd416`. Nobody has recorded them as applied. If the new code runs without them, the 00:15 UTC intake refuses to store a match ([operations](06-ops.md#match-intake-and-recovery)). The listening step also needs private storage that somebody has checked.
+3. **Match the database to the code.** Main has 16 migrations added since commit `1cdd416`. A read-only look on 26 December 2026 found none of them applied, while the live site runs the new code. Without them the 00:15 UTC intake refuses to store a match ([operations](06-ops.md#match-intake-and-recovery)). The listening step also needs private storage that somebody has checked.
 4. **Close the direct reads.** Local tests read held shows straight from the database. Publication stays on hold until that is shut ([closeout](19-release-state.md#match-mornings-engineering-closeout)).
 5. **Write one show that passes.** Krish approves the spend first. The script must clear every check on that edition. The last paid try, on 27 October, did not.
 6. **Krish hears the whole recording and decides.** His decision is recorded against that exact recording. Then somebody runs `.github/workflows/publish-drop.yml` by hand with the show, the revision and the decision ([review and release](06-ops.md#review-and-release)).
@@ -181,7 +181,7 @@ Follow [the order of instruments](../AGENTS.md#the-order-of-instruments): read s
 - **The wide replay still skips.** `src/lib/pundit/gate-corpus-replay.test.ts` needs a private file of stored scripts. It should run every day in a private place and fail when the file is missing. Krish decides where; the scripts stay out of this public repository.
 - **The probable cause is unconfirmed.** Krish: approve the read in step 1.
 - **Match data for this season.** Krish: a paid plan or another source, with its cost.
-- **The database and the deployment.** Read live, by a session with access: which of the 16 migrations are applied, and which revision is running.
+- **The database and the deployment.** Read live on 26 December 2026: none of the 16 migrations are applied, and the site runs the newest `main`.
 - **The evidence intake.** Read live, on GitHub: the run of Sunday 27 December. The 24 December run started and collected, then failed because the evidence pack refused possession in tenths. Replaying its collected snapshot passes with the fix. A run that ends green, with its live check, is still to come.
 - **Direct reads of held shows.** Engineering: prove each kind of visitor is refused, on the live schema.
 - **Five voices have no approved recording.** Krish hears them after one voice is reliable.
