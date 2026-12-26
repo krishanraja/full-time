@@ -650,6 +650,8 @@ button.settings-row:focus-visible {
    frame on the page, above the tabs (ConsentBanner.tsx). */
 .app-frame > .consent-banner {
   order: 1;
+  /* At the foot even while the page is still arriving and nothing fills it. */
+  margin-top: auto;
 }
 
 .app-frame > nav {
@@ -667,7 +669,8 @@ button.settings-row:focus-visible {
 }
 
 @media not all and (scripting: enabled) {
-  .consent-banner {
+  .consent-banner,
+  .consent-choice {
     display: none;
   }
 }
@@ -1143,10 +1146,20 @@ span.match-split-crest > img {
    before the controls. Reserve only missing rows. The final spacer ends
    these temporary grid rules even before hydration or if JavaScript fails. */
 @media (width < 48rem) and ((width < 500px) or (height > 440px)) {
-  .app-frame:has(.today-screen):not(:has(> nav))::after {
+  .app-frame:not(:has(> nav))::after {
     content: "";
     flex: none;
     height: calc(1px + clamp(50px, 7.6dvh, 58px) + env(safe-area-inset-bottom));
+  }
+  /* At the foot too before anything fills the frame. When the analytics
+     question is there, it is the one that holds them both down. */
+  .app-frame:not(:has(> .consent-banner))::after,
+  [data-analytics-answered] .app-frame::after {
+    margin-top: auto;
+  }
+  /* The tab bar can arrive before the tabs in it. */
+  .app-frame > nav {
+    min-height: calc(1px + clamp(50px, 7.6dvh, 58px) + env(safe-area-inset-bottom));
   }
 }
 
@@ -1418,6 +1431,21 @@ span.match-split-crest > img {
     padding: 4px 0 0 var(--gutter);
     font-size: 15px;
     white-space: nowrap;
+  }
+  /* The arrows go up beside the date, clear of the names and of Play. */
+  :root:not([data-analytics-answered])
+    .app-frame:has(> .consent-banner)
+    .today-board
+    > [data-match-step] {
+    top: 0;
+    transform: translateY(-100%);
+  }
+  :root:not([data-analytics-answered])
+    .app-frame:has(> .consent-banner)
+    .today-board
+    > [data-match-step="later"] {
+    right: auto;
+    left: 44px;
   }
   :root:not([data-analytics-answered])
     .app-frame:has(> .consent-banner)

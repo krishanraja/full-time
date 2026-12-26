@@ -5,8 +5,12 @@ export const CONSENT_CHANGED = "full-time:consent-changed";
 
 export type ConsentAnswer = "yes" | "no";
 
+// An answer the browser would not store. It holds for this page and no longer.
+let unstored: ConsentAnswer | null = null;
+
 export function analyticsConsent(): ConsentAnswer | null {
   if (typeof window === "undefined") return null;
+  if (unstored) return unstored;
   try {
     const answer = window.localStorage.getItem(CONSENT_KEY);
     return answer === "yes" || answer === "no" ? answer : null;
@@ -18,10 +22,13 @@ export function analyticsConsent(): ConsentAnswer | null {
 export function answerConsent(answer: ConsentAnswer) {
   try {
     window.localStorage.setItem(CONSENT_KEY, answer);
+    unstored = null;
   } catch {
-    // With storage blocked there is no lasting yes, so nothing is measured.
+    // With storage blocked the answer cannot last, so the next page asks again.
+    unstored = answer;
   }
-  window.dispatchEvent(new Event(CONSENT_CHANGED));
+  // The head script (google-tag.ts) cannot read `unstored`, so it is told.
+  window.dispatchEvent(new CustomEvent(CONSENT_CHANGED, { detail: answer }));
 }
 
 /** On the page's root element while the server's copy of the question is on

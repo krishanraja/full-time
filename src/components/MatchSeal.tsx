@@ -1,5 +1,5 @@
 import { useHydrated } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
 import { clubInks } from "@/lib/club-colours";
 import { sealPlate, sealTrack, sealWeave, type SealSide } from "@/lib/match-seal";
 import { cn } from "@/lib/utils";
@@ -33,23 +33,32 @@ export function MatchSeal({
   className?: string;
 }) {
   const mounted = useHydrated();
+  // The same on the server and in the browser. Letters, digits and dashes only:
+  // it goes inside url(#...).
+  const scope = `-${useId().replace(/[^\w-]/g, "")}`;
   const known = homeScore != null && awayScore != null;
   const weave = useMemo(() => {
     if (!mounted) return "";
     const away: SealSide = awayInk
       ? { weave: awayInk, weaveWidth: 0.42, thread: null, rim: null }
       : clubInks(awayTeam);
-    return sealWeave({
-      seed,
-      homeGoals: homeScore ?? 0,
-      awayGoals: awayScore ?? 0,
-      home: clubInks(homeTeam),
-      away,
-    });
-  }, [mounted, seed, homeTeam, awayTeam, homeScore, awayScore, awayInk]);
+    return sealWeave(
+      {
+        seed,
+        homeGoals: homeScore ?? 0,
+        awayGoals: awayScore ?? 0,
+        home: clubInks(homeTeam),
+        away,
+      },
+      scope,
+    );
+  }, [mounted, scope, seed, homeTeam, awayTeam, homeScore, awayScore, awayInk]);
   // Memoised as one string: the parent re-renders on every playback tick,
   // and rebuilding a hundred-kilobyte string four times a second is waste.
-  const markup = useMemo(() => ({ __html: sealPlate(seed) + weave + sealTrack() }), [seed, weave]);
+  const markup = useMemo(
+    () => ({ __html: sealPlate(seed, scope) + weave + sealTrack() }),
+    [seed, scope, weave],
+  );
   // Two digits on either side need a smaller figure to stay inside the ring.
   const scale = !known ? 0.24 : homeScore! > 9 || awayScore! > 9 ? 0.3 : 0.41;
   return (

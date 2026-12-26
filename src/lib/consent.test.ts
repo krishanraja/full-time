@@ -6,6 +6,7 @@ import { applyAnalyticsAnswer } from "./analytics-switch";
 import {
   ANSWERED_MARK,
   ANSWERED_MARK_SCRIPT,
+  CONSENT_CHANGED,
   analyticsConsent,
   answerConsent,
   watchConsent,
@@ -95,6 +96,35 @@ describe("the listener's analytics answer", () => {
     );
     const cleared = new Set(cookies.map((cookie) => cookie.split("=")[0]));
     expect(cleared).toEqual(new Set(["_ga", "_ga_ABC", "ph_x_posthog"]));
+  });
+});
+
+describe("a browser that will not store the answer", () => {
+  it("keeps the answer for this page, and nothing runs before a yes", () => {
+    saved.set = () => {
+      throw new Error("blocked");
+    };
+    const seen: unknown[] = [];
+    const told: unknown[] = [];
+    window.addEventListener(CONSENT_CHANGED, (event) => told.push((event as CustomEvent).detail));
+    const stop = watchConsent((answer) => seen.push(answer));
+    track("before");
+    answerConsent("no");
+    expect(analyticsConsent()).toBe("no");
+    track("after a no");
+    expect(capture).not.toHaveBeenCalled();
+    answerConsent("yes");
+    track("after a yes");
+    expect(capture.mock.calls.map(([event]) => event)).toEqual(["after a yes"]);
+    stop();
+    expect(seen).toEqual([null, "no", "yes"]);
+    expect(told).toEqual(["no", "yes"]);
+  });
+
+  it("forgets it as soon as an answer can be stored", () => {
+    answerConsent("no");
+    saved.clear();
+    expect(analyticsConsent()).toBeNull();
   });
 });
 

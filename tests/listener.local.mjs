@@ -2,6 +2,7 @@
 // inject real .env values or rewrite the working tree's generated routes.
 import assert from "node:assert/strict";
 import { cpSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { createServer as listen, request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -489,7 +490,7 @@ async function replayAfterMidnight(context) {
 }
 
 // Both names of a board: drawn, inside their own half, clear of the seal.
-async function namesFit(page, board, where) {
+async function namesFit(page, board, where, smallest = 20) {
   const sides = await page.evaluate(async (selector) => {
     await document.fonts.ready;
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -505,7 +506,8 @@ async function namesFit(page, board, where) {
       const nearY = Math.max(box.top, Math.min(y, box.bottom));
       return {
         name: name.textContent,
-        shown: getComputedStyle(name).visibility === "visible" && box.height >= 16,
+        shown: getComputedStyle(name).visibility === "visible",
+        height: box.height,
         inside: box.left >= side.left && box.right <= side.right && box.bottom <= side.bottom,
         clear: Math.hypot(nearX - x, nearY - y) >= seal.width / 2,
       };
@@ -514,6 +516,7 @@ async function namesFit(page, board, where) {
   assert.equal(sides.length, 2);
   for (const side of sides) {
     assert(side.shown, `${side.name} is not drawn ${where}`);
+    assert(side.height >= smallest, `${side.name} is ${side.height}px high ${where}`);
     assert(side.inside, `${side.name} leaves its half ${where}`);
     assert(side.clear, `${side.name} meets the seal ${where}`);
   }
@@ -559,7 +562,15 @@ async function splitBoardFits(context) {
         [1440, 900],
       ]) {
         await page.setViewportSize({ width, height });
-        await namesFit(page, ".expanded-player", `in the full player at ${width}x${height}`);
+        await namesFit(page, ".expanded-player", `in the full player at ${width}x${height}`, 16);
+        // Its seal must not draw from the ids of the board hidden behind it.
+        assert(
+          await page.evaluate(() => {
+            const ids = [...document.querySelectorAll("svg [id]")].map((el) => el.id);
+            return new Set(ids).size === ids.length;
+          }),
+          `two seals share an id at ${width}x${height}`,
+        );
         // The line that says the voice is synthetic is on screen with it.
         assert(
           await page
@@ -703,6 +714,21 @@ async function analyticsQuestion(context) {
     await page.reload();
     await button(page, /^Play The Reporter/).waitFor();
     assert.equal(await banner.count(), 0);
+    // A browser that will not store the answer still takes it, for this page.
+    await page.evaluate(() => {
+      Storage.prototype.setItem = () => {
+        throw new DOMException("blocked", "SecurityError");
+      };
+    });
+    await page.evaluate(() => {
+      localStorage.removeItem("full-time:analytics-consent");
+      dispatchEvent(new Event("storage"));
+    });
+    await button(page, "No, thanks").press("Enter");
+    await banner.waitFor({ state: "detached" });
+    await button(page, /^Earlier match:/).press("Enter");
+    await button(page, /^Play .* on Tottenham/).waitFor();
+    assert.equal(await banner.count(), 0);
   } finally {
     await page.close();
   }
@@ -807,6 +833,84 @@ async function streamedLayout(context, width, height, served, asked) {
   await page.close();
 }
 
+// A slow line delivers the page in pieces. Hold each one long enough to paint:
+// the question must appear at the foot and stay there, not fall from the top.
+async function arrivesInParts(context, served) {
+  const cuts = [
+    '<section aria-label="Analytics choice"',
+    '<div id="screen"',
+    '<section aria-labelledby="pundit-rail-label"',
+    '<section aria-label="Player"',
+    '<nav aria-label="Primary" class="',
+  ];
+  const pieces = [];
+  let start = 0;
+  for (const cut of cuts) {
+    const end = served.indexOf(cut, start + 1);
+    if (end < 0) continue;
+    pieces.push(served.slice(start, end));
+    start = end;
+  }
+  pieces.push(served.slice(start));
+  assert(pieces.length >= 5, `the page came in ${pieces.length} pieces`);
+  const slow = "http://127.0.0.1:3481";
+  const server = listen(async (req, res) => {
+    if (req.url !== "/?fixture=today") {
+      const passed = request(origin + req.url, { headers: req.headers }, (answer) => {
+        res.writeHead(answer.statusCode, answer.headers);
+        answer.pipe(res);
+      });
+      passed.on("error", () => res.destroy());
+      return void passed.end();
+    }
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    for (const piece of pieces) {
+      res.write(piece);
+      await new Promise((resolve) => setTimeout(resolve, 350));
+    }
+    res.end();
+  });
+  await new Promise((resolve) => server.listen(3481, "127.0.0.1", resolve));
+  const page = await context.newPage();
+  try {
+    await page.route(slow + "/**", (route) => route.continue());
+    await page.addInitScript(() => {
+      localStorage.removeItem("full-time:analytics-consent");
+      window.seen = { shift: 0, feet: [] };
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) window.seen.shift += entry.value;
+      }).observe({ type: "layout-shift", buffered: true });
+      const look = () => {
+        const box = document.querySelector(".consent-banner")?.getBoundingClientRect();
+        if (box?.height) window.seen.feet.push(Math.round(box.bottom));
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    for (const [width, height] of [
+      [390, 844],
+      [1440, 900],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(slow + "/?fixture=today");
+      await page.locator(".consent-banner").waitFor();
+      const seen = await page.evaluate(() => ({
+        shift: window.seen.shift,
+        frames: window.seen.feet.length,
+        moved: Math.max(...window.seen.feet) - Math.min(...window.seen.feet),
+      }));
+      const where = `at ${width}x${height}, in parts`;
+      assert(seen.frames > 10, `the question was only watched for ${seen.frames} frames ${where}`);
+      assert(seen.moved <= 4, `the question moved ${seen.moved}px ${where}`);
+      assert(seen.shift < 0.02, `the page shifted by ${seen.shift} ${where}`);
+    }
+  } finally {
+    await page.close();
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
 // The server draws the analytics question, so nothing may move when the page
 // comes to life, and someone who has answered must never see a frame of it.
 async function holdsStill(context, answered) {
@@ -865,7 +969,7 @@ async function holdsStill(context, answered) {
 
 test(
   "a guest can open the development edition without a connection to any service",
-  // The checks of what is on screen have a test of their own below.
+  // The checks of what is on screen have tests of their own below.
   { timeout: 180000 },
   async (t) => {
     await startFixture(t);
@@ -920,63 +1024,71 @@ test(
   },
 );
 
-test(
-  "the page fits every screen and holds still while it loads",
-  { timeout: 120000 },
-  async (t) => {
-    await startFixture(t);
-    const browser = await launchBrowser();
-    try {
-      const context = await browser.newContext({
-        serviceWorkers: "block",
-        reducedMotion: "reduce",
-        viewport: { width: 390, height: 844 },
-      });
-      context.setDefaultTimeout(45000);
-      const unexpected = [];
-      await context.route("**/*", (route) => {
-        const request = route.request();
-        const url = new URL(request.url());
-        if (
-          url.origin === origin &&
-          request.method() === "GET" &&
-          !url.pathname.startsWith("/api/")
-        )
-          return route.continue();
-        unexpected.push(request.method() + " " + url.pathname);
-        return route.abort();
-      });
-      await t.test("every club name fits its half of the board and clears the seal", () =>
-        splitBoardFits(context),
-      );
-      await t.test("the analytics question never covers Play and works by keyboard", () =>
-        analyticsQuestion(context),
-      );
-      await t.test("nothing moves on a first visit", () => holdsStill(context, null));
-      await t.test("nothing moves, and nothing is asked again, after an answer", () =>
-        holdsStill(context, "no"),
-      );
-      const response = await fetch(today, { redirect: "error" });
-      assert.equal(response.status, 200);
-      const html = (await response.text())
-        .replace(/<script[ >].*?<\/script>/gs, "")
-        .replace(/<link [^>]*rel="modulepreload"[^>]*>/g, "");
-      for (const [width, height] of [
-        [320, 568],
-        [390, 844],
-        [500, 440],
-        [568, 320],
-        [1440, 900],
-      ]) {
-        for (const asked of [false, true])
-          await t.test(
-            `stable before hydration at ${width}x${height}${asked ? ", first visit" : ""}`,
-            () => streamedLayout(context, width, height, html, asked),
-          );
-      }
-      assert.deepEqual(unexpected, []);
-    } finally {
-      await browser.close();
+// The page as a guest sees it, with every request that leaves it recorded.
+async function asGuest(t, run) {
+  await startFixture(t);
+  const browser = await launchBrowser();
+  try {
+    const context = await browser.newContext({
+      serviceWorkers: "block",
+      reducedMotion: "reduce",
+      viewport: { width: 390, height: 844 },
+    });
+    context.setDefaultTimeout(45000);
+    const unexpected = [];
+    await context.route("**/*", (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (url.origin === origin && request.method() === "GET" && !url.pathname.startsWith("/api/"))
+        return route.continue();
+      unexpected.push(request.method() + " " + url.pathname);
+      return route.abort();
+    });
+    await run(context);
+    assert.deepEqual(unexpected, []);
+  } finally {
+    await browser.close();
+  }
+}
+
+test("the page fits every screen", { timeout: 120000 }, (t) =>
+  asGuest(t, async (context) => {
+    await t.test("every club name fits its half of the board and clears the seal", () =>
+      splitBoardFits(context),
+    );
+    await t.test("the analytics question never covers Play and works by keyboard", () =>
+      analyticsQuestion(context),
+    );
+  }),
+);
+
+test("the page holds still while it loads", { timeout: 120000 }, (t) =>
+  asGuest(t, async (context) => {
+    await t.test("nothing moves on a first visit", () => holdsStill(context, null));
+    await t.test("nothing moves, and nothing is asked again, after an answer", () =>
+      holdsStill(context, "no"),
+    );
+    const response = await fetch(today, { redirect: "error" });
+    assert.equal(response.status, 200);
+    const whole = await response.text();
+    await t.test("nothing moves while a slow page arrives in parts", () =>
+      arrivesInParts(context, whole),
+    );
+    const html = whole
+      .replace(/<script[ >].*?<\/script>/gs, "")
+      .replace(/<link [^>]*rel="modulepreload"[^>]*>/g, "");
+    for (const [width, height] of [
+      [320, 568],
+      [390, 844],
+      [500, 440],
+      [568, 320],
+      [1440, 900],
+    ]) {
+      for (const asked of [false, true])
+        await t.test(
+          `stable before hydration at ${width}x${height}${asked ? ", first visit" : ""}`,
+          () => streamedLayout(context, width, height, html, asked),
+        );
     }
-  },
+  }),
 );

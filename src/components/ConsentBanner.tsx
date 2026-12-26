@@ -102,7 +102,7 @@ export function ConsentBanner() {
 export function ConsentChoice() {
   const answer = useConsent();
   return (
-    <section aria-label="Analytics choice" className="not-prose mb-5 mt-3">
+    <section aria-label="Analytics choice" className="consent-choice not-prose mb-5 mt-3">
       <p role="status" className="min-h-[1lh] text-foreground">
         {answer === "yes"
           ? "You have allowed analytics on this device."

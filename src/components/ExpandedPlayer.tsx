@@ -262,7 +262,7 @@ function PlayerControls({ preview }: { preview?: Preview }) {
           <div
             role="group"
             aria-label="Playback speed"
-            className="mt-[clamp(8px,3dvh,20px)] flex flex-wrap items-center justify-center gap-[clamp(2px,1vw,8px)]"
+            className="mt-[clamp(8px,3dvh,20px)] flex flex-wrap items-center justify-center gap-[clamp(2px,1vw,8px)] [@media(max-width:767px)_and_(max-height:480px)]:gap-1"
           >
             {[0.75, 1, 1.25, 1.5, 2].map((rate) => (
               <button
@@ -271,7 +271,7 @@ function PlayerControls({ preview }: { preview?: Preview }) {
                 onClick={() => setRate(rate)}
                 aria-pressed={playbackRate === rate}
                 className={
-                  "speed-choice min-h-11 min-w-[52px] border-2 px-2 text-[15px] " +
+                  "speed-choice min-h-11 min-w-[52px] border-2 px-2 text-[15px] [@media(max-width:767px)_and_(max-height:480px)]:px-0.5 " +
                   (playbackRate === rate
                     ? "border-foreground font-semibold"
                     : "border-[var(--pitch-line)] text-ink-2")
