@@ -21,6 +21,7 @@ import { watchSession } from "@/lib/watch-session";
 import { hasClientSupabaseConfig } from "@/lib/supabase-availability";
 import { SITE_URL, DEFAULT_COVER_IMAGE_URL, LOGO_URL, SOCIAL_IMAGE } from "@/lib/site-url";
 import { ldJson } from "@/lib/seo";
+import { ConsentBanner } from "@/components/ConsentBanner";
 import { GOOGLE_TAG_INIT, guardAnalytics } from "@/lib/google-tag";
 import { playerStore } from "@/lib/player-store";
 import { SHARE_ARRIVAL_INIT, shareCountingSince, startShareCount } from "@/lib/share-count";
@@ -322,6 +323,7 @@ function RootComponent() {
           </div>
         </div>
         <MiniPlayer onToday={pathname === "/"} />
+        <ConsentBanner />
         <BottomNav />
         <div className="app-grain" aria-hidden />
       </div>

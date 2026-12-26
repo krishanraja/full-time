@@ -2,11 +2,13 @@ import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import { GOOGLE_TAG_HTML, GOOGLE_TAG_INIT, GOOGLE_TAG_SRC, guardAnalytics } from "./google-tag";
 
-function render(path: string) {
+function render(path: string, answer: string | null = "yes") {
   const requests: string[] = [];
   const context = {
     location: new URL(path, "https://example.invalid"),
     URLSearchParams,
+    localStorage: { getItem: () => answer },
+    addEventListener: () => {},
     window: { productLoaded: false },
     document: {
       createElement: () => ({}),
@@ -34,6 +36,28 @@ describe("analytics on private return links and local previews", () => {
     "/settings#error_description=expired",
   ])("guards %s before the auth client starts", (path) => {
     expect(render(path)).toEqual({ requests: [], product: false });
+  });
+  it.each([null, "no", "maybe"])("loads neither service when the answer is %j", (answer) => {
+    expect(render("/", answer)).toEqual({ requests: [], product: false });
+  });
+  it("loads once, without a reload, when the listener says yes on the page", () => {
+    let answer: string | null = null;
+    let changed = () => {};
+    const window = { loads: 0 };
+    runInNewContext(guardAnalytics("window.loads++"), {
+      window,
+      location: new URL("https://example.invalid/"),
+      URLSearchParams,
+      localStorage: { getItem: () => answer },
+      addEventListener: (_: string, callback: () => void) => (changed = callback),
+    });
+    answer = "no";
+    changed();
+    expect(window.loads).toBe(0);
+    answer = "yes";
+    changed();
+    changed();
+    expect(window.loads).toBe(1);
   });
   it("keeps the same guard on a plain HTML error", () => {
     expect(GOOGLE_TAG_HTML).toBe(`<script>${GOOGLE_TAG_INIT}</script>`);

@@ -596,7 +596,17 @@ describe("audible Pundit changes and media controls", () => {
     return { ...episode(id), coverSeed, punditId };
   }
   beforeAll(() => {
-    vi.stubGlobal("window", { setTimeout, clearTimeout, posthog: { capture } });
+    vi.stubGlobal("window", {
+      setTimeout,
+      clearTimeout,
+      posthog: { capture },
+      // Events are only sent for a listener who has said yes to analytics.
+      localStorage: {
+        getItem: (key: string) => (key === "full-time:analytics-consent" ? "yes" : null),
+        setItem: () => {},
+        removeItem: () => {},
+      },
+    });
     vi.stubGlobal("navigator", {});
     vi.stubGlobal("Audio", FakeAudio);
   });
