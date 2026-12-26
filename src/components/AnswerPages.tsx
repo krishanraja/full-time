@@ -31,10 +31,16 @@ export function AnswerArticle({ post }: { post: AnswerPost }) {
 
       <h1 className="serif mt-4 text-[clamp(34px,7vw,48px)] text-foreground">{post.question}</h1>
       <p className="mt-3 text-[14px] text-ink-2">
-        Published <time dateTime={post.datePublished}>{dateLabel(post.datePublished)}</time>
+        Published{" "}
+        <time className="whitespace-nowrap" dateTime={post.datePublished}>
+          {dateLabel(post.datePublished)}
+        </time>
         {post.dateModified !== post.datePublished && (
           <>
-            , Updated <time dateTime={post.dateModified}>{dateLabel(post.dateModified)}</time>
+            , Updated{" "}
+            <time className="whitespace-nowrap" dateTime={post.dateModified}>
+              {dateLabel(post.dateModified)}
+            </time>
           </>
         )}
         , Full Time
@@ -156,7 +162,10 @@ export function AnswersIndexArticle({ posts }: { posts: readonly AnswerPost[] })
             </h2>
             <p className="mt-1.5 text-ink-2">{post.answer}</p>
             <p className="mt-1.5 text-[14px] text-ink-2">
-              Updated <time dateTime={post.dateModified}>{dateLabel(post.dateModified)}</time>
+              Updated{" "}
+              <time className="whitespace-nowrap" dateTime={post.dateModified}>
+                {dateLabel(post.dateModified)}
+              </time>
             </p>
           </li>
         ))}

@@ -33,6 +33,7 @@ Ruling (Krish, 2026-12-26): put the banner live before counsel has checked it. N
 What it does:
 
 - Google Analytics and PostHog load only after a yes. No answer counts as a no. Events before a yes are dropped, not saved up.
+- The server draws the question, so the page does not move when it appears. A small script in the head reads only whether an answer is stored and hides the question if one is; it loads nothing.
 - The question sits at the foot of the screen and does not cover the player. The two buttons look the same, and shows play either way.
 - The Privacy page shows the current answer and changes it. A no stops both services on that page and removes their cookies and storage from the device.
 - The answer is kept on the device only (`full-time:analytics-consent`), so each browser asks once.

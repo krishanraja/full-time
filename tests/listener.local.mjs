@@ -560,6 +560,13 @@ async function splitBoardFits(context) {
       ]) {
         await page.setViewportSize({ width, height });
         await namesFit(page, ".expanded-player", `in the full player at ${width}x${height}`);
+        // The line that says the voice is synthetic is on screen with it.
+        assert(
+          await page
+            .getByText("Synthetic voice. No broadcast audio.")
+            .evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight),
+          `the synthetic voice line is off the full player at ${width}x${height}`,
+        );
       }
       await page.keyboard.press("Escape");
       await page.getByRole("dialog").waitFor({ state: "hidden" });

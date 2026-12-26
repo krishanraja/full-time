@@ -117,7 +117,7 @@ function PlayerControls({ preview }: { preview?: Preview }) {
           <div className="h-11 w-11" />
         </div>
 
-        <div className="player-fixture mb-3 mt-[clamp(8px,calc(6dvh-20px),32px)] shrink-0">
+        <div className="player-fixture mb-3 mt-[clamp(8px,calc(11dvh-62px),32px)] shrink-0">
           <div className="text-[15px] text-ink-2">
             {episode.competition}
             {episode.coverageDate && (
@@ -148,7 +148,7 @@ function PlayerControls({ preview }: { preview?: Preview }) {
                 }}
                 seed={episode.coverSeed ?? episode.id}
                 crests={false}
-                className="player-band -mx-[18px] mt-[clamp(8px,2dvh,16px)] h-[clamp(112px,26dvh,240px)]"
+                className="player-band -mx-[18px] mt-[clamp(8px,2dvh,16px)] h-[clamp(112px,26dvh,240px)] [@media(max-height:600px)]:h-[clamp(108px,21dvh,120px)]"
               />
             </>
           )}
@@ -168,7 +168,7 @@ function PlayerControls({ preview }: { preview?: Preview }) {
 
         <div className="player-controls mt-auto min-w-0 shrink-0">
           <div className="relative focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-foreground">
-            <div aria-hidden className="relative h-[clamp(48px,10dvh,80px)]">
+            <div aria-hidden className="relative h-[clamp(44px,calc(18dvh-72px),80px)]">
               {ticks.map((second) => (
                 <div
                   key={second}
@@ -205,7 +205,7 @@ function PlayerControls({ preview }: { preview?: Preview }) {
             <span>−{fmt(Math.max(0, episode.durationSec - elapsed))}</span>
           </div>
 
-          <div className="mt-[clamp(8px,4dvh,32px)] flex items-center justify-center gap-[clamp(16px,8vw,40px)]">
+          <div className="mt-[clamp(8px,calc(10dvh-52px),32px)] flex items-center justify-center gap-[clamp(16px,8vw,40px)]">
             <HapticButton
               hapticPattern="swipe"
               disabled={status === "error"}
@@ -288,7 +288,7 @@ function PlayerControls({ preview }: { preview?: Preview }) {
             </p>
           )}
         </div>
-        <div className="player-credit mt-[clamp(12px,3dvh,32px)] text-balance text-center text-[14px] text-ink-2">
+        <div className="player-credit mt-[clamp(8px,calc(9dvh-50px),32px)] text-balance text-center text-[14px] text-ink-2">
           <span className="inline-block">
             {episode.format === "daily"
               ? "AI Pundits write from checked match data."
