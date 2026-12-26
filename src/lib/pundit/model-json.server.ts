@@ -7,9 +7,11 @@ import {
   onStepMeter,
   recordUnknownUsage,
   remainingModelTime,
+  reserveSpend,
   UnknownUsageError,
   recordSpend,
   spentThisStepUsd,
+  worstCallCostUsd,
   type CallUsage,
 } from "./model-cost";
 import { confirmProviderUsage, readModelEnvelope } from "./model-response.server";
@@ -517,6 +519,13 @@ export async function modelJson<T>(input: {
     await reserveDiagnosticCall(input, cachedContext);
     assertWithinBudget();
     if (owner?.closed) throw new Error("Diagnostic run stopped.");
+    const hold = await reserveSpend(
+      worstCallCostUsd(
+        input.model,
+        [input.system, ...requestContent(cachedContext, input.user).map((block) => block.text)],
+        input.maxTokens,
+      ),
+    );
 
     // A timeout, refusal or broken envelope does not prove that a call was
     // free. Make one request, then reconcile unknowns before any manual retry.
@@ -541,12 +550,17 @@ export async function modelJson<T>(input: {
             : readAnthropic(raw);
       if (result.text && !result.usage.output_tokens) throw new Error("Missing output usage.");
     } catch (error) {
-      if (error instanceof ModelDeadlineError) throw error;
+      if (error instanceof ModelDeadlineError) {
+        hold.settle();
+        throw error;
+      }
+      // Keep the money set aside: the provider may have charged for this call.
       recordUnknownUsage();
       const detail = status ? `HTTP ${status}` : "request interrupted";
       throw new UnknownUsageError(`${PROVIDER_LABEL[provider]} ${detail}.`);
     }
     const callCost = recordSpend(input.model, result.usage);
+    hold.settle();
     console.log(
       JSON.stringify({
         level: "info",

@@ -73,6 +73,7 @@ const run = (publication = true, subset?: PunditId[]) =>
       mode: publication ? "publication" : "full_rehearsal",
     },
     subset,
+    6,
   );
 
 beforeEach(() => {
@@ -209,7 +210,7 @@ describe("no model work before a viable run", () => {
       coverageDate: request.coverageDate,
       requestedPundits: PUNDIT_IDS,
     });
-    await run();
+    expect(await run()).toMatchObject({ clearedPundits: ["zen"] });
     local.voices = [];
     await expect(run()).resolves.toMatchObject({
       failed: true,
@@ -218,6 +219,11 @@ describe("no model work before a viable run", () => {
       failure: expect.stringMatching(/no licensed/i),
     });
     expect(local.spend).toHaveBeenCalledOnce();
+  });
+  it("returns only requested pundits, and only those with a cleared voice", async () => {
+    expect(await run(true, ["stats", "zen"])).toMatchObject({ clearedPundits: ["zen", "stats"] });
+    local.voices = ["zen", "banter"];
+    expect(await run(true, ["stats", "zen"])).toMatchObject({ clearedPundits: ["zen"] });
   });
   it("checks only requested voices for a private test and keeps unconfirmed facts private", async () => {
     vi.stubEnv("ENABLE_PRIVATE_REHEARSALS", "true");

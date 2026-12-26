@@ -33,7 +33,11 @@ beforeEach(() => {
   vi.resetAllMocks();
   steps.claimEditorialRunStep.mockResolvedValue({ id: "run", claim_token: "owner" });
   steps.selectFeatureMatchStep.mockResolvedValue("match");
-  steps.prepareEditorialStep.mockResolvedValue({ entities: [], claimCostUsd: 0.01234 });
+  steps.prepareEditorialStep.mockImplementation(async (_match, _day, _owner, pundits) => ({
+    entities: [],
+    claimCostUsd: 0.01234,
+    clearedPundits: pundits ?? [...PUNDIT_IDS],
+  }));
   steps.generatePunditStep.mockImplementation(({ punditId }) => ({
     candidate: { punditId },
     attempts: 1,
@@ -47,7 +51,7 @@ beforeEach(() => {
 it("stops at one private listening hold for a partial daily pass", async () => {
   const result = await dailyPunditWorkflow(publish);
   const owner = { runId: "run", claimToken: "owner", mode: "publication" };
-  expect(steps.prepareEditorialStep).toHaveBeenCalledWith("match", coverageDate, owner, undefined);
+  expect(steps.prepareEditorialStep).toHaveBeenCalledWith("match", coverageDate, owner, undefined, 6);
   expect(steps.generatePunditStep).toHaveBeenCalledTimes(6);
   for (const [args] of steps.generatePunditStep.mock.calls)
     expect(args).toMatchObject({ owner, coverageDate });
