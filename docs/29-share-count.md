@@ -34,7 +34,7 @@ No name, email, network address or raw token is stored. The token is taken out o
 
 ## Reading a week
 
-`GET /api/internal/share-week?start=YYYY-MM-DD` with the `CRON_SECRET` bearer returns seven London days in the shape the growth repository accepts. The days must be over.
+`GET /api/internal/share-week?start=YYYY-MM-DD` with the `CRON_SECRET` bearer returns seven London days in the shape the growth repository accepts. The days must be over. Beside the new listeners it gives `shares_created`, the links made that week, and `sharing_listeners`, how many different listeners made them. Both are counts only: no listener is named.
 
 ## Before it is turned on
 

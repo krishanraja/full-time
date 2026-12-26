@@ -94,6 +94,7 @@ const REFS = {
   brand_post_new_listeners: "fulltime:brand-first-touch-finish-7d:v1",
   untokenised_new_listeners: "fulltime:untokenised-first-finish-7d:v1",
   shares_created: "fulltime:share-tokens-minted:v1",
+  sharing_listeners: "fulltime:distinct-sharers:v1",
 } as const;
 type Metric = keyof typeof REFS;
 type Row = { metric: Metric; creative_id: string | null; value: number };

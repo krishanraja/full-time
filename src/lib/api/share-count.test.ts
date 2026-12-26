@@ -94,7 +94,8 @@ describe("the weekly count", () => {
     { metric: "brand_post_new_listeners", creative_id: null, value: 2 },
     { metric: "brand_post_new_listeners", creative_id: POST, value: 2 },
     { metric: "untokenised_new_listeners", creative_id: null, value: 0 },
-    { metric: "shares_created", creative_id: null, value: 1 },
+    { metric: "shares_created", creative_id: null, value: 3 },
+    { metric: "sharing_listeners", creative_id: null, value: 2 },
   ];
 
   it("reports the row the growth repository reads", async () => {
@@ -111,6 +112,11 @@ describe("the weekly count", () => {
       observed_at: "2026-12-21T07:30:00.000+00:00",
       status: "measured",
     });
+    expect(week.observations.find((row) => row.metric === "sharing_listeners")).toMatchObject({
+      value: 2,
+      query_ref: "fulltime:distinct-sharers:v1",
+      status: "measured",
+    });
     expect(week.observations.filter((row) => "creative_id" in row)).toMatchObject([
       { metric: "brand_post_new_listeners", creative_id: POST, value: 2 },
     ]);
@@ -121,7 +127,7 @@ describe("the weekly count", () => {
     async (since) => {
       vi.stubEnv("VITE_SHARE_COUNTING_SINCE", since);
       const week = await shareWeek("2026-12-14");
-      expect(week.observations).toHaveLength(4);
+      expect(week.observations).toHaveLength(5);
       for (const row of week.observations)
         expect(row).toMatchObject({ value: null, status: "missing" });
       expect(db.rpc).not.toHaveBeenCalled();

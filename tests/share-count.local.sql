@@ -28,7 +28,7 @@ create function pg_temp.h(t text) returns text language sql as
 create function pg_temp.counts(p_start date) returns text language sql as $$
   select string_agg(value::text, ',' order by array_position(array['attributed_new_completers',
     'brand_post_new_listeners','untokenised_new_listeners'], metric))
-  from public.share_week(p_start) where creative_id is null and metric <> 'shares_created'
+  from public.share_week(p_start) where creative_id is null and metric not in ('shares_created','sharing_listeners')
 $$;
 create temp table step(id text, seq int, who text, act text, at timestamptz, arg text);
 create temp table want(id text primary key, counts text);
@@ -118,6 +118,17 @@ begin
     raise exception 'A link was made for a show that is not public'; end if;
   delete from public.share_first_visits; delete from public.share_links;
   if pg_temp.counts('2026-12-14') <> '0,0,0' then raise exception 'An empty week is not zero'; end if;
+
+  -- A fan who shares twice is one sharer. A fan who shared only in another week is none.
+  for s in select * from (values
+    ('one','fan-a','2026-12-14 00:00Z'::timestamptz),('two','fan-a','2026-12-18 09:00Z'),
+    ('three','fan-b','2026-12-20 23:59:59Z'),('early','fan-c','2026-12-13 23:59:59Z'),
+    ('late','fan-d','2026-12-21 00:00Z')) as link(token,sharer,at) loop
+    perform public.record_share_link(pg_temp.h(s.token),pg_temp.h(s.sharer),drop_one,'zen','show',null,s.at);
+  end loop;
+  select string_agg(value::text, ',' order by metric) into got from public.share_week('2026-12-14')
+    where metric in ('shares_created','sharing_listeners');
+  if got is distinct from '3,2' then raise exception 'Shares and sharers gave % and not 3,2', got; end if;
 end;
 $test$;
 rollback;

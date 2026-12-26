@@ -94,6 +94,8 @@ language sql stable security invoker set search_path = '' as $$
     where f.arrival = 'brand' group by f.creative_id
   union all select 'untokenised_new_listeners', null, count(*) from finished where arrival = 'other'
   union all select 'shares_created', null, count(*) from public.share_links l, week
+    where l.created_at >= week.opens and l.created_at < week.closes
+  union all select 'sharing_listeners', null, count(distinct l.sharer_hash) from public.share_links l, week
     where l.created_at >= week.opens and l.created_at < week.closes;
 $$;
 
