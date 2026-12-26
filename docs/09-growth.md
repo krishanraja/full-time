@@ -3,7 +3,7 @@
 - **Status:** Current
 - **Owner:** Product and growth
 - **Purpose:** Define the product metrics, event taxonomy, growth loops, and experiment rules.
-- **Last reviewed:** 2026-12-23
+- **Last reviewed:** 2026-12-26
 
 ## Measurement principle
 
@@ -51,7 +51,7 @@ Guardrails: factual incidents, quarantine rate, unsupported-claim escapes, audio
 
 ## Implemented analytics events
 
-All calls pass through `src/lib/analytics.ts`. The helper queues briefly while PostHog loads, no-ops on the server, stops after 30 seconds, and never breaks playback.
+All calls pass through `src/lib/analytics.ts`. Without a yes on the consent banner the helper drops the event: it is not queued and not sent later. After a yes it queues briefly while PostHog loads and stops after 30 seconds. It does nothing on the server and never breaks playback.
 
 | Event                     | Properties                           | Source                   | Decision it supports               |
 | ------------------------- | ------------------------------------ | ------------------------ | ---------------------------------- |
