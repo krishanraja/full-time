@@ -26,9 +26,9 @@ The revised notices describe the beta, guest storage, account choices, the launc
 
 The account link restores sign-in. A separate button records consent to the launch note. A failed status check offers Retry. A confirmed member can still see confirmation without a queue position when the count cannot be verified. An existing browser subscription can be removed while the legacy recap sender is paused. Settings displays only the active account’s own subscription for this endpoint. Preserve the configured deletion and withdrawal contact.
 
-## Analytics consent banner, a draft for counsel · 26 December 2026
+## Analytics consent banner · 26 December 2026
 
-Nothing here is legal advice or a sign-off. The banner is built and held on a branch.
+Ruling (Krish, 2026-12-26): put the banner live before counsel has checked it. No counsel has reviewed the wording or answered the questions below, so the consent item stays open and this is not a sign-off. Counsel's changes go in when they arrive.
 
 What it does:
 
@@ -37,7 +37,7 @@ What it does:
 - The Privacy page shows the current answer and changes it. A no stops both services on that page and removes their cookies and storage from the device.
 - The answer is kept on the device only (`full-time:analytics-consent`), so each browser asks once.
 
-The wording for counsel to approve is in `src/components/ConsentBanner.tsx` and the analytics paragraph of `src/routes/legal.privacy.tsx`.
+The wording for counsel to check is in `src/components/ConsentBanner.tsx` and the analytics paragraph of `src/routes/legal.privacy.tsx`.
 
 Questions for counsel:
 

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { applyAnalyticsAnswer } from "@/lib/analytics-switch";
 import { answerConsent, watchConsent, type ConsentAnswer } from "@/lib/consent";
 
-// DRAFT WORDING for counsel (docs/11-legal.md). Neither answer is favoured: the
+// Counsel has not checked this wording yet (docs/11-legal.md). Neither answer is favoured: the
 // two buttons look the same, and no answer is treated as a no.
 const CHOICES: { answer: ConsentAnswer; label: string }[] = [
   { answer: "no", label: "No, thanks" },
