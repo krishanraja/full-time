@@ -3,7 +3,7 @@
 - **Status:** Current
 - **Owner:** Data and engineering
 - **Purpose:** Map the production schema, ownership, immutability, RLS, and migration rules.
-- **Last reviewed:** 2026-12-23
+- **Last reviewed:** 2026-12-26
 
 ## Authority
 
@@ -70,6 +70,7 @@ The show loader reads score, timeline, statistics and context together. The rank
 | `listens`             | Real playback and completion events       | Owner-scoped or constrained anonymous insert             |
 | `push_subscriptions`  | Web Push endpoints and delivery state     | Owner-scoped                                             |
 | `waitlist`            | Launch-note membership and attribution    | Owner-scoped with guarded ops fields                     |
+| `share_links`, `share_first_visits` | Shared-link count, proposed and switched off ([`29-share-count.md`](./29-share-count.md)) | Service only |
 | `generation_requests` | Legacy on-demand usage ledger             | User-visible allowance, privileged writes                |
 
 The proposed `20261222130000_archive_reservation.sql` checks each new running request under locks on the account and match. At the normal PostgREST read committed isolation level, one match takes at most one place, including when different accounts request it. An existing episode of any status also blocks a new request. The database clock determines the UTC day. Running and completed requests count toward three per day or 25 for current active or trialling Pro accounts with a future period end. A failed request frees its place. This trigger grants no access and leaves previous records alone. See [archive checks](06-ops.md#archive-and-indexes--local-verification-on-22-december).
