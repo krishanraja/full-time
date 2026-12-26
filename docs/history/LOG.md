@@ -4,6 +4,15 @@ Newest first. Entries are written by the docs steward (see the steward link in
 NOW.md) and by humans doing the same job by hand. Nothing in this file
 describes current behaviour; NOW.md and `docs/19-release-state.md` do.
 
+## 2026-12-26
+
+- reconciled at `84f1037`: PR #158 and PR #159 (North Star wording) were already closed out in NOW.md by their sessions; re-stamped head and as_of. Fixed the audit: rolled four bullets from "Where it is right now" (twelve down to eight) into this entry, which also brings NOW.md under the length limit. No other docs checked, no stamps bumped. The North Star check line is left as written.
+- rolled from NOW.md ("Where it is right now"):
+  - The two lines in the North Star file that say which of Krish's goals this project helps, and what the project is for, are now plain sentences that make sense to someone who has never seen it. The North Star, its number, target and date are unchanged. (2026-12-25)
+  - The North Star file now names the goal of Krish's that this repository serves, and says in one line what the repository is there to do. Its North Star, number, target and date are unchanged. (2026-12-25)
+  - The evidence pack keeps possession published in tenths, such as 68.4 and 31.6. The snapshot collected by the failed scheduled intake of 24 December passes when replayed: 12 of 12 facts are kept. No show was made or published. Model spend: $0. (2026-12-24)
+  - `docs/QUALITY_MANUAL.md` gives each live part its bar, check and last result, and opens with the six steps between today and one published show. A pull request now also runs the handbook check and replays one whole reviewed script through the text gates. The start of the scheduled evidence intake, broken on main since 23 December by an import plain Node cannot read, passes again and is tested on every pull request. No show was made or published. Model spend: $0. (2026-12-24)
+
 ## 2026-12-25
 
 - reconciled at `f46c683`: PR #156 (quality manual) and PR #157 (possession in tenths) were already closed out in NOW.md by their sessions; re-stamped head and as_of, and corrected the waiting line for the 22 December intake, which the record shows failed and was fixed. NOW.md audit passed with no findings. No other docs checked, no stamps bumped. The North Star check line is left as written.

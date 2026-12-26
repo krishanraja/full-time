@@ -3,7 +3,7 @@
 - **Status:** Current operating posture; final launch requires qualified counsel
 - **Owner:** Founder and legal
 - **Purpose:** Record data, rights, disclosure, billing, processor, and incident requirements.
-- **Last reviewed:** 2026-12-22
+- **Last reviewed:** 2026-12-26
 
 > This document is an internal operating record, not legal advice.
 
@@ -25,6 +25,29 @@ Any change to collection, retention, processors, billing, rights, or disclosure 
 The revised notices describe the beta, guest storage, account choices, the launch email and existing billing. They are local drafts for the founder and counsel. No sign-off or change in the production privacy posture is implied. The header skips both analytics loaders on documents returning sign-in tokens, errors or checkout session IDs. This addresses a specific disclosure risk. The consent, retention and processor work below remains open.
 
 The account link restores sign-in. A separate button records consent to the launch note. A failed status check offers Retry. A confirmed member can still see confirmation without a queue position when the count cannot be verified. An existing browser subscription can be removed while the legacy recap sender is paused. Settings displays only the active account’s own subscription for this endpoint. Preserve the configured deletion and withdrawal contact.
+
+## Analytics consent banner · 26 December 2026
+
+Ruling (Krish, 2026-12-26): put the banner live before counsel has checked it. No counsel has reviewed the wording or answered the questions below, so the consent item stays open and this is not a sign-off. Counsel's changes go in when they arrive.
+
+What it does:
+
+- Google Analytics and PostHog load only after a yes. No answer counts as a no. Events before a yes are dropped, not saved up.
+- The question sits at the foot of the screen and does not cover the player. The two buttons look the same, and shows play either way.
+- The Privacy page shows the current answer and changes it. A no stops both services on that page and removes their cookies and storage from the device.
+- The answer is kept on the device only (`full-time:analytics-consent`), so each browser asks once.
+
+The wording for counsel to check is in `src/components/ConsentBanner.tsx` and the analytics paragraph of `src/routes/legal.privacy.tsx`.
+
+Questions for counsel:
+
+1. Is one question enough for both services, or does each need its own?
+2. Does the wording say enough about who receives the data and that it goes to the United States?
+3. How long does an answer last before we ask again?
+4. Is a signed-in listener's play record, which we use to count returns, covered by this answer? The banner does not change it.
+5. Are the choices we store on the device without asking (teams, AI Pundit, place in a show, and this answer) all exempt?
+6. Must we record that someone said yes? Today nothing leaves the device.
+7. May cookies set before the banner ships stay on the device of someone who does not answer? They are not read, but only a no removes them.
 
 ## Data inventory
 
@@ -142,7 +165,7 @@ Current or retained integrations include:
 | Google     | Web analytics (Google Analytics 4, gtag.js)              | Pseudonymous page views, referrer and device metadata, first-party `_ga` cookies  |
 | FotMob     | Second expected-goals model, read-only, unlicensed       | No data sent; match identifiers requested. See the free-to-access note above      |
 
-Since 2026-12-25 the app uses Ancizar Serif and Schibsted Grotesk, both under the SIL Open Font License 1.1, bundled from the `@fontsource-variable` packages and served from Full Time's own origin, with each licence at `public/licenses/`. No request goes to Google Fonts or any other web-font provider, so there is no font processor to list. The share image stored with each show draws its letters as outlines cut from the same two faces (`src/lib/pundit/card-glyphs.json`), which the licence allows; no font file is sent with the image.
+Since 2026-12-25 the app uses Ancizar Serif and Schibsted Grotesk, both under the SIL Open Font License 1.1, bundled from the `@fontsource-variable` packages and served from Full Time's own origin, with each licence at `public/licenses/`. No request goes to Google Fonts or any other web-font provider, so there is no font processor to list. The share image of a show is drawn on the server from fixed-weight copies of the same two faces stored in the code (`src/lib/pundit/share-card-fonts.ts`, which names both projects and the licence); no font file is sent with the image.
 
 Confirm contracts, regions, retention, subprocessors, and deletion behavior before launch. The public privacy page must match reality.
 

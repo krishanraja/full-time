@@ -1,22 +1,26 @@
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import sharp from "sharp";
 import { PUNDIT_HUES } from "../pundit-cover";
-import glyphData from "./card-glyphs.json";
+import {
+  CARD_BOLD,
+  CARD_BOLD_WIDTHS,
+  CARD_REGULAR,
+  CARD_REGULAR_WIDTHS,
+  CARD_SERIF,
+  CARD_SERIF_WIDTHS,
+} from "./share-card-fonts";
 import { getPunditSpec } from "./specs";
 import type { PunditId } from "./types";
 
-/** The share image stored with each published show, 1200 by 630.
+/** The picture of one show, 1200 by 630: stored with each published show, and
+ *  drawn on request for a shared link (`/cards/<drop>/<pundit>.png`).
  *
  *  Ruling (Krish, 2026-12-25): Full Time takes the club-colour split look. The
  *  card is the AI Pundit's own paper (PUNDIT_HUES), flat, with white type: the
- *  pundit's name, the show's title, its portable line, and "Full Time" with the
- *  coverage date along the foot. It was Arial on near-black with a neon accent.
- *
- *  sharp draws SVG with librsvg, which cannot load a web font, so every letter
- *  is drawn as an outline from card-glyphs.json (scripts/generate-card-glyphs.py
- *  cuts them from the same Ancizar Serif and Schibsted Grotesk files the site
- *  ships). Source text therefore never enters the markup at all. A character
- *  with no outline is drawn as a visible box, so a word can never silently lose
- *  a letter. Only new shows get this card; images already stored are not redrawn. */
+ *  AI Pundit's name, the title, one line, and "Full Time" with the date along
+ *  the foot. Images already stored are not redrawn. */
 
 const WIDTH = 1200;
 const HEIGHT = 630;
@@ -24,15 +28,15 @@ const MARGIN = 64;
 const COLUMN = WIDTH - MARGIN * 2;
 const INK = "#FFFFFF";
 
-type FaceKey = keyof typeof glyphData.faces;
-type Style = { face: FaceKey; size: number; tracking: number };
+type Face = "FT Card Serif" | "FT Card 500" | "FT Card 700";
+type Style = { face: Face; size: number; tracking: number };
 export type CardLine = { text: string; width: number };
 
-const NAME: Style = { face: "serif700", size: 88, tracking: -0.015 };
-const TITLE: Style = { face: "serif700", size: 62, tracking: -0.015 };
-const QUOTE: Style = { face: "sans500", size: 36, tracking: 0 };
-const BRAND: Style = { face: "sans700", size: 28, tracking: 0 };
-const DATE: Style = { face: "sans500", size: 28, tracking: 0 };
+const NAME: Style = { face: "FT Card Serif", size: 88, tracking: -0.015 };
+const TITLE: Style = { face: "FT Card Serif", size: 62, tracking: -0.015 };
+const QUOTE: Style = { face: "FT Card 500", size: 36, tracking: 0 };
+const BRAND: Style = { face: "FT Card 700", size: 28, tracking: 0 };
+const DATE: Style = { face: "FT Card 500", size: 28, tracking: 0 };
 
 const NAME_BASELINE = 124;
 const TITLE_BASELINE = 236;
@@ -42,42 +46,49 @@ const QUOTE_LEADING = 48;
 const FOOT_BASELINE = HEIGHT - MARGIN + 6;
 /** A hairline across the column, above the foot. */
 const RULE_Y = 522;
-/** A character with no outline: a box this wide, in em. */
-const BOX_ADVANCE = 0.62;
+/** Each line is drawn this many times larger and brought down, so letters sit
+ *  between whole pixels as they do on the site. */
+const FINE = 3;
 
-const indexes = Object.fromEntries(
-  Object.entries(glyphData.faces).map(([key, face]) => [
-    key,
-    new Map(Array.from(face.chars).map((char, index) => [char, index])),
-  ]),
-) as Record<FaceKey, Map<string, number>>;
-
-const round = (value: number) => Math.round(value * 100) / 100;
-const fine = (value: number) => Math.round(value * 1e6) / 1e6;
-
-/** One line of text, as the characters to draw and where each one starts. */
-function setLine(text: string, style: Style) {
-  const face = glyphData.faces[style.face];
-  const index = indexes[style.face];
-  const scale = style.size / face.unitsPerEm;
-  const placed: Array<{ glyph: number | null; x: number }> = [];
-  let x = 0;
-  let previous: number | null = null;
-  const chars = Array.from(text);
-  chars.forEach((char, position) => {
-    const glyph = index.get(char) ?? null;
-    if (glyph !== null && previous !== null) {
-      x += face.kernTable[face.kernLeft[previous]][face.kernRight[glyph]] * scale;
-    }
-    placed.push({ glyph, x });
-    x += glyph === null ? BOX_ADVANCE * style.size : face.advances[glyph] * scale;
-    if (position < chars.length - 1) x += style.tracking * style.size;
-    previous = glyph;
+// The card brings its own typefaces. On a machine with no fonts installed,
+// asking for Arial prints every letter as an empty box. Each line is drawn
+// straight from the font file. Naming the font inside the SVG is not enough:
+// it works only if nothing was drawn before.
+let fontFiles: Promise<Record<Face, string>> | undefined;
+function loadFonts() {
+  fontFiles ??= (async () => {
+    const folder = await mkdtemp(join(tmpdir(), "ft-card-"));
+    const files = {
+      "FT Card Serif": join(folder, "serif.ttf"),
+      "FT Card 500": join(folder, "500.ttf"),
+      "FT Card 700": join(folder, "700.ttf"),
+    };
+    await writeFile(files["FT Card Serif"], Buffer.from(CARD_SERIF, "base64"));
+    await writeFile(files["FT Card 500"], Buffer.from(CARD_REGULAR, "base64"));
+    await writeFile(files["FT Card 700"], Buffer.from(CARD_BOLD, "base64"));
+    return files;
+  })().catch((error: unknown) => {
+    fontFiles = undefined;
+    throw error;
   });
-  return { placed, width: x };
+  return fontFiles;
 }
 
-const widthOf = (text: string, style: Style) => setLine(text, style).width;
+const WIDTHS: Record<Face, Record<string, number>> = {
+  "FT Card Serif": CARD_SERIF_WIDTHS,
+  "FT Card 500": CARD_REGULAR_WIDTHS,
+  "FT Card 700": CARD_BOLD_WIDTHS,
+};
+
+/** How wide a line is, from the fonts' own character widths. Kerning is left
+ *  out. It only ever moves a line by a few pixels, and `drawLine` measures the
+ *  finished letters, so a line can never run out of the column. */
+function widthOf(text: string, style: Style) {
+  const table = WIDTHS[style.face];
+  const chars = Array.from(text);
+  const letters = chars.reduce((sum, char) => sum + (table[char] ?? 1000), 0) / 1000;
+  return (letters + style.tracking * Math.max(0, chars.length - 1)) * style.size;
+}
 
 /** Text as it will be set: composed accents, single spaces, nothing invisible. */
 function clean(value: string) {
@@ -88,8 +99,8 @@ function clean(value: string) {
     .trim();
 }
 
-/** Break text into lines by measured width. Text that runs past the last line
- *  ends in three dots, as it did before. */
+/** Break text into lines by width. Text that runs past the last line ends in
+ *  three dots. */
 function breakLines(value: string, style: Style, maxLines: number): CardLine[] {
   const words = clean(value).split(" ").filter(Boolean);
   const lines: string[] = [];
@@ -145,63 +156,131 @@ export type PunditShareCardInput = {
 /** Where every line of the card sits. Pure, so a test can read the widths. */
 export function layoutPunditShareCard(input: PunditShareCardInput) {
   const spec = getPunditSpec(input.punditId);
-  const name = block(spec.name, NAME, 1);
   const title = block(input.title, TITLE, 2);
-  const quote = block(input.portableLine, QUOTE, 3);
-  const date = block(input.coverageDate, DATE, 1);
   const titleEnd = TITLE_BASELINE + TITLE_LEADING * Math.max(0, title.lines.length - 1);
   return {
     paper: PUNDIT_HUES[input.punditId],
     column: COLUMN,
-    name: { ...name, x: MARGIN, baseline: NAME_BASELINE, leading: 0 },
-    title: { ...title, x: MARGIN, baseline: TITLE_BASELINE, leading: TITLE_LEADING },
-    quote: { ...quote, x: MARGIN, baseline: titleEnd + QUOTE_GAP, leading: QUOTE_LEADING },
-    brand: { ...block("Full Time", BRAND, 1), x: MARGIN, baseline: FOOT_BASELINE, leading: 0 },
+    name: { ...block(spec.name, NAME, 1), baseline: NAME_BASELINE, leading: 0 },
+    title: { ...title, baseline: TITLE_BASELINE, leading: TITLE_LEADING },
+    quote: {
+      ...block(input.portableLine, QUOTE, 3),
+      baseline: titleEnd + QUOTE_GAP,
+      leading: QUOTE_LEADING,
+    },
+    brand: { ...block("Full Time", BRAND, 1), baseline: FOOT_BASELINE, leading: 0 },
     date: {
-      ...date,
-      x: WIDTH - MARGIN - (date.lines[0]?.width ?? 0),
+      ...block(input.coverageDate, DATE, 1),
       baseline: FOOT_BASELINE,
       leading: 0,
     },
   };
 }
 
-function draw(text: string, style: Style, x: number, baseline: number) {
-  const face = glyphData.faces[style.face];
-  const scale = style.size / face.unitsPerEm;
-  return setLine(text, style)
-    .placed.map(({ glyph, x: offset }) => {
-      const left = round(x + offset);
-      if (glyph === null) {
-        const stroke = round(style.size * 0.06);
-        return `<rect x="${round(left + style.size * 0.07)}" y="${round(baseline - style.size * 0.66)}" width="${round(style.size * 0.48)}" height="${round(style.size * 0.66)}" fill="none" stroke="${INK}" stroke-width="${stroke}"/>`;
-      }
-      const outline = face.paths[glyph];
-      if (!outline) return "";
-      return `<path transform="matrix(${fine(scale)} 0 0 ${fine(-scale)} ${left} ${baseline})" d="${outline}"/>`;
-    })
-    .join("");
+function escapeXml(value: string) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&apos;");
 }
 
-/** The card as SVG: one flat ground and outlines, with no text element. */
-export function punditShareCardSvg(input: PunditShareCardInput) {
-  const layout = layoutPunditShareCard(input);
-  const blocks = [layout.name, layout.title, layout.quote, layout.brand, layout.date];
-  const outlines = blocks
-    .map((part) =>
-      part.lines
-        .map((line, index) =>
-          draw(line.text, part.style, part.x, part.baseline + part.leading * index),
-        )
-        .join(""),
-    )
-    .join("");
-  return `<svg width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}" xmlns="http://www.w3.org/2000/svg"><rect width="${WIDTH}" height="${HEIGHT}" fill="${layout.paper}"/><rect x="${MARGIN}" y="${RULE_Y}" width="${COLUMN}" height="2" fill="${INK}" fill-opacity="0.4"/><g fill="${INK}">${outlines}</g></svg>`;
+/** One line of letters, ready to lay on the card.
+ *
+ *  The library crops a picture to its letters, so "one" and "Gaffer," would
+ *  come back at different heights. An H goes in front of every line: its feet
+ *  are the line the letters stand on. It is read, then cut off. */
+async function drawLine(text: string, style: Style, baseline: number, alignRight = false) {
+  const files = await loadFonts();
+  const spacing = Math.round(style.tracking * style.size * FINE * 1024);
+  const { data, info } = await sharp({
+    text: {
+      text: `<span foreground="${INK}">H    <span letter_spacing="${spacing}">${escapeXml(text)}</span></span>`,
+      font: `${style.face} ${style.size * FINE}`,
+      fontfile: files[style.face],
+      rgba: true,
+      dpi: 72,
+    },
+  })
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const inked = (x: number, y: number) =>
+    data[(y * info.width + x) * info.channels + info.channels - 1] > 0;
+  const columnInked = (x: number) => {
+    for (let y = 0; y < info.height; y++) if (inked(x, y)) return true;
+    return false;
+  };
+  let x = 0;
+  while (x < info.width && !columnInked(x)) x++;
+  const guide = x;
+  while (x < info.width && columnInked(x)) x++;
+  let feet = info.height - 1;
+  while (feet > 0 && !Array.from({ length: x - guide }, (_, i) => guide + i).some((c) => inked(c, feet)))
+    feet--;
+  while (x < info.width && !columnInked(x)) x++;
+  let right = info.width;
+  while (right > x + 1 && !columnInked(right - 1)) right--;
+  if (x >= info.width) return null;
+
+  // Whole card pixels: the feet of the letters end one exactly.
+  const above = feet + 1;
+  const padTop = (FINE - (above % FINE)) % FINE;
+  const below = info.height - above;
+  const width = right - x;
+  const letters = await sharp(data, {
+    raw: { width: info.width, height: info.height, channels: info.channels },
+  })
+    .extract({ left: x, top: 0, width, height: info.height })
+    .extend({
+      top: padTop,
+      bottom: (FINE - (below % FINE)) % FINE,
+      left: alignRight ? (FINE - (width % FINE)) % FINE : 0,
+      right: alignRight ? 0 : (FINE - (width % FINE)) % FINE,
+      background: { r: 255, g: 255, b: 255, alpha: 0 },
+    })
+    .png()
+    .toBuffer({ resolveWithObject: true });
+  const natural = letters.info.width / FINE;
+  const shrink = Math.min(1, COLUMN / natural);
+  const drawn = await sharp(letters.data)
+    .resize({ width: Math.floor(natural * shrink) })
+    .png()
+    .toBuffer({ resolveWithObject: true });
+  return {
+    input: drawn.data,
+    left: alignRight ? WIDTH - MARGIN - drawn.info.width : MARGIN,
+    top: Math.round(baseline - ((above + padTop) / FINE) * shrink),
+  };
+}
+
+/** The card with no letters on it: one flat paper and the hairline. */
+export function cardGround(paper: string) {
+  return `<svg width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}" xmlns="http://www.w3.org/2000/svg"><rect width="${WIDTH}" height="${HEIGHT}" fill="${paper}"/><rect x="${MARGIN}" y="${RULE_Y}" width="${COLUMN}" height="2" fill="${INK}" fill-opacity="0.4"/></svg>`;
 }
 
 export async function renderPunditShareCard(input: PunditShareCardInput) {
+  const layout = layoutPunditShareCard(input);
+  const parts = [
+    layout.name,
+    layout.title,
+    layout.quote,
+    layout.brand,
+    layout.date,
+  ].flatMap((part) =>
+    part.lines.map((line, index) =>
+      drawLine(
+        line.text,
+        part.style,
+        part.baseline + part.leading * index,
+        part === layout.date,
+      ),
+    ),
+  );
+  const letters = (await Promise.all(parts)).filter((part) => part !== null);
   return new Uint8Array(
-    await sharp(Buffer.from(punditShareCardSvg(input)))
+    await sharp(Buffer.from(cardGround(layout.paper)))
+      .composite(letters)
       .png({ compressionLevel: 9, adaptiveFiltering: true })
       .toBuffer(),
   );

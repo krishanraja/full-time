@@ -1,0 +1,55 @@
+# 28 - Why the match data stopped, and what restoring it costs
+
+- **Status:** Finding of 26 December 2026. The remaining step is a payment, which is Krish's decision
+- **Owner:** Founder
+- **Purpose:** Record why the match-data service refuses Full Time's requests, how that is known, and what each way of restoring the data costs.
+- **Last reviewed:** 2026-12-26
+
+## The answer
+
+Full Time buys its match facts (fixtures, scores, goals, line-ups and statistics) from a service called API-Football. The account behind the stored key is now on that service's free plan, and the free plan cannot read the 2026 season. The service says so itself:
+
+> Free plans do not have access to this season, try from 2022 to 2024.
+
+It is not a fault in our code, a daily request limit or an outage. Until the account is on a paid plan, or another supplier is built in, no new show can be made, because a show needs the day's match data first.
+
+## How this is known
+
+Every line below is a request that was made and the answer that came back, read from this repository's own GitHub Actions logs. Nothing was called, changed or paid for to write this page.
+
+| When (UTC) | Request | Answer |
+| --- | --- | --- |
+| 20 October 2026, 13:59 | [Ingest run 39435180250](https://github.com/krishanraja/full-time/actions/runs/39435180250) asked the live product to fetch 19 October | Worked: season 2026, one finished match, six calls to the service, no warnings |
+| 20 October 2026, 14:00 | [Evidence run 39435375241](https://github.com/krishanraja/full-time/actions/runs/39435375241) | Worked, with API-Football as a source |
+| 22 October 2026, 12:49 | [Evidence run 39781515115](https://github.com/krishanraja/full-time/actions/runs/39781515115) | Refused for all three dates. The code did not yet record the service's reason |
+| 20 December 2026, 13:30 | [Evidence run 50631463212](https://github.com/krishanraja/full-time/actions/runs/50631463212), for 17, 18 and 19 December | Refused, with the reason now recorded: the sentence quoted above |
+| 24 December 2026 | [Evidence run 51614912400](https://github.com/krishanraja/full-time/actions/runs/51614912400) | Refused, same reason |
+
+So the paid access ended between 14:00 on 20 October and 12:49 on 22 October. "Since 20 October", the phrase used in earlier notes, is slightly early: the service was still answering that afternoon.
+
+### What is not proven
+
+- The refusals in October did not record a reason. That they had the same cause as the December ones is an inference from the dates.
+- The refusals were given to the key that GitHub uses. The live product has its own copy of `API_FOOTBALL_KEY`. Its logs could not be read from this session, so nobody has confirmed that both copies belong to the same account. The show alarm fits the same cause: [run 51971375356](https://github.com/krishanraja/full-time/actions/runs/51971375356) on 26 December counts 26 Premier League match days without a show since 19 October.
+
+## The options
+
+Prices were read on 26 December 2026. Tax may be added. None of these has been bought.
+
+| Option | Cost | What it takes | What it gives |
+| --- | --- | --- | --- |
+| **1. Renew API-Football Pro** (recommended) | $19 a month as reported by search results citing the supplier's own guide. The supplier's price page refused an automated read, so confirm the figure on its dashboard before paying | A payment. No code change if the renewed account is the one whose key is stored | Everything the product already used until 20 October. Its limit is reported as 7,500 requests a day; the 19 October match took six |
+| **2. Move to Sportmonks Starter** | [€29 a month, or €24 a month paid yearly](https://www.sportmonks.com/football-api/plans-pricing/) | A new connection, new team and match identifiers, and a fresh check of every fact a show uses | Five leagues of our choice, match statistics included |
+| **3. Extend football-data.org**, which already checks our scores | [€29 a month for line-ups and scorers, plus €15 a month for statistics: €44](https://www.football-data.org/pricing) | The same rebuilding as option 2 | Line-ups, scorers, shots, possession, corners, fouls and cards. Whether it replaces every field we use has not been tested |
+| **4. Pay nothing** | $0 | Nothing | No new shows. The free plan reads 2022 to 2024 only |
+
+Option 1 is the cheapest of the three that bring shows back, and the only one that needs no building. API-Football's larger plans, reported at $29 and $39 a month, only add requests we do not need.
+
+**Guard against a repeat.** A review of the service describes its plans as prepaid. Before choosing a length, check on the dashboard whether the plan renews by itself. If it does not, a longer period or a calendar reminder a week before the end avoids losing the shows again. The supplier advertises lower prices for longer periods.
+
+## After the payment
+
+1. **Krish** renews the plan on the account whose key is stored as `API_FOOTBALL_KEY`. If it is a different account, the key must be replaced in both places: the GitHub repository secrets and the Vercel project settings.
+2. **A session** runs the evidence intake (`premier-league-evidence.yml`) for one recent match day. It writes no match rows. The check is that its receipt says API-Football answered for the 2026 season.
+3. **Krish** says yes to one run of `daily-ingest.yml`, because it writes match rows to the live database. The check is a receipt with `ok: true`, which also proves that the live product's own key works.
+4. The next match morning then has its data. A show still has to pass its own checks and the private listening review before anyone hears it ([operations](./06-ops.md#review-and-release)).

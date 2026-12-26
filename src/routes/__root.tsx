@@ -21,6 +21,7 @@ import { watchSession } from "@/lib/watch-session";
 import { hasClientSupabaseConfig } from "@/lib/supabase-availability";
 import { SITE_URL, DEFAULT_COVER_IMAGE_URL, LOGO_URL, SOCIAL_IMAGE } from "@/lib/site-url";
 import { ldJson } from "@/lib/seo";
+import { ConsentBanner } from "@/components/ConsentBanner";
 import { GOOGLE_TAG_INIT, guardAnalytics } from "@/lib/google-tag";
 
 const SITE_NAME_TITLE = "Full Time - Six AI Pundits, one real football match";
@@ -315,6 +316,7 @@ function RootComponent() {
           </div>
         </div>
         <MiniPlayer onToday={pathname === "/"} />
+        <ConsentBanner />
         <BottomNav />
       </div>
     </QueryClientProvider>

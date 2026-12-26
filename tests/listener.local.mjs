@@ -496,6 +496,9 @@ async function splitBoardFits(context) {
   try {
     await page.goto(today);
     await button(page, /^Play The Reporter/).waitFor();
+    // Without the analytics question, which has its own test.
+    const refuse = button(page, "No, thanks");
+    if (await refuse.count()) await refuse.click();
     for (const [index, home] of ["Man City", "Tottenham", "Arsenal"].entries()) {
       if (index) await button(page, /^Earlier match:/).press("Enter");
       await page.waitForFunction(
@@ -581,6 +584,82 @@ async function splitBoardFits(context) {
         }
       }
     }
+  } finally {
+    await page.close();
+  }
+}
+
+// The analytics question takes a row of the screen. On every phone Play must
+// stay in sight and pressable while it is there, and answering by keyboard
+// must not throw the listener back to the top of the page.
+async function analyticsQuestion(context) {
+  const page = await context.newPage();
+  try {
+    // An answer given earlier in this run would hide the question.
+    await page.addInitScript(() => {
+      if (!sessionStorage.getItem("asked")) {
+        sessionStorage.setItem("asked", "1");
+        localStorage.removeItem("full-time:analytics-consent");
+      }
+    });
+    await page.goto(today);
+    await button(page, /^Play The Reporter/).waitFor();
+    const banner = page.getByRole("region", { name: "Analytics choice" });
+    await banner.waitFor();
+    for (const [width, height] of [
+      [320, 568],
+      [360, 640],
+      [390, 844],
+      [568, 320],
+      [667, 375],
+      [844, 390],
+      [768, 1024],
+      [1440, 900],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const seen = await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        );
+        const play = document.querySelector(".today-transport .transport-button");
+        const box = play.getBoundingClientRect();
+        const banner = document.querySelector(".consent-banner").getBoundingClientRect();
+        const reaches = (x, y) => play.contains(document.elementFromPoint(x, y));
+        const [no, yes] = [...document.querySelectorAll(".consent-banner button")].map((b) =>
+          b.getBoundingClientRect(),
+        );
+        return {
+          whole:
+            reaches(box.left + 2, box.top + 2) &&
+            reaches(box.right - 2, box.bottom - 2) &&
+            box.bottom <= banner.top,
+          inside: banner.left >= 0 && banner.right <= innerWidth && banner.bottom <= innerHeight,
+          equal:
+            Math.abs(no.width - yes.width) < 1 && Math.abs(no.height - yes.height) < 1,
+          target: Math.min(no.height, yes.height),
+        };
+      });
+      const where = `at ${width}x${height}`;
+      assert(seen.whole, `the analytics question covers Play ${where}`);
+      assert(seen.inside, `the analytics question leaves the screen ${where}`);
+      assert(seen.equal, `one answer is drawn larger than the other ${where}`);
+      assert(seen.target >= 44, `an answer is under 44px ${where}`);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await banner.getByRole("link", { name: "Privacy" }).focus();
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), "No, thanks");
+    assert.equal(
+      await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle),
+      "solid",
+    );
+    await page.keyboard.press("Enter");
+    await banner.waitFor({ state: "detached" });
+    assert.equal(await page.evaluate(() => document.activeElement.id), "screen");
+    await page.reload();
+    await button(page, /^Play The Reporter/).waitFor();
+    assert.equal(await banner.count(), 0);
   } finally {
     await page.close();
   }
@@ -727,6 +806,9 @@ test(
       await t.test(
         "Back restores a missing shared match after pause while playing stays controllable",
         () => sharedHistory(context),
+      );
+      await t.test("the analytics question never covers Play and works by keyboard", () =>
+        analyticsQuestion(context),
       );
       await t.test("every club name fits its half of the board and clears the seal", () =>
         splitBoardFits(context),

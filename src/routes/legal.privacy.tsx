@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { ConsentChoice } from "@/components/ConsentBanner";
 import { FEEDBACK_EMAIL } from "@/lib/feedback";
 import { pageSeo } from "@/lib/seo";
 
@@ -16,7 +17,7 @@ export const Route = createFileRoute("/legal/privacy")({
       </Link>
       <div className="eyebrow mt-4">Legal</div>
       <h1 className="serif mt-3 text-[clamp(36px,9vw,48px)]">Privacy</h1>
-      <p className="mt-1 text-[14px] text-muted-foreground">Updated 22 December 2026</p>
+      <p className="mt-1 text-[14px] text-muted-foreground">Updated 26 December 2026</p>
       <p className="mt-4 text-muted-foreground">
         Full Time is operated by Mindmaker LLC, a United States company, and Mindmaker Ltd, a United
         Kingdom company (together, “Mindmaker”, “we”, “us”).
@@ -48,10 +49,13 @@ export const Route = createFileRoute("/legal/privacy")({
         account to measure how often listeners return.
       </p>
       <p className="mt-3 text-muted-foreground">
-        We do not sell your data. Product analytics from PostHog tell us which shows people start,
-        finish, or have trouble playing. Google Analytics tells us which pages people visit and how
-        they found us. Both can use first-party cookies to recognise returning browsers.
+        We do not sell your data. If you allow it, product analytics from PostHog tell us which
+        shows people start, finish, or have trouble playing, and Google Analytics tells us which
+        pages people visit and how they found us. Both can use first-party cookies to recognise
+        returning browsers. Neither loads unless you say yes. If you change your answer to no, we
+        stop them and remove their cookies from this device. This device remembers your answer.
       </p>
+      <ConsentChoice />
       <p className="mt-3 text-muted-foreground">
         If you email us feedback, we keep your email address and your message so we can read it and
         reply.

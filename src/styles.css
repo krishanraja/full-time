@@ -646,6 +646,24 @@ button.settings-row:focus-visible {
   outline-offset: 2px;
 }
 
+/* The analytics question: words over the two buttons on a phone, beside them
+   from 500px. The buttons are the same size as each other either way. */
+.consent-row {
+  display: grid;
+  gap: 10px;
+}
+
+@media (min-width: 500px) {
+  .consent-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: clamp(20px, 4vw, 48px);
+  }
+  .consent-row > p {
+    max-width: 76ch;
+  }
+}
+
 /* Leave room for the outer ring when Tab scrolls Play into view. */
 #screen {
   scroll-padding-block: 5px;
@@ -1310,6 +1328,35 @@ span.match-split-crest > img {
     left: 222px;
     height: var(--header-h);
     font-size: 16px;
+  }
+}
+
+/* While the analytics question is on a short screen, the covers and the gaps
+   give up what the board cannot, so the whole player stays above it. */
+@media (max-height: 600px) and (max-width: 47.99rem) {
+  .app-frame:has(> .consent-banner) .today-screen {
+    --pad-top: 6px;
+    --rail-head-gap: 4px;
+    --cover: 44px;
+  }
+}
+
+@media (min-width: 48rem) and (max-height: 480px) {
+  .app-frame:has(> .consent-banner) .today-screen {
+    --rail-head-gap: 6px;
+    --cover: clamp(44px, calc(100dvh - 312px), 190px);
+    --voice-gap: 6px;
+  }
+}
+
+/* A sideways phone can be too short for all of it. The page behind the
+   question scrolls, and Play stays in sight at its foot. */
+@media (min-width: 500px) and (max-height: 480px) {
+  .app-frame:has(> .consent-banner) .today-transport {
+    position: sticky;
+    z-index: 1;
+    bottom: 0;
+    background: var(--ground);
   }
 }
 

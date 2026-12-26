@@ -3,7 +3,7 @@
 - **Status:** Current
 - **Owner:** Founder and design
 - **Purpose:** Govern Full Time's visual language, AI Pundit identity, public voice, copy, and generated assets.
-- **Last reviewed:** 2026-12-24
+- **Last reviewed:** 2026-12-26
 
 ## Brand idea
 
@@ -160,7 +160,9 @@ Motion explains state. Drawers and disclosures may use short transitions. Avoid 
 
 Share cards are generated at 1200 by 630. They may contain the Full Time mark, AI Pundit identity, one approved line or settled record, match identity, and coverage date. Shared links may preview the chosen AI Pundit but must not overwrite the recipient's saved choice.
 
-Since 2026-12-25 the image stored with each published show (`src/lib/pundit/share-card.server.ts`) is the AI Pundit's own paper, flat, with white type: the AI Pundit's name in Ancizar Serif 700 at 88 pixels, the show's title at 62, its portable line in Schibsted Grotesk 500 at 36, and "Full Time" with the coverage date along the foot under a hairline. Lines break by measured width; a title runs to two lines and the portable line to three, and text cut short ends in three dots. The image renderer cannot load a web font, so every letter is an outline from `src/lib/pundit/card-glyphs.json`, which `scripts/generate-card-glyphs.py` cuts from the same two font packages the site ships; rerun it when either package changes. A character with no outline is drawn as a visible box. Images stored for shows published before that date are not redrawn.
+Since 2026-12-25 the image stored with each published show (`src/lib/pundit/share-card.server.ts`) is the AI Pundit's own paper, flat, with white type: the AI Pundit's name in Ancizar Serif 700 at 88 pixels, the show's title at 62, its portable line in Schibsted Grotesk 500 at 36, and "Full Time" with the coverage date along the foot under a hairline. Lines break by measured width; a title runs to two lines and the portable line to three, and text cut short ends in three dots. A character neither face has is drawn as a visible box. Images stored for shows published before that date are not redrawn.
+
+A link to one show (`/?drop=...&pundit=...`) previews that show: its page tags name the match, the score and the AI Pundit who made it, say the voice is synthetic, and point at a card drawn on request by `/cards/<drop>/<pundit>.png` (`src/lib/show-preview.ts`, `src/lib/api/show-card.server.ts`). The card exists only while the show is public. Every other visit to Today keeps the site's own tags. It is the same card, with the match as its title and the show's own title as the line under it. Cards are lettered from Ancizar Serif and Schibsted Grotesk font files stored in the code by `scripts/build-card-fonts.py`, because a server without fonts prints empty boxes; rerun it when either font package changes.
 
 ## Review checklist
 

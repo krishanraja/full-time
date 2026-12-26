@@ -79,7 +79,7 @@ src/components/TodayShowPlayer.tsx  player-first Today experience
 src/components/PunditCover.tsx      generated AI Pundit covers (src/lib/pundit-cover.ts)
 src/components/MatchSeal.tsx        the engraved score seal (src/lib/match-seal.ts)
 src/components/MatchSplit.tsx       the club-colour split board (src/lib/match-split.ts)
-src/lib/pundit/share-card.server.ts the per-show share image, drawn from card-glyphs.json (scripts/generate-card-glyphs.py)
+src/lib/pundit/share-card.server.ts the per-show share image, lettered from the fonts in share-card-fonts.ts (scripts/build-card-fonts.py)
 src/hooks/                      auth, entitlement and feed hooks
 src/lib/pundit/                 current six-pundit intelligence system
 src/lib/api/                    application services and legacy recap path

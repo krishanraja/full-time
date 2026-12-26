@@ -3,7 +3,7 @@
 - **Status:** Current
 - **Owner:** Engineering
 - **Purpose:** Explain TanStack Start file routing and identify the exact public, compatibility, crawler, and operator surfaces.
-- **Last reviewed:** 2026-12-23
+- **Last reviewed:** 2026-12-26
 
 TanStack Start generates routes from files in this directory. Do not create `src/pages`, `app`, or a second root layout. [`__root.tsx`](./__root.tsx) owns the document shell, the no-scroll frame, Today/Teams/Settings navigation, providers, shared player, and error boundaries. Never edit generated `routeTree.gen.ts`.
 
@@ -84,6 +84,7 @@ A returning email link may carry a bearer session in its URL fragment. The brows
 | URL                    | File                       | Current state                                                           |
 | ---------------------- | -------------------------- | ----------------------------------------------------------------------- |
 | `/api/public/feed.rss` | `api/public/feed[.]rss.ts` | Canonical Reporter RSS feed                                             |
+| `/cards/:id/:file` | `cards.$id.$file.ts` | The picture a shared show link previews, drawn on request for a public show; nothing is stored |
 | `/llms.txt` | `llms[.]txt.ts` | Product orientation, answer hub and recent playable archive entries from the shared release filter |
 | `/sitemap.xml` | `sitemap[.]xml.ts` | Indexable routes, the answer hub and released playable archive pages |
 | `/llms-full.txt`       | `llms-full[.]txt.ts`       | `llms.txt` orientation plus every answer-hub post in full; static       |
