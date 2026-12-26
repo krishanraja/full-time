@@ -51,5 +51,6 @@ Option 1 is the cheapest of the three that bring shows back, and the only one th
 
 1. **Krish** renews the plan on the account whose key is stored as `API_FOOTBALL_KEY`. If it is a different account, the key must be replaced in both places: the GitHub repository secrets and the Vercel project settings.
 2. **A session** runs the evidence intake (`premier-league-evidence.yml`) for one recent match day. It writes no match rows. The check is that its receipt says API-Football answered for the 2026 season.
-3. **Krish** says yes to one run of `daily-ingest.yml`, because it writes match rows to the live database. The check is a receipt with `ok: true`, which also proves that the live product's own key works.
-4. The next match morning then has its data. A show still has to pass its own checks and the private listening review before anyone hears it ([operations](./06-ops.md#review-and-release)).
+3. **Krish** says yes to one read of the live database, and a session checks whether the 16 database changes added since commit `1cdd416` are applied. Nobody has recorded that they are, and the import refuses to store a match without them ([quality manual](./QUALITY_MANUAL.md), step 3). Any that are missing need his separate yes before they are applied.
+4. **Krish** says yes to one run of `daily-ingest.yml`, because it writes match rows to the live database. The check is a receipt with `ok: true`, which also proves that the live product's own key works.
+5. The next match morning then has its data. A show still has to pass its own checks and the private listening review before anyone hears it ([operations](./06-ops.md#review-and-release)).

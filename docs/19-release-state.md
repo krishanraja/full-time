@@ -155,7 +155,7 @@ Three rulings (Krish, 2026-10-16), recorded in the [roadmap decision log](./12-r
 
 ## Next product sequence
 
-**First, publish a show again.** No match reaches the daily run because the match-data account is on a free plan that refuses this season ([`28-match-data-access.md`](./28-match-data-access.md)). Krish decides on the plan, a session checks one match day with the evidence intake, and Krish approves one run of `daily-ingest.yml`. The proof is a new coverage date read back from `/api/public/drops/today` ([`../NOW.md`](../NOW.md), "What is next"). Nothing below brings a listener back while the newest show is from October.
+**First, publish a show again.** No match reaches the daily run because the match-data account is on a free plan that refuses this season ([`28-match-data-access.md`](./28-match-data-access.md)). Krish decides on the plan, a session checks one match day with the evidence intake and, with his yes, reads which of the 16 newest migrations are applied, and Krish approves one run of `daily-ingest.yml`. The proof is a new coverage date read back from `/api/public/drops/today` ([`../NOW.md`](../NOW.md), "What is next"). Nothing below brings a listener back while the newest show is from October.
 
 Second, open the beta: confirm `?utm_source=beta` reaches PostHog, with one test visit that presses Allow on the consent banner, then invite the first testers. Then:
 
