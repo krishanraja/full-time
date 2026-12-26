@@ -3,7 +3,7 @@
 - **Status:** Current
 - **Owner:** Founder and design
 - **Purpose:** Govern Full Time's visual language, AI Pundit identity, public voice, copy, and generated assets.
-- **Last reviewed:** 2026-12-24
+- **Last reviewed:** 2026-12-26
 
 ## Brand idea
 
@@ -153,6 +153,8 @@ Motion explains state. The selected AI Pundit's paper colour washes faintly into
 ## Share system
 
 Share cards are generated at 1200 by 630. They may contain the Full Time mark, AI Pundit identity, one approved line or settled record, match identity, and coverage date. Shared links may preview the chosen AI Pundit but must not overwrite the recipient's saved choice.
+
+A link to one show (`/?drop=...&pundit=...`) previews that show: its page tags name the match, the score and the AI Pundit who made it, say the voice is synthetic, and point at a card drawn on request by `/cards/<drop>/<pundit>.png` (`src/lib/show-preview.ts`, `src/lib/api/show-card.server.ts`). The card exists only while the show is public. Every other visit to Today keeps the site's own tags. Cards are lettered in Schibsted Grotesk, stored in the code by `scripts/build-card-fonts.py`, because a server without fonts prints empty boxes.
 
 ## Review checklist
 
