@@ -28,7 +28,7 @@ The account link restores sign-in. A separate button records consent to the laun
 
 ## Analytics consent banner, a draft for counsel · 26 December 2026
 
-Nothing here is legal advice or a sign-off. The banner is built and held on a branch. Until it ships, both analytics services load on every page without asking.
+Nothing here is legal advice or a sign-off. The banner is built and held on a branch.
 
 What it does:
 
