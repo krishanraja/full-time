@@ -141,7 +141,7 @@ function PunditRow({
                 </span>
                 <span className="min-w-0">
                   <strong className="serif block text-[21px]">{item.name}</strong>
-                  <small className="mt-1 block text-[14px] leading-[1.25] text-ink-2">
+                  <small className="mt-1 block text-balance text-[14px] leading-[1.25] text-ink-2">
                     {checked && canSave ? "Save to your account" : item.tag}
                   </small>
                 </span>
