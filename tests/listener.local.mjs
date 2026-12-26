@@ -506,6 +506,7 @@ async function splitBoardFits(context) {
         [320, 568],
         [390, 844],
         [768, 1024],
+        [844, 390],
         [1440, 900],
       ]) {
         await page.setViewportSize({ width, height });

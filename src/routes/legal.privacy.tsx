@@ -19,7 +19,7 @@ export const Route = createFileRoute("/legal/privacy")({
       <p className="mt-1 text-[14px] text-muted-foreground">Updated 22 December 2026</p>
       <p className="mt-4 text-muted-foreground">
         Full Time is operated by Mindmaker LLC, a United States company, and Mindmaker Ltd, a United
-        Kingdom company (together, "Mindmaker", "we", "us").
+        Kingdom company (together, “Mindmaker”, “we”, “us”).
       </p>
       <p className="mt-3 text-muted-foreground">
         Mindmaker LLC and Mindmaker Ltd are responsible for the personal information described in

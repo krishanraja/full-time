@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Lock, Sparkle } from "lucide-react";
 import { HapticButton } from "../components/HapticButton";
+import { MatchLine } from "@/components/MatchLine";
 import { PairBlocks } from "@/components/MatchSplit";
 import { PauseGlyph, PlayGlyph } from "@/components/TransportGlyphs";
 import { cn } from "../lib/utils";
@@ -343,7 +344,7 @@ function ArchiveRow({
     <div
       className={cn(
         "flex flex-wrap items-center gap-3 border-b border-[var(--pitch-line)] py-3 transition-colors",
-        active ? "-mx-4 bg-card px-4" : "",
+        active ? "-mx-[18px] bg-card px-[18px]" : "",
       )}
     >
       <PairBlocks homeTeam={match.homeTeam} awayTeam={match.awayTeam} />
@@ -360,13 +361,13 @@ function ArchiveRow({
             className="flex min-h-11 flex-col justify-center gap-1"
           >
             {date}
-            <span className="textlink text-[17px] [overflow-wrap:anywhere]">{match.matchLabel}</span>
+            <span className="textlink text-[17px] [overflow-wrap:anywhere]"><MatchLine label={match.matchLabel} /></span>
           </Link>
         ) : (
           <>
             {date}
             <p className="mt-1 text-[17px] font-semibold [overflow-wrap:anywhere]">
-              {match.matchLabel}
+              <MatchLine label={match.matchLabel} />
             </p>
           </>
         )}

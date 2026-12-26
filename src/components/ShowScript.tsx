@@ -4,6 +4,7 @@ import { memo, useRef } from "react";
 import type { Episode } from "@/data/mockEpisodes";
 import { coverageDateShortLabel } from "@/lib/london-date";
 import { HapticButton } from "./HapticButton";
+import { MatchLine } from "./MatchLine";
 import { PauseGlyph, PlayGlyph } from "./TransportGlyphs";
 
 // Only the released reading script belongs here. Raw transcription and
@@ -90,7 +91,7 @@ export function ShowScript({
             tabIndex={0}
             role="region"
             aria-label="Written show"
-            className="mt-3 min-h-0 overflow-y-auto overscroll-contain px-1 pb-3 [overflow-wrap:anywhere]"
+            className="-mx-[18px] mt-3 min-h-0 overflow-y-auto overscroll-contain px-[18px] pb-3 focus-visible:outline-offset-[-3px] [overflow-wrap:anywhere]"
           >
             <Dialog.Description className="text-[15px] leading-relaxed text-ink-2">
               {episode.punditName}
@@ -104,7 +105,7 @@ export function ShowScript({
               )}
             </Dialog.Description>
             {episode.matchLabel && (
-              <h3 className="serif mt-2 text-[32px]">{episode.matchLabel}</h3>
+              <h3 className="serif mt-2 text-[32px]"><MatchLine label={episode.matchLabel} /></h3>
             )}
             <p className="my-4 text-[15px] leading-relaxed text-ink-2">
               AI Pundits write from checked match data. The voice is synthetic. We use no broadcast

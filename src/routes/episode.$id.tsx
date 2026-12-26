@@ -168,7 +168,7 @@ function RecapBack({ arrow, ...props }: BackLinkProps) {
         router.history.back();
       }}
     >
-      {arrow && <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" />}
+      {arrow && <ChevronLeft aria-hidden="true" className="-ml-1 h-3.5 w-3.5" />}
       {restore ? "Back to Archive" : "Back to Today"}
     </Link>
   );
@@ -236,7 +236,7 @@ function EpisodePage() {
       />
 
       <div className="mt-4">
-        <p className="eyebrow mb-4">
+        <p className="eyebrow mb-1">
           Archive,{" "}
           <time dateTime={episode.coverageDate}>
             {coverageDateShortLabel(episode.coverageDate)} {episode.coverageDate.slice(0, 4)}

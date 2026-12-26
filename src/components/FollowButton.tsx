@@ -1,5 +1,5 @@
 import { clubGrounds } from "../lib/match-split";
-import { cn } from "../lib/utils";
+import { cn, curly } from "../lib/utils";
 import { CrestDisc } from "./CrestDisc";
 import { HapticButton } from "./HapticButton";
 
@@ -70,14 +70,16 @@ export function FollowButton({
       />
       <span
         className={cn(
-          "w-full text-balance [@media(max-width:382px)]:min-h-[2.28em] text-[clamp(12.5px,3.5vw,14px)] leading-[1.14] [overflow-wrap:anywhere] [@media(max-height:440px)]:text-[14px]",
+          "team-name w-full text-balance font-medium [@media(max-width:382px)]:min-h-[2.28em] text-[clamp(12.5px,3.35vw,14px)] leading-[1.14] [overflow-wrap:anywhere] [@media(max-height:440px)]:text-[14px]",
           label.length >= 11 &&
             !label.includes(" ") &&
-            "[@media(max-width:355px)]:tracking-[-0.035em]",
-          on ? "font-semibold" : "font-medium text-ink-2",
+            "[@media(max-width:355px)]:tracking-[-0.05em]",
+          // Two words may take two lines; one long word needs the whole tile.
+          label.includes(" ") && "px-[3px]",
+          !on && "text-ink-2",
         )}
       >
-        {label}
+        {curly(label)}
       </span>
     </HapticButton>
   );

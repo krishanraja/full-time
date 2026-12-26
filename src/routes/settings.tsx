@@ -85,7 +85,7 @@ function PunditRow({
               </span>
             </span>
           </span>
-          <ChevronRight className="h-5 w-5 shrink-0" aria-hidden />
+          <ChevronRight className="-mr-1.5 h-5 w-5 shrink-0" aria-hidden />
         </HapticButton>
       </DrawerTrigger>
       <DrawerContent className="mx-auto max-h-[88dvh] max-w-[560px] border-[var(--pitch-line)] bg-card px-[18px] pb-[max(18px,env(safe-area-inset-bottom))]">
@@ -371,7 +371,7 @@ function Settings() {
                 <span className={cn(rowLabel, "block")}>Account</span>
                 <span className="serif mt-1 block text-[21px]">Sign in by email</span>
               </span>
-              <ChevronRight className="h-5 w-5 shrink-0" aria-hidden />
+              <ChevronRight className="-mr-1.5 h-5 w-5 shrink-0" aria-hidden />
             </Link>
           )}
           {message && (

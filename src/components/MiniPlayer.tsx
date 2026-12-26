@@ -10,6 +10,7 @@ import type { PunditId } from "@/lib/pundit/types";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { canPause, playerStore, usePlayer, usePlayerControls } from "../lib/player-store";
 import { watchProgress } from "../lib/resume";
+import { curly } from "../lib/utils";
 import { HapticButton } from "./HapticButton";
 import { ExpandedPlayer } from "./ExpandedPlayer";
 import { PunditCover } from "./PunditCover";
@@ -193,10 +194,10 @@ export function MiniPlayer({ onToday = false }: { onToday?: boolean }) {
         <ArchiveReleaseCheck key={episode.id} episode={episode} onWithdrawn={onWithdrawn} />
       )}
       {/* A row of the frame on the ground itself, under its own progress
-          line: no card. */}
+          line: no card. It keeps the header's margins at every width. */}
       <div ref={row} className="relative z-[1] w-full shrink-0 bg-[var(--ground)]">
         <MiniProgress />
-        <div className="relative mx-auto flex w-full max-w-md items-center gap-3 px-[18px] pb-2 pt-[11px] [@media(max-height:440px)]:pb-[3px] [@media(max-height:440px)]:pt-[6px]">
+        <div className="relative flex w-full items-center gap-3 px-[var(--gutter)] pb-2 pt-[11px] [@media(max-height:440px)]:pb-[3px] [@media(max-height:440px)]:pt-[6px]">
           <Dialog.Trigger
             type="button"
             className="tap flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left"
@@ -225,8 +226,8 @@ export function MiniPlayer({ onToday = false }: { onToday?: boolean }) {
                 {state}
                 {byline ? `, ${byline}` : ""}
               </span>
-              <span className="serif mt-0.5 block truncate text-[20px] leading-[1.1]">
-                {headline}
+              <span className="serif mt-0.5 block truncate text-[clamp(16px,5vw,20px)] leading-[1.1]">
+                {curly(headline)}
               </span>
             </span>
           </Dialog.Trigger>

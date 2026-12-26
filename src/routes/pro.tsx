@@ -25,7 +25,10 @@ function Pro() {
   return (
     <div className="pt-4 pb-6">
       <div className="eyebrow">Full Time beta</div>
-      <h1 className="serif mt-3 text-[clamp(36px,9vw,48px)]">All six AI Pundits are free.</h1>
+      <h1 className="serif mt-3 text-[clamp(36px,9vw,48px)]">
+        <span className="inline-block">All six AI Pundits</span>{" "}
+        <span className="inline-block">are free.</span>
+      </h1>
       <p className="mt-3 max-w-[42ch] text-[15px] leading-relaxed text-ink-2">
         New subscriptions are paused. You can listen without signing in.
       </p>

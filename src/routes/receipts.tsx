@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ShareLink } from "@/components/ShareLink";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PairBlocks } from "@/components/MatchSplit";
+import { curly } from "@/lib/utils";
 import { PERSONALITIES, type PersonalityId } from "@/components/PersonalitySelector";
 import { PunditCover } from "@/components/PunditCover";
 import { coverageDateShortLabel, londonDate, londonTimeLabel } from "@/lib/london-date";
@@ -59,11 +60,11 @@ function Result({ item }: { item: PublicReceipt }) {
         id={title}
         className="serif mt-3 text-[clamp(28px,6vw,40px)] [overflow-wrap:anywhere]"
       >
-        {item.home}{" "}
+        {curly(item.home)}{" "}
         <span className="whitespace-nowrap">
           {item.homeScore}–{item.awayScore}
         </span>{" "}
-        {item.away}
+        {curly(item.away)}
       </h2>
       <div className="mt-5 max-w-prose text-[17px] leading-[1.45]">
         <h3 className="text-[15px] font-semibold">Before kickoff</h3>

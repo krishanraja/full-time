@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { Fragment } from "react";
 import { cn } from "@/lib/utils";
 
 // Ruling (Krish, 2026-10-19): every business site names Mindmaker LLC (USA)
@@ -7,11 +8,17 @@ import { cn } from "@/lib/utils";
 // and on the legal pages together.
 export const COMPANY_NOTE = "Full Time is a Mindmaker LLC company. Mindmaker Ltd in the UK.";
 
-/** The one-line company note, in the smallest text the app sets (14px). */
+/** The company note, in the smallest text the app sets (14px): one line, or
+ *  one line for each sentence where the column is narrow. */
 export function CompanyNote({ className }: { className?: string }) {
   return (
-    <p className={cn("text-balance text-[14px] leading-snug text-ink-2", className)}>
-      {COMPANY_NOTE}
+    <p className={cn("text-[14px] leading-snug text-ink-2", className)}>
+      {COMPANY_NOTE.split(/\s(?=Mindmaker Ltd)/).map((sentence, index) => (
+        <Fragment key={sentence}>
+          {index > 0 && " "}
+          <span className="inline-block">{sentence}</span>
+        </Fragment>
+      ))}
     </p>
   );
 }

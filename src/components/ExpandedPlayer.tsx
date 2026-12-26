@@ -288,10 +288,13 @@ function PlayerControls({ preview }: { preview?: Preview }) {
             </p>
           )}
         </div>
-        <div className="player-credit mt-[clamp(12px,3dvh,32px)] text-center text-[14px] text-ink-2">
-          {episode.format === "daily"
-            ? "AI Pundits write from checked match data. Synthetic voice. No broadcast audio."
-            : "Archive recording. Synthetic voice. No broadcast audio."}
+        <div className="player-credit mt-[clamp(12px,3dvh,32px)] text-balance text-center text-[14px] text-ink-2">
+          <span className="inline-block">
+            {episode.format === "daily"
+              ? "AI Pundits write from checked match data."
+              : "Archive recording."}
+          </span>{" "}
+          <span className="inline-block">Synthetic voice. No broadcast audio.</span>
         </div>
       </div>
     </>

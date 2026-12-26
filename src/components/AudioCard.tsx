@@ -3,6 +3,7 @@ import type { Episode } from "../data/mockEpisodes";
 import { canPause, playerStore, usePlayer } from "../lib/player-store";
 import { cn } from "../lib/utils";
 import { HapticButton } from "./HapticButton";
+import { MatchLine } from "./MatchLine";
 import { MatchSplit } from "./MatchSplit";
 import { PauseGlyph, PlayGlyph } from "./TransportGlyphs";
 
@@ -52,13 +53,13 @@ export function AudioCard({
         }}
         seed={episode.id}
         crests={false}
-        className={cn("-mx-4 mt-3", hero ? "h-[clamp(220px,34dvh,300px)]" : "h-[180px]")}
+        className={cn("-mx-[18px] mt-3", hero ? "h-[clamp(220px,34dvh,300px)]" : "h-[180px]")}
       />
       {episode.scoreKnown === false && (
         <p className="mt-2 text-[15px] text-ink-2">Score unavailable</p>
       )}
 
-      <h2 className={cn("serif mt-5", hero ? "text-[32px]" : "text-[24px]")}>{episode.title}</h2>
+      <h2 className={cn("serif mt-5", hero ? "text-[32px]" : "text-[24px]")}><MatchLine label={episode.title} /></h2>
       <p className="mt-2 text-[17px] leading-[1.35] text-ink-2">{episode.hook}</p>
 
       {/* transport */}

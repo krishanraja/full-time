@@ -1,7 +1,7 @@
 import { memo, useMemo, type CSSProperties, type ReactNode } from "react";
 import { crestNeedsPlate, nameEm, splitGrounds, weaveInk } from "@/lib/match-split";
 import { clubDisplayName } from "@/lib/premier-league";
-import { cn } from "@/lib/utils";
+import { cn, curly } from "@/lib/utils";
 import { ClubCrest } from "./ClubCrest";
 import { CrestDisc } from "./CrestDisc";
 import { MatchSeal } from "./MatchSeal";
@@ -75,7 +75,7 @@ export const MatchSplit = memo(function MatchSplit({
               className="match-split-name serif"
               style={{ "--em": nameEm(club).toFixed(2) } as CSSProperties}
             >
-              {clubDisplayName(club).replace("'", "’")}
+              {curly(clubDisplayName(club))}
             </span>
           </div>
         ))}

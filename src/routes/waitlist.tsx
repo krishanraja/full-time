@@ -59,7 +59,7 @@ function WaitlistPage() {
       </div>
       <Link
         to="/"
-        className="textlink mt-3 flex min-h-11 items-center justify-center text-[15px]"
+        className="textlink mt-3 inline-flex min-h-11 items-center text-[15px]"
       >
         Back to Today
       </Link>

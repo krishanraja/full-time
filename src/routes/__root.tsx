@@ -288,17 +288,20 @@ function RootComponent() {
         >
           <div
             // Today runs edge to edge, with its own gutter on each row.
-            // Every other route keeps its column.
+            // Teams does the same from 768px. Every other route keeps a
+            // column whose text starts at the header's own margin on a phone.
             className={`mx-auto flex w-full flex-1 flex-col ${
               pathname === "/"
                 ? ""
                 : wideLayout
-                  ? "max-w-5xl px-4"
+                  ? "max-w-6xl px-[var(--gutter)]"
                   : readingLayout
-                    ? "max-w-2xl px-4"
-                    : pathname === "/settings"
-                      ? "settings-column max-w-md px-4"
-                      : "max-w-md px-4"
+                    ? "max-w-[calc(40rem+2*var(--gutter))] px-[var(--gutter)]"
+                    : pathname === "/following"
+                      ? "max-w-md px-[var(--gutter)] md:max-w-none"
+                      : `max-w-[calc(34rem+2*var(--gutter))] px-[var(--gutter)] ${
+                          pathname === "/settings" ? "settings-column" : ""
+                        }`
             }`}
           >
             {pathname === "/" ? (

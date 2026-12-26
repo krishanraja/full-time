@@ -146,7 +146,7 @@ Two faces, both self-hosted from the app's own origin through `@fontsource` unde
 - **Ancizar Serif** (variable, weight 760, upright only) for the score, club names, AI Pundit names, and headings. A sentence set in the serif, such as the claim in "Show me why", uses weight 560;
 - **Schibsted Grotesk** for everything else: labels, status, times, and body copy, at weight 480.
 
-There is no mono face and no italic in the product shell. Everything is sentence case: state labels read "Ready" and "Playing". Nothing is letter-spaced, and no text is under 14 pixels, except club names on Teams on the narrowest phones (12.5 pixels). Body copy on Today is 17 pixels on a phone and 20 from 768 pixels. Links are underlined, 2 pixels.
+There is no mono face and no italic in the product shell. Everything is sentence case: state labels read "Ready" and "Playing". Nothing is letter-spaced, and no text is under 14 pixels, except club names on Teams on a phone (12.5 to 14 pixels, by its width) and The Wind-Up's line on a 320 pixel phone (13.3). Body copy on Today is 17 pixels on a phone and 20 from 768 pixels. Links are underlined, 2 pixels.
 
 Today has one dominant object: the split board with the seal that holds the score, edge to edge under the header, and the player under it. On a phone the covers, the AI Pundit and the player stack; from 960 pixels the covers sit on the left and the AI Pundit with the player on the right. Secondary explanation sits behind "Show me why". Avoid rows of marketing statistic cards above playback.
 
