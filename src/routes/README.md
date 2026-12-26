@@ -84,6 +84,7 @@ A returning email link may carry a bearer session in its URL fragment. The brows
 | URL                    | File                       | Current state                                                           |
 | ---------------------- | -------------------------- | ----------------------------------------------------------------------- |
 | `/api/public/feed.rss` | `api/public/feed[.]rss.ts` | Canonical Reporter RSS feed                                             |
+| `/cards/:id/:file` | `cards.$id.$file.ts` | The picture a shared show link previews, drawn on request for a public show; nothing is stored |
 | `/llms.txt` | `llms[.]txt.ts` | Product orientation, answer hub and recent playable archive entries from the shared release filter |
 | `/sitemap.xml` | `sitemap[.]xml.ts` | Indexable routes, the answer hub and released playable archive pages |
 | `/llms-full.txt`       | `llms-full[.]txt.ts`       | `llms.txt` orientation plus every answer-hub post in full; static       |

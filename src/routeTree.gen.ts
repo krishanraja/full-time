@@ -48,6 +48,7 @@ import { Route as ApiPublicFeedDotrssRouteImport } from './routes/api/public/fee
 import { Route as ApiPublicPunditsRouteImport } from './routes/api/public/pundits'
 import { Route as ApiPublicShareCountRouteImport } from './routes/api/public/share-count'
 import { Route as ApiStripeWebhookRouteImport } from './routes/api/stripe/webhook'
+import { Route as CardsIdFileRouteImport } from './routes/cards.$id.$file'
 import { Route as ApiPublicCronDailyDropRouteImport } from './routes/api/public/cron.daily-drop'
 import { Route as ApiPublicCronIngestRouteImport } from './routes/api/public/cron.ingest'
 import { Route as ApiPublicDropsTodayRouteImport } from './routes/api/public/drops.today'
@@ -262,6 +263,11 @@ const ApiStripeWebhookRoute = ApiStripeWebhookRouteImport.update({
   path: '/api/stripe/webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CardsIdFileRoute = CardsIdFileRouteImport.update({
+  id: '/cards/$id/$file',
+  path: '/cards/$id/$file',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCronDailyDropRoute = ApiPublicCronDailyDropRouteImport.update({
   id: '/api/public/cron/daily-drop',
   path: '/api/public/cron/daily-drop',
@@ -342,6 +348,7 @@ export interface FileRoutesByFullPath {
   '/api/public/pundits': typeof ApiPublicPunditsRouteWithChildren
   '/api/public/share-count': typeof ApiPublicShareCountRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
+  '/cards/$id/$file': typeof CardsIdFileRoute
   '/api/public/cron/daily-drop': typeof ApiPublicCronDailyDropRoute
   '/api/public/cron/ingest': typeof ApiPublicCronIngestRoute
   '/api/public/drops/today': typeof ApiPublicDropsTodayRoute
@@ -390,6 +397,7 @@ export interface FileRoutesByTo {
   '/api/public/pundits': typeof ApiPublicPunditsRouteWithChildren
   '/api/public/share-count': typeof ApiPublicShareCountRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
+  '/cards/$id/$file': typeof CardsIdFileRoute
   '/api/public/cron/daily-drop': typeof ApiPublicCronDailyDropRoute
   '/api/public/cron/ingest': typeof ApiPublicCronIngestRoute
   '/api/public/drops/today': typeof ApiPublicDropsTodayRoute
@@ -439,6 +447,7 @@ export interface FileRoutesById {
   '/api/public/pundits': typeof ApiPublicPunditsRouteWithChildren
   '/api/public/share-count': typeof ApiPublicShareCountRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
+  '/cards/$id/$file': typeof CardsIdFileRoute
   '/api/public/cron/daily-drop': typeof ApiPublicCronDailyDropRoute
   '/api/public/cron/ingest': typeof ApiPublicCronIngestRoute
   '/api/public/drops/today': typeof ApiPublicDropsTodayRoute
@@ -489,6 +498,7 @@ export interface FileRouteTypes {
     | '/api/public/pundits'
     | '/api/public/share-count'
     | '/api/stripe/webhook'
+    | '/cards/$id/$file'
     | '/api/public/cron/daily-drop'
     | '/api/public/cron/ingest'
     | '/api/public/drops/today'
@@ -537,6 +547,7 @@ export interface FileRouteTypes {
     | '/api/public/pundits'
     | '/api/public/share-count'
     | '/api/stripe/webhook'
+    | '/cards/$id/$file'
     | '/api/public/cron/daily-drop'
     | '/api/public/cron/ingest'
     | '/api/public/drops/today'
@@ -585,6 +596,7 @@ export interface FileRouteTypes {
     | '/api/public/pundits'
     | '/api/public/share-count'
     | '/api/stripe/webhook'
+    | '/cards/$id/$file'
     | '/api/public/cron/daily-drop'
     | '/api/public/cron/ingest'
     | '/api/public/drops/today'
@@ -634,6 +646,7 @@ export interface RootRouteChildren {
   ApiPublicPunditsRoute: typeof ApiPublicPunditsRouteWithChildren
   ApiPublicShareCountRoute: typeof ApiPublicShareCountRoute
   ApiStripeWebhookRoute: typeof ApiStripeWebhookRoute
+  CardsIdFileRoute: typeof CardsIdFileRoute
   ApiPublicCronDailyDropRoute: typeof ApiPublicCronDailyDropRoute
   ApiPublicCronIngestRoute: typeof ApiPublicCronIngestRoute
   ApiPublicDropsTodayRoute: typeof ApiPublicDropsTodayRoute
@@ -916,6 +929,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiStripeWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/cards/$id/$file': {
+      id: '/cards/$id/$file'
+      path: '/cards/$id/$file'
+      fullPath: '/cards/$id/$file'
+      preLoaderRoute: typeof CardsIdFileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/cron/daily-drop': {
       id: '/api/public/cron/daily-drop'
       path: '/api/public/cron/daily-drop'
@@ -1021,6 +1041,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicPunditsRoute: ApiPublicPunditsRouteWithChildren,
   ApiPublicShareCountRoute: ApiPublicShareCountRoute,
   ApiStripeWebhookRoute: ApiStripeWebhookRoute,
+  CardsIdFileRoute: CardsIdFileRoute,
   ApiPublicCronDailyDropRoute: ApiPublicCronDailyDropRoute,
   ApiPublicCronIngestRoute: ApiPublicCronIngestRoute,
   ApiPublicDropsTodayRoute: ApiPublicDropsTodayRoute,
