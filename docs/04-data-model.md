@@ -167,7 +167,7 @@ Never use `user_metadata` for authorization. Never rely on `TO authenticated` wi
 
 ### What a listener role can read directly
 
-Two migrations close the direct reads. They are written and tested, and have not been applied to the live database as of 27 December 2026.
+Two migrations close the direct reads. Both were applied to the live database on 27 December 2026 with Krish's yes, and read back.
 
 `20261227090000_released_reads_only.sql` applies to the signed-out role (`anon`) and the signed-in role (`authenticated`):
 
@@ -183,7 +183,7 @@ Two migrations close the direct reads. They are written and tested, and have not
 
 A new column on these tables is private until a migration grants it. If a page needs one, add the grant and update `tests/listener-reads.local.sql`. `PUBLIC_FORECAST_SCORES_ENABLED` must stay false, because the scores are no longer readable by the public role and `/predictions` would return an error.
 
-`pnpm run test:operations` checks the rows, the columns, the file listing and the public pages for both roles. To undo the change, restore the table grants and drop the four restrictive policies. That reopens the gap, so hold publication first.
+`pnpm run test:operations` checks the rows, the columns, the file listing and the public pages for both roles. To undo the change, drop the four restrictive policies, revoke the column grants, then restore the table grants and the two storage policies. That reopens the gap, so hold publication first.
 
 ### Local publication boundary check · 22 December 2026
 
