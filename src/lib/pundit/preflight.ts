@@ -53,8 +53,8 @@ export type PreflightReadings = {
 };
 
 export type PreflightReport = PreflightReadings & {
-  /** Ready covers every requested voice. A public night can start with fewer
-   * once PUBLIC_NIGHT_MIN_VOICES is below six. */
+  /** Ready covers every requested voice. A public night can start with fewer,
+   * down to PUBLIC_NIGHT_MIN_VOICES. */
   ready: boolean;
   canStart: boolean;
   requestedPundits: readonly string[];
@@ -70,14 +70,14 @@ const REQUIRED_SETTINGS = [
 ] as const;
 
 /** The fewest approved voices a public night may start with. Krish decided on
- *  27 December 2026 that one is enough. It stays at six until the live database
- *  agrees: today it refuses a public draft with fewer shows, after the writing
- *  is paid for. Lower it to one, with the one test that pins it, only once both
- *  waiting migrations are applied. The first lets such a night be saved, and
- *  the second lets it be released or retired:
+ *  27 December 2026 that one is enough. The live database has agreed since that
+ *  day, when two migrations were applied. The first lets a night of one to six
+ *  shows be saved, and the second lets it be released or retired:
  *  20261227120000_public_draft_one_to_six_shows.sql and
- *  20261227121500_release_one_to_six_shows.sql. */
-export const PUBLIC_NIGHT_MIN_VOICES = 6;
+ *  20261227121500_release_one_to_six_shows.sql. Put this back to six before
+ *  either is undone. Otherwise a smaller night is refused after its writing is
+ *  paid for. */
+export const PUBLIC_NIGHT_MIN_VOICES = 1;
 
 export function draftBlocker(drop: PreflightReadings["existingDrop"], matchId?: string) {
   if (!drop) return null;

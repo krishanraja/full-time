@@ -251,8 +251,7 @@ describe("no model work before a viable run", () => {
     local.voices = PUNDIT_IDS.slice(0, PUBLIC_NIGHT_MIN_VOICES);
     expect(await run()).toMatchObject({ clearedPundits: local.voices });
   });
-  // The next two run with the limit at one, as it will be once the live
-  // database accepts a public night with fewer than six shows.
+  // The next two run with the limit at one, as it is today.
   it("preserves individual withholding and still needs an eligible recording", async () => {
     local.minimum = 1;
     local.voices = ["zen"];
