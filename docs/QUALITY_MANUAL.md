@@ -9,7 +9,7 @@
 1. **Find the break.** Trace the first missing match day after 19 October. It needs Krish's approval for one read of the live database (`scripts/trace-coverage-day.sql`). The list of applied migrations was read on 26 December (step 3).
 2. **Get this season's match data.** The free plan refuses this season. That is the probable cause, unconfirmed in production. Krish chooses a paid plan or another source.
 3. **Match the database to the code.** Main has 16 migrations added since commit `1cdd416`. Applied to the live database on 26 December 2026 at 22:08 UTC, with Krish's yes, and read back. Until then the 00:15 UTC intake refused to store a match ([operations](06-ops.md#match-intake-and-recovery)). The listening step also needs private storage that somebody has checked.
-4. **Close the direct reads.** Local tests read held shows straight from the database. Publication stays on hold until that is shut ([closeout](19-release-state.md#match-mornings-engineering-closeout)).
+4. **Close the direct reads.** The fix is written and tested on a disposable database (27 December). It is not live. Publication stays on hold until Krish approves it, it is applied and it is read back ([closeout](19-release-state.md#match-mornings-engineering-closeout)).
 5. **Write one show that passes.** Krish approves the spend first. The script must clear every check on that edition. The last paid try, on 27 October, did not.
 6. **Krish hears the whole recording and decides.** His decision is recorded against that exact recording. Then somebody runs `.github/workflows/publish-drop.yml` by hand with the show, the revision and the decision ([review and release](06-ops.md#review-and-release)).
 
@@ -183,7 +183,7 @@ Follow [the order of instruments](../AGENTS.md#the-order-of-instruments): read s
 - **Match data for this season.** Krish: a paid plan or another source, with its cost.
 - **The database and the deployment.** Read live on 26 December 2026: all 16 migrations are applied, and the site runs the newest `main`.
 - **The evidence intake.** Read live, on GitHub: the run of Sunday 27 December. The 24 December run started and collected, then failed because the evidence pack refused possession in tenths. Replaying its collected snapshot passes with the fix. A run that ends green, with its live check, is still to come.
-- **Direct reads of held shows.** Engineering: prove each kind of visitor is refused, on the live schema.
+- **Direct reads of held shows.** Krish: approve the [two migrations](04-data-model.md#what-a-listener-role-can-read-directly). Engineering: apply them, then prove each kind of visitor is refused on the live schema.
 - **Five voices have no approved recording.** Krish hears them after one voice is reliable.
 - **The browser and database rehearsals run by hand only.** `pnpm run test:listener` and `pnpm run test:operations` need a browser and a database on the machine.
 - **Built and switched off.** Checkout, prediction registration and public forecast scores ([NOW.md](../NOW.md)). `/receipts` answers but nothing in the app links to it.

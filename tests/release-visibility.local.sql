@@ -1,5 +1,5 @@
--- Disposable database only. The proposed SELECT policies are tested inside
--- this rollback, outside the migration chain. A real access change requires review.
+-- Disposable database only. Checks the read rules in the migration chain
+-- against synthetic rows, which are rolled back.
 begin;
 do $check$
 begin
@@ -41,11 +41,7 @@ insert into public.pundit_variants (
   case when x=6 then now()+interval '1 day' when x=11 then now()-interval '10000 days' else now() end
   from generate_series(1,19) x;
 
-set local role anon;
-select count(*) as before_visible from public.pundit_variants where harness_version='local-release-visibility';
-reset role;
-
--- Before the SELECT trial, exercise the actual INSERT contract independently.
+-- First exercise the actual INSERT contract independently.
 -- Direct API requests may bypass the player and ask for an invalid listen.
 insert into auth.users(id,email,is_anonymous) values
   ('82220000-0000-4000-8000-000000000001','eligibility@example.invalid',false);
@@ -72,31 +68,6 @@ end;
 $listen$;
 reset role;
 
--- Proposal only. The existing public policies remain in place. These checks
--- are restrictive and apply only to the two listener roles.
-create policy "Completed public days" on public.daily_drops
-  as restrictive for select to anon, authenticated using (
-    isfinite(coverage_date)
-    and coverage_date < (now() at time zone 'Europe/London')::date
-    and (status = 'off_day' or (status = 'published' and published_at <= now()
-      and (published_at at time zone 'Europe/London')::date >= coverage_date))
-  );
-create policy "Released daily audio" on public.pundit_variants
-  as restrictive for select to anon, authenticated using (
-    status = 'published' and published_at <= now()
-    and audio_duration_sec > 0 and audio_bytes between 1 and 9007199254740991
-    and audio_url ~* '^https://[a-z0-9][a-z0-9.-]*(:[0-9]{1,5})?/[^[:space:]]+$'
-    and coalesce(substring(audio_url from '(?i)^https://[^/:]+:([0-9]{1,5})/')::int,443)
-      between 1 and 65535
-    and exists (
-      select 1 from public.daily_drops d
-      where d.id = drop_id and d.status = 'published'
-        and d.published_at <= now()
-        and (pundit_variants.published_at at time zone 'Europe/London')::date >= d.coverage_date
-        and d.coverage_date < (now() at time zone 'Europe/London')::date
-    )
-  );
-
 do $verify$
 declare
   viewer text;
@@ -105,12 +76,12 @@ begin
   foreach viewer in array array['anon','authenticated'] loop
     execute format('set local role %I',viewer);
     select array_agg(id order by id) into ids from public.pundit_variants
-      where harness_version='local-release-visibility';
+      where id::text like '84200000-0000-4000-8000-%';
     if ids is distinct from array['84200000-0000-4000-8000-000000000001'::uuid,'84200000-0000-4000-8000-000000000017'::uuid] then
       raise exception 'Unexpected editions for %: %',viewer,ids;
     end if;
-    if (select count(*) from public.daily_drops where harness_version='local-release-visibility') <> 14
-       or not exists(select 1 from public.daily_drops where harness_version='local-release-visibility' and status='off_day') then
+    if (select count(*) from public.daily_drops where id::text like '83200000-0000-4000-8000-%') <> 14
+       or not exists(select 1 from public.daily_drops where id::text like '83200000-0000-4000-8000-%' and status='off_day') then
       raise exception 'Wrong public day visibility for %',viewer;
     end if;
     reset role;
@@ -123,4 +94,4 @@ begin
 end;
 $verify$;
 rollback;
-select 'PASS' as result, '2/19 daily inserts, 2/19 rows for either listener role during the trial, 19/19 for service' as tested;
+select 'PASS' as result, '2/19 daily inserts, 2/19 rows for either listener role, 19/19 for service' as tested;

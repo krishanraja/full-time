@@ -1,5 +1,5 @@
--- Local policy proposal only. The transaction always rolls back, including
--- the new policy. No live or migration-chain grants or changes.
+-- Disposable database only. Checks the archive read rule in the migration
+-- chain against synthetic rows, which are rolled back.
 begin;
 do $check$
 begin
@@ -28,25 +28,6 @@ select 'archive_r_'||i, case i when 3 then 'draft' when 4 then 'held' when 5 the
   now() + case i when 6 then interval '1 day' when 7 then interval '-3 days' else interval '-1 day' end
   from generate_series(1,11)i;
 
-set local role anon;
-select count(*) as visible_before from public.episodes where match_id like 'archive\_r\_%';
-reset role;
-
--- Restrict draft visibility without hiding legitimately released transcripts
--- that predate the cross-check or lack audio. Application checks still reject
--- bad media URLs. No changes to the storage bucket are implied here.
-create policy "Released archive transcripts" on public.episodes
-  as restrictive for select to anon, authenticated using (
-    status = 'published' and published_at <= now()
-    and exists (
-      select 1 from public.matches m
-      left join public.match_context c on c.match_id = m.id
-      where m.id = episodes.match_id and m.league_id = 'af_39'
-        and m.status = 'finished' and m.kickoff_at <= episodes.published_at
-        and c.feeds_agree is distinct from false
-    )
-  );
-
 do $verify$
 declare
   viewer text;
@@ -66,5 +47,4 @@ begin
 end;
 $verify$;
 rollback;
-select 'PASS' as result, 'two published transcripts for both public roles, eleven for service' as tested,
-  not exists(select 1 from pg_policies where tablename='episodes' and policyname='Released archive transcripts') as restored;
+select 'PASS' as result, 'two published transcripts for both public roles, eleven for service' as tested;

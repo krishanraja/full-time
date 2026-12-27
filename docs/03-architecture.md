@@ -91,7 +91,7 @@ flowchart LR
 ```
 
 - Browser code never receives service-role, model, TTS, cron, or payment secrets.
-- The public app requires released parent and child records. Direct database visibility is a separate [policy review](./04-data-model.md#rls-and-grants).
+- The public app requires released parent and child records. Direct database reads follow [their own rules](./04-data-model.md#what-a-listener-role-can-read-directly).
 - User rows are owner-scoped with RLS.
 - Internal editorial, research, evaluation, voice, and release tables are service-role only.
 - Older media may still use public storage paths. New candidate recordings and artwork require a separately verified private review bucket. Public requests for those files go through the release check, including byte ranges.

@@ -653,8 +653,8 @@ it
         child + "&production_token=not.is.null&select=id",
         process.env.FT_TEST_ANON_KEY,
       );
-      expect(res.status).toBe(200);
-      expect(await res.json()).toEqual([]);
+      // The column itself is private to a listener role.
+      expect([401, 403]).toContain(res.status);
     }
     await expect(patch(child, { transcript: "Cannot replace" })).rejects.toThrow(/immutable/);
     const [completed] = await serviceRest<

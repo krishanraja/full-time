@@ -10,7 +10,9 @@ import { comparisonFixture, syntheticDraft, useLocalDatabase } from "./editorial
 
 const step = vi.hoisted(() => ({ id: "" }));
 vi.mock("workflow", () => ({ getStepMetadata: () => ({ stepId: step.id }) }));
-vi.mock("@/lib/pundit/preflight.server", () => ({ requireRecordingPath: async () => {} }));
+vi.mock("@/lib/pundit/preflight.server", () => ({
+  requireRecordingPath: async (request: { punditIds?: string[] }) => request.punditIds,
+}));
 
 const coverageDate = "2026-12-06";
 const path = `editorial_runs?coverage_date=eq.${coverageDate}&mode=eq.full_rehearsal`;
@@ -202,7 +204,8 @@ it("will not spend on delayed claims, scripts or recording after another worker 
   expect(original).toBeTruthy();
   const owner = { runId: original!.id, claimToken: original!.claim_token, mode: input.mode };
   const models = fixture();
-  const prepare = () => prepareEditorialStep(input.matchId, coverageDate, owner, input.punditIds);
+  const prepare = () =>
+    prepareEditorialStep(input.matchId, coverageDate, owner, input.punditIds, 6);
   const prepared = await prepare();
   if ("failed" in prepared) throw new Error(prepared.failure);
   expect(models).toHaveBeenCalledTimes(1);
@@ -235,6 +238,7 @@ it("will not spend on delayed claims, scripts or recording after another worker 
         claims: prepared.claims,
         originalityVersion: prepared.originalityVersion,
         maxAttempts: 1,
+        limitUsd: 2,
       }),
     ),
     producePunditStep({
@@ -309,7 +313,8 @@ it("keeps comparison text out of durable work and refuses a changed or expired s
   const comparison = "An invented and private sentence for this isolated comparison";
   const reference = await comparisonFixture(comparison);
   const calls = fixture();
-  const prepare = () => prepareEditorialStep(input.matchId, coverageDate, owner, input.punditIds);
+  const prepare = () =>
+    prepareEditorialStep(input.matchId, coverageDate, owner, input.punditIds, 6);
   try {
     const ready = await prepare();
     if ("failed" in ready) throw Error(ready.failure);
@@ -327,6 +332,7 @@ it("keeps comparison text out of durable work and refuses a changed or expired s
         claims: ready.claims,
         originalityVersion: ready.originalityVersion,
         maxAttempts: 1,
+        limitUsd: 2,
       });
     await expect
       .soft(write())

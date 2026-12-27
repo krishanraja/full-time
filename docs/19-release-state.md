@@ -3,7 +3,7 @@
 - **Status:** Current release source of truth
 - **Owner:** Founder and release operator
 - **Purpose:** Record what is live, what is disabled, what remains inconsistent, and what must happen next.
-- **Last reviewed:** 2026-12-26
+- **Last reviewed:** 2026-12-27
 
 ## Match mornings engineering closeout
 
@@ -13,7 +13,7 @@ The code at `72ceed9` was tested against a disposable database. On 23 December, 
 | --- | --- | --- |
 | Intake and recovery | The rehearsal distinguished a refused season from a rest day, held a disputed score and replayed recovery without duplication. | The operator needs to trace the first missing match day after 19 October from the scheduled run through public delivery. |
 | Listening and return | A saved voice followed a test account across browsers. Two synthetic mornings counted one returning listener. Withdrawal removed access through the app. | Verify real playback, a second distinct listening day and the next alarm before reporting recovery. |
-| Database and access | The local restore covered 55 tables. Direct reads still exposed held material on the tested schema. | Review the 16 migrations added since `1cdd416` and prove direct reads deny held content and hidden forecasts for each listener role. |
+| Database and access | The local restore covered 55 tables. Direct reads still exposed held material on the tested schema. | The fix for direct reads is written and passes on a disposable database for each listener role (27 December). Apply it to the live database with Krish's approval, then read it back. |
 | Editorial and billing | Local tests exercised withholding and existing subscriber access. | Krish retains factual, rights and listening approval. Willingness to pay remains unproven. Keep new checkout closed. |
 
 **Reproduce the checks.** Use Node 24 and pnpm 11.20.0 on a clean checkout. Follow the [verification baseline](06-ops.md#verification-baseline) and run `pnpm run test:listener`, `pnpm run test:operations` and, after building, `pnpm run test:bundle`. The engineering run passed 1,970 tests with two private-corpus skips. Record any skipped checks separately.
