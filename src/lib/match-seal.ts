@@ -4,9 +4,8 @@ import type { ClubInks } from "./club-colours";
  *
  *  Ruling (Krish, 2026-10-02): adopt the premium design. A guilloche weave,
  *  like a watch dial or a banknote, in the home club's ink on the left half
- *  and the away club's on the right, around a 90-minute track whose marks
- *  echo the stopwatch in the Full Time mark: full time at the top, half time
- *  at the bottom, so the halfway line runs through both.
+ *  and the away club's on the right, around a 90-minute track marked like
+ *  a stopwatch: full time at the top, half time at the bottom, so the halfway line runs through both.
  *
  *  The weave is set by the match: more goals make it finer, the drop id sets
  *  its rhythm and rotation, the winner's half prints at full strength.

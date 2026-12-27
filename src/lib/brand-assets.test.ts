@@ -24,8 +24,8 @@ describe("brand image files", () => {
     expect([meta.width, meta.height]).toEqual([size, size]);
   });
 
-  it("the apple touch icon and maskable icon are opaque", async () => {
-    for (const name of ["apple-touch-icon.png", "icon-maskable-512.png"]) {
+  it("the apple touch icon, maskable icon and podcast cover are opaque", async () => {
+    for (const name of ["apple-touch-icon.png", "icon-maskable-512.png", "podcast-cover.png"]) {
       expect((await sharp(pub(name)).stats()).isOpaque, name).toBe(true);
     }
   });
@@ -68,6 +68,29 @@ describe("brand image files", () => {
     const svg = readFileSync(pub("favicon.svg"), "utf8");
     expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
     expect(svg).toContain("#6BFF46");
+  });
+
+  // One master drawing (Ruling, Krish, 2026-12-27: the side-eye football), so a
+  // tab icon can never drift from the logo beside it.
+  it("the favicon and the app icons are the master drawings of the mark", async () => {
+    const asset = (name: string) => resolve(process.cwd(), "src/assets", name);
+    const path = (file: string) => readFileSync(file, "utf8").match(/<path[^>]*\/>/)?.[0] ?? "none";
+    const favicon = readFileSync(pub("favicon.svg"), "utf8");
+    expect(favicon).toContain(path(asset("full-time-mark.svg")));
+    expect(favicon).toContain(path(asset("full-time-mark-small.svg")));
+
+    const pixels = (input: string) =>
+      sharp(input, { density: 144 })
+        .resize(192, 192)
+        .ensureAlpha()
+        .extractChannel(3)
+        .raw()
+        .toBuffer();
+    const drawn = await pixels(asset("full-time-mark.svg"));
+    const icon = await pixels(pub("icon-192.png"));
+    let gap = 0;
+    for (let i = 0; i < drawn.length; i += 1) gap += Math.abs(drawn[i] - icon[i]);
+    expect(gap / drawn.length).toBeLessThan(4);
   });
 
   it("the manifest declares only sizes the files have", async () => {

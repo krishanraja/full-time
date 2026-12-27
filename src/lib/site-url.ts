@@ -8,8 +8,8 @@ export const SITE_URL = process.env.APP_URL ?? "https://fulltime.fm";
 // Spotify cover spec) used as the RSS channel/item itunes:image. Until
 // 2026-10-21 this pointed at /icon-512.png, which was secretly the same
 // 2000px file; the icons are now their true sizes, so the cover has its own
-// file, byte-identical to the old one. scripts/generate-brand-images.mjs
-// writes it. A bespoke podcast cover is a Krish-polish item.
+// file: the mark over the wordmark on the umber ground, with no transparency,
+// written by scripts/generate-brand-images.mjs.
 export const DEFAULT_COVER_IMAGE_URL = `${SITE_URL}/podcast-cover.png`;
 
 // The brand logo at a true 512x512, for schema.org Organization.logo.

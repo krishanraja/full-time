@@ -17,7 +17,7 @@ export function Wordmark({ className = "" }: { className?: string }) {
   );
 }
 
-/** The stopwatch + football monogram. Served from /icon-192.png so it resolves on any host. */
+/** The side-eye football. Served from /icon-192.png so it resolves on any host. */
 export function LogoMark({ className = "" }: { className?: string }) {
   return <img src="/icon-192.png" alt="" aria-hidden draggable={false} className={className} />;
 }
