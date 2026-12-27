@@ -40,6 +40,7 @@ Objection it answers: "AI-generated editorial cannot be held to a standard." Her
 
 <!-- north-star-state {"week_of":"2026-12-21","week_target":214,"current":0,"current_as_of":"2026-12-27","current_source":"Supabase FullTime listens: listeners with listens on two or more days in the last 7, read-only","urgency":5,"urgency_reason":"under 40% of the week's target two weeks running (0% now)"} --> **North Star number: U5, needs a new plan.** Listeners who come back within the same week: 0, against 214 this week, 214 to go, on the way to 10,000 by 31 May 2027. Stop everything that does not help this number.
 
+- Full Time has its own logo, the side-eye football, in place of the robot ball. Krish chose it from three original drawings on 27 December 2026. The website header, the browser-tab and phone icons, the podcast cover and the sharing card all come from one master drawing, src/assets/full-time-mark.svg. (2026-12-27)
 - Full Time's logo pictures no longer carry the hidden notes Canva had put inside them (an author's name, account ids and the name of the template the ball mark was started from). Every pixel is the same, and a test now stops any picture in the site's folders from carrying such notes again. (2026-12-27) (2026-12-27)
 - Unreleased shows can no longer be read straight from the database. Krish approved it, and both database changes were applied to the live site and read back on 27 December. The public pages, the podcast feed and the recordings answered exactly as before. The $6 limit on each nightly run is also live. Model spend: $0. (2026-12-27)
 - The fix that stops unreleased shows being read straight from the database is written and tested on a disposable database. It is not live. It needs Krish's yes for two database changes, `20261227090000_released_reads_only.sql` and `20261227091500_no_public_file_listing.sql`. The $6 limit on each nightly run has been live since 27 December. The database tests for that limit had been left out of date and are repaired. Model spend: $0. (2026-12-27)
@@ -61,6 +62,7 @@ Objection it answers: "AI-generated editorial cannot be held to a standard." Her
 
 ## What changed recently
 
+- 2026-12-27 src/assets, public, scripts/generate-brand-images.mjs, src/lib/brand-assets.test.ts and docs/01-brand.md. The podcast cover now carries the name under the logo and has no transparency. The question of whether to keep or redraw the old ball is settled.
 - 2026-12-27 public/podcast-cover.png, three pictures in src/assets, src/lib/brand-assets.test.ts and docs/01-brand.md. The ball mark was started from a Canva template, so it may not be exclusive to Full Time; whether to keep it or have it redrawn is Krish's to decide. (2026-12-27)
 - 2026-12-25 src/lib/match-split.ts and its test, src/components/MatchSplit.tsx, src/components/MatchLine.tsx, src/components/TransportGlyphs.tsx, src/styles.css, the Today, player, Teams, Settings, archive, recap, receipts, answers and plain-page components, src/lib/error-page.ts, public/og-card.png, public/licenses/, src/lib/pundit/share-card.server.ts and its test, src/lib/pundit/share-card-fonts.ts, scripts/build-card-fonts.py, src/components/ConsentBanner.tsx, tests/listener.local.mjs, tests/built-listener.local.mjs, docs/01-brand.md, docs/02-developer.md, docs/11-legal.md, docs/12-roadmap.md, docs/QUALITY_MANUAL.md.
 - 2026-12-26 `docs/22-vision-and-beta.md` and `docs/09-growth.md` say that PostHog sees only listeners who said yes to the consent banner, so testers who say no are missing from three rows of the release bar.
@@ -81,7 +83,7 @@ Earlier bullets are archived verbatim in `docs/history/LOG.md`, newest first.
 
 ## What is next and what is waiting on Krish
 
-- Next (2026-12-27): The first step under "What is next" stands: get a checked show in front of listeners again.
+- Next (2026-12-27): Krish looks at the social board redrawn with the new logo and says yes or no.
 - Waiting on Krish, separate from the next show: choose a lawyer to check the consent banner's wording and answer the open questions in `docs/11-legal.md`. The banner is already live. Clears when the answers are recorded there.
 - Hold launch and new checkout. The [engineering closeout](docs/19-release-state.md#match-mornings-engineering-closeout) records a simulated return and a direct database access gap. Follow the [release checklist](docs/launch-checklist.md) before resuming publication.
 - Open: one signed-in test play, to prove the count works. Clears when that play appears in `listens`.
