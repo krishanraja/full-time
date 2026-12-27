@@ -40,6 +40,7 @@ Objection it answers: "AI-generated editorial cannot be held to a standard." Her
 
 <!-- north-star-state {"week_of":"2026-12-21","week_target":214,"current":0,"current_as_of":"2026-12-21","current_source":"Supabase FullTime listens, read by the Control Center North Star reader, read-only","urgency":5,"urgency_reason":"under 40% of the week's target two weeks running (0% now)"} --> **North Star number: U5, stalled.** Listeners who come back within the same week: 0, against 214 this week, on the way to 10,000 by 31 May 2027. The 14 December checkpoint (169) was missed. Everything else pauses unless it moves the number.
 
+- Full Time takes the club-colour split look Krish approved from pictures on 25 December 2026 ("The rest you can upgrade"): the match is a board split into the two clubs' colours with the score in the seal, Ancizar Serif replaces the old serif, play and progress are cream, lime stays on the brand mark only. Built on Today (all its states), the players, Teams, Settings, the archive, recap, receipts, answers, the plain pages, the server error page and the default link preview. The share image stored with each new show is redrawn too: the AI Pundit's paper with white type in the two site fonts, and the card a shared show link previews is the same one. Images already stored are not redrawn. After a separate review the board was set again for tablets and for phones held sideways, Teams now runs across the page from 768 pixels, the keyboard ring shows on the chosen AI Pundit's cover and every separator is a comma, on the answers pages and their Markdown copies too. The server now draws the analytics question, so the page no longer jumps on a first visit, and a small script in the head hides it from someone who has answered. The look does not move the returning-listener number. Model spend: $0. (2026-12-25)
 - The live database caught up with the code. With Krish's yes, 16 waiting changes were applied at 22:08 UTC on 26 December and read back; no rows were lost and visitors cannot read the new private tables. The import can store a match again once the match-data plan is paid, signed-in plays can be counted, and the fact cards on the latest show are back. The product documents now say what is live. Model spend: $0. (2026-12-26)
 - The count of new listeners who arrive from a link a fan shared is built and switched off. With the switch off nothing is sent or stored, and with it on nothing happens until the listener says yes. All nineteen of the growth repository's test cases give the right number, using invented listeners. The live database was not changed, and no page has a share button that carries the code yet. Model spend: $0. (2026-12-26)
 - The consent banner has been live since 26 December (pull request 164), by Krish's ruling, before counsel has checked it. Google Analytics and PostHog load only after a listener says yes. Model spend: $0. (2026-12-26)
@@ -56,6 +57,7 @@ Objection it answers: "AI-generated editorial cannot be held to a standard." Her
 
 ## What changed recently
 
+- 2026-12-25 src/lib/match-split.ts and its test, src/components/MatchSplit.tsx, src/components/MatchLine.tsx, src/components/TransportGlyphs.tsx, src/styles.css, the Today, player, Teams, Settings, archive, recap, receipts, answers and plain-page components, src/lib/error-page.ts, public/og-card.png, public/licenses/, src/lib/pundit/share-card.server.ts and its test, src/lib/pundit/share-card-fonts.ts, scripts/build-card-fonts.py, src/components/ConsentBanner.tsx, tests/listener.local.mjs, tests/built-listener.local.mjs, docs/01-brand.md, docs/02-developer.md, docs/11-legal.md, docs/12-roadmap.md, docs/QUALITY_MANUAL.md.
 - 2026-12-26 `docs/22-vision-and-beta.md` and `docs/09-growth.md` say that PostHog sees only listeners who said yes to the consent banner, so testers who say no are missing from three rows of the release bar.
 - 2026-12-26 `docs/29-share-count.md` says what the count would store and what must happen before it is turned on.
 - 2026-12-26 `docs/11-legal.md` records the ruling and lists seven open questions for counsel. Analytics will count fewer people from this date, because those who say no or do not answer are not counted.
@@ -74,7 +76,7 @@ Earlier bullets are archived verbatim in `docs/history/LOG.md`, newest first.
 
 ## What is next and what is waiting on Krish
 
-- Next (2026-12-26): Get a show out again, in this order. Krish answers whether a session builds a $6 limit on each nightly run, because October's runs cost $5.12 to $8.99. He answers four questions about the Reporter's voice (on his actions list), because no voice passes the live check today. Only then does he renew the API-Football plan (`docs/28-match-data-access.md`). The proof is a coverage date after 19 October on `/api/public/drops/today`.
+- Next (2026-12-25): Look at the pull request's Vercel preview at 390x844, 320x568, 844x390, 768x1024, 1280x720, 1440x900 and 1920x1080 for a win, a draw, a clash pair and a failed crest before it is marked ready.
 - Waiting on Krish, separate from the next show: choose a lawyer to check the consent banner's wording and answer the open questions in `docs/11-legal.md`. The banner is already live. Clears when the answers are recorded there.
 - Hold launch and new checkout. The [engineering closeout](docs/19-release-state.md#match-mornings-engineering-closeout) records a simulated return and a direct database access gap. Follow the [release checklist](docs/launch-checklist.md) before resuming publication.
 - Open: one signed-in test play, to prove the count works. Clears when that play appears in `listens`.
@@ -82,7 +84,7 @@ Earlier bullets are archived verbatim in `docs/history/LOG.md`, newest first.
 - Waiting on the schedule: the scheduled intake of 22 December failed on the possession figure, since fixed (PR #157). Clears when a scheduled receipt says `complete`; if it fails, a Full Time session fixes the step the receipt names.
 - Waiting on Krish, asked 2026-11-01, no answer recorded as of 2026-12-21, not yet filed: release the growth-full-time engine in Control Center. There is nothing new to promote until a show publishes, so this waits for the next show. The Codex lane stays shut until then.
 - Waiting on Krish, asked 2026-10-29, no answer recorded as of 2026-12-21, not yet filed: the RSS owner address, whether a one-pundit diagnostic may publish, the licence basis for standings, and whether the OpenAI judges outlast 2026-10-01 (`docs/history/LOG.md`, 2026-10-29).
-- North Star check (2026-12-26): holds.
+- North Star check (2026-12-25): holds.
 
 ## Read next
 
