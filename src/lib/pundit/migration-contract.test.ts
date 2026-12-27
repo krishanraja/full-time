@@ -1,10 +1,87 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 function migration(name: string) {
   return readFileSync(resolve(process.cwd(), "supabase", "migrations", name), "utf8");
 }
+
+const creates = (name: string) =>
+  new RegExp(`create (or replace )?function public\\.${name}\\(`, "i");
+
+/** The whole of one function as a migration writes it, name to closing mark. */
+function definition(file: string, name: string) {
+  const sql = migration(file);
+  const start = sql.search(creates(name));
+  const end = sql.indexOf("\n$$;", start);
+  if (start < 0 || end < 0) throw new Error(`${file} does not define ${name}.`);
+  return sql.slice(sql.indexOf("function public.", start), end);
+}
+
+function newest(name: string) {
+  const files = readdirSync(resolve(process.cwd(), "supabase", "migrations")).sort();
+  const file = files.filter((entry) => creates(name).test(migration(entry))).at(-1);
+  if (!file) throw new Error(`No migration defines ${name}.`);
+  return definition(file, name);
+}
+
+/** Ruling (Krish, 2026-12-27): a public night may go out with one to five
+ *  shows. Four functions each counted to six on the way to a listener, so one
+ *  left behind would stop a night that was already paid for. Every other line
+ *  has to stay as it was. */
+const SHOW_COUNT_CHANGES = [
+  {
+    name: "store_editorial_draft",
+    was: "20261222104500_editorial_revision.sql",
+    now: "20261227120000_public_draft_one_to_six_shows.sql",
+    before: `    or (p_publication and jsonb_array_length(p_scripts) <> 6)
+`,
+    after: "",
+  },
+  {
+    name: "publish_reviewed_drop",
+    was: "20261222112000_reviewed_publication.sql",
+    now: "20261227121500_release_one_to_six_shows.sql",
+    before: "editorial_revision=target_revision)<>6\n    then raise exception 'Incomplete",
+    after:
+      "editorial_revision=target_revision)\n      not between 1 and 6\n    then raise exception 'Incomplete",
+  },
+  {
+    name: "resolve_recording_hold",
+    was: "20261222121500_reconcile_recording_hold.sql",
+    now: "20261227121500_release_one_to_six_shows.sql",
+    before: `  if (select count(*) from public.pundit_variants where drop_id=d.id
+      and editorial_revision=target_revision and status<>'published')<>6
+`,
+    after: `  if (select bool_and(status<>'published') from public.pundit_variants
+      where drop_id=d.id and editorial_revision=target_revision) is not true
+`,
+  },
+  {
+    name: "supersede_listening_review",
+    was: "20261222124500_supersede_listening_review.sql",
+    now: "20261227121500_release_one_to_six_shows.sql",
+    before: `  if (select count(*) from public.pundit_variants where drop_id=d.id
+    and editorial_revision=target_revision and status<>'published' and published_at is null)<>6
+`,
+    after: `  if (select bool_and(status<>'published' and published_at is null) from public.pundit_variants
+      where drop_id=d.id and editorial_revision=target_revision) is not true
+`,
+  },
+];
+
+describe("a public night of one to six shows", () => {
+  it.each(SHOW_COUNT_CHANGES)("$name no longer demands six", ({ name }) => {
+    expect(newest(name)).not.toMatch(/(<>|!=|=)\s*6\b/);
+  });
+
+  it.each(SHOW_COUNT_CHANGES)("$name keeps every other line", (change) => {
+    const { name, was, now, before, after } = change;
+    const old = definition(was, name);
+    expect(old.split(before)).toHaveLength(2);
+    expect(definition(now, name)).toBe(old.replace(before, after));
+  });
+});
 
 describe("pundit migration contract", () => {
   it("keeps release and billing disabled by default", () => {

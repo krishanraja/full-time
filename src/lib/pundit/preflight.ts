@@ -53,8 +53,8 @@ export type PreflightReadings = {
 };
 
 export type PreflightReport = PreflightReadings & {
-  /** Ready covers every requested voice. A normal daily run can still
-   * produce a reviewed subset if an individual voice is unavailable. */
+  /** Ready covers every requested voice. A public night can start with fewer
+   * once PUBLIC_NIGHT_MIN_VOICES is below six. */
   ready: boolean;
   canStart: boolean;
   requestedPundits: readonly string[];
@@ -68,6 +68,16 @@ const REQUIRED_SETTINGS = [
   "ELEVENLABS_API_KEY",
   "CRON_SECRET",
 ] as const;
+
+/** The fewest approved voices a public night may start with. Krish decided on
+ *  27 December 2026 that one is enough. It stays at six until the live database
+ *  agrees: today it refuses a public draft with fewer shows, after the writing
+ *  is paid for. Lower it to one, with the one test that pins it, only once both
+ *  waiting migrations are applied. The first lets such a night be saved, and
+ *  the second lets it be released or retired:
+ *  20261227120000_public_draft_one_to_six_shows.sql and
+ *  20261227121500_release_one_to_six_shows.sql. */
+export const PUBLIC_NIGHT_MIN_VOICES = 6;
 
 export function draftBlocker(drop: PreflightReadings["existingDrop"], matchId?: string) {
   if (!drop) return null;
@@ -83,6 +93,7 @@ export function draftBlocker(drop: PreflightReadings["existingDrop"], matchId?: 
 export function assessPreflight(
   readings: PreflightReadings,
   pundits: readonly string[],
+  minimumVoices = PUBLIC_NIGHT_MIN_VOICES,
 ): PreflightReport {
   const blockers: string[] = [];
   const warnings: string[] = [];
@@ -141,6 +152,11 @@ export function assessPreflight(
 
   const voiced = new Set(readings.punditsWithSelectedVoice);
   const voiceless = pundits.filter((pundit) => !voiced.has(pundit));
+  const approved = pundits.length - voiceless.length;
+  if (publishing && approved < minimumVoices)
+    blockers.push(
+      `A public night needs at least ${minimumVoices} approved AI Pundit ${minimumVoices === 1 ? "voice" : "voices"}, and ${approved} ${approved === 1 ? "is" : "are"} approved.`,
+    );
   const canStart =
     blockers.length === 0 &&
     (voiceless.length === 0 || publishing) &&

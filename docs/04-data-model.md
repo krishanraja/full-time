@@ -3,7 +3,7 @@
 - **Status:** Current
 - **Owner:** Data and engineering
 - **Purpose:** Map the production schema, ownership, immutability, RLS, and migration rules.
-- **Last reviewed:** 2026-12-26
+- **Last reviewed:** 2026-12-27
 
 ## Authority
 
@@ -111,7 +111,7 @@ In the 22 December proposal, primary expected goals retain their existing `stats
 
 The proposed `20261222104500_editorial_revision.sql` binds a draft to one sealed pack and a single editorial revision. Its service-only writer checks the coverage date and licensed claim IDs, replaces scripts and their attempt histories in one transaction, clears old production fields and resets the parent verdict. Claim IDs for new runs incorporate the evidence hash and complete claim. Each new performance reserves the current script once. A delayed save must match both revision and production token. Publication retires that worker identifier in the same transaction. A published edition cannot carry it. The review digest omits it and remains verifiable. A prior recording cannot license new speech. A review of a voice remains separate from approval of the actual edition.
 
-A publication request must include a script verdict for each of the six AI Pundits. Each listener hears one solo edition. Failed editions can be withheld individually. A small diagnostic stays private. All existing publications retain their historical identifiers. Never run a legacy writer against a partially upgraded release.
+Krish decided on 27 December 2026 that a public night may go out with one to five shows. The live database does not accept that yet. Two migrations that allow it wait for his yes: `20261227120000_public_draft_one_to_six_shows.sql` lets a public night be saved with one to six shows, and `20261227121500_release_one_to_six_shows.sql` lets such a night be released or retired ([what changes](#a-public-night-with-fewer-than-six-shows)). Until both are applied, a publication request must include a script verdict for each of the six AI Pundits. Each listener hears one solo edition. Failed editions can be withheld individually. A small diagnostic stays private. All existing publications retain their historical identifiers. Never run a legacy writer against a partially upgraded release.
 
 The proposed review transaction locks the selected pack’s claims before release. The release retains its evidence, coverage date, revision and publication time through withdrawal. A published take protects the claims it used against edits, deletion and reinstatement. A service operator can quarantine a disputed line while preserving its original wording. A material issue with the recording still requires the [content incident procedure](06-ops.md#content-incident).
 
@@ -153,6 +153,30 @@ Key functions and triggers:
 - `waitlist_guard`: protects join order and operator fields;
 - fixed-search-path migrations harden privileged functions;
 - optimized policies cache `auth.uid()` evaluation without widening access.
+
+### A public night with fewer than six shows
+
+Two migrations let a public night go out with one to six shows (Ruling, Krish, 2026-12-27). They are written and tested, and have not been applied to the live database as of 27 December 2026. They wait for Krish's yes, and until then six shows are needed. Each replaces functions only and changes how many shows a function accepts. No table, stored row or grant changes, and every other line of the four functions is the same.
+
+| Migration | Function | Change |
+| --- | --- | --- |
+| `20261227120000_public_draft_one_to_six_shows.sql` | `store_editorial_draft` | A public draft may hold one to six scripts, as a private draft already could. None and seven are still refused. |
+| `20261227121500_release_one_to_six_shows.sql` | `publish_reviewed_drop` | The reviewed takes can be released from a night of one to six shows. |
+| `20261227121500_release_one_to_six_shows.sql` | `resolve_recording_hold`, `supersede_listening_review` | An interrupted night of any size can be sent back for listening or retired, and a corrected one can be retired, unless it holds no show or one that is already released. |
+
+**The second migration gives up one check.** Its three functions counted six stored shows, so each stopped when one had been deleted after the night was saved. None of the three notices that any more: a night with a deleted show can be released, sent back for listening or retired, and the function does not say that a show is missing. A release still stops when the deleted show is one it was asked to release. No product code deletes a stored show. This was run on a throwaway database on 27 December, with the earlier functions and with the new ones.
+
+Apply both, in order. With the first alone, a smaller night can be written, paid for and recorded, and its release is then refused with `Incomplete publication request`. Lower `PUBLIC_NIGHT_MIN_VOICES` in `src/lib/pundit/preflight.ts` to 1 only after both are applied and read back, together with the one test that pins it at six. Until then that limit stops a smaller public night before any paid call.
+
+`pnpm run test:operations` checks every count from none to seven, then releases a night of one and a night of five on a throwaway database, and tries to release a show that was deleted after saving. `src/lib/pundit/migration-contract.test.ts` holds each function to its earlier text with only the count changed.
+
+To undo the change:
+
+1. Set `PUBLIC_NIGHT_MIN_VOICES` back to 6 and deploy it, so no smaller night can start.
+2. Let any smaller night that is under way finish or be retired. The earlier functions can do neither.
+3. In one transaction, run the earlier `create function` statement for each function again as `create or replace function`: `publish_reviewed_drop` from `20261222112000_reviewed_publication.sql`, `resolve_recording_hold` from `20261222121500_reconcile_recording_hold.sql`, `supersede_listening_review` from `20261222124500_supersede_listening_review.sql` and `store_editorial_draft` from `20261222104500_editorial_revision.sql`.
+
+Replacing a function keeps its owner and its grants. This was run on a throwaway database on 27 December, and the schema afterwards was identical to the one before. Shows already released are not touched.
 
 ## RLS and grants
 
