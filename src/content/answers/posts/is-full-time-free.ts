@@ -49,7 +49,7 @@ const post: AnswerPost = {
     {
       question: "Is there a podcast feed?",
       answer:
-        "Yes. The Reporter's shows are published as a podcast RSS feed that podcast apps can read.",
+        "Yes. The Reporter’s shows are published as a podcast RSS feed that podcast apps can read.",
     },
   ],
   sources: [

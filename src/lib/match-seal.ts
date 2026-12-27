@@ -61,15 +61,19 @@ export type SealInput = {
   away: SealSide;
 };
 
-export function sealId(seed: string) {
-  return `seal${hash(seed) % 999983}`;
+/** The start of every id inside a seal. Two seals of one match can be on a page
+ *  at once (Today's board and the full player), and a browser draws the second
+ *  from the first one's ids, which is nothing when the first is hidden. Give
+ *  each its own `scope`. The pattern comes from the seed alone. */
+export function sealId(seed: string, scope = "") {
+  return `seal${hash(seed) % 999983}${scope}`;
 }
 
 /** The plate the seal is engraved on. It keeps any atmosphere out of the
  *  numerals. Cheap, so it renders on the server with the track and the seal
  *  never flashes in empty. */
-export function sealPlate(seed: string): string {
-  const uid = sealId(seed);
+export function sealPlate(seed: string, scope = ""): string {
+  const uid = sealId(seed, scope);
   return `<defs><radialGradient id="${uid}B"><stop offset="0" stop-color="#110D0A" stop-opacity=".93"/><stop offset=".66" stop-color="#140F0C" stop-opacity=".9"/><stop offset=".93" stop-color="#16110D" stop-opacity=".82"/><stop offset="1" stop-color="#16110D" stop-opacity="0"/></radialGradient></defs><circle cx="100" cy="100" r="107" fill="url(#${uid}B)"/>`;
 }
 
@@ -88,10 +92,10 @@ export function sealTrack(): string {
 }
 
 /** The two-ink weave, drawn once and shown on each half through a mask. */
-export function sealWeave(input: SealInput): string {
+export function sealWeave(input: SealInput, scope = ""): string {
   const seed = hash(input.seed);
   const random = seeded(seed);
-  const uid = sealId(input.seed);
+  const uid = sealId(input.seed, scope);
   const total = input.homeGoals + input.awayGoals;
   const k = 12 + 2 * Math.min(total, 14);
   const nodes = 2 + (seed % 3);

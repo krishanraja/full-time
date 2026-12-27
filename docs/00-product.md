@@ -70,7 +70,7 @@ No output may imitate a living pundit's recognizable wording, style, or vocal id
 
 ## Generated visual identity
 
-Each AI Pundit has a screenprint-style cover on its own paper colour, and Today draws the match as an engraved seal in the two clubs' colours with each club's floodlight behind it. All three are generated from the drop ID, the score, and the clubs as stable SVG for that match. A new match looks different; the same match does not flicker into a new identity on reload. [`01-brand.md`](01-brand.md) describes each piece.
+Each AI Pundit has a screenprint-style cover on its own paper colour, and Today draws the match as a board split into the two clubs' colours with the score in an engraved seal over the seam. All three are generated from the drop ID, the score, and the clubs as stable SVG for that match. A new match looks different; the same match does not flicker into a new identity on reload. [`01-brand.md`](01-brand.md) describes each piece.
 
 This is procedural generation in product code. It is not request-time image-model generation and must not be described as a photoreal person, digital human, or licensed likeness.
 

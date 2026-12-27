@@ -27,12 +27,12 @@ function AuthPage() {
     <div className="pb-6 pt-3">
       <Link
         to={destination}
-        className="mb-3 inline-flex min-h-11 items-center text-sm text-ink-2 hover:text-foreground"
+        className="mb-3 inline-flex min-h-11 items-center text-[15px] text-ink-2 hover:text-foreground"
       >
         ← Back
       </Link>
       <div className="eyebrow">Account</div>
-      <h1 className="serif mt-2 text-[clamp(34px,10vw,46px)] leading-[1.02]">Sign in by email.</h1>
+      <h1 className="serif mt-3 text-[clamp(36px,10vw,48px)]">Sign in by email.</h1>
       {link === "failed" && (
         <p className="mt-3 text-[15px] text-[#ff8877]" role="alert">
           That sign-in link didn’t work. Request a new link below.

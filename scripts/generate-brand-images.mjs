@@ -129,24 +129,23 @@ const dataUri = (path, type) => `data:${type};base64,${readFileSync(path).toStri
 function ogCardHtml() {
   const serif = resolve(
     root,
-    "node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2",
+    "node_modules/@fontsource-variable/ancizar-serif/files/ancizar-serif-latin-wght-normal.woff2",
   );
   const sans = resolve(
     root,
     "node_modules/@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2",
   );
   return `<!doctype html><html><head><meta charset="utf-8"><style>
-@font-face{font-family:"Instrument Serif";src:url(${dataUri(serif, "font/woff2")}) format("woff2");}
+@font-face{font-family:"Ancizar Serif";src:url(${dataUri(serif, "font/woff2")}) format("woff2");font-weight:300 900;}
 @font-face{font-family:"Schibsted Grotesk";src:url(${dataUri(sans, "font/woff2")}) format("woff2");font-weight:100 900;}
 html,body{margin:0;width:1200px;height:630px;overflow:hidden}
-body{background:radial-gradient(ellipse 620px 420px at 250px 330px, color-mix(in oklab, ${LIME} 16%, transparent), transparent 70%),linear-gradient(180deg,#1e1813 0%,${GROUND} 38%,${GROUND_2} 100%);color:${INK};font-family:"Schibsted Grotesk",sans-serif;position:relative}
+body{background:${GROUND};color:${INK};font-family:"Schibsted Grotesk",sans-serif;position:relative}
 .mark{position:absolute;left:70px;top:125px;width:380px;height:380px}
 .copy{position:absolute;left:510px;top:120px;width:620px}
 .word{display:block;width:430px;height:auto}
-h1{font-family:"Instrument Serif",serif;font-weight:400;font-size:76px;line-height:1.02;margin:44px 0 0;letter-spacing:-0.5px}
-p{font-size:28px;color:${INK_2};margin:22px 0 0;font-weight:500}
-.foot{position:absolute;left:510px;bottom:56px;font-size:22px;letter-spacing:3px;text-transform:uppercase;color:${INK_2};font-weight:600}
-.foot b{color:${LIME};font-weight:600}
+h1{font-family:"Ancizar Serif",serif;font-weight:760;font-size:88px;line-height:.95;margin:40px 0 0;letter-spacing:-0.022em;font-synthesis:none}
+p{font-size:30px;color:${INK};margin:24px 0 0;font-weight:480}
+.foot{position:absolute;left:510px;bottom:56px;font-size:26px;color:${INK_2};font-weight:500}
 </style></head><body>
 <img class="mark" src="${dataUri(MARK, "image/png")}" alt="">
 <div class="copy">
@@ -154,7 +153,7 @@ p{font-size:28px;color:${INK_2};margin:22px 0 0;font-weight:500}
 <h1>One real match.<br>Six AI Pundits.</h1>
 <p>Pick the brain you fancy.</p>
 </div>
-<div class="foot"><b>&#9679;</b>&nbsp; fulltime.fm</div>
+<div class="foot">fulltime.fm</div>
 </body></html>`;
 }
 

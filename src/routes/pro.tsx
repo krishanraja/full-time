@@ -16,7 +16,7 @@ export const Route = createFileRoute("/pro")({
 });
 
 const action =
-  "mt-3 flex min-h-12 w-full items-center justify-center rounded-[3px] border border-[var(--pitch-line)] px-4 text-[15px] font-semibold disabled:opacity-60";
+  "mt-3 flex min-h-12 w-full items-center justify-center border border-[var(--pitch-line)] px-4 text-[15px] font-semibold disabled:opacity-60";
 
 function Pro() {
   const auth = useAuth();
@@ -25,11 +25,14 @@ function Pro() {
   return (
     <div className="pt-4 pb-6">
       <div className="eyebrow">Full Time beta</div>
-      <h1 className="serif mt-2 text-[38px] leading-[1.04]">All six AI Pundits are free.</h1>
+      <h1 className="serif mt-3 text-[clamp(36px,9vw,48px)]">
+        <span className="inline-block">All six AI Pundits</span>{" "}
+        <span className="inline-block">are free.</span>
+      </h1>
       <p className="mt-3 max-w-[42ch] text-[15px] leading-relaxed text-ink-2">
         New subscriptions are paused. You can listen without signing in.
       </p>
-      <section className="surface mt-5 rounded-[3px] p-4 text-[15px]">
+      <section className="mt-5 border-y border-[var(--pitch-line)] py-4 text-[15px]">
         {auth.loading || billing.loading ? (
           <p role="status">Checking your account…</p>
         ) : auth.error ? (
@@ -57,7 +60,7 @@ function Pro() {
                   : "Your Pro subscription"
                 : "Existing billing account"}
             </h2>
-            <p className="mt-2 text-sm text-ink-2">
+            <p className="mt-2 text-[15px] text-ink-2">
               {record.isPro && record.currentPeriodEnd
                 ? `Current period ends ${new Date(record.currentPeriodEnd).toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "Europe/London" })}.`
                 : "Check your latest payment and subscription details with Stripe."}
@@ -66,7 +69,7 @@ function Pro() {
               {billing.opening ? "Opening…" : "Manage billing"}
             </HapticButton>
             {billing.issue && (
-              <p role="alert" className="mt-3 text-sm">
+              <p role="alert" className="mt-3 text-[15px]">
                 {billing.issue}
               </p>
             )}
@@ -77,7 +80,7 @@ function Pro() {
       </section>
       <Link
         to="/settings"
-        className="mt-6 flex min-h-12 items-center justify-center rounded-[3px] bg-foreground px-4 text-[15px] font-semibold text-[var(--ground-2)]"
+        className="mt-6 flex min-h-12 items-center justify-center bg-foreground px-4 text-[15px] font-semibold text-[var(--ground)]"
       >
         Choose your AI Pundit
       </Link>

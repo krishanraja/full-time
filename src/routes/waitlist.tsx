@@ -24,7 +24,7 @@ export const Route = createFileRoute("/waitlist")({
 });
 
 const action =
-  "mt-3 min-h-12 w-full rounded-[3px] bg-foreground px-4 text-[15px] font-semibold text-[var(--ground-2)] disabled:opacity-60";
+  "mt-3 min-h-12 w-full bg-foreground px-4 text-[15px] font-semibold text-[var(--ground)] disabled:opacity-60";
 
 function WaitlistPage() {
   const { user, loading } = useAuth();
@@ -40,27 +40,24 @@ function WaitlistPage() {
         <Membership key={user.id} owner={user.id} email={user.email} redirect={!!join} />
       ) : (
         <>
-          <h1 className="serif mt-2 text-[36px] leading-tight">Get the launch note.</h1>
+          <h1 className="serif mt-3 text-[clamp(36px,9vw,48px)]">Get the launch note.</h1>
           <p className="mt-3 text-[15px] leading-relaxed text-ink-2">
-            Sign in by email, then confirm you want one message when Full Time launches.
+            Sign in by email, then confirm you want one message when Full&nbsp;Time launches.
           </p>
           <EmailLinkForm destination="/waitlist?join=1" />
         </>
       )}
-      <div className="mt-6 grid grid-cols-2 gap-3 text-sm leading-snug text-ink-2">
-        <div className="surface rounded-[3px] p-3">
+      <div className="mt-6 grid grid-cols-2 gap-3 text-[15px] leading-snug text-ink-2">
+        <div className="border-t border-[var(--pitch-line)] pt-3">
           <h2 className="mb-1 font-semibold text-foreground">Today</h2>
           All six AI Pundits are free to listen to.
         </div>
-        <div className="surface rounded-[3px] p-3">
+        <div className="border-t border-[var(--pitch-line)] pt-3">
           <h2 className="mb-1 font-semibold text-foreground">Before launch</h2>
           We’re checking the match facts, writing and narration.
         </div>
       </div>
-      <Link
-        to="/"
-        className="mt-3 flex min-h-11 items-center justify-center text-sm font-semibold underline underline-offset-4"
-      >
+      <Link to="/" className="textlink mt-3 inline-flex min-h-11 items-center text-[15px]">
         Back to Today
       </Link>
     </div>
@@ -126,7 +123,7 @@ function Membership({
   if (status.isError || !status.data)
     return (
       <>
-        <h1 className="serif mt-2 text-[32px] leading-tight">Get the launch note.</h1>
+        <h1 className="serif mt-3 text-[clamp(36px,9vw,48px)]">Get the launch note.</h1>
         <p role="alert" className="mt-3 text-[15px]">
           Couldn’t check whether you’re on the list.
         </p>
@@ -138,25 +135,25 @@ function Membership({
   if (status.data.joined)
     return (
       <section role="status">
-        <h1 className="serif mt-2 text-[36px] leading-tight">You’re on the list.</h1>
+        <h1 className="serif mt-3 text-[clamp(36px,9vw,48px)]">You’re on the list.</h1>
         {status.data.position !== null && (
-          <p className="mt-4 text-lg tabular-nums">Your place in line · #{status.data.position}</p>
+          <p className="mt-4 text-lg tabular-nums">Your place in line, #{status.data.position}</p>
         )}
         <p className="mt-3 text-[15px] leading-relaxed text-ink-2">
-          We’ll send one email when Full Time launches.
+          We’ll send one email when Full&nbsp;Time launches.
         </p>
       </section>
     );
   return (
     <>
-      <h1 className="serif mt-2 text-[36px] leading-tight">Get the launch note.</h1>
+      <h1 className="serif mt-3 text-[clamp(36px,9vw,48px)]">Get the launch note.</h1>
       <p className="mt-3 text-[15px] leading-relaxed text-ink-2">
         Send one email to{" "}
-        <strong className="break-all text-foreground">{email ?? "my account"}</strong> when Full
-        Time launches.
+        <strong className="break-all text-foreground">{email ?? "my account"}</strong> when
+        Full&nbsp;Time launches.
       </p>
       {uncertain && (
-        <p role="alert" className="mt-3 text-sm">
+        <p role="alert" className="mt-3 text-[15px]">
           Couldn’t confirm your place. You can retry without losing it.
         </p>
       )}

@@ -1,10 +1,12 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { ChevronDown, Pause, Play, RotateCcw, RotateCw } from "lucide-react";
+import { ChevronDown, RotateCcw, RotateCw } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { Episode } from "@/data/mockEpisodes";
 import { coverageDateShortLabel } from "@/lib/london-date";
 import { canPause, playerStore, usePlayer } from "../lib/player-store";
 import { HapticButton } from "./HapticButton";
+import { MatchSplit } from "./MatchSplit";
+import { PauseGlyph, PlayGlyph } from "./TransportGlyphs";
 
 // A time scale, with longer marks at each skip interval. We have the
 // recording duration but no amplitude data for a real waveform.
@@ -30,7 +32,7 @@ export function ExpandedPlayer({ preview }: { preview?: Preview } = {}) {
     <Dialog.Portal>
       <Dialog.Content
         aria-describedby={undefined}
-        className="player-sheet fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-background px-4 text-foreground"
+        className="player-sheet fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-background px-[18px] text-foreground"
         style={{
           paddingTop: "max(env(safe-area-inset-top), 16px)",
           paddingBottom: "max(env(safe-area-inset-bottom), 24px)",
@@ -91,71 +93,73 @@ function PlayerControls({ preview }: { preview?: Preview }) {
           <Dialog.Close asChild>
             <HapticButton
               hapticPattern="soft"
-              className="grid h-11 w-11 place-items-center rounded-full border border-[var(--pitch-line)]"
+              className="grid h-11 w-11 place-items-center border border-[var(--pitch-line)]"
               aria-label="Close"
             >
-              <ChevronDown className="h-5 w-5" />
+              <ChevronDown className="h-6 w-6" />
             </HapticButton>
           </Dialog.Close>
-          <div role="status" className="text-[12px] font-semibold tracking-[0.07em] text-ink-2">
+          <div role="status" className="text-[16px] font-medium">
             {isPlaying
-              ? "NOW PLAYING"
+              ? "Now playing"
               : status === "loading"
-                ? "LOADING"
+                ? "Loading"
                 : status === "ended"
-                  ? "FINISHED"
+                  ? "Finished"
                   : status === "error"
-                    ? "RETRY"
+                    ? "Retry"
                     : bookmark
-                      ? "RESUME"
+                      ? "Resume"
                       : status === "idle"
-                        ? "READY"
-                        : "PAUSED"}
+                        ? "Ready"
+                        : "Paused"}
           </div>
           <div className="h-11 w-11" />
         </div>
 
-        <div className="player-fixture mb-3 mt-[clamp(8px,calc(9dvh-30px),48px)] shrink-0">
-          <div className="text-[14px] font-semibold text-ink-2">
+        <div className="player-fixture mb-3 mt-[clamp(8px,calc(11dvh-62px),32px)] shrink-0">
+          <div className="text-[15px] text-ink-2">
             {episode.competition}
             {episode.coverageDate && (
               <>
-                {" "}
-                ·{" "}
+                ,{" "}
                 <time dateTime={episode.coverageDate}>
                   {coverageDateShortLabel(episode.coverageDate)} {episode.coverageDate.slice(0, 4)}
                 </time>
               </>
             )}
           </div>
-          {/* The match first, the same as Today. An AI Pundit edition used to
-            show only "{pundit} edition" and a model-written headline. */}
+          {/* The match first, the same as Today: a short band of the split
+              board. An AI Pundit edition used to show only "{pundit} edition"
+              and a model-written headline. */}
           {(episode.format !== "daily" || episode.matchLabel) && (
             <>
-              {episode.scoreKnown !== false && (
-                <div className="mt-[clamp(6px,1.5dvh,12px)] flex items-baseline gap-3">
-                  <div className="serif text-[clamp(44px,9dvh,72px)] leading-none [font-variant-numeric:lining-nums]">
-                    {episode.homeScore}
-                    <span className="text-muted-foreground/70">·</span>
-                    <span className="text-muted-foreground">{episode.awayScore}</span>
-                  </div>
-                </div>
-              )}
-              <div className="serif mt-[clamp(6px,1.5dvh,12px)] text-[clamp(18px,3.6dvh,26px)] leading-tight">
-                {episode.homeTeam} <span className="text-ink-2">v</span> {episode.awayTeam}
-              </div>
+              <p className="sr-only">
+                {episode.scoreKnown !== false && episode.homeScore != null
+                  ? `${episode.homeTeam} ${episode.homeScore}, ${episode.awayTeam} ${episode.awayScore}`
+                  : `${episode.homeTeam} against ${episode.awayTeam}`}
+              </p>
+              <MatchSplit
+                fixture={{
+                  homeTeam: episode.homeTeam,
+                  awayTeam: episode.awayTeam,
+                  homeScore: episode.scoreKnown === false ? null : episode.homeScore,
+                  awayScore: episode.scoreKnown === false ? null : episode.awayScore,
+                }}
+                seed={episode.coverSeed ?? episode.id}
+                crests={false}
+                className="player-band -mx-[18px] mt-[clamp(8px,2dvh,16px)] h-[clamp(112px,26dvh,240px)] [@media(max-height:600px)]:h-[clamp(108px,21dvh,120px)]"
+              />
             </>
           )}
           {episode.format === "daily" ? (
-            <div className="serif mt-[clamp(8px,2dvh,20px)] text-[clamp(17px,3.4dvh,24px)] italic text-ink-2">
+            <div className="serif mt-[clamp(10px,2.6dvh,24px)] text-[clamp(28px,5.4dvh,46px)]">
               {episode.punditName}
             </div>
           ) : (
             <>
-              <div className="mt-6 line-clamp-2 text-2xl font-semibold leading-tight tracking-tight">
-                {episode.title}
-              </div>
-              <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-muted-foreground">
+              <div className="serif mt-6 line-clamp-2 text-[28px]">{episode.title}</div>
+              <p className="mt-3 line-clamp-3 text-[15px] leading-relaxed text-ink-2">
                 {episode.hook}
               </p>
             </>
@@ -163,14 +167,13 @@ function PlayerControls({ preview }: { preview?: Preview }) {
         </div>
 
         <div className="player-controls mt-auto min-w-0 shrink-0">
-          <div className="relative rounded-sm focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-foreground">
-            <div aria-hidden className="relative h-[clamp(48px,10dvh,80px)]">
+          <div className="relative focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-foreground">
+            <div aria-hidden className="relative h-[clamp(44px,calc(18dvh-72px),80px)]">
               {ticks.map((second) => (
                 <div
                   key={second}
                   className={
-                    "absolute bottom-0 w-0.5 rounded-full " +
-                    (second < elapsed ? "bg-lime" : "bg-ink-3")
+                    "absolute bottom-0 w-0.5 " + (second < elapsed ? "bg-ink" : "bg-[var(--track)]")
                   }
                   style={{
                     height: second % 15 === 0 ? "68%" : second % 5 === 0 ? "46%" : "30%",
@@ -179,7 +182,7 @@ function PlayerControls({ preview }: { preview?: Preview }) {
                 />
               ))}
               <span
-                className="absolute inset-y-0 w-1 -translate-x-1/2 rounded-full bg-ink"
+                className="absolute inset-y-0 w-1 -translate-x-1/2 bg-ink"
                 style={{ left: `${progress * 100}%` }}
               />
             </div>
@@ -197,25 +200,25 @@ function PlayerControls({ preview }: { preview?: Preview }) {
               disabled={!episode.durationSec || status === "error"}
             />
           </div>
-          <div className="mt-3 flex justify-between text-[12px] text-ink-2">
-            <span className="tabular-nums">{fmt(elapsed)}</span>
-            <span className="tabular-nums">−{fmt(Math.max(0, episode.durationSec - elapsed))}</span>
+          <div className="mt-3 flex justify-between text-[15px]">
+            <span>{fmt(elapsed)}</span>
+            <span>−{fmt(Math.max(0, episode.durationSec - elapsed))}</span>
           </div>
 
-          <div className="mt-[clamp(8px,4dvh,32px)] flex items-center justify-center gap-[clamp(16px,8vw,40px)]">
+          <div className="mt-[clamp(8px,calc(10dvh-52px),32px)] flex items-center justify-center gap-[clamp(16px,8vw,40px)]">
             <HapticButton
               hapticPattern="swipe"
               disabled={status === "error"}
               onClick={() => skip(-15)}
-              className="grid h-12 w-12 place-items-center rounded-full border border-[var(--pitch-line)]"
+              className="grid h-12 w-12 place-items-center"
               aria-label="Back 15 seconds"
             >
               <RotateCcw
                 aria-hidden
-                className="col-start-1 row-start-1 h-8 w-8"
-                strokeWidth={1.4}
+                className="col-start-1 row-start-1 h-11 w-11"
+                strokeWidth={1.2}
               />
-              <span aria-hidden className="col-start-1 row-start-1 pt-px text-[11px] font-semibold">
+              <span aria-hidden className="col-start-1 row-start-1 pt-px text-[14px] font-semibold">
                 15
               </span>
             </HapticButton>
@@ -230,23 +233,27 @@ function PlayerControls({ preview }: { preview?: Preview }) {
                       ? "Resume"
                       : "Play"
               }
-              className="transport-button grid h-[clamp(60px,12dvh,80px)] w-[clamp(60px,12dvh,80px)] place-items-center rounded-full bg-[var(--lime)] text-[var(--primary-foreground)]"
+              className="transport-button grid h-[clamp(60px,12dvh,80px)] w-[clamp(60px,12dvh,80px)] place-items-center bg-primary text-primary-foreground"
             >
               {canPause({ status }) ? (
-                <Pause className="h-8 w-8" fill="currentColor" />
+                <PauseGlyph className="size-[41%]" />
               ) : (
-                <Play className="h-8 w-8 translate-x-[2px]" fill="currentColor" />
+                <PlayGlyph className="size-[41%]" />
               )}
             </HapticButton>
             <HapticButton
               hapticPattern="swipe"
               disabled={status === "error"}
               onClick={() => skip(15)}
-              className="grid h-12 w-12 place-items-center rounded-full border border-[var(--pitch-line)]"
+              className="grid h-12 w-12 place-items-center"
               aria-label="Forward 15 seconds"
             >
-              <RotateCw aria-hidden className="col-start-1 row-start-1 h-8 w-8" strokeWidth={1.4} />
-              <span aria-hidden className="col-start-1 row-start-1 pt-px text-[11px] font-semibold">
+              <RotateCw
+                aria-hidden
+                className="col-start-1 row-start-1 h-11 w-11"
+                strokeWidth={1.2}
+              />
+              <span aria-hidden className="col-start-1 row-start-1 pt-px text-[14px] font-semibold">
                 15
               </span>
             </HapticButton>
@@ -255,7 +262,7 @@ function PlayerControls({ preview }: { preview?: Preview }) {
           <div
             role="group"
             aria-label="Playback speed"
-            className="mt-[clamp(8px,3dvh,20px)] flex flex-wrap items-center justify-center gap-[clamp(2px,1vw,8px)]"
+            className="mt-[clamp(8px,3dvh,20px)] flex flex-wrap items-center justify-center gap-[clamp(2px,1vw,8px)] [@media(max-width:767px)_and_(max-height:480px)]:gap-1"
           >
             {[0.75, 1, 1.25, 1.5, 2].map((rate) => (
               <button
@@ -264,9 +271,9 @@ function PlayerControls({ preview }: { preview?: Preview }) {
                 onClick={() => setRate(rate)}
                 aria-pressed={playbackRate === rate}
                 className={
-                  "speed-choice min-h-11 min-w-11 rounded-full border px-2.5 text-[12px] tabular-nums " +
+                  "speed-choice min-h-11 min-w-[52px] border-2 px-2 text-[15px] [@media(max-width:767px)_and_(max-height:480px)]:px-0.5 " +
                   (playbackRate === rate
-                    ? "border-foreground text-foreground"
+                    ? "border-foreground font-semibold"
                     : "border-[var(--pitch-line)] text-ink-2")
                 }
               >
@@ -276,15 +283,18 @@ function PlayerControls({ preview }: { preview?: Preview }) {
           </div>
 
           {status === "error" && error && (
-            <p role="alert" className="mt-4 text-center text-xs text-[color:#ff8a8a]">
+            <p role="alert" className="mt-4 text-center text-[15px] text-[color:#ff8a8a]">
               {error}
             </p>
           )}
         </div>
-        <div className="player-credit mt-[clamp(12px,3dvh,32px)] text-center text-[12px] text-ink-2">
-          {episode.format === "daily"
-            ? "AI Pundits write from checked match data. Synthetic voice. No broadcast audio."
-            : "Archive recording. Synthetic voice. No broadcast audio."}
+        <div className="player-credit mt-[clamp(8px,calc(9dvh-50px),32px)] text-balance text-center text-[14px] text-ink-2">
+          <span className="inline-block">
+            {episode.format === "daily"
+              ? "AI Pundits write from checked match data."
+              : "Archive recording."}
+          </span>{" "}
+          <span className="inline-block">Synthetic voice. No broadcast audio.</span>
         </div>
       </div>
     </>

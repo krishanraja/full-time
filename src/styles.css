@@ -1,22 +1,22 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
-/* Self-hosted, open-licensed (SIL OFL): Instrument Serif carries the match
-   and the AI Pundits' names, Schibsted Grotesk everything else. The app used
-   to declare Geist and never load it, so it rendered in the system default. */
-@import "@fontsource/instrument-serif/latin-400.css";
-@import "@fontsource/instrument-serif/latin-400-italic.css";
+/* Self-hosted, open-licensed (SIL OFL 1.1; the licences are served beside
+   the app in public/licenses/): Ancizar Serif carries the clubs, the score,
+   headlines and the AI Pundits' names, Schibsted Grotesk everything else.
+   Upright only; the app sets nothing in italic. */
+@import "@fontsource-variable/ancizar-serif/wght.css";
 @import "@fontsource-variable/schibsted-grotesk/wght.css";
 
 @custom-variant dark (&:is(.dark *));
 
 /* ---- Theme tokens ------------------------------------------------------ */
-/* Ruling (Krish, 2026-10-02): adopt the premium design. A warm umber ground,
-   cream ink, an editorial serif for the match and the AI Pundits, and lime
-   (the logo's green) kept for the brand mark, play and pause, and progress.
-   The near-black ground with neon on every element read as a generated
-   template; the club colours and the AI Pundits' covers now carry the
-   colour. */
+/* Ruling (Krish, 2026-12-25): upgrade Full Time to the club-colour split
+   look; it replaces the serif and the lime play button of 2026-10-02. A flat
+   warm umber ground and cream ink. Each match fills the board with its two
+   clubs' colours (src/lib/match-split.ts). Play, pause and progress are
+   cream; lime (the logo's green) is kept for the brand mark alone. Corners
+   are square: the only round shapes are the seal and a round crest. */
 
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
@@ -57,8 +57,8 @@
   --color-chalk-muted: var(--muted-foreground);
 
   --font-sans: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Instrument Serif", Georgia, serif;
-  --font-serif: "Instrument Serif", Georgia, serif;
+  --font-display: "Ancizar Serif Variable", serif;
+  --font-serif: "Ancizar Serif Variable", serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
 
   --color-ink: var(--ink);
@@ -68,13 +68,13 @@
 }
 
 :root {
-  --radius: 0.25rem;
+  --radius: 0px;
 
-  /* Ground: warm umber, darker toward the tab bar */
+  /* Ground: flat warm umber. The darker step is the tab bar's. */
   --ground: #1c1611;
   --ground-2: #15110d;
   --raise: #261f19;
-  --background: var(--ground-2);
+  --background: var(--ground);
   --foreground: #f1e9da;
   --card: var(--raise);
   --card-foreground: #f1e9da;
@@ -86,11 +86,23 @@
   --ink-2: #b9ac98;
   --ink-3: #998c7a;
 
-  /* Lime: the logo's green, for play and pause and progress only */
+  /* The seal's plate, and the two inks a club ground can carry */
+  --seal-ground: #14100c;
+  --on-light: #14100c;
+  --on-dark: #fff7ea;
+  /* The unplayed part of a progress track */
+  --track: #6b6156;
+
+  /* Lime: the logo's green, for the brand mark only */
   --lime: oklch(0.88 0.24 138);
   --lime-glow: oklch(0.93 0.22 138);
-  --primary: var(--lime);
-  --primary-foreground: #0e1a08;
+  /* Play, pause and progress: cream, with an umber icon */
+  --primary: var(--ink);
+  --primary-foreground: var(--ground);
+
+  /* The shell: the header row and the page's side margin */
+  --header-h: 58px;
+  --gutter: 18px;
 
   --secondary: #2c241d;
   --secondary-foreground: #f1e9da;
@@ -109,9 +121,21 @@
   --input: rgb(241 233 218 / 20%);
   --ring: var(--ink);
 
-  --gradient-lime: linear-gradient(135deg, var(--lime), var(--lime-glow));
-  --shadow-lime: 0 10px 28px -14px color-mix(in oklab, var(--lime) 45%, transparent);
-  --shadow-card: 0 1px 0 0 rgb(255 255 255 / 4%) inset, 0 24px 60px -28px rgb(0 0 0 / 60%);
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --header-h: 76px;
+    --gutter: 40px;
+  }
+}
+
+/* A phone held sideways has no height to spare for the header. */
+@media (min-width: 500px) and (max-height: 480px) {
+  :root {
+    --header-h: 48px;
+    --gutter: 18px;
+  }
 }
 
 @layer base {
@@ -138,10 +162,9 @@
     overflow: hidden;
   }
 
-  /* Warm umber, lit from above and darker toward the tab bar. */
   body {
-    background-image: linear-gradient(180deg, #1e1813 0%, var(--ground) 38%, var(--ground-2) 100%);
-    background-attachment: fixed;
+    font-weight: 480;
+    font-variant-numeric: lining-nums;
   }
 
   ::selection {
@@ -246,53 +269,59 @@
   overflow: hidden;
 }
 
-@utility glow-lime {
-  box-shadow: var(--shadow-lime);
-}
-
 @utility surface {
   background: var(--card);
   border: 1px solid var(--pitch-line);
-  box-shadow: var(--shadow-card);
 }
 
+/* The line above a headline: plain sentence-case text at reading size. */
 @utility eyebrow {
   font-family: var(--font-sans);
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--ink-2);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--ink);
+  @media (min-width: 48rem) {
+    font-size: 1rem;
+  }
 }
 
-/* A serif line: the match, the AI Pundits' names, titles. */
+/* A serif line: the clubs, the score, the AI Pundits' names, headlines. */
 @utility serif {
   font-family: var(--font-serif);
-  font-weight: 400;
-  letter-spacing: 0.003em;
+  font-weight: 760;
+  letter-spacing: -0.022em;
+  line-height: 0.95;
+  font-variant-numeric: lining-nums;
+  font-synthesis: none;
+}
+
+/* Serif set for reading, a sentence or more: the claim in the proof sheet. */
+@utility serif-reading {
+  font-family: var(--font-serif);
+  font-weight: 560;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  font-variant-numeric: lining-nums;
+  font-synthesis: none;
+}
+
+/* A link in running text or a quiet action. */
+@utility textlink {
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: underline 2px;
+  text-underline-offset: 0.24em;
 }
 
 /* In the components layer, so a utility on the same element wins: an
    unlayered class beat Tailwind's utilities whatever the order, which gave
    Teams crests the heavy Today shadow instead of the light one asked for. */
 @layer components {
-  /* Film grain over the whole frame, printed rather than glowing. A tiled
-     noise texture, so it costs one small image and no per-frame filter. */
-  .app-grain {
-    position: fixed;
-    inset: 0;
-    z-index: 60;
-    pointer-events: none;
-    opacity: 0.07;
-    mix-blend-mode: soft-light;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .88 0 0 0 1.6 -.3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
-    background-size: 160px 160px;
-  }
-
   /* An AI Pundit cover, printed on its paper with a little grain. */
   .pundit-plate {
     position: absolute;
     inset: 0;
     overflow: hidden;
-    border-radius: 2px;
   }
 
   .pundit-plate svg {
@@ -336,8 +365,11 @@
   }
 }
 
+/* A block, so the seek target adds no line box of its own: inline range
+   controls reserve a different one in each engine. */
 .today-progress {
   --progress: 0%;
+  display: block;
   height: 44px;
   appearance: none;
   cursor: pointer;
@@ -374,23 +406,38 @@
   outline-offset: 8px;
 }
 
-/* Above the match, the header sits directly on the club lights. Fade the
-   top of the existing SVG mask where the navigation is visible. Both
-   floodlights can be cream at full strength on a scoring draw. */
-@media (min-width: 48rem), (min-width: 500px) and (max-height: 440px) {
-  #atmFv > stop:first-child {
-    stop-opacity: 0.4;
-  }
-}
-
 @media (forced-colors: active) {
   /* Background fills and shadows disappear in a system contrast theme.
      Leave an inside mark for the current choice and the outside ring for
      keyboard focus. Keep club names and the score on a plain ground. */
   #app-backdrop,
-  .app-grain,
   .match-seal > svg {
     visibility: hidden;
+  }
+
+  /* The clubs' grounds give way to the system colours: both names and the
+     score in the text colour, with a line where the two halves met. */
+  .match-split-half {
+    forced-color-adjust: none;
+    background: Canvas !important;
+    color: CanvasText !important;
+  }
+
+  .match-split-half + .match-split-half {
+    border-left: 1px solid CanvasText;
+  }
+
+  .match-seal {
+    forced-color-adjust: none;
+    background: Canvas;
+  }
+
+  .match-seal > div {
+    color: CanvasText;
+  }
+
+  .today-board > [data-match-step] {
+    color: ButtonText;
   }
 
   .match-seal::before {
@@ -399,15 +446,6 @@
     inset: 3%;
     border: 2px solid CanvasText;
     border-radius: 50%;
-  }
-
-  .match-seal::after {
-    content: "";
-    position: absolute;
-    top: 30%;
-    bottom: 30%;
-    left: 50%;
-    border-left: 1px solid CanvasText;
   }
 
   nav a[aria-current="page"] span,
@@ -428,13 +466,13 @@
     stroke: ButtonText;
   }
 
-  .today-rail button[aria-pressed="true"]::after {
+  .today-covers > button[aria-pressed="true"]::after {
     outline: 3px double Highlight;
     outline-offset: -5px;
     border-color: Canvas;
   }
 
-  .today-rail button[aria-disabled="true"]:not([aria-pressed="true"])::after {
+  .today-covers > button[aria-disabled="true"]:not([aria-pressed="true"])::after {
     border: 2px dashed GrayText;
   }
 
@@ -470,43 +508,42 @@
   cursor: default;
 }
 
+/* A square track: the unplayed part in the track grey, the played part and
+   the thumb in cream. */
 .today-progress::-webkit-slider-runnable-track {
-  height: 2px;
-  border-radius: 1px;
+  height: 8px;
   background: linear-gradient(
     to right,
-    var(--lime) var(--progress),
-    rgb(241 233 218 / 18%) var(--progress)
+    var(--ink) var(--progress),
+    var(--track) var(--progress)
   );
 }
 
 .today-progress::-moz-range-track {
-  height: 2px;
-  border-radius: 1px;
-  background: rgb(241 233 218 / 18%);
+  height: 8px;
+  background: var(--track);
 }
 
 .today-progress::-moz-range-progress {
-  height: 2px;
-  border-radius: 1px;
-  background: var(--lime);
+  height: 8px;
+  background: var(--ink);
 }
 
 .today-progress::-webkit-slider-thumb {
-  width: 12px;
-  height: 12px;
-  margin-top: -5px;
+  width: 8px;
+  height: 20px;
+  margin-top: -6px;
   appearance: none;
   border: 0;
-  border-radius: 50%;
+  border-radius: 0;
   background: var(--ink);
 }
 
 .today-progress::-moz-range-thumb {
-  width: 12px;
-  height: 12px;
+  width: 8px;
+  height: 20px;
   border: 0;
-  border-radius: 50%;
+  border-radius: 0;
   background: var(--ink);
 }
 
@@ -544,27 +581,28 @@
   .today-screen:has(.native-show) {
     display: flex;
     min-height: min-content;
-    .today-navigation {
-      justify-content: center;
-    }
-    .today-navigation > [aria-hidden],
     .today-rail,
+    .today-voice,
     .today-transport,
     .today-options,
     .today-spacer {
       display: none;
     }
     .today-board {
-      min-height: clamp(110px, 25dvh, 250px);
+      min-height: clamp(150px, 34dvh, 420px);
+    }
+    .native-show {
+      padding-inline: var(--gutter);
     }
     @media (min-width: 500px) and (max-height: 480px) {
       display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(284px, 1.12fr);
       grid-template-rows: auto 1fr;
       grid-template-areas:
         "date rail"
         "board rail";
       .native-show {
-        padding-block: 0;
+        padding: 0;
       }
       noscript {
         grid-area: rail;
@@ -577,13 +615,82 @@
 /* A focus ring outside an edge-to-edge control disappears into the header or
    the edge of the screen. Keep those rings inside their full touch targets. */
 .app-frame > nav a:focus-visible,
-.today-navigation button:focus-visible,
+.today-board > [data-match-step]:focus-visible,
+.today-covers > button:focus-visible,
 button.settings-row:focus-visible {
   outline-offset: -3px;
 }
 
+/* A cover's ring sits on its artwork, clear of the edge: the chosen cover's
+   edge is the same cream as the ring, and the artwork paints over the
+   button's own outline. So the ring is drawn on the cover's overlay, 5px in,
+   with the ground's colour between it and the edge. Forced colours keep the
+   button's own outline above. */
+@media not (forced-colors: active) {
+  .today-covers > button:focus-visible {
+    outline: none;
+  }
+  .today-covers > button:focus-visible::after {
+    outline: 2px solid var(--ink);
+    outline-offset: -7px;
+    box-shadow: inset 0 0 0 5px var(--ground);
+  }
+}
+
+/* On a club's ground the ring takes that half's ink, so it shows on white. */
+.today-board > [data-match-step]:focus-visible {
+  outline-color: currentColor;
+}
+
 .today-options button:focus-visible {
   outline-offset: 2px;
+}
+
+/* The question stands before the screen in the document and at the foot of the
+   frame on the page, above the tabs (ConsentBanner.tsx). */
+.app-frame > .consent-banner {
+  order: 1;
+  /* At the foot even while the page is still arriving and nothing fills it. */
+  margin-top: auto;
+}
+
+.app-frame > nav {
+  order: 2;
+}
+
+.app-frame::after {
+  order: 3;
+}
+
+/* Already answered, or no scripts to answer with: the server's copy never
+   shows and takes no room. */
+[data-analytics-answered] .consent-banner {
+  display: none;
+}
+
+@media not all and (scripting: enabled) {
+  .consent-banner,
+  .consent-choice {
+    display: none;
+  }
+}
+
+/* The analytics question: words over the two buttons on a phone, beside them
+   from 500px. The buttons are the same size as each other either way. */
+.consent-row {
+  display: grid;
+  gap: 10px;
+}
+
+@media (min-width: 500px) {
+  .consent-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: clamp(20px, 4vw, 48px);
+  }
+  .consent-row > p {
+    max-width: 76ch;
+  }
 }
 
 /* Leave room for the outer ring when Tab scrolls Play into view. */
@@ -600,61 +707,280 @@ button.settings-row:focus-visible {
   }
 }
 
-/* During streaming the score and six covers can paint several frames
-   before the controls. Reserve only missing rows. The final spacer ends
-   these temporary grid rules even before hydration or if JavaScript fails. */
-@media (width < 48rem) and ((width < 500px) or (height > 440px)) {
-  .app-frame:has(.today-screen):not(:has(> nav))::after {
-    content: "";
-    flex: none;
-    height: calc(1px + clamp(50px, 7.6dvh, 58px) + env(safe-area-inset-bottom));
+/* ---- The split board (src/components/MatchSplit.tsx) --------------------
+   Unlayered, so these win over the `serif` utility on the same element. The
+   board is a size container: the seal, the names and the crests are all cut
+   from its own width and height, so one component serves a phone, a desk and
+   the short band in the full player. Names never wrap: each is sized from
+   its measured width (`--em`) to fit the room its half leaves. */
+.match-split {
+  position: relative;
+  container-type: size;
+  overflow: clip;
+  border-block: 1px solid var(--pitch-line);
+}
+
+.match-split > div {
+  --pad: 18px;
+  --seal: min(58cqw, 62cqh, calc(100cqh - 2 * var(--foot) - 1.8 * var(--club) - 8px));
+  --club: clamp(24px, 9.3cqw, 36px);
+  --foot: min(16px, 5cqh);
+  --room: calc(50cqw - var(--pad) - 8px);
+  --crest: clamp(36px, 14.2cqh, 52px);
+  --crest-top: min(16px, 8cqh);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+@container (min-width: 700px) {
+  .match-split > div {
+    --pad: 40px;
+    --seal: min(28cqw, 87cqh);
+    --club: min(7.2cqw, 22.7cqh);
+    --foot: 7.4cqh;
+    --room: calc(50cqw - var(--pad) - 0.43 * var(--seal));
+    --crest: clamp(52px, 20cqh, 112px);
+    --crest-top: 8cqh;
   }
 }
 
-.today-screen:not(:has(> .today-spacer)) {
-  --voice-gap: clamp(14px, 2.5dvh, 22px);
-  --player-gap: clamp(10px, 3dvh, 26px);
-  --options-gap: clamp(2px, 1.2dvh, 10px);
-  --end-gap: clamp(4px, 2dvh, 18px);
-  /* Match the heading, covers, name and one line of description. */
-  --rail-heading: calc(1.5 * clamp(17px, 2.6dvh, 20px) + clamp(8px, 1.4dvh, 12px));
-  --voice-copy: max(
-    52px,
-    1.02 * clamp(25px, 4dvh, 31px) + clamp(2px, 0.5dvh, 5px) + 1.3 * clamp(13.5px, 2dvh, 15px)
-  );
-  --rail-height: calc(
-    var(--rail-heading) + clamp(48px, 8.8dvh, 68px) + var(--voice-gap) + var(--voice-copy)
-  );
+/* A tablet held upright gives the board as much height as a phone does, so
+   the phone's arrangement returns at a larger cut: the names run nearly to
+   the seam and the seal fills what is left above their line. */
+@container (min-width: 700px) and (max-aspect-ratio: 2 / 1) {
+  .match-split > div {
+    --club: min(8.6cqw, 13.5cqh);
+    --foot: 5.5cqh;
+    --seal: min(46cqw, calc(100cqh - 2 * var(--foot) - 1.8 * var(--club) - 16px));
+    --room: calc(50cqw - var(--pad) - 12px);
+  }
+}
 
-  @media (max-height: 600px) {
-    --voice-gap: 8px;
-    --player-gap: 8px;
+.match-split-half {
+  position: relative;
+  min-width: 0;
+}
+
+/* A name shrunk to fit its half keeps the baseline of a full-size one: the
+   serif's baseline sits 0.155em above the foot of a 0.9 line. */
+.match-split-name {
+  position: absolute;
+  bottom: calc(var(--foot) + 0.155 * (var(--club) - 1em));
+  left: var(--pad);
+  font-size: min(var(--club), calc(var(--room) / var(--em)));
+  line-height: 0.9;
+  white-space: nowrap;
+}
+
+.match-split-crest {
+  position: absolute;
+  top: var(--crest-top);
+  left: var(--pad);
+  width: var(--crest);
+  height: var(--crest);
+}
+
+.match-split-half + .match-split-half > :is(.match-split-name, .match-split-crest) {
+  right: var(--pad);
+  left: auto;
+}
+
+/* A crest is rarely square. It stands on the same edge as the name below. */
+span.match-split-crest > img {
+  object-position: left center;
+}
+
+.match-split-half + .match-split-half > span.match-split-crest > img {
+  object-position: right center;
+}
+
+/* On a pale ground (Newcastle's, or an unlisted club's) the cream plate needs
+   an edge. It takes the half's ink, so on a dark ground it all but goes. */
+.match-split-half .crest-disc,
+.team-choice[aria-pressed="true"] .crest-disc {
+  outline: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  outline-offset: -1px;
+}
+
+.match-split-seal {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--seal);
+  transform: translate(-50%, -50%);
+}
+
+/* A band too short for a crest above a name drops the crests, and the names
+   sit beside a seal of nearly its whole height rather than under it. */
+@container (max-height: 150px) {
+  .match-split > div {
+    --seal: min(30cqw, 84cqh);
+    --club: min(6.5cqw, 26cqh);
+    --room: calc(50cqw - var(--pad) - 0.5 * var(--seal) - 8px);
+  }
+  .match-split-crest {
+    display: none;
+  }
+}
+
+/* ---- Today ---------------------------------------------------------------
+   One screen that never scrolls: the board takes whatever height the rows
+   beneath it leave. Every row's height is a custom property, used both by
+   the row itself and by the rows reserved while the page streams in, so the
+   two cannot drift. Stacked on a phone or a tablet; from 960px the covers
+   sit beside the chosen AI Pundit and the player. */
+.today-screen {
+  --pad-top: 18px;
+  --rail-head: clamp(20px, 3.2dvh, 27px);
+  --rail-head-gap: clamp(8px, 1.4dvh, 12px);
+  --cover: clamp(52px, calc(17.5dvh - 40px), 128px);
+  --cover-edge: 3px;
+  --cover-gap: 5px;
+  --voice-gap: clamp(8px, 2.2dvh, 22px);
+  --voice-name: clamp(28px, 5.4dvh, 46px);
+  --voice-tag: clamp(17px, 2.15dvh, 18px);
+  --voice-tag-gap: 4px;
+  --player-gap: clamp(8px, 1.9dvh, 16px);
+  --play: 62px;
+  --options-gap: clamp(0px, 0.6dvh, 5px);
+  --end-gap: 8px;
+
+  --rail-h: calc(
+    var(--pad-top) + var(--rail-head) * 0.95 + var(--rail-head-gap) + var(--cover)
+  );
+  --voice-h: calc(
+    var(--voice-gap) + var(--voice-name) * 0.95 + var(--voice-tag-gap) + var(--voice-tag) * 1.35
+  );
+  --transport-h: calc(var(--player-gap) + var(--play));
+  --options-h: calc(var(--options-gap) + 44px);
+
+  display: flex;
+  min-height: 0;
+  flex: 1 1 0%;
+  flex-direction: column;
+  font-size: 17px;
+  line-height: 1.35;
+}
+
+@media (max-height: 600px) {
+  .today-screen {
+    --pad-top: 11px;
+    --rail-head-gap: 6px;
+    --voice-gap: 6px;
+    --voice-tag-gap: 2px;
+    --player-gap: 6px;
     --options-gap: 0px;
-    --end-gap: 4px;
+    --play: 52px;
+    --end-gap: 2px;
   }
+}
 
-  @media (width < 500px) or (height > 480px) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows:
-      auto minmax(min-content, 1fr) minmax(var(--rail-height), auto)
-      minmax(calc(62px + var(--player-gap)), auto)
-      minmax(calc(44px + var(--options-gap)), auto)
-      var(--end-gap);
+@media (min-width: 48rem) {
+  .today-screen {
+    --pad-top: 28px;
+    --cover: clamp(52px, calc(17.5dvh - 40px), 190px);
+    --cover-gap: 8px;
+    --voice-name: clamp(28px, 5.4dvh, 60px);
+    --voice-tag: clamp(17px, 2.15dvh, 20px);
   }
+}
 
-  @media (min-width: 500px) and (max-height: 480px) {
-    grid-template-rows: auto 1fr minmax(var(--transport-height), auto) auto;
-    & > .today-rail {
-      min-height: var(--rail-height);
-    }
+/* The date sits in the header row: at the right on a phone, centred beside
+   the navigation from 768px. It is fixed there from Today's own tree. */
+.today-date {
+  position: fixed;
+  top: env(safe-area-inset-top);
+  right: var(--gutter);
+  left: 150px;
+  display: flex;
+  height: var(--header-h);
+  align-items: center;
+  justify-content: flex-end;
+  font-size: 16px;
+  line-height: 1.2;
+  text-align: right;
+  pointer-events: none;
+}
+
+.today-date > * {
+  text-align: inherit;
+  pointer-events: auto;
+}
+
+@media (min-width: 48rem) {
+  .today-date {
+    right: 310px;
+    left: 310px;
+    justify-content: center;
+    font-size: 17px;
+    text-align: center;
   }
+}
+
+/* Up to about 880px the centred box above is too narrow (148px at 768), and
+   the date broke onto two lines under the refresh icon. Here the box runs
+   from the wordmark to the navigation, which holds the widest date and the
+   icon on one line. */
+@media (min-width: 48rem) and (max-width: 54.99rem) and (min-height: 481px) {
+  .today-date {
+    right: 306px;
+    left: 212px;
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 64rem) {
+  .today-date {
+    font-size: 20px;
+  }
+}
+
+/* A finished show's note takes the date's place while it shows. */
+.app-frame:has(.player-complete) .today-date {
+  visibility: hidden;
 }
 
 /* The two crests can crowd out the score before the player attaches.
    Match Board's rounded clientWidth < 266 test even without JavaScript. */
 .today-board {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
   container: match-board / inline-size;
+}
+
+.today-graphic {
+  position: absolute;
+  inset: 0;
+}
+
+/* The plain score for a board too small to draw: the same match on umber,
+   under a bar in the two clubs' colours. It always holds its own space. */
+.today-board > p {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: 0.4em;
+  padding: 0 44px 4px;
+  font-size: clamp(18px, 4.4vw, 26px);
+  line-height: 1.1;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.today-board > p::before {
+  content: "";
+  width: calc(100% + 88px);
+  height: 10px;
+  flex: none;
+  margin: 0 -44px 8px;
+  background: linear-gradient(90deg, var(--home-bg) 50%, var(--away-bg) 50%);
 }
 
 @container match-board (width < 265.5px) {
@@ -665,38 +991,323 @@ button.settings-row:focus-visible {
   .today-board > p {
     visibility: visible;
   }
+  .today-board > [data-match-step] {
+    color: var(--ink);
+  }
+}
+
+/* No fixture: the date on a raised ground, with no club colours. */
+.today-unknown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding-inline: 56px;
+  border-block: 1px solid var(--pitch-line);
+  background: var(--raise);
+  text-align: center;
+}
+
+/* Earlier and later matches: one arrow at the middle of each edge of the
+   board, between the crest and the name, in that half's ink. */
+.today-board > [data-match-step] {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  transform: translateY(-50%);
+}
+
+.today-board > [data-match-step="earlier"] {
+  left: max(0px, calc(var(--gutter) - 22px));
+  color: var(--home-ink, var(--ink));
+}
+
+.today-board > [data-match-step="later"] {
+  right: max(0px, calc(var(--gutter) - 22px));
+  color: var(--away-ink, var(--ink));
+}
+
+/* With a wide gutter the arrow's own edge meets it, over the club's name. */
+@media (min-width: 48rem) and (min-height: 481px) {
+  .today-board > [data-match-step="earlier"] {
+    left: calc(var(--gutter) - 15px);
+  }
+  .today-board > [data-match-step="later"] {
+    right: calc(var(--gutter) - 15px);
+  }
+}
+
+.today-board:has(> .today-graphic.invisible) > [data-match-step] {
+  color: var(--ink);
+}
+
+.today-rail {
+  flex: none;
+  padding: var(--pad-top) var(--gutter) 0;
+  container-type: inline-size;
+}
+
+/* One line, whatever it says: a heading that also counts the AI Pundits on
+   this match is sized to the row's width. The line height is fixed, so the
+   row is the same height either way. */
+.today-rail > h2 {
+  height: calc(var(--rail-head) * 0.95);
+  margin-bottom: var(--rail-head-gap);
+  font-size: var(--rail-head);
+  line-height: calc(var(--rail-head) * 0.95);
+  white-space: nowrap;
+}
+
+.today-rail > h2.today-rail-counted {
+  font-size: min(var(--rail-head), calc(100cqi / 14.9));
+}
+
+/* Five gaps share only the space left by six 44px targets. Every cover has
+   an edge in the ground's colour; the chosen one's edge is cream. */
+.today-covers {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(4px, calc(20% - 53px), var(--cover-gap));
+}
+
+.today-covers > * {
+  height: var(--cover);
+  border: var(--cover-edge) solid transparent;
+}
+
+.today-covers > [aria-pressed="true"] {
+  border-color: var(--ink);
+}
+
+.today-voice {
+  min-height: calc(var(--voice-h) - var(--voice-gap));
+  flex: none;
+  margin-top: var(--voice-gap);
+  padding-inline: var(--gutter);
+  container-type: inline-size;
+}
+
+.today-voice > p:first-child {
+  font-size: min(var(--voice-name), calc(100cqi / var(--em)));
+  line-height: calc(var(--voice-name) * 0.95);
+  white-space: nowrap;
+}
+
+/* The AI Pundit's own line is sized to stay on one line: 14px or more, but
+   for The Wind-Up's on a 320px phone, which takes 13.3.
+   Any other message here (a notice, an error) may wrap. */
+.today-voice > p + p {
+  margin-top: var(--voice-tag-gap);
+  font-size: clamp(13.2px, calc(100cqi / var(--em, 1)), var(--voice-tag));
+}
+
+/* Its size is known before its face arrives, so it never wraps in the wait. */
+.today-voice > p + p[style] {
+  white-space: nowrap;
+}
+
+.today-transport {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+  margin-top: var(--player-gap);
+  padding-inline: var(--gutter);
+}
+
+.today-transport > .transport-button {
+  width: var(--play);
+  height: var(--play);
+}
+
+.today-alert {
+  flex: none;
+  margin-top: 6px;
+  padding-inline: var(--gutter);
+}
+
+.today-options {
+  display: flex;
+  min-height: 44px;
+  flex: none;
+  align-items: center;
+  column-gap: clamp(14px, 5vw, 24px);
+  margin-top: var(--options-gap);
+  padding-inline: var(--gutter);
+  white-space: nowrap;
+}
+
+.today-spacer {
+  height: var(--end-gap);
+  flex: none;
+}
+
+/* During streaming the board and six covers can paint several frames
+   before the controls. Reserve only missing rows. The final spacer ends
+   these temporary grid rules even before hydration or if JavaScript fails. */
+@media (width < 48rem) and ((width < 500px) or (height > 440px)) {
+  .app-frame:not(:has(> nav))::after {
+    content: "";
+    flex: none;
+    height: calc(1px + clamp(50px, 7.6dvh, 58px) + env(safe-area-inset-bottom));
+  }
+  /* At the foot too before anything fills the frame. When the analytics
+     question is there, it is the one that holds them both down. */
+  .app-frame:not(:has(> .consent-banner))::after,
+  [data-analytics-answered] .app-frame::after {
+    margin-top: auto;
+  }
+  /* The tab bar can arrive before the tabs in it. */
+  .app-frame > nav {
+    min-height: calc(1px + clamp(50px, 7.6dvh, 58px) + env(safe-area-inset-bottom));
+  }
+}
+
+@media (width < 60rem) and ((width < 500px) or (height > 480px)) {
+  .today-screen:not(:has(> .today-spacer)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows:
+      minmax(min-content, 1fr) minmax(var(--rail-h), auto) minmax(var(--voice-h), auto)
+      minmax(var(--transport-h), auto)
+      minmax(var(--options-h), auto)
+      var(--end-gap);
+  }
+}
+
+/* From 960px: the board across the top, the covers on the left and the
+   chosen AI Pundit with the player in a column on the right. The rows are
+   always explicit, so nothing moves while the page streams in. The last row
+   takes whatever the left column needs beyond the first two, or the options
+   and the same clear foot (their 44px targets hold 14px of it). Both columns
+   keep the page's gutter at every width, so the covers start under the home
+   club's name and the player ends under the away club's, as the header does;
+   on a very wide screen the covers take the spare width, never wider than
+   they are tall, and on a tall narrow one they stop short of slivers. */
+@media (min-width: 60rem) and (min-height: 481px) {
+  .today-screen {
+    --col: clamp(320px, 30.5vw, 440px);
+    --col-gap: clamp(32px, 4.2vw, 60px);
+    --pad-top: 32px;
+    --rail-head: clamp(24px, 3.8dvh, 34px);
+    --rail-head-gap: clamp(10px, 2dvh, 18px);
+    --cover: clamp(110px, min(26.4dvh, 17vw), 290px);
+    --cover-edge: 4px;
+    --cover-gap: 12px;
+    --voice-gap: var(--pad-top);
+    --voice-name: clamp(40px, 8dvh, 72px);
+    --voice-tag: clamp(17px, 2.45dvh, 22px);
+    --voice-tag-gap: clamp(4px, 1.1dvh, 10px);
+    --player-gap: clamp(12px, 3.1dvh, 28px);
+    --play: clamp(56px, 8.45dvh, 76px);
+    --options-gap: clamp(6px, 1.6dvh, 14px);
+    --end-gap: clamp(16px, 4.4dvh, 46px);
+
+    display: grid;
+    grid-template-columns:
+      var(--gutter) minmax(0, 1fr) var(--col-gap) var(--col) var(--gutter);
+    grid-template-rows:
+      minmax(0, 1fr) minmax(var(--voice-h), auto) minmax(var(--transport-h), auto)
+      minmax(
+        max(
+          var(--rail-h) + var(--end-gap) - var(--voice-h) - var(--transport-h),
+          var(--options-h) + var(--end-gap) - 14px
+        ),
+        auto
+      );
+    font-size: 20px;
+  }
+  .today-board {
+    grid-row: 1;
+    grid-column: 1 / -1;
+  }
+  .today-rail {
+    grid-row: 2 / 5;
+    grid-column: 2;
+    align-self: start;
+    padding-inline: 0;
+  }
+  .today-covers {
+    max-width: calc(6 * var(--cover) + 5 * var(--cover-gap));
+  }
+  .today-voice,
+  .today-transport,
+  .today-alert,
+  .today-options {
+    grid-column: 4;
+    padding-inline: 0;
+  }
+  .today-voice {
+    grid-row: 2;
+  }
+  .today-transport {
+    grid-row: 3;
+    gap: 20px;
+  }
+  .today-alert,
+  .today-options {
+    grid-row: 4;
+    align-self: start;
+  }
+  .today-options {
+    font-size: clamp(17px, 1.5vw, 20px);
+  }
+  .today-screen:has(> .today-alert) > .today-options {
+    margin-top: 40px;
+  }
+  .today-spacer {
+    display: none;
+  }
 }
 
 /* A short landscape viewport has room beside the rail, but too little
-   height to stack a full scoreboard, six covers and a player. Keep the
-   same reading and tab order. A zoomed view can grow past the viewport. */
+   height to stack a full board, six covers and a player. Keep the same
+   reading and tab order. A zoomed view can grow past the viewport. */
 @media (min-width: 500px) and (max-height: 480px) {
-  #screen > div:has(.today-screen) {
-    max-width: 48rem;
-  }
   .today-screen {
-    --transport-height: 62px;
+    --pad-top: 0px;
+    --rail-head: 18px;
+    --rail-head-gap: 6px;
+    --cover: clamp(48px, calc(100dvh - 300px), 110px);
+    --cover-edge: 3px;
+    --cover-gap: 5px;
+    --voice-gap: 6px;
+    --voice-name: 24px;
+    --voice-tag: 15px;
+    --voice-tag-gap: 2px;
+    --player-gap: 0px;
+    --play: 52px;
+    --transport-h: 62px;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(284px, 1.12fr);
-    grid-template-rows: auto 1fr auto auto;
+    grid-template-rows:
+      auto minmax(0, 1fr) minmax(var(--rail-h), auto) minmax(var(--voice-h), auto)
+      minmax(0, 1fr) minmax(var(--transport-h), auto) auto;
     grid-template-areas:
       "date date"
+      "board ."
       "board rail"
+      "board voice"
+      "board ."
       "player options"
       "message message";
     column-gap: clamp(16px, 4vw, 32px);
+    padding-right: var(--gutter);
     padding-bottom: clamp(2px, 20dvh - 62px, 8px);
+    font-size: 15px;
   }
-  .today-navigation {
+  .today-date {
+    position: static;
     grid-area: date;
-    margin-top: 0;
+    height: auto;
+    min-height: 44px;
+    justify-content: center;
+    font-size: 15px;
+    text-align: center;
   }
   .today-board {
     grid-area: board;
     min-width: 0;
-  }
-  .today-graphic > div {
-    --seal: min(21vw, 88cqh, 168px);
   }
   .today-board > p {
     flex-direction: column;
@@ -704,38 +1315,178 @@ button.settings-row:focus-visible {
   }
   .today-rail {
     grid-area: rail;
-    align-self: center;
+    padding: 0;
+  }
+  .today-voice {
+    grid-area: voice;
+    padding: 0;
   }
   .today-transport {
     grid-area: player;
-    margin-top: 0;
-    min-height: var(--transport-height);
+    min-height: var(--transport-h);
     gap: 12px;
+    margin-top: 0;
+    padding-right: 0;
   }
   /* Reserve the second line of the time readout before the controls arrive. */
   @media (width < 600px) {
     .today-screen {
-      --transport-height: 69px;
+      --transport-h: 69px;
     }
     .today-transport {
       line-height: 1.25;
     }
   }
-  /* Give the seek target its full height when the time wraps. Inline
-     range controls reserve a different line box in each engine. */
+  /* Give the seek target its full height when the time wraps. */
   .today-progress {
-    display: block;
     margin-bottom: 0;
   }
   .today-options {
     grid-area: options;
     align-self: center;
+    margin-top: 0;
+    padding: 0;
   }
   .today-screen > [role="alert"] {
     grid-area: message;
   }
   .today-spacer {
     display: none;
+  }
+}
+
+/* From 768px the sideways header has room for the date, as everywhere else,
+   and the row it leaves goes to the board, the covers and the player. */
+@media (min-width: 48rem) and (max-height: 480px) {
+  .today-screen {
+    --rail-head: 20px;
+    --rail-head-gap: 8px;
+    --cover: clamp(48px, calc(100dvh - 234px), 190px);
+    --voice-gap: 10px;
+    --voice-name: 30px;
+    --voice-tag: 17px;
+    --transport-h: 72px;
+    padding-bottom: 0;
+  }
+  .today-date {
+    position: fixed;
+    right: 222px;
+    left: 222px;
+    height: var(--header-h);
+    font-size: 16px;
+  }
+}
+
+/* While the analytics question is on a short screen, the covers and the gaps
+   give up what the board cannot, so the whole player stays above it. */
+@media (max-height: 600px) and (max-width: 47.99rem) {
+  :root:not([data-analytics-answered]) .app-frame:has(> .consent-banner) .today-screen {
+    --pad-top: 6px;
+    --rail-head-gap: 4px;
+    --cover: 44px;
+  }
+}
+
+/* A phone tall enough for the board keeps it: the rows under it close up. */
+@media (max-width: 47.99rem) and (min-height: 601px) and (max-height: 760px) {
+  :root:not([data-analytics-answered]) .app-frame:has(> .consent-banner) .today-screen {
+    --pad-top: 8px;
+    --rail-head-gap: 6px;
+    --cover: clamp(44px, calc(30dvh - 155px), 90px);
+    --voice-gap: 8px;
+    --player-gap: 8px;
+  }
+}
+
+@media (min-width: 48rem) and (max-height: 480px) {
+  :root:not([data-analytics-answered]) .app-frame:has(> .consent-banner) .today-screen {
+    --rail-head-gap: 6px;
+    --cover: clamp(44px, calc(100dvh - 312px), 190px);
+    --voice-gap: 6px;
+  }
+}
+
+/* A sideways phone can be too short for all of it. The page behind the
+   question scrolls, and Play stays in sight at its foot. */
+@media (min-width: 500px) and (max-height: 480px) {
+  :root:not([data-analytics-answered]) .app-frame:has(> .consent-banner) .today-transport {
+    position: sticky;
+    z-index: 1;
+    bottom: 0;
+    background: var(--ground);
+  }
+}
+
+/* On the shortest of them the match is one line, straight under the date, so
+   both names and the score stand clear of Play. */
+@media (min-width: 500px) and (max-width: 47.99rem) and (max-height: 340px) {
+  :root:not([data-analytics-answered]) .app-frame:has(> .consent-banner) .today-board {
+    align-items: flex-start;
+  }
+  :root:not([data-analytics-answered]) .app-frame:has(> .consent-banner) .today-board > p {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    column-gap: 0.35em;
+    padding: 4px 0 0 var(--gutter);
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  /* The arrows go up beside the date, clear of the names and of Play. */
+  :root:not([data-analytics-answered])
+    .app-frame:has(> .consent-banner)
+    .today-board
+    > [data-match-step] {
+    top: 0;
+    transform: translateY(-100%);
+  }
+  :root:not([data-analytics-answered])
+    .app-frame:has(> .consent-banner)
+    .today-board
+    > [data-match-step="later"] {
+    right: auto;
+    left: 44px;
+  }
+  :root:not([data-analytics-answered])
+    .app-frame:has(> .consent-banner)
+    .today-board
+    > p::before {
+    display: none;
+  }
+}
+
+/* Today with nothing to play, and Today while it loads, keep the board's
+   place: a band in the two grounds an unlisted club would take. */
+.today-empty {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 0%;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 var(--gutter) 16px;
+  font-size: 17px;
+  line-height: 1.35;
+}
+
+.today-empty-band {
+  height: 18%;
+  flex: none;
+  margin: 0 calc(-1 * var(--gutter)) auto;
+  border-block: 1px solid var(--pitch-line);
+  background: linear-gradient(90deg, #e6dfd2 50%, #4a4038 50%);
+}
+
+.today-empty-band + * {
+  margin-top: auto;
+}
+
+.today-empty > :last-child {
+  margin-bottom: auto;
+}
+
+@media (min-width: 48rem) {
+  .today-empty {
+    font-size: 20px;
   }
 }
 
@@ -774,6 +1525,34 @@ button.settings-row:focus-visible {
    the space left between them so a last row can't slip behind the player. */
 .teams-screen {
   container: teams / size;
+}
+
+/* On the narrowest phones Bournemouth is wider than a quarter of the column,
+   so the grid borrows half the margin on each side. */
+@media (max-width: 355px) {
+  .teams-grid {
+    margin-inline: calc(-0.5 * var(--gutter));
+  }
+}
+
+/* From 768px Teams runs across the page like the board: five clubs to a
+   row, four rows, with crests and names cut to the larger tile. */
+@media (min-width: 48rem) and (min-height: 600px) {
+  .teams-grid {
+    grid-template-rows: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding-bottom: var(--gutter);
+  }
+  .team-choice {
+    gap: clamp(8px, 1.4cqh, 14px);
+  }
+  .team-choice .crest-disc {
+    width: clamp(36px, 10cqh, 104px);
+    height: clamp(36px, 10cqh, 104px);
+  }
+  .team-choice .team-name {
+    font-size: clamp(16px, 1.25vw, 20px);
+  }
 }
 
 @container teams (height < 510px) {
@@ -826,6 +1605,15 @@ button.settings-row:focus-visible {
   }
 }
 
+/* As short and narrow at once: five names to a row broke inside a word. */
+@container teams (height < 345px) and (width < 430px) {
+  .teams-grid {
+    min-height: 220px;
+    grid-template-rows: repeat(5, minmax(44px, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 /* Fit the settings rows to the remaining space. Let the screen scroll for
    long addresses, errors or larger text instead of clipping account actions. */
 .settings-screen {
@@ -839,12 +1627,12 @@ button.settings-row:focus-visible {
   margin-bottom: clamp(10px, 2.6cqh, 20px);
 }
 .settings-row {
-  min-height: 60px;
-  padding: 10px 16px;
+  min-height: 64px;
+  padding: 10px 0;
 }
 .settings-note {
-  font-size: 0.8125rem;
-  line-height: 1.55;
+  font-size: 0.875rem;
+  line-height: 1.5;
   margin-top: clamp(8px, 3cqh, 24px);
 }
 @container settings (max-height: 550px) {
@@ -856,8 +1644,8 @@ button.settings-row:focus-visible {
     clip-path: inset(50%);
   }
   .settings-row {
-    min-height: 52px;
-    padding: 5px 12px;
+    min-height: 54px;
+    padding: 5px 0;
   }
   .settings-note {
     margin-top: 5px;
@@ -873,7 +1661,7 @@ button.settings-row:focus-visible {
     height: 40px;
   }
   .settings-row {
-    padding: 0 12px;
+    padding: 0;
     min-height: 46px;
     column-gap: 8px;
   }
@@ -881,17 +1669,22 @@ button.settings-row:focus-visible {
     font-size: 1.0625rem;
     margin-top: 0;
   }
+  .settings-row .serif + *,
+  .settings-row span:has(+ .serif) {
+    font-size: 0.875rem;
+    line-height: 1.15;
+  }
   .settings-note {
     margin-top: 0;
     line-height: 1.3;
   }
   .settings-legal h2 {
-    font-size: 0.8125rem;
+    font-size: 0.875rem;
   }
 }
 @media (min-width: 500px) and (max-height: 480px) {
   .settings-column {
-    max-width: 48rem;
+    max-width: none;
   }
 }
 @container settings (min-width: 468px) and (max-height: 235px) {
@@ -905,7 +1698,6 @@ button.settings-row:focus-visible {
     overflow: hidden;
   }
   .settings-row {
-    padding-inline: 8px;
     column-gap: 5px;
     line-height: 1.2;
   }

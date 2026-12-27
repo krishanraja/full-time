@@ -65,7 +65,7 @@ Full Time is an AI-native football audio product in live beta by founder overrid
 | --------------------------------- | ---------------------------------------------------------------------------------------- |
 | Today UI and switching            | `src/routes/index.tsx`, `src/components/TodayShowPlayer.tsx`, `src/lib/player-store.ts`  |
 | AI Pundit public copy             | `PersonalitySelector.tsx`, `01-brand.md`                                                 |
-| Generated visuals                 | `pundit-cover.ts`, `match-seal.ts`, `match-atmosphere.ts`                                |
+| Generated visuals                 | `pundit-cover.ts`, `match-seal.ts`, `match-split.ts` (`match-atmosphere.ts`: growth kit) |
 | Public current-drop API and proof | `editorial-public.server.ts`, its tests, public drop routes                              |
 | Teams                             | `following.tsx`, `feed.functions.ts`, `follow-store.ts`, `premier-league.ts`             |
 | Track record                      | `receipts.tsx`, public predictions and receipts routes                                   |

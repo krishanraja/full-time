@@ -31,7 +31,7 @@ const post: AnswerPost = {
     {
       heading: "Not a copy of anyone real",
       paragraphs: [
-        "The AI Pundits are characters made for Full Time. No show may imitate a living pundit's recognisable wording, style or voice. Each one has a generated cover, a screenprint-style picture made in code from the match, so it never stands in for a real person's likeness.",
+        "The AI Pundits are characters made for Full Time. No show may imitate a living pundit’s recognisable wording, style or voice. Each one has a generated cover, a screenprint-style picture made in code from the match, so it never stands in for a real person’s likeness.",
       ],
     },
     {

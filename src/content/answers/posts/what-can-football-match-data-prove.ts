@@ -7,7 +7,7 @@ const post: AnswerPost = {
   description:
     "Match data shows what happened: goals, shots, cards and timing. It rarely shows why. Here is where Full Time draws that line.",
   answer:
-    "Football match data can prove what was recorded: the score and how it changed, goals, cards, substitutions, shots, possession, corners and saves. It cannot prove why: pressing shapes, a player's intent, confidence, effort or what was said in the dressing room. Full Time's AI Pundits are held to that line.",
+    "Football match data can prove what was recorded: the score and how it changed, goals, cards, substitutions, shots, possession, corners and saves. It cannot prove why: pressing shapes, a player’s intent, confidence, effort or what was said in the dressing room. Full Time’s AI Pundits are held to that line.",
   sections: [
     {
       heading: "What the data can support",
@@ -27,7 +27,7 @@ const post: AnswerPost = {
       bullets: [
         "pressing triggers or shapes, rest defence, overloads, spacing or off-ball movement;",
         "body shape, scanning, positioning or a decision nobody recorded;",
-        "a manager's intent, a player's confidence, effort, desire or leadership;",
+        "a manager’s intent, a player’s confidence, effort, desire or leadership;",
         "dressing-room mood, injuries, transfers or finances, without a separate licensed source.",
       ],
     },

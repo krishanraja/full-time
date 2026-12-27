@@ -1,7 +1,8 @@
 import { CONSENT_CHANGED, CONSENT_KEY } from "./consent";
 
 // Nothing loads until the listener has said yes. A yes given on this page
-// loads the script then, once, without a reload.
+// loads the script then, once, without a reload, even in a browser that will
+// not store it.
 //
 // An email link can initially contain a sign-in code or fragment. Avoid
 // loading either third-party script on that document, even before hydration
@@ -23,8 +24,10 @@ export function guardAnalytics(script: string) {
     }
   } catch (_) { return; }
   var started = false;
-  function start() {
-    try { if (started || localStorage.getItem('${CONSENT_KEY}') !== 'yes') return; } catch (_) { return; }
+  function start(given) {
+    var answer = given && given.detail;
+    if (!answer) try { answer = localStorage.getItem('${CONSENT_KEY}'); } catch (_) { return; }
+    if (started || answer !== 'yes') return;
     started = true;
     ${script}
   }

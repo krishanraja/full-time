@@ -59,6 +59,27 @@ describe("analytics on private return links and local previews", () => {
     changed();
     expect(window.loads).toBe(1);
   });
+  it("loads once for a yes the browser refuses to store, and never for a no", () => {
+    let changed: (event: { detail: string }) => void = () => {};
+    const window = { loads: 0 };
+    runInNewContext(guardAnalytics("window.loads++"), {
+      window,
+      location: new URL("https://example.invalid/"),
+      URLSearchParams,
+      localStorage: {
+        getItem: () => {
+          throw new Error("blocked");
+        },
+      },
+      addEventListener: (_: string, callback: typeof changed) => (changed = callback),
+    });
+    expect(window.loads).toBe(0);
+    changed({ detail: "no" });
+    expect(window.loads).toBe(0);
+    changed({ detail: "yes" });
+    changed({ detail: "yes" });
+    expect(window.loads).toBe(1);
+  });
   it("keeps the same guard on a plain HTML error", () => {
     expect(GOOGLE_TAG_HTML).toBe(`<script>${GOOGLE_TAG_INIT}</script>`);
   });

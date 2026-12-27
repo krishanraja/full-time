@@ -119,6 +119,19 @@ describe("the match seal", () => {
     away: clubInks("Sunderland"),
   };
 
+  it("gives two seals of one match their own ids and the same picture", () => {
+    const seal = (scope: string) => sealPlate(input.seed, scope) + sealWeave(input, scope);
+    const ids = (markup: string) => [...markup.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+    const [a, b] = [seal("-a"), seal("-b")];
+    expect(new Set([...ids(a), ...ids(b)]).size).toBe(ids(a).length * 2);
+    // Every reference finds an id of its own seal.
+    for (const markup of [a, b])
+      for (const [, id] of markup.matchAll(/(?:url\(|href=")#([^)"]+)/g))
+        expect(ids(markup)).toContain(id);
+    expect(a.replaceAll("-a", "")).toBe(b.replaceAll("-b", ""));
+    expect(seal("")).toBe(a.replaceAll("-a", ""));
+  });
+
   it("draws the same seal for the same match", () => {
     expect(sealWeave(input)).toBe(sealWeave(input));
     expect(sealPlate(input.seed)).toBe(sealPlate(input.seed));
