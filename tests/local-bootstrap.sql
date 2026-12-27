@@ -38,5 +38,8 @@ grant usage on schema auth, extensions to authenticated, anon, service_role;
 create schema storage;
 create table storage.buckets (id text primary key, name text, public boolean);
 create table storage.objects (id uuid default gen_random_uuid() primary key, bucket_id text);
+alter table storage.objects enable row level security;
+grant usage on schema storage to anon, authenticated, service_role;
+grant select on storage.objects to anon, authenticated;
 create publication supabase_realtime;
 commit;

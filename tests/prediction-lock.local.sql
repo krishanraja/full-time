@@ -80,16 +80,21 @@ begin
  if not caught then raise exception 'Receipt changed after settlement'; end if;
 end $test$;
 reset role;
--- Observe the existing visibility. This test does not alter grants or RLS.
--- Before registration is ever enabled, the raw policy and compatibility
--- endpoint need a separate decision. Invert this expectation after cutover.
-set local role anon;
+-- A listener role reads a settled call and never an open one.
 do $visibility$
+declare
+ viewer text;
+ seen text[];
 begin
- if not exists (
-    select 1 from public.prediction_ledger where match_id='lock.1' and status='open'
-    and shared_probabilities is not null and pundit_probabilities is not null
- ) then raise exception 'Review the changed forecast access boundary'; end if;
+ foreach viewer in array array['anon','authenticated'] loop
+  execute format('set local role %I',viewer);
+  select array_agg(match_id||':'||status order by match_id) into seen
+   from public.prediction_ledger where match_id like 'lock.%';
+  reset role;
+  if seen is distinct from array['lock.2:correct'] then
+   raise exception 'Unexpected forecast access for %: %',viewer,seen;
+  end if;
+ end loop;
 end $visibility$;
 select match_id, status from public.prediction_ledger where match_id like 'lock.%' order by match_id;
 reset role;

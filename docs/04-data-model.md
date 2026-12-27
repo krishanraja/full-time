@@ -165,7 +165,29 @@ All exposed public tables use RLS. The general policy is:
 
 Never use `user_metadata` for authorization. Never rely on `TO authenticated` without a row ownership condition. Never add `SECURITY DEFINER` to bypass a permission problem.
 
+### What a listener role can read directly
+
+Two migrations close the direct reads. They are written and tested, and have not been applied to the live database as of 27 December 2026.
+
+`20261227090000_released_reads_only.sql` applies to the signed-out role (`anon`) and the signed-in role (`authenticated`):
+
+| Table | Rows a listener role can read | Columns kept private |
+| --- | --- | --- |
+| `daily_drops` | A completed day that is published, or a rest day | Cost, promise checks, review references |
+| `pundit_variants` | A released recording whose day is also released | Raw transcript, voice directions, writer's notes, storage paths, audio checks |
+| `episodes` | A released Premier League recap of a finished match with no score dispute | Spoken script, model, voice and verification details |
+| `prediction_ledger` | Settled calls only | Both scores and the parent day |
+| `forecast_models` | None | All |
+
+`20261227091500_no_public_file_listing.sql` stops both roles listing the files in the two public buckets. A public file still opens from its full address, so existing players, the podcast feed and shared links keep working. A replaced take also still opens for anyone who already has its address. Removing a file is a separate decision.
+
+A new column on these tables is private until a migration grants it. If a page needs one, add the grant and update `tests/listener-reads.local.sql`. `PUBLIC_FORECAST_SCORES_ENABLED` must stay false, because the scores are no longer readable by the public role and `/predictions` would return an error.
+
+`pnpm run test:operations` checks the rows, the columns, the file listing and the public pages for both roles. To undo the change, restore the table grants and drop the four restrictive policies. That reopens the gap, so hold publication first.
+
 ### Local publication boundary check · 22 December 2026
+
+This is the record that led to the change above. The policies it calls proposed are now in the migration chain.
 
 The app checks the public status and publication time of both the day and the recording. The existing table policy on `pundit_variants` tests its own status only. A direct public table read can therefore reach a row marked published even when its parent is withheld or its timestamp is in the future. The example at [tests/release-visibility.local.sql](../tests/release-visibility.local.sql) creates nineteen synthetic rows, tests direct receipt eligibility and exercises two proposed restrictive policies on both listener roles inside a rollback. The local direct reader saw 18 rows. The trial admitted two to each listener role, with all 19 still accessible to the service. It is outside the migration chain. An access change needs separate approval, a review of historical rows and staging checks, including existing public media URLs, which table policies cannot withdraw. No change to the live read policies is implied.
 
