@@ -2,7 +2,7 @@
 // scripts/generate-brand-images.mjs. This proves each file is the size its
 // declarations claim, which was false for every icon before 2026-10-21.
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
@@ -27,6 +27,27 @@ describe("brand image files", () => {
   it("the apple touch icon and maskable icon are opaque", async () => {
     for (const name of ["apple-touch-icon.png", "icon-maskable-512.png"]) {
       expect((await sharp(pub(name)).stats()).isOpaque, name).toBe(true);
+    }
+  });
+
+  // The mark was exported from Canva with its author's name, account ids and
+  // template name inside. Anyone can download these files, so none may carry notes.
+  it("no brand picture carries hidden notes about who or what made it", () => {
+    const folders = ["public", "src/assets"].map((dir) => resolve(process.cwd(), dir));
+    const files = folders.flatMap((dir) =>
+      readdirSync(dir)
+        .filter((name) => name.endsWith(".png"))
+        .map((name) => resolve(dir, name)),
+    );
+    expect(files.length).toBeGreaterThan(9);
+    for (const file of files) {
+      const bytes = readFileSync(file);
+      const chunks: string[] = [];
+      for (let at = 8; at < bytes.length; at += 12 + bytes.readUInt32BE(at)) {
+        chunks.push(bytes.toString("latin1", at + 4, at + 8));
+      }
+      const notes = chunks.filter((type) => ["eXIf", "iTXt", "tEXt", "zTXt"].includes(type));
+      expect(notes, file).toEqual([]);
     }
   });
 
