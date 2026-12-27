@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assessPreflight, type PreflightReadings } from "./preflight";
+import { assessPreflight, PUBLIC_NIGHT_MIN_VOICES, type PreflightReadings } from "./preflight";
 import { PUNDIT_IDS } from "./types";
 
 /** An environment that would actually publish. */
@@ -41,6 +41,72 @@ const slot = {
 
 const assess = (changes: Partial<PreflightReadings>) =>
   assessPreflight({ ...ready(), ...changes }, PUNDIT_IDS);
+
+describe("how many approved voices a public night needs", () => {
+  // The figure is handed over, so these cases test the rule and stay true
+  // whatever PUBLIC_NIGHT_MIN_VOICES says. Without one the constant is used.
+  const night = (approved: number, minimum?: number) =>
+    assessPreflight(
+      { ...ready(), punditsWithSelectedVoice: PUNDIT_IDS.slice(0, approved) },
+      PUNDIT_IDS,
+      minimum,
+    );
+
+  // The live database refuses a public draft with fewer shows, and it only
+  // says so once the writing is paid for. This is the one test that pins the
+  // figure. Change it together with the constant, after the two migrations
+  // named beside the constant are applied.
+  it("asks for six while the live database accepts nothing less", () => {
+    expect(PUBLIC_NIGHT_MIN_VOICES).toBe(6);
+  });
+
+  it("uses that figure when a run names no other", () => {
+    for (let approved = 0; approved <= PUNDIT_IDS.length; approved += 1)
+      expect(night(approved)).toEqual(night(approved, PUBLIC_NIGHT_MIN_VOICES));
+  });
+
+  it.each([
+    [0, "0 are approved"],
+    [1, "1 is approved"],
+    [5, "5 are approved"],
+  ])("does not start with %i approved when six are needed, and says so", (approved, said) => {
+    const report = night(approved, 6);
+    expect(report.canStart).toBe(false);
+    expect(report.ready).toBe(false);
+    expect(report.blockers).toContain(
+      `A public night needs at least 6 approved AI Pundit voices, and ${said}.`,
+    );
+    // It must not also promise that a smaller set can go ahead.
+    expect(report.warnings.join(" ")).not.toContain("subset");
+  });
+
+  it("starts with six when six are needed", () => {
+    expect(night(6, 6)).toMatchObject({ canStart: true, ready: true, blockers: [] });
+  });
+
+  it("leaves a private rehearsal of one approved voice alone", () => {
+    const report = assessPreflight(
+      { ...ready(), mode: "full_rehearsal", punditsWithSelectedVoice: ["zen"] },
+      ["zen"],
+    );
+    expect(report).toMatchObject({ canStart: true, ready: true, blockers: [] });
+  });
+
+  // What a night does once the constant is lowered. That change is the constant
+  // and the test that pins it, and nothing else here.
+  it("starts with one approved voice once one is enough, and never with none", () => {
+    const one = night(1, 1);
+    expect(one).toMatchObject({ canStart: true, ready: false });
+    expect(one.blockers).toHaveLength(1);
+    expect(one.blockers[0]).toContain("gaffer, stats, romantic, doomer, banter");
+    expect(one.warnings).toContain("Only a subset of the daily editions can reach review.");
+    const none = night(0, 1);
+    expect(none.canStart).toBe(false);
+    expect(none.blockers).toContain(
+      "A public night needs at least 1 approved AI Pundit voice, and 0 are approved.",
+    );
+  });
+});
 
 describe("deciding whether a run is worth paying for", () => {
   it("stops before production when private storage is unavailable", () => {

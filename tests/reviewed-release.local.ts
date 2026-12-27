@@ -10,7 +10,7 @@ import {
   syntheticDraft,
   useLocalDatabase,
 } from "./editorial-fixture";
-import { PUNDIT_IDS } from "@/lib/pundit/types";
+import { PUNDIT_IDS, type PunditId } from "@/lib/pundit/types";
 import { evaluatePreflight, requireWritingSlot } from "@/lib/pundit/preflight.server";
 import { runScriptRehearsal } from "@/lib/pundit/pundit-rehearsal.server";
 import { buildEvidencePack, evidenceHash } from "@/lib/pundit/evidence";
@@ -58,7 +58,10 @@ async function expectPrivate(resource: string, key: string) {
 
 const approvedScript = "North Town scored the only goal.";
 
-async function prepareListeningReview(withSubstitution = false) {
+async function prepareListeningReview(
+  withSubstitution = false,
+  shows: readonly PunditId[] = PUNDIT_IDS,
+) {
   const used = new Set(
     (await serviceRest<{ coverage_date: string }[]>("daily_drops?select=coverage_date")).map(
       (row) => row.coverage_date,
@@ -82,7 +85,7 @@ async function prepareListeningReview(withSubstitution = false) {
     mode: "publication",
     requestId: randomUUID(),
   });
-  const scripts = await Promise.all(PUNDIT_IDS.map((p) => variant(approvedScript, p)));
+  const scripts = await Promise.all(shows.map((p) => variant(approvedScript, p)));
   const { dropId, revision, variantIds } = await persistEditorialRehearsal({
     ...base,
     variants: scripts,
@@ -1050,3 +1053,55 @@ it.runIf(reviewer)("checks current comparisons again at the final decision", asy
     await reference.quarantine();
   }
 });
+
+// Ruling (Krish, 2026-12-27): a public night may go out with one to five shows.
+it.runIf(reviewer).each([1, 5])(
+  "releases the reviewed take from a public night of %i shows",
+  async (count) => {
+    const shows = PUNDIT_IDS.slice(0, count);
+    const { dropId, revision, variantId, column, publish } = await prepareListeningReview(
+      false,
+      shows,
+    );
+    const rows = () =>
+      serviceRest<{ pundit_id: string; status: string }[]>(
+        `pundit_variants?drop_id=eq.${dropId}&editorial_revision=eq.${revision}&select=pundit_id,status`,
+      );
+    expect((await rows()).map((row) => row.pundit_id).sort()).toEqual([...shows].sort());
+    expect(await publish()).toMatchObject({ published: true, variantIds: [variantId] });
+    // An edition nobody heard stays private, however few there are.
+    for (const row of await rows())
+      expect(row.status).toBe(row.pundit_id === "zen" ? "published" : "quarantined");
+    expect(await serviceRest(column("daily_drops", dropId) + "&select=status")).toEqual([
+      { status: "published" },
+    ]);
+  },
+);
+
+it.runIf(reviewer)("retires a one-show review after its facts are corrected", async () => {
+  const { date, base, run, dropId, revision, patch, publish } = await prepareListeningReview(
+    false,
+    ["zen"],
+  );
+  const matchId = base.pack.matchId;
+  await patch("match_events?match_id=eq." + matchId + "&type=eq.goal", { minute: 23 });
+  const corrected = await evidenceHash((await draftForMatch(date, matchId)).base.pack);
+  expect(
+    await resolveRecordingHold(["supersede", date, run!.id, dropId, revision, corrected]),
+  ).toMatchObject({ status: "quarantined", dropId, revision, editions: [] });
+  await expect(publish()).rejects.toThrow();
+});
+
+// The number of stored shows no longer gives a deleted one away, so the
+// release has to refuse a decision whose own show is gone.
+it.runIf(reviewer)(
+  "refuses to release a show that was deleted after its night was saved",
+  async () => {
+    const { dropId, child, column, publish } = await prepareListeningReview();
+    await serviceRest(child, { method: "DELETE" });
+    await expect(publish()).rejects.toThrow(/A decision is missing/);
+    expect(
+      await serviceRest(column("daily_drops", dropId) + "&select=status,published_at"),
+    ).toEqual([{ status: "approved", published_at: null }]);
+  },
+);

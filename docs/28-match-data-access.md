@@ -3,7 +3,7 @@
 - **Status:** Finding of 26 December 2026. The remaining step is a payment, which is Krish's decision
 - **Owner:** Founder
 - **Purpose:** Record why the match-data service refuses Full Time's requests, how that is known, and what each way of restoring the data costs.
-- **Last reviewed:** 2026-12-26
+- **Last reviewed:** 2026-12-27
 
 ## The answer
 
@@ -54,5 +54,6 @@ Option 1 is the cheapest of the three that bring shows back, and the only one th
 3. **Done on 26 December.** The live database lacked 16 changes the import needs. With Krish's yes they were applied at 22:08 UTC, in one step that would have undone itself on any error. Row counts were the same before and after.
 4. **The import then runs by itself** at 00:15 UTC each night. `daily-ingest.yml` is needed only to fetch an earlier day, and needs Krish's yes. The check is a receipt with no refusal, which also proves that the live product's own key works.
    **A stored match does not yet lead to a show.** The 04:45 UTC run starts by itself, but on 26 December no AI Pundit voice passed the live voice check, so it stops before any model call. The records for doomer, gaffer, romantic and stats rest on the old launch override, which the check refuses. The Reporter (zen) has Krish's approval of 22 October, but four listening checks are not recorded: clipping, emphasis, punchline timing and synthesis faults. Banter has no selected voice.
-   **Once one voice passes, the run spends money with nobody pressing anything.** It makes one match a day, however many were played, and writes all six AI Pundits even when only one can be recorded. The four runs with a recorded cost, all in October, came to $5.12, $8.25, $8.99 and $8.32 on models. Speech credits are extra. Krish allowed about $6 on 26 December, before these figures were read. The code caps each step, not the whole run.
+   **A public night needs six approved voices today.** Krish decided on 27 December 2026 that one to five shows are enough. Two database changes that allow it are written and wait for his yes: `20261227120000_public_draft_one_to_six_shows.sql` lets a public night be saved with one to six shows, and `20261227121500_release_one_to_six_shows.sql` lets such a night be released or retired ([data model](./04-data-model.md#a-public-night-with-fewer-than-six-shows)). Until both are applied the live database refuses a smaller public night after the writing is paid for, so the run stops first and says how many voices are approved and how many are needed.
+   **Once enough voices pass, the run spends money with nobody pressing anything.** It makes one match a day, however many were played, and writes only the AI Pundits whose voice has passed. The four runs with a recorded cost, all in October, came to $5.12, $8.25, $8.99 and $8.32 on models. Krish allowed about $6 on 26 December, before these figures were read, and the code now stops each run at $6 ([operations](./06-ops.md#what-a-run-costs-and-how-to-spend-less)). Speech credits are extra.
 5. The next match morning then has its data. A show still has to pass its own checks and the private listening review before anyone hears it ([operations](./06-ops.md#review-and-release)).

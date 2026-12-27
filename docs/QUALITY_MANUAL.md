@@ -175,6 +175,7 @@ Follow [the order of instruments](../AGENTS.md#the-order-of-instruments): read s
 | 24 December | The loudness, peak, pause and range limits could all be loosened with every test green | `src/lib/pundit/quality-gates.test.ts` |
 | 24 December | A goal minute written as one ordinal word is not checked | no check yet |
 | 24 December | The scheduled intake stopped because possession in tenths (68.4) was refused as not a whole number (`365d826`) | `node --test tests/pl-evidence-reliability.test.mjs` in `.github/workflows/verify.yml` |
+| 27 December | A public night could start and pay for writing with one approved voice, while the database accepts only six shows | `src/lib/pundit/preflight.test.ts` and `src/lib/pundit/run-readiness.test.ts` |
 
 ## Open
 
@@ -182,6 +183,7 @@ Follow [the order of instruments](../AGENTS.md#the-order-of-instruments): read s
 - **The probable cause is unconfirmed.** Krish: approve the read in step 1.
 - **Match data for this season.** Krish: a paid plan or another source, with its cost.
 - **The database and the deployment.** Read live on 26 December 2026: all 16 migrations are applied, and the site runs the newest `main`.
+- **A public night still needs all six voices.** Krish decided on 27 December 2026 that one to five shows are enough. Two database changes that allow it are written, tested and not applied. `20261227120000_public_draft_one_to_six_shows.sql` lets a public night be saved with one to six shows. `20261227121500_release_one_to_six_shows.sql` lets such a night be released or retired, and gives up noticing a deleted show that is not being released ([data model](04-data-model.md#a-public-night-with-fewer-than-six-shows)). Krish: say yes to applying both.
 - **The evidence intake.** Read live, on GitHub: the run of Sunday 27 December. The 24 December run started and collected, then failed because the evidence pack refused possession in tenths. Replaying its collected snapshot passes with the fix. A run that ends green, with its live check, is still to come.
 - **Five voices have no approved recording.** Krish hears them after one voice is reliable.
 - **The browser and database rehearsals run by hand only.** `pnpm run test:listener` and `pnpm run test:operations` need a browser and a database on the machine.
