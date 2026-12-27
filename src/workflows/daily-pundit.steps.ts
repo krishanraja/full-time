@@ -10,6 +10,13 @@ function assertCoverageDate(value: string) {
   return value;
 }
 
+// A missing share must stop the step, never leave it unlimited.
+function requiredLimit(limitUsd: unknown): number {
+  if (typeof limitUsd !== "number" || !Number.isFinite(limitUsd) || limitUsd <= 0)
+    throw new Error("The run has no model spending left for this step.");
+  return limitUsd;
+}
+
 export async function claimEditorialRunStep(input: {
   coverageDate: string;
   mode: DailyRunMode;
@@ -34,10 +41,12 @@ export async function prepareEditorialStep(
   matchId: string,
   requestedCoverageDate: string,
   owner: EditorialOwner,
-  pundits?: PunditId[],
+  pundits: PunditId[] | undefined,
+  limitUsd: number,
 ) {
   "use step";
   const startedAt = Date.now();
+  const share = requiredLimit(limitUsd);
   const { EditorialInputError } = await import("@/lib/pundit/show-eligibility");
   const ready = await loadInputs(
     matchId,
@@ -62,7 +71,11 @@ export async function prepareEditorialStep(
       import("@/lib/pundit/editorial-step.server"),
     ]);
   await startEditorialStep(owner, requestedCoverageDate, "claims");
-  const reading = await measureModelStep(() => generateClaimLaboratory(ready.pack), startedAt);
+  const reading = await measureModelStep(
+    () => generateClaimLaboratory(ready.pack),
+    startedAt,
+    share,
+  );
   if (reading.failed) return reading;
   return { ...ready, claimCostUsd: reading.costUsd, claims: reading.value };
 }
@@ -96,7 +109,7 @@ async function loadInputs(
     );
   }
   const { requireRecordingPath } = await import("@/lib/pundit/preflight.server");
-  await requireRecordingPath(
+  const clearedPundits = await requireRecordingPath(
     { coverageDate: requestedCoverageDate, matchId, punditIds: pundits },
     requireConfirmation,
   );
@@ -109,6 +122,7 @@ async function loadInputs(
     loadRecentlyPublishedLines(structured.coverageDate),
   ]);
   return {
+    clearedPundits,
     coverageDate: structured.coverageDate,
     entities: structured.entities,
     pack,
@@ -130,10 +144,13 @@ export async function generatePunditStep(input: {
   coverageDate: string;
   /** Fewer repair rounds than the environment allows, for a diagnostic run. */
   maxAttempts?: number;
+  /** This edition's share of the run's model limit. */
+  limitUsd: number;
 }) {
   "use step";
   const startedAt = Date.now();
-  const { owner, originalityVersion, ...writing } = input;
+  const { owner, originalityVersion, limitUsd, ...writing } = input;
+  const share = requiredLimit(limitUsd);
   // Never put private comparison text in the queue. Each worker confirms
   // the same reviewed wording and current rights before spending.
   const { unchangedOriginality } = await import("@/lib/pundit/research-originality.server");
@@ -161,7 +178,11 @@ export async function generatePunditStep(input: {
       ? linesToAvoid(input.punditId, input.recentLines, input.coverageDate)
       : undefined;
   await startEditorialStep(owner, input.coverageDate, `write:${input.punditId}`);
-  return generateMeasuredVariant({ ...writing, recentlyUsedLines, originalityCorpus }, startedAt);
+  return generateMeasuredVariant(
+    { ...writing, recentlyUsedLines, originalityCorpus },
+    startedAt,
+    share,
+  );
 }
 generatePunditStep.maxRetries = 0;
 

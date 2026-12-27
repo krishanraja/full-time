@@ -303,7 +303,7 @@ describe("writing a subset of the pundits", () => {
     // The subset is filtered from the canonical list rather than trusted, so an
     // unknown id cannot introduce a pundit that has no spec.
     expect(workflow).toContain(
-      "PUNDIT_IDS.filter((punditId) => input.punditIds!.includes(punditId))",
+      "PUNDIT_IDS.filter((punditId) => prepared.clearedPundits.includes(punditId))",
     );
     expect(route).toContain("editorialRequest(url.searchParams)");
     expect(route).toContain("punditIds");

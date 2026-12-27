@@ -877,8 +877,12 @@ export async function generatePunditVariant(input: WritingInput): Promise<Genera
   return (await onStepMeter(() => writeAndJudge(input))).result;
 }
 
-export async function generateMeasuredVariant(input: WritingInput, startedAt = Date.now()) {
-  const reading = await measureModelStep(() => writeAndJudge(input), startedAt);
+export async function generateMeasuredVariant(
+  input: WritingInput,
+  startedAt = Date.now(),
+  limitUsd?: number,
+) {
+  const reading = await measureModelStep(() => writeAndJudge(input), startedAt, limitUsd);
   return reading.failed ? reading : reading.value;
 }
 

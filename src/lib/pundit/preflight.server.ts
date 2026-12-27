@@ -172,4 +172,7 @@ export async function evaluatePreflight(
 export async function requireRecordingPath(input: RunRequest, publication: boolean) {
   const report = await evaluatePreflight(input, publication ? "publication" : "full_rehearsal");
   if (!report.canStart) throw new EditorialInputError(report.blockers.join(" "));
+  // Writing for a voice that cannot be recorded is money spent on nothing.
+  const cleared = new Set(report.punditsWithSelectedVoice);
+  return PUNDIT_IDS.filter((id) => report.requestedPundits.includes(id) && cleared.has(id));
 }

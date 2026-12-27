@@ -20,6 +20,12 @@ import {
 // into the deterministic workflow bundle before step isolation can occur.
 const PUNDIT_IDS = ["zen", "gaffer", "stats", "romantic", "doomer", "banter"] as const;
 
+/** Ruling (Krish, 2026-12-26): one nightly run spends at most $6 on models.
+ *  The shared claim step may use all of it. What it leaves is divided between
+ *  the editions before any of them starts, so steps on separate machines need
+ *  no shared counter. Speech credits are not included. */
+const RUN_MODEL_LIMIT_USD = 6;
+
 export type DailyPunditWorkflowInput = {
   coverageDate: string;
   mode: DailyRunMode;
@@ -102,16 +108,22 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
     const requireConfirmation = input.mode === "publication";
     matchId = input.matchId ?? (await selectFeatureMatchStep(coverageDate, requireConfirmation));
     ledger.claim = null;
-    const prepared = await prepareEditorialStep(matchId, coverageDate, owner, input.punditIds);
+    const prepared = await prepareEditorialStep(
+      matchId,
+      coverageDate,
+      owner,
+      input.punditIds,
+      RUN_MODEL_LIMIT_USD,
+    );
     if ("failed" in prepared) {
       ledger.claim = prepared;
       throw new Error(prepared.failure);
     }
     ledger.claim = { costUsd: prepared.claimCostUsd };
-    const writing =
-      input.punditIds !== undefined
-        ? PUNDIT_IDS.filter((punditId) => input.punditIds!.includes(punditId))
-        : PUNDIT_IDS;
+    // Preparation returns only the requested pundits whose voice is cleared.
+    const writing = PUNDIT_IDS.filter((punditId) => prepared.clearedPundits.includes(punditId));
+    if (!writing.length) throw new Error("No requested AI Pundit has a cleared voice.");
+    const limitUsd = (RUN_MODEL_LIMIT_USD - prepared.claimCostUsd) / writing.length;
     const replies = await Promise.allSettled(
       writing.map((punditId) =>
         generatePunditStep({
@@ -127,6 +139,7 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
           recentLines: prepared.recentLines,
           coverageDate,
           maxAttempts: input.maxAttempts,
+          limitUsd,
         }),
       ),
     );
