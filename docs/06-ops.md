@@ -517,7 +517,7 @@ Exercise `tests/prediction-lock.local.sql` in a fresh disposable migrated databa
 
 ### Raw forecast access is a release blocker
 
-`20261227090000_released_reads_only.sql` limits direct reads to settled calls without their scores. The findings below describe the database before it is applied. Registration stays off either way.
+`20261227090000_released_reads_only.sql` limits direct reads to settled calls without their scores. It is live since 27 December 2026. The findings below describe the database before it. Registration stays off either way.
 
 On a fresh local schema, the policy named `Locked predictions and receipts are public` allows anonymous reads as soon as `locked_at` is present. That includes open rows, probabilities and stored scoring fields. `tests/prediction-lock.local.sql` demonstrates this without changing any grant. The compatibility `/predictions` endpoint also has a wider contract, including probability fields. Keep registration, public scoring and training disabled.
 
@@ -543,6 +543,6 @@ If a request loses its reply, engineering should check the exact reservation, ep
 
 For a correction on the local branch, check a fresh direct request and a page opened before the hold. The visible recap or mini player checks the same item every minute. Pause and leave the page in view through a check. Then test returning a stale tab to the foreground. Confirm the old audio stops, the device title clears and the page no longer offers its text or sharing metadata. If only the audio was removed, the published transcript should still open. Restoring a recording must leave it paused. An inconclusive check leaves the previously loaded item in place. Repeat after connectivity returns. A hidden, offline or disconnected client can miss the change. No page can recall a downloaded file.
 
-The original `Episodes are public` policy lets the two listener roles read scripts directly regardless of status. `20261227090000_released_reads_only.sql` narrows it, together with daily variants and forecast rows, and `20261227091500_no_public_file_listing.sql` stops the file listing. Neither is live until Krish approves it. See [what a listener role can read directly](04-data-model.md#what-a-listener-role-can-read-directly). A direct media URL or third-party cached copy survives a change to a database filter.
+The original `Episodes are public` policy lets the two listener roles read scripts directly regardless of status. `20261227090000_released_reads_only.sql` narrows it, together with daily variants and forecast rows, and `20261227091500_no_public_file_listing.sql` stops the file listing. Both are live since 27 December 2026. See [what a listener role can read directly](04-data-model.md#what-a-listener-role-can-read-directly). A direct media URL or third-party cached copy survives a change to a database filter.
 
 `tests/archive-visibility.local.sql` checks that rule on disposable data for both reader roles and service access. Keep private material outside publicly readable relations and buckets. For a regression, hold the affected publication paths, preserve the evidence, restore the last verified reader and recheck the known held identifiers before resuming. Do not restore an unfiltered route.
