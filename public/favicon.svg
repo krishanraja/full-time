@@ -1,20 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 2000">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#1e1813"/>
-      <stop offset="1" stop-color="#15110d"/>
-    </linearGradient>
-    <clipPath id="c"><rect x="0" y="0" width="2000" height="1301"/></clipPath>
-  </defs>
-  <rect width="2000" height="2000" rx="440" fill="url(#g)"/>
-  <g transform="translate(107 417) scale(0.88)">
-    <path d="M222 1340A866 866 0 1 1 1818 1340" fill="none" stroke="#6BFF46" stroke-width="223" clip-path="url(#c)"/>
-    <path d="M259 225L621 587" stroke="#1c1611" stroke-width="66"/>
-    <path d="M187 220L676 709" stroke="#6BFF46" stroke-width="67"/>
-    <rect x="31" y="64" width="180" height="180" fill="#6BFF46"/>
-    <rect x="652" y="685" width="258" height="258" fill="#6BFF46"/>
-    <rect x="1154" y="685" width="258" height="258" fill="#6BFF46"/>
-    <rect x="730" y="772" width="135" height="93" rx="46" fill="#004746"/>
-    <rect x="1207" y="772" width="135" height="93" rx="46" fill="#004746"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
+  <style>.s{display:none}@media(max-width:20px){.s{display:inline}.m{display:none}}</style>
+  <rect width="1000" height="1000" rx="200" fill="#15110d"/>
+  <g class="m" transform="translate(10 10) scale(0.98)"><path fill="#6BFF46" d="M522.5 949.4A450 450 0 0 0 920.5 660.3L777.1 613.7 522.5 798.7ZM934.4 617.5A450 450 0 0 0 782.4 149.6L693.7 271.6 791 570.9ZM746 123.2A450 450 0 0 0 254 123.2L342.7 245.2 657.3 245.2ZM217.6 149.6A450 450 0 0 0 65.6 617.5L209 570.9 306.3 271.6ZM79.5 660.3A450 450 0 0 0 477.5 949.4L477.5 798.7 222.9 613.7ZM347.5 290.2H652.5L703.1 446H296.9ZM297.5 491A202.5 202.5 0 0 0 702.5 491H648.5A76.5 76.5 0 0 1 495.5 491Z"/></g>
+  <g class="s"><path fill="#6BFF46" d="M500 936.5A468.8 468.8 0 0 0 903.9 643L768.1 598.9 500 793.7ZM923.2 583.6A468.8 468.8 0 0 0 768.9 108.7L685 224.2 787.4 539.4ZM718.4 72A468.8 468.8 0 0 0 219.1 72L303 187.5 634.5 187.5ZM168.6 108.7A468.8 468.8 0 0 0 14.3 583.6L150.1 539.4 252.5 224.2ZM33.6 643A468.8 468.8 0 0 0 437.5 936.5L437.5 793.7 169.4 598.9ZM309.8 250H627.7L668.3 375H269.2ZM252.2 437.5A218.8 218.8 0 1 0 685.3 437.5H631A71.9 71.9 0 1 1 494 437.5Z"/></g>
 </svg>

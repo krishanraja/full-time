@@ -10,30 +10,33 @@
 // 16 pixels, the manifest declared sizes the files did not have, and iOS
 // filled the transparent mark with black on the home screen.
 //
-// Outputs (all under public/):
-// - favicon.svg: the stopwatch arc, pin and eyes from the mark, simplified so
-//   it reads at 16px, on a rounded tile of the app's umber ground. The tile is
-//   what makes it legible on both light and dark browser chrome: lime on a
+// The mark is the side-eye football (Ruling, Krish, 2026-12-27): a football seen
+// square on to one pentagon, with a machine's half-shut eye glancing sideways in
+// it. Its two master drawings are src/assets/full-time-mark.svg and, for 16
+// pixels only, full-time-mark-small.svg, whose main edges sit on whole pixels.
+//
+// Outputs (all under public/ but the first two):
+// - src/assets/full-time-icon-and-favicon.png: the mark at 2000 pixels, for
+//   tools that need a picture.
+// - src/assets/full-time-mark-disc.png: the mark on a solid umber disc, for any
+//   coloured ground, where lime alone glares and the eye is lost. The growth
+//   engine's social kit reads it.
+// - favicon.svg: the mark on a rounded tile of the app's umber ground. The tile
+//   is what makes it legible on both light and dark browser chrome: lime on a
 //   white tab disappears, lime on umber does not.
 // - favicon-16.png, favicon-32.png, favicon.ico (16, 32 and 48 inside).
-// - apple-touch-icon.png (180, opaque umber ground, full mark).
-// - icon-192.png, icon-512.png: the full transparent mark at true size. The
+// - apple-touch-icon.png (180, opaque umber ground).
+// - icon-192.png, icon-512.png: the transparent mark at true size. The
 //   header and Wordmark render /icon-192.png at 28px, so it stays transparent.
-// - icon-maskable-512.png: full mark inside the 80% maskable safe zone.
-// - podcast-cover.png: the original 2000x2000 mark, byte for byte, for the
-//   RSS itunes:image (Apple asks for 1400 to 3000 pixels).
+// - icon-maskable-512.png: the mark inside the 80% maskable safe zone.
+// - podcast-cover.png: the mark over the wordmark on the umber ground, 2000
+//   pixels and opaque, for the RSS itunes:image (Apple asks for 1400 to 3000
+//   pixels and no transparency).
 // - og-card.png: the 1200x630 Open Graph and X card, rendered in Chromium
 //   with the app's own self-hosted faces. Set CHROME_BIN to override the
 //   browser; it defaults to the Playwright Chromium under /opt/pw-browsers.
 
-import {
-  copyFileSync,
-  existsSync,
-  readFileSync,
-  readdirSync,
-  writeFileSync,
-  mkdtempSync,
-} from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync, mkdtempSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -41,38 +44,41 @@ import sharp from "sharp";
 
 const root = process.cwd();
 const pub = (name) => resolve(root, "public", name);
+const MARK_SVG = resolve(root, "src/assets/full-time-mark.svg");
+const MARK_SMALL_SVG = resolve(root, "src/assets/full-time-mark-small.svg");
 const MARK = resolve(root, "src/assets/full-time-icon-and-favicon.png");
+const MARK_DISC = resolve(root, "src/assets/full-time-mark-disc.png");
 const WORDMARK = resolve(root, "src/assets/full-time-wordmark-trim.png");
 
-// Brand tokens, from src/styles.css and the mark itself.
-const LIME = "#6BFF46"; // sampled from the mark
-const PUPIL = "#004746"; // sampled from the mark
+// Brand tokens, from src/styles.css.
 const GROUND = "#1c1611"; // --ground
 const GROUND_2 = "#15110d"; // --ground-2
 const INK = "#f1e9da"; // --ink
 const INK_2 = "#b9ac98"; // --ink-2
 
-// The mark's geometry in its own 2000-unit space, measured from the source
-// PNG: arc centre (1020, 1004), radius 866, 223 wide, cut flat at y = 1301.
-export const FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 2000">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#1e1813"/>
-      <stop offset="1" stop-color="${GROUND_2}"/>
-    </linearGradient>
-    <clipPath id="c"><rect x="0" y="0" width="2000" height="1301"/></clipPath>
-  </defs>
-  <rect width="2000" height="2000" rx="440" fill="url(#g)"/>
-  <g transform="translate(107 417) scale(0.88)">
-    <path d="M222 1340A866 866 0 1 1 1818 1340" fill="none" stroke="${LIME}" stroke-width="223" clip-path="url(#c)"/>
-    <path d="M259 225L621 587" stroke="${GROUND}" stroke-width="66"/>
-    <path d="M187 220L676 709" stroke="${LIME}" stroke-width="67"/>
-    <rect x="31" y="64" width="180" height="180" fill="${LIME}"/>
-    <rect x="652" y="685" width="258" height="258" fill="${LIME}"/>
-    <rect x="1154" y="685" width="258" height="258" fill="${LIME}"/>
-    <rect x="730" y="772" width="135" height="93" rx="46" fill="${PUPIL}"/>
-    <rect x="1207" y="772" width="135" height="93" rx="46" fill="${PUPIL}"/>
-  </g>
+/** The one path of a master drawing, which is a flat lime shape on a 1000-unit square. */
+const markPath = (file) => {
+  const path = readFileSync(file, "utf8").match(/<path[^>]*\/>/);
+  if (!path) throw new Error(`No path in ${file}`);
+  return path[0];
+};
+
+/** A mark on the rounded umber tile, `scale` of the tile's width. */
+const tile = (file, scale) => {
+  const inset = Math.round((1000 * (1 - scale)) / 2);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
+  <rect width="1000" height="1000" rx="200" fill="${GROUND_2}"/>
+  <g transform="translate(${inset} ${inset}) scale(${scale})">${markPath(file)}</g>
+</svg>
+`;
+};
+
+/** The favicon: the main drawing, and the small one when a tab draws it at 16 pixels. */
+const faviconSvg = () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
+  <style>.s{display:none}@media(max-width:20px){.s{display:inline}.m{display:none}}</style>
+  <rect width="1000" height="1000" rx="200" fill="${GROUND_2}"/>
+  <g class="m" transform="translate(10 10) scale(0.98)">${markPath(MARK_SVG)}</g>
+  <g class="s">${markPath(MARK_SMALL_SVG)}</g>
 </svg>
 `;
 
@@ -140,7 +146,7 @@ function ogCardHtml() {
 @font-face{font-family:"Schibsted Grotesk";src:url(${dataUri(sans, "font/woff2")}) format("woff2");font-weight:100 900;}
 html,body{margin:0;width:1200px;height:630px;overflow:hidden}
 body{background:${GROUND};color:${INK};font-family:"Schibsted Grotesk",sans-serif;position:relative}
-.mark{position:absolute;left:70px;top:125px;width:380px;height:380px}
+.mark{position:absolute;left:52px;top:105px;width:420px;height:420px}
 .copy{position:absolute;left:510px;top:120px;width:620px}
 .word{display:block;width:430px;height:auto}
 h1{font-family:"Ancizar Serif",serif;font-weight:760;font-size:88px;line-height:.95;margin:40px 0 0;letter-spacing:-0.022em;font-synthesis:none}
@@ -158,12 +164,25 @@ p{font-size:30px;color:${INK};margin:24px 0 0;font-weight:480}
 }
 
 async function main() {
-  const svg = Buffer.from(FAVICON_SVG);
-  writeFileSync(pub("favicon.svg"), FAVICON_SVG);
+  await sharp(MARK_SVG, { density: 144 })
+    .resize(2000, 2000)
+    .png({ compressionLevel: 9 })
+    .toFile(MARK);
+  const disc = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000"><circle cx="500" cy="500" r="500" fill="${GROUND_2}"/>${markPath(MARK_SVG)}</svg>`;
+  await sharp(Buffer.from(disc), { density: 144 })
+    .resize(2000, 2000)
+    .png({ compressionLevel: 9 })
+    .toFile(MARK_DISC);
 
-  const raster = (size) =>
-    sharp(svg, { density: 300 }).resize(size, size).png({ compressionLevel: 9 }).toBuffer();
-  const f16 = await raster(16);
+  const favicon = tile(MARK_SVG, 0.98);
+  writeFileSync(pub("favicon.svg"), faviconSvg());
+
+  const raster = (size, svg = favicon) =>
+    sharp(Buffer.from(svg), { density: 72 })
+      .resize(size, size)
+      .png({ compressionLevel: 9 })
+      .toBuffer();
+  const f16 = await raster(16, tile(MARK_SMALL_SVG, 1));
   const f32 = await raster(32);
   const f48 = await raster(48);
   writeFileSync(pub("favicon-16.png"), f16);
@@ -184,12 +203,22 @@ async function main() {
       .png({ compressionLevel: 9 })
       .toFile(pub(`icon-${size}.png`));
   }
-  writeFileSync(pub("apple-touch-icon.png"), await onGround(180, 0.78));
+  writeFileSync(pub("apple-touch-icon.png"), await onGround(180, 0.86));
   // Maskable: the safe zone is the centre circle of 80% diameter; the mark is
-  // round, so 70% keeps the arc clear of every platform mask.
-  writeFileSync(pub("icon-maskable-512.png"), await onGround(512, 0.7));
+  // round and fills 90% of its square, so 80% keeps it clear of every mask.
+  writeFileSync(pub("icon-maskable-512.png"), await onGround(512, 0.8));
 
-  if (!existsSync(pub("podcast-cover.png"))) copyFileSync(MARK, pub("podcast-cover.png"));
+  // The ball and the wordmark are the same width, centred as one group.
+  const word = await sharp(WORDMARK).trim().resize({ width: 1200 }).png().toBuffer();
+  const ball = await sharp(MARK).trim().resize({ width: 1200 }).png().toBuffer();
+  await sharp({ create: { width: 2000, height: 2000, channels: 3, background: GROUND_2 } })
+    .composite([
+      { input: ball, left: 400, top: 245 },
+      { input: word, left: 400, top: 1585 },
+    ])
+    .removeAlpha()
+    .png({ compressionLevel: 9 })
+    .toFile(pub("podcast-cover.png"));
 
   const dir = mkdtempSync(join(tmpdir(), "og-card-"));
   const html = join(dir, "card.html");

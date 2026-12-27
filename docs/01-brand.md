@@ -82,7 +82,7 @@ Ruling (Krish, 2026-10-02): adopt the premium synthesis. Ruling (Krish, 2026-12-
 
 - **AI Pundit covers** (`src/lib/pundit-cover.ts`, `PunditCover.tsx`): a screenprint-style cover per AI Pundit, on that AI Pundit's own paper colour, with a motif that reads the match. The Reporter's cover is a printed column, The Gaffer's a tactics board with one O per goal in the scoring club's ink, The Numbers Guy a bar grid, The Romantic woven threads, The Doomer a falling line, The Wind-Up a wave. On Today the chosen cover has a cream edge; one with no show for the match is dark.
 - **The split board** (`src/lib/match-split.ts`, `MatchSplit.tsx`): the match as two flat halves, the home club's colour on the left and the away club's on the right, each club's name set large at the foot of its half in an ink that reads on that ground (contrast 6:1 or better). The home club always takes its first colour. The away club moves to its other colour only when the two grounds would be too alike to tell apart, so Arsenal against Liverpool shows Liverpool in teal. This is decoration, never a claim about which kit was worn. A club with no colours on file takes a warm cream or a warm grey. The same board is the band at the top of the full player and of a recap, and two small blocks in the pair's grounds mark each match in the archive and the receipts.
-- **The match seal** (`src/lib/match-seal.ts`, `MatchSeal.tsx`): the engraved ring that holds the score, on a solid dark disc over the seam of the board. A guilloche weave, like a watch dial or a banknote, in the home club's colour on the left half and the away club's on the right, around a 90-minute track that echoes the stopwatch in the mark. More goals make the weave finer. Both scores print in full cream, win or draw.
+- **The match seal** (`src/lib/match-seal.ts`, `MatchSeal.tsx`): the engraved ring that holds the score, on a solid dark disc over the seam of the board. A guilloche weave, like a watch dial or a banknote, in the home club's colour on the left half and the away club's on the right, around a 90-minute track marked like a stopwatch. More goals make the weave finer. Both scores print in full cream, win or draw.
 
 The floodlight behind the seal (2 October to 25 December 2026) is no longer drawn. `src/lib/match-atmosphere.ts` stays in the product because the growth engine's social kit copies and runs it.
 
@@ -106,14 +106,20 @@ The same rule applies to cards, drawer titles, navigation labels, and empty stat
 
 Canonical assets live in `src/assets`:
 
-- `full-time-mark.png.asset.json`: CDN pointer for the lime stopwatch/player mark;
-- `full-time-wordmark.png.asset.json`: CDN pointer for the white wordmark;
-- `full-time-icon-and-favicon.png`: icon and favicon source;
-- `full-time-wordmark.png` and `full-time-wordmark-trim.png`: local fallbacks.
+- `full-time-mark.svg`: the mark, and its one master drawing;
+- `full-time-mark-small.svg`: the same mark redrawn for 16 pixels, and used at that size only;
+- `full-time-icon-and-favicon.png`: the mark as a 2000-pixel picture, generated from the master drawing;
+- `full-time-mark-disc.png`: the mark on a solid umber disc, generated too, for coloured grounds;
+- `full-time-wordmark.png` and `full-time-wordmark-trim.png`: the wordmark;
+- `full-time-mark.png.asset.json` and `full-time-wordmark.png.asset.json`: old CDN pointers that no page uses. The first points at the retired mark.
 
-Every favicon, app icon and the social card in `public/` is generated from those two local PNGs by `scripts/generate-brand-images.mjs`, never hand-exported, and `src/lib/brand-assets.test.ts` checks each file is the size its declarations claim. The favicon (`favicon.svg`, `favicon.ico`, 16 and 32 pixel PNGs) is the mark's arc, pin and eyes on a rounded tile of the umber ground, simplified so it reads at 16 pixels on light and dark browser chrome. `apple-touch-icon.png` and `icon-maskable-512.png` put the full mark on the umber ground; `icon-192.png` and `icon-512.png` keep it transparent, because the header draws `/icon-192.png`. `og-card.png` is the 1200x630 Open Graph and X card: the mark, the wordmark, and "One real match. Six AI Pundits." in Ancizar Serif on the flat umber ground. `podcast-cover.png` is the original 2000-pixel mark for the RSS cover. No PNG in `public/` or `src/assets` may carry hidden notes (an author, an account id, the tool or template it was made with): anyone can download these files, and the same test checks them. A picture exported from Canva brings such notes, so remove them before committing it; the pixels stay the same.
+Ruling (Krish, 2026-12-27): the mark is the side-eye football. It is a football seen square on to one pentagon, with a machine's half-shut eye glancing sideways inside the pentagon. It is an original drawing, and it replaces the robot ball with an aerial. The proportions are counted in seam widths: the ball's radius is 10 seams, the pentagon's 7 and the eye's 4.5. Never add a smile, horns, limbs or a wide-open eye.
 
-Keep the mark at least 24 pixels square and the wordmark at least 16 pixels high. Do not recolor, stretch, outline, bevel, or animate the logo. Do not use league, broadcaster, player, or competition marks without recorded permission; name the Premier League in text, never with its logo.
+Every favicon, app icon, the podcast cover and the social card is generated from these files by `scripts/generate-brand-images.mjs`, never hand-exported, and `src/lib/brand-assets.test.ts` checks each file is the size its declarations claim. The favicon (`favicon.svg`, `favicon.ico`, 16 and 32 pixel PNGs) is the mark on a rounded tile of the umber ground, because lime on a white tab disappears. `apple-touch-icon.png` and `icon-maskable-512.png` put the mark on the umber ground; `icon-192.png` and `icon-512.png` keep it transparent, because the header draws `/icon-192.png`. `og-card.png` is the 1200x630 Open Graph and X card: the mark, the wordmark, and "One real match. Six AI Pundits." in Ancizar Serif on the flat umber ground. `podcast-cover.png` is the mark over the wordmark on the umber ground, 2000 pixels square with no transparency, for the RSS cover. No PNG in `public/` or `src/assets` may carry hidden notes (an author, an account id, the tool or template it was made with): anyone can download these files, and the same test checks them.
+
+The mark is lime (#6BFF46) on dark grounds. On a light ground it is umber (#1c1611), never lime, which is close to invisible there. On a coloured ground, such as an AI Pundit's paper or a club's colour, use the version on the umber disc, because lime alone glares there and the eye is lost.
+
+Keep the mark at least 24 pixels square and the wordmark at least 16 pixels high. Beyond those two colours, do not recolor, stretch, outline, bevel, or animate the logo. Do not use league, broadcaster, player, or competition marks without recorded permission; name the Premier League in text, never with its logo.
 
 Club crests are the one exception. Ruling (Krish, 2026-09-27): show club crests from the provider's public imagery, accepting the trademark exposure. They come from `teams.crest_url` through `src/components/ClubCrest.tsx`, sit beside the club's name on Today and Teams, and are never recolored, cropped, or used as Full Time's own mark. [`docs/11-legal.md`](11-legal.md) records the exposure.
 
@@ -121,21 +127,21 @@ Club crests are the one exception. Ruling (Krish, 2026-09-27): show club crests 
 
 [`src/styles.css`](../src/styles.css) is authoritative.
 
-| Token          | Value                    | Job                                                    |
-| -------------- | ------------------------ | ------------------------------------------------------ |
-| `--ground`     | `#1c1611`                | Warm umber ground, flat: no gradient and no grain      |
-| `--ground-2`   | `#15110d`                | The tab bar                                            |
-| `--raise`      | `#261f19`                | Sheets, and the board with no fixture (`--card`)       |
-| `--ink`        | `#f1e9da`                | Cream: text, focus ring, play, pause and progress      |
-| `--ink-2`      | `#b9ac98`                | Secondary text and inactive bottom tabs                |
-| `--ink-3`      | `#998c7a`                | Placeholder text                                       |
-| `--pitch-line` | `rgb(241 233 218 / 13%)` | Hairlines and dividers                                 |
-| `--seal-ground`| `#14100c`                | The seal's disc                                        |
-| `--on-light`   | `#14100c`                | Ink on a light club ground                             |
-| `--on-dark`    | `#fff7ea`                | Ink on a dark club ground                              |
-| `--track`      | `#6b6156`                | The unplayed part of a progress track                  |
-| `--lime`       | `oklch(0.88 0.24 138)`   | The brand mark only                                    |
-| `--ember`      | `oklch(0.72 0.2 35)`     | Genuine urgent or breaking state only                  |
+| Token           | Value                    | Job                                               |
+| --------------- | ------------------------ | ------------------------------------------------- |
+| `--ground`      | `#1c1611`                | Warm umber ground, flat: no gradient and no grain |
+| `--ground-2`    | `#15110d`                | The tab bar                                       |
+| `--raise`       | `#261f19`                | Sheets, and the board with no fixture (`--card`)  |
+| `--ink`         | `#f1e9da`                | Cream: text, focus ring, play, pause and progress |
+| `--ink-2`       | `#b9ac98`                | Secondary text and inactive bottom tabs           |
+| `--ink-3`       | `#998c7a`                | Placeholder text                                  |
+| `--pitch-line`  | `rgb(241 233 218 / 13%)` | Hairlines and dividers                            |
+| `--seal-ground` | `#14100c`                | The seal's disc                                   |
+| `--on-light`    | `#14100c`                | Ink on a light club ground                        |
+| `--on-dark`     | `#fff7ea`                | Ink on a dark club ground                         |
+| `--track`       | `#6b6156`                | The unplayed part of a progress track             |
+| `--lime`        | `oklch(0.88 0.24 138)`   | The brand mark only                               |
+| `--ember`       | `oklch(0.72 0.2 35)`     | Genuine urgent or breaking state only             |
 
 Ruling (Krish, 2026-12-25): play, pause and progress are cream with an umber icon. This replaces the lime play button of 2 October 2026. Lime is the logo's green and stays on the brand mark alone: not on buttons, tabs, selection, progress or links. Colour beyond cream comes from the clubs and the AI Pundits' papers, never from the shell. Corners are square (`--radius` is 0); the only round shapes are the seal, a round crest and its plate.
 
