@@ -1,3 +1,4 @@
+import { leagueSeasonFor } from "../../src/lib/premier-league.ts";
 import { canonicalTeam, ledgerItem, toLondonDate } from "./core.mjs";
 
 export const leagueBase = "https://sdp-prem-prod.premier-league-prod.pulselive.com/api/v2/matches";
@@ -8,11 +9,11 @@ export function finalResult(row) {
     row?.period !== "FullTime" ||
     row.resultType !== "NormalResult" ||
     row.competitionId !== "8" ||
-    (row.season ?? row.seasonId) !== "2026" ||
     !/^\d+$/.test(row.matchId) ||
     row.kickoffTimezoneString !== "Europe/London" ||
     !["GMT", "BST"].includes(row.kickoffTimezone) ||
-    !/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(row.kickoff)
+    !/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(row.kickoff) ||
+    (row.season ?? row.seasonId) !== String(leagueSeasonFor(row.kickoff))
   )
     throw Error("Invalid official Premier League final");
   const home = canonicalTeam(row.homeTeam?.name),
@@ -50,14 +51,23 @@ export function finalResult(row) {
   };
 }
 
+/** Every final on these London dates. A range over the summer reads two
+ *  seasons, one whole official calendar for each. */
 export async function leagueWindow(dates, req) {
+  const seasons = [...new Set(dates.map(leagueSeasonFor))].sort();
+  const matches = [];
+  for (const season of seasons) matches.push(...(await seasonWindow(String(season), dates, req)));
+  return matches;
+}
+
+async function seasonWindow(season, dates, req) {
   const matches = [],
     seen = new Set();
   let cursor = "";
   for (let page = 0; page < 5; page++) {
     const url =
       leagueBase +
-      "?competition=8&season=2026&_limit=100" +
+      `?competition=8&season=${season}&_limit=100` +
       (cursor ? "&_next=" + encodeURIComponent(cursor) : "");
     const data = await req(url);
     if (
@@ -71,7 +81,7 @@ export async function leagueWindow(dates, req) {
         !row.matchId ||
         seen.has(row.matchId) ||
         row.competitionId !== "8" ||
-        row.season !== "2026"
+        row.season !== season
       )
         throw Error("Invalid official calendar");
       seen.add(row.matchId);

@@ -6,6 +6,7 @@ import {
   currentSeasonClubIds,
   currentSeasonClubs,
   clubSeason,
+  configuredSeason,
   leagueSeasonFor,
   tableClubIds,
   isPremierLeague,
@@ -112,6 +113,13 @@ describe("Teams roster reliability", () => {
     expect(leagueSeasonFor("2026-06-30")).toBe(2025);
     expect(leagueSeasonFor("2026-07-01")).toBe(2026);
     expect(leagueSeasonFor("2027-02-02")).toBe(2026);
+  });
+  it("follows the date over 1 July 2027 even when last season's setting is still there", () => {
+    expect(configuredSeason("2027-06-30", undefined)).toEqual({ season: 2026, ignored: null });
+    expect(configuredSeason("2027-07-01", undefined)).toEqual({ season: 2027, ignored: null });
+    expect(configuredSeason("2027-06-30", "2026")).toEqual({ season: 2026, ignored: null });
+    expect(configuredSeason("2027-07-01", "2026")).toEqual({ season: 2027, ignored: "2026" });
+    expect(configuredSeason("2027-07-01", "")).toEqual({ season: 2027, ignored: null });
   });
   it("requires exactly twenty unique provider ids in the standings", () => {
     expect(tableClubIds(rows)).toHaveLength(20);

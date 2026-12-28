@@ -1,3 +1,4 @@
+import { leagueSeasonFor } from '../../src/lib/premier-league.ts';
 import { leagueWindow, leagueDomain, leagueBase, leagueStats } from './league.mjs';
 import { DOMAINS, leagueFixtures, espnFixtures, footballDataFixtures, apiFootballFixtures, ledgerItem, parseStats, parseEspnStats, parseApiFootballStats, parseApiFootballEvents, parseFootballDataStats, matchKey, canonicalTeam, toLondonDate } from './core.mjs';
 
@@ -50,7 +51,7 @@ export async function discoverFixtures(dates,{footballDataKey,apiFootballKey,req
   if(apiFootballKey){
     const responses=[];
     for(const date of dates){
-      const season=Number(date.slice(5,7))<7?Number(date.slice(0,4))-1:Number(date.slice(0,4));
+      const season=leagueSeasonFor(date);
       const url=`https://v3.football.api-sports.io/fixtures?league=39&season=${season}&date=${date}`;
       let seasonDenied=false;
       try{

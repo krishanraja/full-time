@@ -135,6 +135,24 @@ export function finishedFixtures(input: unknown, date: string, season: number) {
   return { valid, finished };
 }
 
+/** Every final of one season as stored match ids, by London day. Null when the
+ *  list cannot be trusted whole: one bad row could hide a missed day, and a
+ *  season with no fixture at all is not a season without matches. */
+export function seasonFinals(input: unknown, season: number): Map<string, string[]> | null {
+  const rows = z.array(fixture).min(1).safeParse(input);
+  if (!rows.success) return null;
+  const seen = new Set<number>();
+  const days = new Map<string, string[]>();
+  for (const row of rows.data) {
+    if (row.league.season !== season || seen.has(row.fixture.id)) return null;
+    seen.add(row.fixture.id);
+    if (row.fixture.status.short !== "FT") continue;
+    const day = londonDate(new Date(row.fixture.date));
+    days.set(day, [...(days.get(day) ?? []), `af_${row.fixture.id}`]);
+  }
+  return days;
+}
+
 export type FinishedFixture = ReturnType<typeof finishedFixtures>["finished"][number];
 
 const participant = z.object({ id: id.nullish(), name: name.nullish() });

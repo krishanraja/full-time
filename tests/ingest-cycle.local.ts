@@ -109,6 +109,9 @@ function provider(url: URL, { date, fixture: id, mode }: Cycle) {
             },
           ]);
     case "/fixtures":
+      // Catch-up asks for the whole season. This rehearsal covers one day at a
+      // time, so it gets a list catch-up cannot use and stops there.
+      if (!url.searchParams.has("date")) return answer([]);
       expect(url.searchParams.get("date")).toBe(date);
       if (mode === "expired") {
         vi.setSystemTime(Date.now() + 736_000);

@@ -10,15 +10,15 @@ import {
 
 const CLUBS = ["Arsenal", "Coventry City"];
 /** A full official calendar: `finals` played, the rest of the 380 still to come. */
-const calendar = (finals: string[]) => ({
+const calendar = (finals: string[], season = "2026", rest = "2027-05-01") => ({
   pagination: { _next: null },
   data: Array.from({ length: 380 }, (_, index) => ({
-    matchId: String(index + 1),
+    matchId: String(index + 1 + (Number(season) - 2026) * 1000),
     competitionId: "8",
-    season: "2026",
+    season,
     resultType: "NormalResult",
     period: finals[index] ? "FullTime" : "PreMatch",
-    kickoff: `${finals[index] ?? "2027-05-01"} 15:00:00`,
+    kickoff: `${finals[index] ?? rest} 15:00:00`,
     kickoffTimezone: finals[index] ? "GMT" : "BST",
     kickoffTimezoneString: "Europe/London",
     homeTeam: { id: "3", name: CLUBS[0], score: 1 },
@@ -83,6 +83,23 @@ describe("the alarm for a missing show", () => {
   it("refuses to guess when the public API lists nothing", () => {
     expect(() => latestShowDate({ matches: [] })).toThrow(/no match with a show/);
     expect(() => latestShowDate(null)).toThrow();
+  });
+
+  it("reads both seasons over the summer of 2027 without an edit", async () => {
+    const asked: string[] = [];
+    const newSeason = calendar(["2027-08-14", "2027-08-15"], "2027", "2028-05-01");
+    for (const row of newSeason.data.slice(0, 2)) row.kickoffTimezone = "BST";
+    const result = await checkShow({
+      now: new Date("2027-08-16T09:47:00Z"),
+      origin: "https://fulltime.fm",
+      req: async (url) => {
+        if (url.startsWith("https://fulltime.fm/")) return payload("2027-05-24");
+        asked.push(new URL(url).searchParams.get("season")!);
+        return asked.at(-1) === "2027" ? newSeason : calendar([]);
+      },
+    });
+    expect(asked).toEqual(["2026", "2027"]);
+    expect(result).toMatchObject({ ok: false, missed: ["2027-08-14", "2027-08-15"] });
   });
 
   it("refuses a future show that would hide the outage", async () => {

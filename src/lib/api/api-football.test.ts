@@ -106,7 +106,8 @@ describe("one client, two failure policies", () => {
    *  returning an HTML page reached JSON.parse and threw - the one failure that
    *  could kill a whole day through a path built to survive one bad endpoint. */
   it("does not let a gateway error page become an exception", async () => {
-    const { impl } = stubFetch([new Response("<html>502</html>", { status: 502 })]);
+    const page = () => new Response("<html>502</html>", { status: 502 });
+    const { impl } = stubFetch([page(), page(), page()]);
     const warnings: string[] = [];
     const client = apiFootballClient({
       onError: "empty",
@@ -266,5 +267,124 @@ describe("limits apply to the run", () => {
     await expect(client.get("/events")).rejects.toThrow(/deadline/i);
     expect(paths).toHaveLength(1);
     expect(sleep.waited).toEqual([300]);
+  });
+});
+
+describe("a fault that may pass, and a refusal that will not", () => {
+  const dropped = () => {
+    throw new TypeError("fetch failed: ECONNRESET");
+  };
+  const timedOut = () => {
+    throw new DOMException("The operation timed out.", "TimeoutError");
+  };
+  const status =
+    (code: number, headers = {}) =>
+    () =>
+      new Response("<html></html>", { status: code, headers });
+  const cutShort = () =>
+    new Response(
+      new ReadableStream({
+        start: (stream) => stream.error(new TypeError("terminated")),
+      }),
+    );
+  const good = () => json({ response: [1] });
+
+  function client(answers: Array<() => Response>, onError: "empty" | "throw" = "throw") {
+    const sleep = recordingSleep();
+    const warnings: string[] = [];
+    let asked = 0;
+    const api = apiFootballClient({
+      onError,
+      sleepImpl: sleep.impl,
+      onWarning: (message) => warnings.push(message),
+      fetchImpl: (async () => answers[Math.min(asked++, answers.length - 1)]()) as typeof fetch,
+    });
+    return { api, waited: sleep.waited, warnings };
+  }
+
+  it.each([
+    ["a dropped connection", dropped],
+    ["a timeout", timedOut],
+    ["a 503", status(503)],
+    ["a body cut short", cutShort],
+  ])("asks again after %s, and counts every request", async (_, fault) => {
+    const { api, waited, warnings } = client([fault, fault, good]);
+    expect(await api.get("/fixtures")).toEqual([1]);
+    expect(api.calls()).toBe(3);
+    expect(waited).toEqual([300, 1_000, 300, 5_000, 300]);
+    expect(warnings).toEqual([]);
+    expect(api.refusal()).toBeNull();
+  });
+
+  it("stops after two repeats of one request", async () => {
+    const { api } = client([status(500)]);
+    await expect(api.get("/fixtures")).rejects.toThrow(/500/);
+    expect(api.calls()).toBe(3);
+  });
+
+  it("spends at most six repeats on an outage across the whole run", async () => {
+    const { api } = client([dropped], "empty");
+    for (let n = 0; n < 10; n++) await api.get(`/fixtures/events?fixture=${n}`);
+    expect(api.calls()).toBe(16);
+  });
+
+  it("waits as long as a 503 asks, and not at all when that is too long", async () => {
+    const short = client([status(503, { "Retry-After": "12" }), good]);
+    expect(await short.api.get("/fixtures")).toEqual([1]);
+    expect(short.waited).toEqual([300, 12_000, 300]);
+
+    const long = client([status(503, { "Retry-After": "600" }), good], "empty");
+    expect(await long.api.get("/fixtures")).toEqual([]);
+    expect(await long.api.get("/standings")).toEqual([]);
+    expect(long.api.calls()).toBe(1);
+    expect(long.warnings[1]).toMatch(/cooldown/);
+  });
+
+  it.each([
+    [{ plan: "Free plans do not have access to this season, try from 2022 to 2024." }, "plan"],
+    [{ plan: "Your subscription ended." }, "plan"],
+    [["Your subscription does not have access to this endpoint"], "plan"],
+    [{ requests: "You have reached the request limit for the day" }, "quota"],
+    [{ token: "Error/Missing application key." }, "account"],
+    [{ access: "Your account is suspended" }, "account"],
+  ])("names a refusal inside a 200 and never asks again (%j)", async (errors, kind) => {
+    const { api, waited } = client([() => json({ errors, response: [] }), good]);
+    await expect(api.get("/fixtures")).rejects.toThrow(/provider error/);
+    expect(api.calls()).toBe(1);
+    expect(waited).toEqual([300]);
+    expect(api.refusal()).toMatchObject({ kind, message: expect.stringContaining("/fixtures") });
+  });
+
+  it("sends nothing more once the day's requests are spent", async () => {
+    const { api, warnings } = client(
+      [() => json({ errors: { requests: "You have reached the request limit for the day" } })],
+      "empty",
+    );
+    await api.get("/fixtures");
+    await api.get("/standings");
+    expect(api.calls()).toBe(1);
+    expect(warnings[1]).toMatch(/daily limit/);
+  });
+
+  it("does not repeat a 4xx or a page that is not JSON", async () => {
+    for (const answer of [status(403), status(200)]) {
+      const { api } = client([answer, good]);
+      await expect(api.get("/fixtures")).rejects.toThrow();
+      expect(api.calls()).toBe(1);
+    }
+  });
+
+  it("reports what the provider says is left of the day", async () => {
+    const { api } = client([
+      () => json({ response: [] }),
+      () =>
+        new Response(JSON.stringify({ response: [] }), {
+          headers: { "x-ratelimit-requests-remaining": "7421" },
+        }),
+    ]);
+    await api.get("/status");
+    expect(api.remainingToday()).toBeNull();
+    await api.get("/status");
+    expect(api.remainingToday()).toBe(7421);
   });
 });

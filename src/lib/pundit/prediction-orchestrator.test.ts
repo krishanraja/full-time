@@ -49,6 +49,16 @@ describe("fixture registration cannot undo a result or use a stale schedule", ()
     expect(insert?.[1].prefer).toContain("resolution=ignore-duplicates");
   });
 
+  it("asks for the new season from 1 July 2027 although FT_SEASON still says 2026", async () => {
+    vi.stubEnv("FT_SEASON", "2026");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    read.mockResolvedValue([]);
+    await syncUpcomingFixtures(new Date("2027-07-01T10:00:00Z"));
+    expect(read.mock.calls[0][0]).toContain("season=2027&");
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("FT_SEASON"));
+    warn.mockRestore();
+  });
+
   it.each([
     ["wrong season", { ...row, league: { id: 39, season: 2027 } }],
     ["other competition", { ...row, league: { id: 40, season: 2026 } }],

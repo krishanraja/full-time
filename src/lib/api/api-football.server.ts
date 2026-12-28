@@ -28,6 +28,22 @@ export const PACE_MS = 300;
  *  is there and we asked too quickly. */
 const RATE_LIMIT_BACKOFF_MS = 25_000;
 
+/** A timeout, a dropped connection or a 5xx says nothing about the data, so it
+ *  is asked again: at most twice for one request, after these waits. */
+const TRANSIENT_BACKOFF_MS = [1_000, 5_000];
+
+/** Every attempt is charged to the plan's daily allowance, so all the requests
+ *  of one client share this many repeats. An outage costs a handful of calls. */
+const TRANSIENT_RETRIES_PER_RUN = 6;
+
+/** An answer that asking again cannot change, by who has to act on it. */
+export type ProviderRefusal = {
+  /** "plan": the account may not read this. "quota": the day's requests are
+   *  spent. "account": the key or the account itself was refused. */
+  kind: "plan" | "quota" | "account";
+  message: string;
+};
+
 export type ProviderErrorPolicy =
   /** Warn and return nothing. For a caller where a missing endpoint should
    *  cost one statistic rather than the whole run. */
@@ -57,6 +73,10 @@ export type ApiFootballClient = {
   get<T = unknown>(path: string): Promise<T[]>;
   /** Requests spent against the plan's quota, retries included. */
   calls(): number;
+  /** The first final refusal this client met. Never retried. */
+  refusal(): ProviderRefusal | null;
+  /** What the provider last said is left of the day's requests. */
+  remainingToday(): number | null;
 };
 
 type ProviderPayload = {
@@ -80,6 +100,27 @@ function isRateLimited(errors: ProviderPayload["errors"]): boolean {
   return Boolean(errors && !Array.isArray(errors) && "rateLimit" in errors);
 }
 
+/** The provider answers 200 and puts a refusal in the body. A per-minute limit
+ *  is not final, and is handled before this is asked. */
+function finalRefusal(errors: ProviderPayload["errors"], message: string): ProviderRefusal | null {
+  if (!errors) return null;
+  const named = (key: string) => !Array.isArray(errors) && key in errors;
+  const text = JSON.stringify(errors);
+  if (named("plan") || /do(?:es)? not have access/i.test(text)) return { kind: "plan", message };
+  if (named("requests") || /request limit for the day/i.test(text))
+    return { kind: "quota", message };
+  if (named("token") || named("access")) return { kind: "account", message };
+  return null;
+}
+
+/** How long a Retry-After header asks for. A header that cannot be read is
+ *  never shorter than the caller can wait. */
+function retryAfterMs(header: string): number {
+  if (/^\d+$/.test(header)) return Number(header) * 1_000;
+  const at = header.endsWith(" GMT") ? Date.parse(header) : NaN;
+  return Number.isFinite(at) ? Math.max(0, at - Date.now()) : Infinity;
+}
+
 export function apiFootballClient(options: ApiFootballOptions): ApiFootballClient {
   const {
     onError,
@@ -93,6 +134,9 @@ export function apiFootballClient(options: ApiFootballOptions): ApiFootballClien
 
   let spent = 0;
   let cooldownUntil = 0;
+  let refused: ProviderRefusal | null = null;
+  let leftToday: number | null = null;
+  let transientLeft = TRANSIENT_RETRIES_PER_RUN;
   const wait = async (ms: number) => {
     if (requestTimeout(deadline, Infinity) <= ms) throw new RunDeadline();
     await sleepImpl(ms);
@@ -107,15 +151,31 @@ export function apiFootballClient(options: ApiFootballOptions): ApiFootballClien
   };
 
   async function get<T>(path: string): Promise<T[]> {
+    return attempt<T>(path, 0);
+  }
+
+  async function attempt<T>(path: string, repeats: number): Promise<T[]> {
     const key = process.env.API_FOOTBALL_KEY;
     if (!key) throw new Error("API_FOOTBALL_KEY is missing.");
 
     requestTimeout(deadline);
+    // Once the day's requests are spent, every further call is refused too.
+    if (refused?.kind === "quota")
+      return fail(`Match data provider daily limit reached. Skipping ${path}.`) as T[];
     if (Date.now() < cooldownUntil)
       return fail(`Match data provider cooldown. Skipping ${path}.`) as T[];
     await wait(PACE_MS);
     const signal = AbortSignal.timeout(requestTimeout(deadline, timeoutMs));
     spent += 1;
+
+    /** Ask the same question again, or null when this one has had its turns. */
+    const again = async (askedFor = 0): Promise<T[] | null> => {
+      const delay = Math.max(askedFor, TRANSIENT_BACKOFF_MS[repeats] ?? Infinity);
+      if (transientLeft <= 0 || delay > RATE_LIMIT_BACKOFF_MS) return null;
+      transientLeft--;
+      await wait(delay);
+      return attempt<T>(path, repeats + 1);
+    };
 
     let response: Response;
     try {
@@ -125,29 +185,31 @@ export function apiFootballClient(options: ApiFootballOptions): ApiFootballClien
       });
     } catch {
       requestTimeout(deadline);
-      return fail(`Match data provider unreachable for ${path}.`) as T[];
+      return (await again()) ?? (fail(`Match data provider unreachable for ${path}.`) as T[]);
     }
 
     requestTimeout(deadline);
+    const left = response.headers.get("x-ratelimit-requests-remaining");
+    if (left !== null && /^\d+$/.test(left)) leftToday = Number(left);
     const retry = async (delay: number) => {
       remaining--;
       await wait(delay);
-      return get<T>(path);
+      return attempt<T>(path, repeats);
     };
+    const header = response.headers.get("retry-after");
     if (response.status === 429) {
-      const header = response.headers.get("retry-after");
-      const delay =
-        header === null
-          ? RATE_LIMIT_BACKOFF_MS
-          : /^\d+$/.test(header)
-            ? Number(header) * 1_000
-            : header.endsWith(" GMT") && Number.isFinite(Date.parse(header))
-              ? Math.max(0, Date.parse(header) - Date.now())
-              : Infinity;
+      const delay = header === null ? RATE_LIMIT_BACKOFF_MS : retryAfterMs(header);
       // Do not call the feed before the time it gave us. If that is
       // outside the run's budget, leave a visible refusal for recovery.
       if (remaining > 0 && delay <= RATE_LIMIT_BACKOFF_MS) return retry(delay);
       cooldownUntil = Date.now() + delay;
+    }
+
+    if (response.status >= 500) {
+      const askedFor = header === null ? 0 : retryAfterMs(header);
+      const answer = await again(askedFor);
+      if (answer) return answer;
+      if (askedFor > RATE_LIMIT_BACKOFF_MS) cooldownUntil = Date.now() + askedFor;
     }
 
     // The ingest closure never checked this, so a gateway error returning an
@@ -160,8 +222,12 @@ export function apiFootballClient(options: ApiFootballOptions): ApiFootballClien
     let payload: ProviderPayload;
     try {
       payload = (await response.json()) as ProviderPayload;
-    } catch {
+    } catch (error: unknown) {
       requestTimeout(deadline);
+      // A body that is not JSON is an answer. Anything else is a connection
+      // that dropped or timed out while the body was arriving.
+      const dropped = error instanceof SyntaxError ? null : await again();
+      if (dropped) return dropped;
       return fail(`Match data provider sent an unreadable body for ${path}.`) as T[];
     }
 
@@ -181,7 +247,10 @@ export function apiFootballClient(options: ApiFootballOptions): ApiFootballClien
     const reported = errorEntries(payload.errors);
     if (reported) {
       const detail = reported.replaceAll(key, "[redacted]").slice(0, 320);
-      return fail(`Match data provider error on ${path}: ${detail}`) as T[];
+      const message = `Match data provider error on ${path}: ${detail}`;
+      const final = isRateLimited(payload.errors) ? null : finalRefusal(payload.errors, message);
+      if (final && (!refused || final.kind === "quota")) refused = final;
+      return fail(message) as T[];
     }
 
     if (!Array.isArray(payload.response)) {
@@ -197,5 +266,10 @@ export function apiFootballClient(options: ApiFootballOptions): ApiFootballClien
     return payload.response as T[];
   }
 
-  return { get, calls: () => spent };
+  return {
+    get,
+    calls: () => spent,
+    refusal: () => refused,
+    remainingToday: () => leftToday,
+  };
 }
