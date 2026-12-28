@@ -31,9 +31,9 @@ it("enforces alpha word boundaries for every pundit", () => {
       claims: [],
     }).find((row) => row.harness === "spoken_length")?.passed;
   for (const id of PUNDIT_IDS) {
-    const expected = id === "zen" ? { min: 420, max: 500 } : { min: 330, max: 450 };
+    const expected = id === "zen" ? { min: 220, max: 500 } : { min: 330, max: 450 };
     expect(spokenWordRange(id)).toEqual(expected);
-    expect(spokenDurationRange(id)).toEqual({ min: 120, max: 180 });
+    expect(spokenDurationRange(id)).toEqual({ min: id === "zen" ? 60 : 120, max: 180 });
     expect(length(id, expected.min)).toBe(true);
     expect(length(id, expected.max)).toBe(true);
     expect(length(id, expected.min - 1)).toBe(false);

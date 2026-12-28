@@ -58,6 +58,11 @@ export const TAG_ALLOWLIST = new Set([
   "excited",
   "sarcastic",
   "mischievously",
+  "animated",
+  "building tension",
+  "deadpan",
+  "incredulous",
+  "warmly",
 ]);
 
 // ------------------------------------------------------- numbers to words
@@ -204,7 +209,11 @@ export function applyHouseCadence(spoken: string, magicSpoken: string): string {
 }
 
 function tagForBeat(punditId: PunditId, beat: PerformanceBeat, index: number, total: number) {
-  const tags = getPersonalityProfile(punditId).voice.tags;
+  const { tags, ttsModel } = getPersonalityProfile(punditId).voice;
+  // The writer may choose only from the allowlist. Anything else it writes is
+  // ignored, so free text can never reach the speech service as a direction.
+  const chosen = beat.direction?.trim().toLowerCase();
+  if (ttsModel && chosen && TAG_ALLOWLIST.has(chosen)) return chosen;
   if (index === total - 1) return tags.close;
   if (beat.pace === "slow" || beat.energy <= 2) return "thoughtful";
   if (beat.intent === "evidence" || beat.intent === "explanation") return tags.evidence;
@@ -263,6 +272,19 @@ const CHARACTERS_BETWEEN_TAGS = 350;
  *  55-second script still gets about four, because it never trips the second
  *  rule. */
 function taggedBeatIndexes(punditId: PunditId, plan: readonly PerformanceBeat[]) {
+  // On the approved model a direction holds until the next one, and the sample
+  // Krish approved changed it wherever the feeling changed.
+  if (getPersonalityProfile(punditId).voice.ttsModel) {
+    return new Set(
+      plan.flatMap((beat, index) =>
+        index === 0 ||
+        tagForBeat(punditId, beat, index, plan.length) !==
+          tagForBeat(punditId, plan[index - 1], index - 1, plan.length)
+          ? [index]
+          : [],
+      ),
+    );
+  }
   const indexes = new Set<number>([0, plan.length - 1]);
   let lastTag = tagForBeat(punditId, plan[0], 0, plan.length);
   let sinceTag = plan[0].text.length;
@@ -323,6 +345,18 @@ export function applyPerformanceCadence(
     .join(" ");
 }
 
+/** A direction holds until the next one, but only inside one request. When a
+ *  read is split, the next request repeats the direction it was cut from, or
+ *  the rest of the show would be read flat. */
+export function carryDirections(chunks: readonly string[]): string[] {
+  let current = "";
+  return chunks.map((chunk) => {
+    const carried = current && !chunk.startsWith("[") ? `${current} ${chunk}` : chunk;
+    current = chunk.match(/\[[^\]]*\]/g)?.at(-1) ?? current;
+    return carried;
+  });
+}
+
 export function chunkSpokenForTts(spoken: string, maxCharacters = 4_500): string[] {
   if (maxCharacters < 500) throw new Error("TTS chunk size is too small for stable narration.");
   const chunks: string[] = [];
@@ -381,8 +415,8 @@ export function tagsAllowlisted(spoken: string): boolean {
  *  One per 500 characters is about one every thirty-five seconds of speech at
  *  the measured rate, which is a rail rather than a target. The floor of four
  *  leaves a short script exactly where it was. */
-export const tagBudgetOk = (spoken: string) =>
-  (spoken.match(/\[/g) || []).length <= Math.max(4, Math.ceil(spoken.length / 500));
+export const tagBudgetOk = (spoken: string, beats = 0) =>
+  (spoken.match(/\[/g) || []).length <= Math.max(4, beats, Math.ceil(spoken.length / 500));
 
 // ------------------------------------------------------------- fidelity
 
@@ -489,6 +523,9 @@ function crc32(s: string): number {
   return ~c >>> 0;
 }
 
+/** ElevenLabs asks for at most 2,000 characters in one dialogue request. */
+const DIALOGUE_CHARACTERS = 1_900;
+
 async function tts(
   spoken: string,
   modelId: string,
@@ -525,13 +562,29 @@ async function tts(
       use_speaker_boost: true,
     };
 
+  // ElevenLabs serves v4 only from its dialogue endpoint, which names the voice
+  // inside the request and spells one setting differently.
+  const dialogue = modelId === "eleven_v4";
+  const request = dialogue
+    ? {
+        inputs: [{ text: spoken, voice_id: voiceId }],
+        model_id: modelId,
+        settings: { stability: 0.5, similarity: 0.8 },
+        seed,
+        apply_text_normalization: "off",
+        ...(pronunciationDictionaryLocators.length
+          ? { pronunciation_dictionary_locators: pronunciationDictionaryLocators }
+          : {}),
+      }
+    : body;
+
   deadline.throwIfAborted();
   const res = await fetch(
-    `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
+    `https://api.elevenlabs.io/v1/${dialogue ? "text-to-dialogue" : `text-to-speech/${encodeURIComponent(voiceId)}`}?output_format=mp3_44100_128`,
     {
       method: "POST",
       headers: { "xi-api-key": apiKey, "Content-Type": "application/json", Accept: "audio/mpeg" },
-      body: JSON.stringify(body),
+      body: JSON.stringify(request),
       redirect: "error",
       signal: AbortSignal.any([deadline, AbortSignal.timeout(120_000)]),
     },
@@ -685,7 +738,10 @@ export async function narrate(
   // Pre-flight, before a single character is spent.
   if (!tagsAllowlisted(spokenScript))
     throw new Error("narration: a delivery tag is not on the allowlist");
-  if (!tagBudgetOk(spokenScript)) throw new Error("narration: tag budget exceeded");
+  const approvedModel = getPersonalityProfile(punditId).voice.ttsModel;
+  // One direction per part at most, for the model that needs them.
+  if (!tagBudgetOk(spokenScript, approvedModel ? options.performancePlan?.length : 0))
+    throw new Error("narration: tag budget exceeded");
   if (!spokenIdentity(spokenScript, displayScript)) {
     throw new Error("narration: spoken_script does not canonicalise to the gated display script");
   }
@@ -698,10 +754,13 @@ export async function narrate(
     );
 
   const seed = crc32(matchId) % 4_294_967_295;
-  const ladder = ["eleven_v3", "eleven_v3", "eleven_multilingual_v2"].slice(
-    0,
-    narrationTakeLimit(options.maxTakes),
-  );
+  // A pundit approved on one model is never quietly read by another: the flat
+  // sample Krish rejected on 28 December 2026 was the same voice on v3.
+  const ladder = (
+    approvedModel
+      ? [approvedModel, approvedModel]
+      : ["eleven_v3", "eleven_v3", "eleven_multilingual_v2"]
+  ).slice(0, narrationTakeLimit(options.maxTakes));
   // The request may already have been charged when a provider or connection
   // fails. Only a verified mismatch justifies spending on another take.
   // Share a nine-minute provider budget across chunks, takes and verification
@@ -710,8 +769,13 @@ export async function narrate(
   let failure = "no verified take";
   for (const modelId of ladder) {
     const providerScript =
-      modelId === "eleven_v3" ? spokenScript : spokenScript.replace(/\[[^\]]*\]/g, " ");
-    const chunks = chunkSpokenForTts(providerScript);
+      modelId === "eleven_multilingual_v2"
+        ? spokenScript.replace(/\[[^\]]*\]/g, " ")
+        : spokenScript;
+    const chunks =
+      modelId === "eleven_v4"
+        ? carryDirections(chunkSpokenForTts(providerScript, DIALOGUE_CHARACTERS))
+        : chunkSpokenForTts(providerScript);
     const segments: Uint8Array[] = [];
     for (const chunk of chunks) {
       segments.push(

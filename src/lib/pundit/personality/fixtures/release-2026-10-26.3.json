@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "id": "product-personas-2026-10-26.3",
+  "changes": {
+    "baselineReleaseId": "product-personas-2026-10-26.1",
+    "owners": ["shared", "zen", "gaffer", "stats", "romantic", "doomer", "banter"],
+    "reason": "Cumulative local candidate over committed .1, superseding uncommitted .2: accepted spoken-writing guidance plus two-to-three-minute alpha word/duration ranges for all six pundits. Writer and reviewer prioritise earned humour over a joke quota. Casting, rate calibration and safety thresholds preserved."
+  },
+  "shared": {
+    "id": "full-time.shared",
+    "version": "1.1.0",
+    "path": "shared/1.1.0.json",
+    "sha256": "f4737d04bfdc3407a511ce5d2a77ca73cdc981f91dda689036abdc2308b26505"
+  },
+  "profiles": [
+    {
+      "id": "zen",
+      "version": "1.1.0",
+      "path": "profiles/zen/1.1.0.json",
+      "sha256": "65b7011f58c55d164b4376edecfdbf34a3ab786fd64451ffdd4c13ea718b15a3"
+    },
+    {
+      "id": "gaffer",
+      "version": "1.1.0",
+      "path": "profiles/gaffer/1.1.0.json",
+      "sha256": "6feb4029460646eda8f5bbe3aa9c8d64b94355cd44798573740c8c6f38e2c417"
+    },
+    {
+      "id": "stats",
+      "version": "1.1.0",
+      "path": "profiles/stats/1.1.0.json",
+      "sha256": "20083a18a215f462f9f7bb38c5f639394b3b6360fe40dc2d9e9beed63c840c14"
+    },
+    {
+      "id": "romantic",
+      "version": "1.1.0",
+      "path": "profiles/romantic/1.1.0.json",
+      "sha256": "c1b8d4146adcebfb14b9c48af223a934d625b8e8ffbfce820befa4e8daee06a1"
+    },
+    {
+      "id": "doomer",
+      "version": "1.1.0",
+      "path": "profiles/doomer/1.1.0.json",
+      "sha256": "1e705096addcd00c753c0ecdba1a6b307c108885ffc78ade32e23d51803c9ff4"
+    },
+    {
+      "id": "banter",
+      "version": "1.1.0",
+      "path": "profiles/banter/1.1.0.json",
+      "sha256": "1925304e85db284dfc4e348592952eedeaf2fe49cf8680727184e93cc96fb98b"
+    }
+  ],
+  "authority": "full-time owns reusable pundit identity and product speech. Growth owns scoped advertising/story variants.",
+  "humanListening": "Reporter B reference remains approved. Five short casts were found acceptable; synthetic delivery remains under revision. The solo rewrite was accepted as a writing improvement only. No new audio is approved by this release."
+}

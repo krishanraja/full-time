@@ -44,13 +44,22 @@ describe("launch evaluation gates", () => {
         JSON.stringify(invalid),
       ).toBe(false);
     }
-    for (const durationSec of [120, 180]) {
+    for (const durationSec of [punditId === "zen" ? 60 : 120, 180]) {
       expect(evaluateAudioQuality({ ...metrics, durationSec }, punditId).passed).toBe(true);
     }
-    for (const durationSec of [119.99, 180.01, 199, 360, NaN, Infinity]) {
+    for (const durationSec of [
+      punditId === "zen" ? 59.99 : 119.99,
+      180.01,
+      199,
+      360,
+      NaN,
+      Infinity,
+    ]) {
       const result = evaluateAudioQuality({ ...metrics, durationSec }, punditId);
       expect(result.passed).toBe(false);
-      expect(result.failures).toContain("Narration must run for 2 to 3 minutes.");
+      expect(result.failures).toContain(
+        `Narration must run for ${punditId === "zen" ? 1 : 2} to 3 minutes.`,
+      );
     }
     expect(evaluateAudioQuality({ ...metrics, speakingRateWpm: 211 }, punditId).passed).toBe(false);
     expect(evaluateAudioQuality({ ...metrics, numbersVerified: false }, punditId).passed).toBe(
