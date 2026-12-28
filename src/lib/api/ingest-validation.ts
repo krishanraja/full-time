@@ -135,6 +135,24 @@ export function finishedFixtures(input: unknown, date: string, season: number) {
   return { valid, finished };
 }
 
+/** Every final of one season as stored match ids, by London day. Null when the
+ *  list cannot be trusted whole: one bad row could hide a missed day, and a
+ *  season with no fixture at all is not a season without matches. */
+export function seasonFinals(input: unknown, season: number): Map<string, string[]> | null {
+  const rows = z.array(fixture).min(1).safeParse(input);
+  if (!rows.success) return null;
+  const seen = new Set<number>();
+  const days = new Map<string, string[]>();
+  for (const row of rows.data) {
+    if (row.league.season !== season || seen.has(row.fixture.id)) return null;
+    seen.add(row.fixture.id);
+    if (row.fixture.status.short !== "FT") continue;
+    const day = londonDate(new Date(row.fixture.date));
+    days.set(day, [...(days.get(day) ?? []), `af_${row.fixture.id}`]);
+  }
+  return days;
+}
+
 export type FinishedFixture = ReturnType<typeof finishedFixtures>["finished"][number];
 
 const participant = z.object({ id: id.nullish(), name: name.nullish() });
@@ -400,6 +418,31 @@ const confirmedScore = z.object({
   awayTeam: z.object({ name }),
   score: z.object({ fullTime: z.object({ home: score, away: score }) }),
 });
+
+/** The feed names the competition once for the whole list. A row that carries
+ *  its own label keeps it, so a match from elsewhere is still refused. */
+export function listedScores(answer: unknown): unknown[] | null {
+  const list = z
+    .object({ matches: z.array(z.unknown()), competition: z.unknown().optional() })
+    .safeParse(answer).data;
+  if (!list) return null;
+  return list.matches.map((row) =>
+    row && typeof row === "object" && !("competition" in row)
+      ? { ...row, competition: list.competition }
+      : row,
+  );
+}
+
+/** Which fields stopped the finished rows being read. Names only, no values. */
+export function unreadableScoreFields(rows: unknown[]): string[] {
+  return [
+    ...new Set(
+      rows.flatMap(
+        (row) => confirmedScore.safeParse(row).error?.issues.map((i) => i.path.join(".")) ?? [],
+      ),
+    ),
+  ];
+}
 
 export function scoreAgreement(rows: unknown[], f: FinishedFixture): boolean | null {
   const day = londonDate(new Date(f.fixture.date));

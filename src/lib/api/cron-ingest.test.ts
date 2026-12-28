@@ -19,6 +19,9 @@ const rest = vi.hoisted(() => ({
   estimate: vi.fn(),
   fetchEstimate: vi.fn(),
   fail: (_path: string) => false as boolean,
+  /** Matches already stored whole, and earlier tries at a missed day. */
+  stored: [] as string[],
+  attempts: [] as Array<{ coverage_date: string; started_at: string }>,
 }));
 
 vi.mock("@/integrations/supabase/client.server", () => {
@@ -60,10 +63,15 @@ vi.mock("@/lib/pundit/service-rest.server", () => ({
       : name === "store_match_estimate"
         ? rest.estimate(name, ...args)
         : rest.rpc(name, ...args),
+  serviceRestAll: async (path: string) => {
+    rest.calls.push({ path });
+    if (rest.fail(path)) throw new Error(`refused ${path}`);
+    return rest.stored.map((id) => ({ id }));
+  },
   serviceRest: async (path: string, init?: { method?: string; body?: unknown }) => {
     rest.calls.push({ path, init });
     if (rest.fail(path)) throw new Error(`refused ${path}`);
-    return [];
+    return path.startsWith("ingest_runs?") ? rest.attempts : [];
   },
 }));
 vi.mock("@/lib/pundit/prediction-settlement.server", () => ({
@@ -76,6 +84,15 @@ vi.mock("@/lib/sources/fotmob.server", () => ({
     fetchMatchStats: rest.fetchEstimate,
   }),
 }));
+
+// Anything that writes, voices, publishes or announces a show. The intake
+// must never reach one of these, whatever day it reads.
+const showWork = vi.hoisted(() => vi.fn());
+vi.mock("workflow/api", () => ({ start: showWork }));
+vi.mock("@/lib/api/push-fanout.server", () => ({ fanoutMorningPush: showWork }));
+vi.mock("@/lib/api/episode-pipeline.functions", () => ({ runEpisodePipeline: showWork }));
+vi.mock("@/lib/api/narration.server", () => ({ narrate: showWork }));
+vi.mock("@/lib/pundit/pundit-generator.server", () => ({ generatePundit: showWork }));
 
 const fixture = {
   fixture: { id: 7, date: "2026-12-20T15:00:00Z", status: { short: "FT" } },
@@ -141,6 +158,8 @@ beforeEach(() => {
   db.calls.length = 0;
   rest.calls.length = 0;
   rest.fail = () => false;
+  rest.stored = [];
+  rest.attempts = [];
   db.answer = () => undefined;
   rest.fetchEstimate.mockReset().mockResolvedValue(null);
   rest.estimate.mockReset();
@@ -463,7 +482,7 @@ describe("what the ingest says about a day", () => {
     });
     const { status, body } = await ingest();
     expect(status).toBe(503);
-    expect(body).toMatchObject({ ok: false, calls: 1 });
+    expect(body).toMatchObject({ ok: false, calls: 3 });
     expect(body.warnings.join(" ")).toContain("unreachable");
     expect(ledger()).toHaveLength(1);
   });
@@ -870,6 +889,18 @@ it("never writes a partial or cross-season table", async () => {
   ).toBe(false);
 });
 
+it.each([
+  ["no key", "", undefined, "FOOTBALL_DATA_KEY is not set"],
+  ["no list", "fixture", {}, "sent no match list"],
+  ["an empty list", "fixture", { matches: [] }, "listed no matches"],
+])("says why the second score is missing: %s", async (_case, key, answer, reason) => {
+  vi.stubEnv("FOOTBALL_DATA_KEY", key);
+  if (answer) provider["/v4/competitions/PL/matches"] = answer;
+  const { body } = await ingest();
+  expect(body.crosscheck).toMatchObject({ agreed: 0, unmatched: 1 });
+  expect(body.warnings.join(" ")).toContain(reason);
+});
+
 describe("which result was independently confirmed", () => {
   const second = {
     status: "FINISHED",
@@ -893,6 +924,17 @@ describe("which result was independently confirmed", () => {
     const { body } = await ingest();
     expect(body.crosscheck).toEqual({ agreed: 0, disagreed: 0, unmatched: 1 });
     expect(rest.rpc.mock.calls[0][1].p_context.feeds_agree).toBeNull();
+  });
+  it.each([
+    ["PL", { agreed: 1, disagreed: 0, unmatched: 0 }],
+    ["EL", { agreed: 0, disagreed: 0, unmatched: 1 }],
+  ])("reads the competition from the list when a row omits it (%s)", async (code, expected) => {
+    vi.stubEnv("FOOTBALL_DATA_KEY", "fixture");
+    const { competition: _omitted, ...row } = second;
+    provider["/v4/competitions/PL/matches"] = { competition: { code }, matches: [row] };
+    const { body } = await ingest();
+    expect(body.crosscheck).toEqual(expected);
+    if (code === "EL") expect(body.warnings.join(" ")).toContain("competition.code");
   });
   it("matches only the unambiguous competition and date after normalising club suffixes", async () => {
     vi.stubEnv("FOOTBALL_DATA_KEY", "fixture");
@@ -963,5 +1005,261 @@ describe("the run ends before the 800 second platform limit", () => {
     expect(rest.rpc).toHaveBeenCalledOnce();
     expect(db.calls.filter((c) => c.table === "h2h_cache")).toHaveLength(0);
     expect(ledger()).toEqual([expect.objectContaining({ http_status: 504, enriched: 1 })]);
+  });
+});
+
+describe("missed days are read again behind tonight's", () => {
+  const TONIGHT = "2026-12-20";
+  type Game = { id: number; day: string; status?: string };
+  const row = ({ id, day, status = "FT" }: Game) => ({
+    ...fixture,
+    fixture: { id, date: `${day}T15:00:00Z`, status: { short: status } },
+    goals: status === "FT" ? fixture.goals : { home: null, away: null },
+  });
+  let season: Game[];
+  let asked: string[];
+  let hosts: Set<string>;
+  let answerFor: (path: string, params: URLSearchParams) => unknown;
+  let headers: Record<string, string>;
+
+  beforeEach(() => {
+    showWork.mockClear();
+    asked = [];
+    hosts = new Set();
+    headers = {};
+    answerFor = () => undefined;
+    season = [{ id: 7, day: TONIGHT }];
+    vi.stubGlobal("fetch", async (input: string) => {
+      const url = new URL(input);
+      hosts.add(url.hostname);
+      asked.push(url.pathname + url.search);
+      const special = answerFor(url.pathname, url.searchParams);
+      const day = url.searchParams.get("date");
+      const usual =
+        url.pathname === "/fixtures"
+          ? { response: season.filter((game) => !day || game.day === day).map(row) }
+          : (provider[url.pathname] ?? { response: [] });
+      return new Response(JSON.stringify(special ?? usual), { headers });
+    });
+  });
+
+  const days = (...list: string[]) => list.map((day, n) => ({ id: 100 + n, day }));
+  const readDays = () =>
+    asked.flatMap((path) => /^\/fixtures\?.*date=(\S+)$/.exec(path)?.[1] ?? []);
+  const nightly = () => ingest("", "GET");
+
+  it("reads missed match days oldest first and says what came of the run", async () => {
+    season.push(...days("2026-10-26", "2026-10-25", "2026-12-14"));
+    // A postponed game and one still to come are not missed days.
+    season.push({ id: 201, day: "2026-11-02", status: "PST" });
+    season.push({ id: 202, day: "2026-12-27", status: "NS" });
+    const { status, body } = await nightly();
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ ok: true, date: TONIGHT, finished: 1, enriched: 1 });
+    expect(readDays()).toEqual([TONIGHT, "2026-10-25", "2026-10-26", "2026-12-14"]);
+    expect(body.days).toEqual({
+      expected: 4,
+      read: 4,
+      refused: 0,
+      empty: 0,
+      waiting: 0,
+      stuck: [],
+      stopped: null,
+    });
+    // Each day leaves its own receipt, marked as catch-up, with its own count.
+    expect(ledger().map((entry) => [entry.coverage_date, entry.receipt])).toEqual([
+      [TONIGHT, expect.not.objectContaining({ catchUp: true })],
+      ["2026-10-25", expect.objectContaining({ catchUp: true, outcome: "stored" })],
+      ["2026-10-26", expect.objectContaining({ catchUp: true, outcome: "stored" })],
+      ["2026-12-14", expect.objectContaining({ catchUp: true, outcome: "stored" })],
+    ]);
+    expect(ledger()[1].calls).toBe(4);
+    expect(rest.rpc.mock.calls.map(([, args]) => args.p_match.id)).toEqual([
+      "af_7",
+      "af_101",
+      "af_100",
+      "af_102",
+    ]);
+  });
+
+  it("asks for nothing once every match is stored", async () => {
+    season.push(...days("2026-10-25", "2026-10-26"));
+    rest.stored = ["af_100", "af_101"];
+    const { body } = await nightly();
+    expect(readDays()).toEqual([TONIGHT]);
+    expect(body.days).toMatchObject({ expected: 1, read: 1, waiting: 0, stopped: null });
+  });
+
+  it("reads a day again when only some of its matches are stored", async () => {
+    season.push(...days("2026-10-25", "2026-10-25"));
+    season[2] = { ...season[2], id: 101 };
+    rest.stored = ["af_100"];
+    await nightly();
+    expect(readDays()).toEqual([TONIGHT, "2026-10-25"]);
+  });
+
+  it("reads at most five a night and says how many wait", async () => {
+    season.push(...days(...Array.from({ length: 9 }, (_, n) => `2026-11-0${n + 1}`)));
+    const { body } = await nightly();
+    expect(readDays()).toHaveLength(6);
+    expect(readDays()[1]).toBe("2026-11-01");
+    expect(body.days).toMatchObject({ expected: 6, read: 6, waiting: 4, stopped: null });
+  });
+
+  it("stops at the first plan refusal", async () => {
+    season.push(...days("2026-10-25", "2026-10-26", "2026-10-27"));
+    answerFor = (path, params) =>
+      path === "/fixtures" && params.get("date") === "2026-10-26" ? REFUSED : undefined;
+    const { status, body } = await nightly();
+    expect(status).toBe(200);
+    expect(readDays()).toEqual([TONIGHT, "2026-10-25", "2026-10-26"]);
+    expect(body.days).toMatchObject({
+      expected: 3,
+      read: 2,
+      refused: 1,
+      waiting: 2,
+      stopped: "plan_refused",
+    });
+  });
+
+  it("stops when the day's requests are spent", async () => {
+    season.push(...days("2026-10-25", "2026-10-26"));
+    answerFor = (path, params) =>
+      path === "/fixtures/statistics" && params.get("fixture") === "100"
+        ? { errors: { requests: "You have reached the request limit for the day" } }
+        : undefined;
+    const { body } = await nightly();
+    expect(readDays()).toEqual([TONIGHT, "2026-10-25"]);
+    expect(body.days.stopped).toBe("daily_limit");
+  });
+
+  it("leaves the day's last requests alone", async () => {
+    season.push(...days("2026-10-25"));
+    headers = { "x-ratelimit-requests-remaining": "499" };
+    const { body } = await nightly();
+    expect(readDays()).toEqual([TONIGHT]);
+    expect(body.days.stopped).toBe("daily_reserve");
+  });
+
+  it("does not start behind a failed night, and names a plan refusal", async () => {
+    season.push(...days("2026-10-25"));
+    provider["/leagues"] = REFUSED;
+    const { status, body } = await nightly();
+    expect(status).toBe(503);
+    expect(asked).toHaveLength(1);
+    expect(body.days).toMatchObject({
+      expected: 1,
+      read: 0,
+      refused: 1,
+      waiting: null,
+      stopped: "plan_refused",
+    });
+  });
+
+  it("leaves old days alone when tonight's own match could not be stored", async () => {
+    season.push(...days("2026-10-25"));
+    provider["/fixtures/events"] = { response: [{ type: "unknown" }] };
+    const { status, body } = await nightly();
+    expect(status).toBe(502);
+    expect(readDays()).toEqual([TONIGHT]);
+    expect(body.days).toMatchObject({ expected: 1, read: 0, refused: 1, stopped: null });
+  });
+
+  it("does not catch up from a manual recovery", async () => {
+    season.push(...days("2026-10-25"));
+    const { body } = await ingest(`date=${TONIGHT}`);
+    expect(readDays()).toEqual([TONIGHT]);
+    expect(body.days).toMatchObject({ expected: 1, read: 1, waiting: null });
+  });
+
+  it("carries on past one bad day, and later puts it behind the others", async () => {
+    season.push(...days("2026-10-25", "2026-10-26"));
+    answerFor = (path, params) =>
+      path === "/fixtures/events" && params.get("fixture") === "100"
+        ? { response: [{ type: "unknown" }] }
+        : undefined;
+    const first = await nightly();
+    expect(first.body.days).toMatchObject({ read: 2, refused: 1, waiting: 1, stuck: [] });
+
+    asked = [];
+    rest.attempts = [1, 2, 3].map((n) => ({
+      coverage_date: "2026-10-25",
+      started_at: `2026-12-1${n}T00:16:00Z`,
+    }));
+    const later = await nightly();
+    expect(readDays()).toEqual([TONIGHT, "2026-10-26", "2026-10-25"]);
+    expect(later.body.days.stuck).toEqual(["2026-10-25"]);
+  });
+
+  it.each([
+    ["an empty season", { response: [] }],
+    ["one unreadable row", { response: [{ fixture: { id: 1 } }] }],
+  ])("guesses nothing from %s", async (_, calendar) => {
+    answerFor = (path, params) =>
+      path === "/fixtures" && !params.has("date") ? calendar : undefined;
+    const { status, body } = await nightly();
+    expect(status).toBe(200);
+    expect(readDays()).toEqual([TONIGHT]);
+    expect(body.days).toMatchObject({ waiting: null, stopped: "calendar_unreadable" });
+  });
+
+  it("turns the run red and stops when an old correction withdraws a show", async () => {
+    season.push(...days("2026-10-25", "2026-10-26"));
+    rest.observe.mockImplementation(async (_name, args) => ({
+      count: 1,
+      alerts: [],
+      superseded: [],
+      held: args.p_results[0].id === "af_100" ? 1 : 0,
+    }));
+    const { status, body } = await nightly();
+    expect(status).toBe(409);
+    expect(body).toMatchObject({ ok: false, heldContent: 1 });
+    expect(body.days.stopped).toBe("content_held");
+    expect(readDays()).toEqual([TONIGHT, "2026-10-25"]);
+  });
+
+  it("stores old match facts and starts no show, model, voice or push", async () => {
+    season.push(...days("2026-10-25", "2026-10-26"));
+    const { body } = await nightly();
+    expect(body.days.read).toBe(3);
+    // Only the match-data provider was contacted.
+    expect([...hosts]).toEqual(["v3.football.api-sports.io"]);
+    // Only match facts and receipts were written.
+    const written = rest.calls.filter((call) => call.init?.method === "POST").map((c) => c.path);
+    expect(new Set(written.map((path) => path.split("?")[0]))).toEqual(
+      new Set(["ingest_runs", "provider_stat_presence"]),
+    );
+    expect(new Set(db.calls.map((call) => call.table))).toEqual(
+      new Set(["leagues", "teams", "h2h_cache"]),
+    );
+    expect(new Set(rest.rpc.mock.calls.map(([name]) => name))).toEqual(
+      new Set(["store_finished_match"]),
+    );
+    expect(showWork).not.toHaveBeenCalled();
+    // The estimates source and the table are tonight's alone.
+    expect(rest.fetchEstimate).toHaveBeenCalledTimes(1);
+    expect(asked.filter((path) => path.startsWith("/standings"))).toHaveLength(1);
+
+    // The show run that follows at 04:45 UTC asks for yesterday, never for a
+    // day because it is new in the database.
+    const { editorialRequest } = await import("@/lib/api/editorial-request");
+    expect(editorialRequest(new URLSearchParams(), new Date("2026-12-21T04:45:00Z"))).toMatchObject(
+      { coverageDate: TONIGHT, matchId: undefined },
+    );
+  });
+
+  it("needs no edit on 1 July 2027", async () => {
+    vi.setSystemTime(new Date("2027-08-16T00:15:00Z"));
+    const game = { ...row({ id: 7, day: "2027-08-15" }), league: { id: 39, season: 2027 } };
+    provider["/leagues"] = {
+      response: [
+        { league: { id: 39 }, seasons: [{ year: 2027, coverage: { fixtures: { events: true } } }] },
+      ],
+    };
+    answerFor = (path) => (path === "/fixtures" ? { response: [game] } : undefined);
+    const { status, body } = await nightly();
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ ok: true, season: 2027, date: "2027-08-15", enriched: 1 });
+    expect(body.warnings.join(" ")).toContain("FT_SEASON does not cover 2027-08-15");
   });
 });

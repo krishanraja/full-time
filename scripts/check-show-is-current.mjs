@@ -13,6 +13,7 @@
 
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { leagueSeasonFor } from "../src/lib/premier-league.ts";
 import { requestJson } from "./pl-evidence/collect.mjs";
 import { toLondonDate } from "./pl-evidence/core.mjs";
 import { leagueWindow, finalResult } from "./pl-evidence/league.mjs";
@@ -28,8 +29,8 @@ function checkedDate(value) {
   return value;
 }
 
-/** Every calendar date after latest, through last. The official source
- *  here is one season. Bad metadata must not expand an unbounded range. */
+/** Every calendar date after latest, through last. Bad metadata must not
+ *  expand an unbounded range. */
 export function datesAfter(latest, last) {
   const dates = [];
   const day = new Date(`${checkedDate(latest)}T12:00:00Z`);
@@ -175,8 +176,8 @@ function calendarDay(row, now) {
   )
     throw new Error("Invalid official calendar kickoff.");
   const day = checkedDate(row.kickoff.slice(0, 10));
-  if (day < "2026-07-01" || day > "2027-06-30")
-    throw new Error("Official calendar date outside the configured season.");
+  if (row.season !== String(leagueSeasonFor(day)))
+    throw new Error("Official calendar date outside its own season.");
   if (row.period === "FullTime") {
     const { kickoffAt } = finalResult(row);
     const kickoff = new Date(kickoffAt);
@@ -196,8 +197,10 @@ export async function checkShow({ now = new Date(), origin, req = requestJson, p
   const latest = latestShowDate(payload);
   if (latest > today) throw new Error("The newest show coverage date is in the future.");
   if (latest === today) throw new Error("The newest show must cover a completed London day.");
-  if (latest < "2026-07-01" || today > "2027-06-30")
-    throw new Error("The official calendar is only configured for the 2026/27 season.");
+  // The summer is the only gap that crosses a season. Anything older is bad
+  // data, not a show to measure from.
+  if (leagueSeasonFor(latest) < leagueSeasonFor(today) - 1)
+    throw new Error("The newest show is older than the last season.");
   const edition = newestEdition(payload, latest, now);
   const dates = datesAfter(latest, yesterday.toISOString().slice(0, 10));
   let unresolved;

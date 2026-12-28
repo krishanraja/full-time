@@ -2,6 +2,9 @@ import { sha256Hex } from "./hash";
 import { PUNDIT_IDS, type PunditId } from "./types";
 
 const MAX_BYTES = 10 * 1024 * 1024;
+/** The private bucket Krish approved on 28 December 2026. FT_REVIEW_BUCKET can
+ *  name another. Either way it is refused unless storage reports it private. */
+const REVIEW_BUCKET = "ft-review";
 const MEDIA_ROOT = "https://fulltime.fm/api/public/media";
 
 // A delivery address is deliberately different from the private object URL.
@@ -25,7 +28,7 @@ export function mediaAddress(dropId: string, punditId: PunditId, file: string) {
 type Address = ReturnType<typeof mediaAddress>;
 
 function config() {
-  const bucket = process.env.FT_REVIEW_BUCKET;
+  const bucket = process.env.FT_REVIEW_BUCKET || REVIEW_BUCKET;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const base = process.env.SUPABASE_URL;
   if (

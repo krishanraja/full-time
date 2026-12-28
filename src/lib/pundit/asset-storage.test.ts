@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, it, expect, vi } from "vitest";
-import { storeVariantAssets } from "./asset-storage.server";
+import { assertPrivateStaging, storeVariantAssets } from "./asset-storage.server";
 const legacy = vi.hoisted(() => vi.fn(async () => ({ error: null })));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
@@ -47,6 +47,12 @@ it.each(["", "episodes", "share", "bad/path", bucket])(
     );
   },
 );
+
+it("uses the approved private bucket when no other is named", async () => {
+  vi.stubEnv("FT_REVIEW_BUCKET", "");
+  privateBucket();
+  await expect(assertPrivateStaging()).resolves.toBeUndefined();
+});
 
 function privateBucket(tamper?: "corrupt" | "missing" | "type" | "size") {
   const objects = new Map<string, { bytes: Uint8Array; type: string }>();
