@@ -40,6 +40,7 @@ Objection it answers: "AI-generated editorial cannot be held to a standard." Her
 
 <!-- north-star-state {"week_of":"2026-12-28","week_target":268,"current":0,"current_as_of":"2026-12-28","current_source":"Supabase FullTime listens: listeners with listens on two or more days in the last 7, read-only","urgency":5,"urgency_reason":"under 40% of the week's target two weeks running (0% now)"} --> **North Star number: U5, needs a new plan.** Listeners who come back within the same week: 0, against 268 this week, 268 to go, on the way to 10,000 by 31 May 2027. This number needs a new plan. The next step that moves it goes first, every time, and other building carries on.
 
+- The live database's release step still requires a Reporter show of at least 120 seconds at 175 words a minute, so it would refuse every new story show. `20261228150000_release_story_length.sql` changes those limits to 60 and 165 for the Reporter only. It is tested on a throwaway database and not applied to the live one. (2026-12-28)
 - The Reporter's lowest accepted pace is now 165 words a minute, down from 175, after Krish asked on 28 December for everything to go live. All other checks are unchanged. The Newcastle 1-2 Manchester City show is being made again under it. (2026-12-28)
 - The 26 December show stopped at $0.19 because the writer's one answer could not be used, and the receipt did not say why. The writer is now asked once more, inside the same spending limit, and a second failure names the unreadable part. No show from 26 or 27 December has a recording yet. (2026-12-28)
 - The first story show, for 27 December, passed every script check and cost $0.81 in models. Its recording was withheld at 168 words a minute; the Reporter's limit is 175 and the accepted sample ran at 208. Rereading the same words with livelier directions gave 171, so the words slow it, not the directions. The writer now sees the accepted script as its example. (2026-12-28)
@@ -72,7 +73,7 @@ Earlier bullets are archived verbatim in `docs/history/LOG.md`, newest first.
 
 ## What is next and what is waiting on Krish
 
-- Next (2026-12-28): Krish listens to that exact recording to the end; his yes is recorded and it is published.
+- Next (2026-12-28): With Krish's yes for that database change, apply it and read it back, then publish the show he has heard to the end.
 - Waiting on Krish, separate from the next show: choose a lawyer to check the consent banner's wording and answer the open questions in `docs/11-legal.md`. The banner is already live. Clears when the answers are recorded there.
 - Hold launch and new checkout. The [engineering closeout](docs/19-release-state.md#match-mornings-engineering-closeout) records a simulated return and a direct database access gap. Follow the [release checklist](docs/launch-checklist.md) before resuming publication.
 - Open: one signed-in test play, to prove the count works. Clears when that play appears in `listens`.
