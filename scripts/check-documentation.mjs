@@ -37,13 +37,15 @@ if (state) {
   // a stale product-state cannot pass by accident; it moves when the state is
   // genuinely reconciled, in the same commit.
   // 2026-09-27 is Premier League only, one match on Today, and the no-scroll frame.
-  if (state.asOf !== "2026-09-27")
+  // 2026-12-28 is You're on, the fourth tab.
+  if (state.asOf !== "2026-12-28")
     failures.push(`${statePath}: asOf must match this reconciliation`);
   if (state.product?.lifecycle !== "live-beta") failures.push(`${statePath}: lifecycle drifted`);
   if (
-    state.product?.publicNavigation?.map((item) => item.label).join(",") !== "Today,Teams,Settings"
+    state.product?.publicNavigation?.map((item) => item.label).join(",") !==
+    "Today,You’re on,Teams,Settings"
   ) {
-    failures.push(`${statePath}: public navigation must be Today, Teams, Settings`);
+    failures.push(`${statePath}: public navigation must be Today, You’re on, Teams, Settings`);
   }
   if (state.aiPundits?.length !== 6) failures.push(`${statePath}: exactly six AI Pundits required`);
 }
@@ -109,8 +111,8 @@ for (const path of [
 
 requireText(
   "src/components/BottomNav.tsx",
-  /label: "Today"[\s\S]*label: "Teams"[\s\S]*label: "Settings"/,
-  "three-tab navigation drifted",
+  /label: "Today"[\s\S]*label: "You’re on"[\s\S]*label: "Teams"[\s\S]*label: "Settings"/,
+  "four-tab navigation drifted",
 );
 requireText(
   "src/routes/feed.tsx",

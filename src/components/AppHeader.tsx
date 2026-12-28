@@ -43,10 +43,11 @@ export function AppHeader() {
         <CompletionToast />
         <nav
           aria-label="Primary"
-          className="pointer-events-auto hidden items-center gap-7 md:flex [@media(min-width:500px)_and_(max-height:440px)]:flex [@media(min-width:500px)_and_(max-height:440px)]:gap-4"
+          className="pointer-events-auto hidden items-center gap-4 md:flex xl:gap-7 [@media(min-width:500px)_and_(max-height:440px)]:flex [@media(min-width:500px)_and_(max-height:440px)]:gap-4"
         >
           {[
             ["/", "Today"],
+            ["/youre-on", "You’re on"],
             ["/following", "Teams"],
             ["/settings", "Settings"],
           ].map(([to, label]) => (
@@ -54,7 +55,7 @@ export function AppHeader() {
               key={to}
               to={to}
               activeOptions={{ exact: to === "/" }}
-              className="group inline-flex min-h-11 items-center text-[20px] font-semibold [@media(max-height:480px)]:text-[16px]"
+              className="group inline-flex min-h-11 items-center whitespace-nowrap text-[17px] font-semibold xl:text-[20px] [@media(max-height:480px)]:text-[16px]"
             >
               {/* Every link is underlined; the page you are on has the heavier rule. */}
               <span className="underline decoration-2 underline-offset-[0.3em] group-aria-[current=page]:decoration-4">

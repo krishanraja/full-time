@@ -90,7 +90,7 @@ function MiniProgress() {
 }
 
 /**
- * The show you started, carried onto Teams and Settings. A row of the
+ * The show you started, carried onto the other tabs. A row of the
  * one-screen frame above the tab bar, not a card floating over content.
  *
  * A pending play stays cancellable off Today. A silent preload stays hidden.

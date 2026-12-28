@@ -3,7 +3,7 @@
 - **Status:** Current operating posture; final launch requires qualified counsel
 - **Owner:** Founder and legal
 - **Purpose:** Record data, rights, disclosure, billing, processor, and incident requirements.
-- **Last reviewed:** 2026-12-26
+- **Last reviewed:** 2026-12-28
 
 > This document is an internal operating record, not legal advice.
 
@@ -50,6 +50,22 @@ Questions for counsel:
 6. Must we record that someone said yes? Today nothing leaves the device.
 7. May cookies set before the banner ships stay on the device of someone who does not answer? They are not read, but only a no removes them.
 
+## You're on · 28 December 2026
+
+Ruling (Krish, 2026-12-28): "get this feature live in a separate tab on the fulltime app". No counsel has reviewed it.
+
+The browser asks for the microphone only when a fan presses to record. The recordings, the names and the typed words stay on the fan's device: the call in progress is kept in the browser's own storage (`full-time-calls`) until the fan deletes it, and a friend's voice note is never kept once the page closes. The video leaves only through the phone's own share sheet, to an app the fan chooses. The server is asked for one thing, a club's line of the league table (`src/lib/api/call.functions.ts`). `tests/youre-on.local.mjs` fails if anything else is sent. PostHog's automatic recording of button text is switched off on this screen (`ph-no-capture`), because a button there can carry a friend's name; only the events in the [growth guide](./09-growth.md) are sent, and only after a yes.
+
+So Full Time does not receive or hold a voice, and one fan's words do not reach another fan through Full Time. A link that lets a friend listen and answer on fulltime.fm would change both. It needs Krish's decision and counsel first.
+
+Questions for counsel:
+
+1. A fan adds a friend's voice note on their own device. Is the line that says to ask first enough?
+2. The Privacy page asks for adults only and nothing checks an age. Is that enough while no recording reaches us?
+3. The video carries friends' first names, typed by the fan who sends it. Does anything more need saying?
+
+The voices of Sam, Priya and the host are made by a computer, from computer-made samples. The page says so, and `public/licenses/youre-on-voices.txt` carries the credits.
+
 ## Data inventory
 
 | Data                           | Purpose                                | Default retention posture                                               |
@@ -66,10 +82,11 @@ Questions for counsel:
 | Stripe identifiers and status  | Existing billing management            | Legal/accounting period, then deletion or minimization                  |
 | PostHog identifiers and events | Product analytics                      | Confirm project region, consent mode, and retention before launch       |
 | Google Analytics page views    | Web traffic and acquisition analytics  | Confirm consent mode and data retention setting                         |
+| You're on recordings, names and typed words | Make the fan's own video on their device | Never received. The fan's device keeps one call until they delete it |
 | Support correspondence         | Resolve requests and incidents         | Define category-specific retention before launch                        |
 | Beta feedback email            | Read and reply to tester feedback      | Keep only to read and reply; set a retention period before open marketing |
 
-Do not collect card data, contacts, microphone, camera, precise location, or cross-site profiles in the current product.
+Do not collect card data, contacts, microphone audio, camera, precise location, or cross-site profiles in the current product.
 
 ## Privacy actions before launch
 

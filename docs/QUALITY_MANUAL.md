@@ -103,6 +103,17 @@ The same road with owners and hours is in the [release checklist](launch-checkli
 - **Raise it.** Reread the five posts against `docs/product-state.json` at the Monday brief. Fix a wrong one before adding a sixth.
 - **Stop when.** No post is wrong. More posts wait for a published show.
 
+### You're on
+
+- **Bar.** A fan makes a call, sends it and opens the result on their own phone without help. Every fact the host states matches the league table. No recording, name or typed word reaches Full Time (Krish, 28 December, [decision log](12-roadmap.md)).
+- **Good.** Sam's call: it starts with a person mid-rant, holds one argument and keeps the result shut until somebody answers.
+- **Bad.** An early take of the host's countdown said "you're on" twice. It was found by transcribing every recording, and cut.
+- **Check.** Blocks the merge: `pnpm test` runs `src/lib/call/host-check.test.ts`, which words every place in the table and refuses an old or broken one. Run by hand: `pnpm run test:listener` runs `tests/youre-on.local.mjs`, the whole journey in a real browser on four screen sizes. Neither uses a real phone.
+- **Judge.** Somebody who has not seen it, on their own phone, asked to send one call to a friend.
+- **Last result.** 28 December: both checks passed. No real phone has made a call yet.
+- **Raise it.** Make one call on an Android phone and one on an iPhone, send each through WhatsApp and add the reply. Write down the first step that fails.
+- **Stop when.** Fourteen of 40 friends named by people who do not know Krish answer within two days. Fewer than ten means change the idea.
+
 ### Teams and Settings
 
 - **Bar.** The clubs of the current season only, and a choice that is still there on the next visit. When a save is not confirmed, the page says so.

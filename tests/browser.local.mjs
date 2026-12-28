@@ -30,8 +30,8 @@ export function isolateListener() {
   process.env.WORKFLOW_DISABLE_TELEMETRY = "1";
 }
 
-export function launchBrowser() {
-  return chromium.launch({ executablePath });
+export function launchBrowser(args = []) {
+  return chromium.launch({ executablePath, args });
 }
 
 export async function observeAudio(page) {

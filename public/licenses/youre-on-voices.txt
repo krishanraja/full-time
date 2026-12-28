@@ -1,0 +1,21 @@
+The voices in You're on (public/youre-on/*.mp3)
+
+Every voice in these recordings is made by a computer. Sam and Priya are
+invented, and no real person was imitated.
+
+Speech was made on 28 December 2026 with Chatterbox by Resemble AI (MIT
+License), which marks its output as computer-made with a watermark. It was
+given computer-made sample voices to follow:
+
+- Sam: a Piper voice, "northern_english_male", trained on the Crowdsourced
+  high-quality UK and Ireland English Dialect speech data set by Google
+  (OpenSLR 83), licensed CC BY-SA 4.0.
+  https://www.openslr.org/83/
+  https://creativecommons.org/licenses/by-sa/4.0/
+- Priya and the host: Kokoro-82M voices "bf_emma" and "bm_george"
+  (Apache License 2.0).
+  https://huggingface.co/hexgrad/Kokoro-82M
+
+The recordings in which Sam speaks (open.mp3 and result.mp3) are shared under
+CC BY-SA 4.0. The whistle, the crowd and the other sounds were made in code
+for Full Time.

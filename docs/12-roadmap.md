@@ -152,6 +152,14 @@ Four product steps that hold whichever show Krish chooses. A step is ticked when
 
 Use: **Decision - Context - Tradeoff - Reversible?** Add new entries at the top.
 
+### 2026-12-28 - You're on goes live as a fourth tab
+
+- **Decision:** Ruling (Krish, 2026-12-28): "get this feature live in a separate tab on the fulltime app", and then "merge everthing to main when ready". He had used the private prototype the same day.
+- **Context:** He asked for a product "for football fans to feel like a part of the conversation, with virality and human sharing at the epicentre". Match facts fully settled 11 of every 100 fan arguments we sorted, so the rest needs another person. The host therefore keeps what it checked to itself until a mate answers. Three names go on each call because the Ice Bucket Challenge, which asked for three, brought in 1.43 more people for each one who took part ([BMJ, 2014](https://pmc.ncbi.nlm.nih.gov/articles/PMC4267700/)). The daily shows carry on beside it.
+- **Tradeoff:** Everything stays on the fan's device, so there is no voice to store, moderate or lose. The price is that a friend cannot answer on fulltime.fm yet, and a call does not count towards listeners who come back. Letting friends answer here would store voices and let one fan hear another on our site, which reverses "no comment section" and needs Krish and counsel.
+- **What would change our mind:** three real calls after Manchester United play Sunderland on 30 December. If nobody answers by 1 January, change the idea before building the link.
+- **Reversible?** Yes. Revert the pull request. It added no database change and no setting.
+
 ### 2026-12-28 - The Reporter's voice passes, the show does not
 
 - **Decision:** Ruling (Krish, 2026-12-28): "reporters voice sounds good, in all the ways you asked. I find it very difficult to enjoy though, it's not attention grabbing enough or easy to follow enough, it doesnt take the listener on a journey".

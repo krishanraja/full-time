@@ -14,7 +14,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:listener": "node --test tests/listener.local.mjs",
+    "test:listener": "node --test tests/listener.local.mjs tests/youre-on.local.mjs",
     "test:bundle": "node --test tests/built-listener.local.mjs",
     "test:operations": "node tests/operations.local.mjs",
     "test:watch": "vitest",
