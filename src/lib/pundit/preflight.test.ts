@@ -52,12 +52,12 @@ describe("how many approved voices a public night needs", () => {
       minimum,
     );
 
-  // The live database refuses a public draft with fewer shows, and it only
-  // says so once the writing is paid for. This is the one test that pins the
-  // figure. Change it together with the constant, after the two migrations
-  // named beside the constant are applied.
-  it("asks for six while the live database accepts nothing less", () => {
-    expect(PUBLIC_NIGHT_MIN_VOICES).toBe(6);
+  // The live database accepts a public night of one to six shows since the two
+  // migrations named beside the constant were applied. This is the one test
+  // that pins the figure. If either migration is undone, the constant goes back
+  // to six first.
+  it("asks for one, because the live database accepts a night of one show", () => {
+    expect(PUBLIC_NIGHT_MIN_VOICES).toBe(1);
   });
 
   it("uses that figure when a run names no other", () => {
@@ -92,15 +92,14 @@ describe("how many approved voices a public night needs", () => {
     expect(report).toMatchObject({ canStart: true, ready: true, blockers: [] });
   });
 
-  // What a night does once the constant is lowered. That change is the constant
-  // and the test that pins it, and nothing else here.
-  it("starts with one approved voice once one is enough, and never with none", () => {
-    const one = night(1, 1);
+  // What a night does today. No figure is handed over, so this is the constant.
+  it("starts with one approved voice, and never with none", () => {
+    const one = night(1);
     expect(one).toMatchObject({ canStart: true, ready: false });
     expect(one.blockers).toHaveLength(1);
     expect(one.blockers[0]).toContain("gaffer, stats, romantic, doomer, banter");
     expect(one.warnings).toContain("Only a subset of the daily editions can reach review.");
-    const none = night(0, 1);
+    const none = night(0);
     expect(none.canStart).toBe(false);
     expect(none.blockers).toContain(
       "A public night needs at least 1 approved AI Pundit voice, and 0 are approved.",

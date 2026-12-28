@@ -1,0 +1,5 @@
+Status: A public night can now start with one approved AI Pundit voice. Krish approved two database changes and they were applied to the live database on 27 December 2026: `20261227120000_public_draft_one_to_six_shows.sql`, which lets a public night be saved with one to six shows, and `20261227121500_release_one_to_six_shows.sql`, which lets such a night be released or retired. The four functions were read back and match the files. The limit in `src/lib/pundit/preflight.ts` went from six approved voices to one. With no approved voice, a night still stops before it spends anything, and none passes the live voice check today, so nothing goes out until one does. The database no longer notices that a stored show was deleted after its night was saved, unless that show is being released. Model spend: $0.
+
+Next: Get a show out again. Krish answers four questions about the Reporter's voice, which are on his actions list, because no voice passes the live voice check today. A session saves his answers, then he renews the API-Football plan. The proof is a coverage date after 19 October on `/api/public/drops/today`.
+
+North Star check (2026-12-27): holds.
