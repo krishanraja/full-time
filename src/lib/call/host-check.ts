@@ -18,7 +18,7 @@ const CHECKABLE: ReadonlyArray<readonly [Checkable, RegExp, string]> = [
   ["europe", /\b(top (four|five|4|5)|champions league|europe(an)?|europa)\b/, "Europe"],
   [
     "safety",
-    /\b(stay(ing|ed)? up|surviv\w*|relegat\w*|go(ing)? down|the drop|bottom (three|3)|safe(ty)?)\b/,
+    /\b(stay(ing|ed)? up|surviv\w*|relegat\w*|go(ing)? down|the drop|bottom (three|3)|safety|(be|are|re|is) safe)\b/,
     "going down",
   ],
   [
@@ -30,7 +30,7 @@ const CHECKABLE: ReadonlyArray<readonly [Checkable, RegExp, string]> = [
   ["draws", /\b(draws?|drew|drawn|drawing)\b/, "the draws"],
   ["goals", /\b(goals?|scor(e|ed|es|ing)|conced\w*|clean sheets?|defen[cs]\w*|leak\w*)\b/, "goals"],
   ["wins", /\b(wins?|won|winning|beat)\b/, "the wins"],
-  ["place", /\b(table|points?|position|bottom|mid-?table|\d{1,2}(st|nd|rd|th))\b/, "the table"],
+  ["place", /\b(table|points|position|bottom|mid-?table|\d{1,2}(st|nd|rd|th))\b/, "the table"],
 ];
 
 const BEYOND: ReadonlyArray<readonly [Beyond, RegExp, string]> = [
@@ -62,6 +62,14 @@ export function ordinal(n: number) {
   if (tens >= 11 && tens <= 13) return `${n}th`;
   return `${n}${{ 1: "st", 2: "nd", 3: "rd" }[n % 10] ?? "th"}`;
 }
+
+const MONTHS =
+  "January February March April May June July August September October November December".split(
+    " ",
+  );
+/** "2026-12-28" as "28 December". */
+const dayInWords = (day: string) =>
+  `${Number(day.slice(8))} ${MONTHS[Number(day.slice(5, 7)) - 1]}`;
 
 const plain = (words: string) => words.toLowerCase().replace(/’/g, "'").replace(/\s+/g, " ");
 const find = <T>(list: ReadonlyArray<readonly [T, RegExp, string]>, words: string) => {
@@ -119,42 +127,29 @@ export function tableFact(subject: Checkable, club: string, t: ClubTable): strin
   }
 }
 
-const COUNTS: Partial<
-  Record<Checkable, { patterns: RegExp[]; value: (t: ClubTable) => number | null }>
-> = {
-  defeats: {
-    patterns: [
-      /\b(\w+) (?:league )?(?:defeats|losses)\b/,
-      /\blost (\w+)(?= (?:games|matches|times)\b)/,
-    ],
-    value: (t) => t.lose,
-  },
-  wins: {
-    patterns: [/\b(\w+) (?:league )?wins\b/, /\bwon (\w+)(?= (?:games|matches|times)\b)/],
-    value: (t) => t.win,
-  },
-  draws: {
-    patterns: [/\b(\w+) (?:league )?draws\b/, /\bdrawn (\w+)(?= (?:games|matches|times)\b)/],
-    value: (t) => t.draw,
-  },
-};
-
-/** Words that make a number about something other than the season so far: a
- *  run, a venue, another season or what is still needed. */
-const NOT_THE_SEASON =
-  /\b(row|bounce|spin|trot|straight|running|home|away|last|since|month|week|year|cup|need\w*|more|another|to go|next|left|should|could)\b/;
+/** A fan's words when they are a count of the season so far and nothing else:
+ *  "nine defeats already", "we've lost nine games". One more word could make
+ *  the number about another club, a run or a month, so then it is left alone. */
+const BARE_COUNT =
+  /^(?:(?:we(?:'ve| have)?|that's|it's) )?(?:had |got )?(\w+) (?:league )?(defeats|losses|wins|draws)(?: already| now| so far| this season)?[.!]*$/;
+const BARE_RECORD =
+  /^we(?:'ve| have) (lost|won|drawn) (\w+) (?:league )?(?:games|matches)(?: already| now| so far| this season)?[.!]*$/;
 
 /** A number a fan gave for something the table counts, checked against it. */
-function checkedNumber(subject: Checkable, name: string, words: string, t: ClubTable) {
-  const rule = COUNTS[subject];
-  const real = rule?.value(t) ?? null;
-  if (!rule || real === null || NOT_THE_SEASON.test(plain(words))) return "";
-  for (const pattern of rule.patterns) {
-    const said = asNumber(pattern.exec(plain(words))?.[1] ?? "");
-    if (said !== null)
-      return said === real ? ` ${name} has the number right.` : ` ${name} said ${inWords(said)}.`;
-  }
-  return "";
+function checkedNumber(name: string, words: string, t: ClubTable) {
+  const text = plain(words).trim();
+  const count = BARE_COUNT.exec(text);
+  const record = BARE_RECORD.exec(text);
+  const said = asNumber(count?.[1] ?? record?.[2] ?? "");
+  const what = count?.[2] ?? record?.[1];
+  if (said === null || !what) return "";
+  const real = /^(defeats|losses|lost)$/.test(what)
+    ? t.lose
+    : /^(wins|won)$/.test(what)
+      ? t.win
+      : t.draw;
+  if (real === null) return "";
+  return said === real ? ` ${name} has the number right.` : ` ${name} said ${inWords(said)}.`;
 }
 
 export type Side = { name: string; words: string };
@@ -172,14 +167,15 @@ export function hostSays(club: string, table: ClubTable | null, mine: Side, mate
       "You two will have to settle it.",
     ];
 
-  const lines: string[] = [];
+  // The table is saved overnight, so a match since then is not in it.
+  const lines = [`I’m going by the league table saved on ${dayInWords(table.day)}.`];
   const said = new Set<string>();
   const [a, b] = sides as [(typeof sides)[0], (typeof sides)[0]];
   const both = a.check && b.check && a.check.subject === b.check.subject ? a.check : null;
   for (const side of sides) {
     const fact = side.check && tableFact(side.check.subject, club, table);
     if (side.check && fact) {
-      const extra = checkedNumber(side.check.subject, side.name, side.words, table);
+      const extra = checkedNumber(side.name, side.words, table);
       if (said.has(fact)) {
         if (extra) lines.push(extra.trim());
         continue;

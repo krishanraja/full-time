@@ -17,8 +17,10 @@ export type Recording = {
 
 type AudioSession = { type: string };
 
-/** An iPhone on silent mutes page audio unless the page says it is playback. */
-function session(type: "playback" | "play-and-record") {
+/** An iPhone on silent mutes page audio unless the page says it is playback.
+ *  Playback ends a live microphone, and a page left in play-and-record gives
+ *  the daily show the sound of a phone call, so every use puts it back. */
+function session(type: "auto" | "playback" | "play-and-record") {
   const audio = (navigator as unknown as { audioSession?: AudioSession }).audioSession;
   if (audio) audio.type = type;
 }
@@ -27,12 +29,16 @@ export class CallAudio {
   private context: AudioContext | null = null;
   private playing: AudioBufferSourceNode[] = [];
   private recording: (Recording & { cancel: () => void }) | null = null;
+  private mic: MediaStream | null = null;
+  private closed = false;
   private clips = new Map<ClipName, Promise<AudioBuffer>>();
   /** Changes whenever something is stopped, so an older step can tell. */
   turn = 0;
 
   /** Call this from a press: a browser keeps sound off until then. */
   open(): AudioContext {
+    // A clip can still be loading when the page is left.
+    if (this.closed) throw new DOMException("This call has ended.", "AbortError");
     this.context ??= new AudioContext();
     if (this.context.state !== "running") void this.context.resume().catch(() => {});
     return this.context;
@@ -49,11 +55,27 @@ export class CallAudio {
     }
     this.playing = [];
     this.recording?.cancel();
+    this.letGo();
     return this.turn;
+  }
+
+  /** Whether the microphone is live, recording or not. */
+  get listening() {
+    return this.mic !== null;
+  }
+
+  /** Turns the microphone off. Every way out of a call comes through here. */
+  private letGo() {
+    if (!this.mic) return;
+    for (const track of this.mic.getTracks()) track.stop();
+    this.mic = null;
+    session("auto");
   }
 
   close() {
     this.stop();
+    this.closed = true;
+    session("auto");
     void this.context?.close().catch(() => {});
     this.context = null;
     this.clips.clear();
@@ -86,7 +108,7 @@ export class CallAudio {
   ): Promise<boolean> {
     const context = this.open();
     const turn = this.turn;
-    session("playback");
+    if (!this.mic) session("playback");
     const source = context.createBufferSource();
     source.buffer = buffer;
     const out = voice ? this.phoneLine(source) : source;
@@ -127,23 +149,45 @@ export class CallAudio {
     return source.connect(rumble).connect(words).connect(level).connect(gain);
   }
 
-  async openMic(): Promise<MediaStream> {
+  /** Turns the microphone on. Throws an AbortError, with the microphone off
+   *  again, when the person has moved on or put the page away meanwhile. */
+  async openMic(): Promise<void> {
     if (!navigator.mediaDevices?.getUserMedia)
       throw new DOMException("No microphone here.", "NotSupportedError");
+    const turn = this.turn;
     session("play-and-record");
-    return navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-    });
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
+    } catch (error) {
+      if (!this.mic) session("auto");
+      throw error;
+    }
+    if (turn !== this.turn || document.hidden) {
+      for (const track of stream.getTracks()) track.stop();
+      if (!this.mic) session("auto");
+      throw new DOMException("Nobody is waiting for the microphone.", "AbortError");
+    }
+    this.mic = stream;
   }
 
-  /** Records until `stop`, or until the turn is up. Always lets go of the
-   *  microphone. `tick` gets how much of the turn has gone, 0 to 1. */
-  record(stream: MediaStream, tick: (gone: number) => void): Recording {
+  /** Records the open microphone until `stop`, or until the turn is up, then
+   *  turns it off. `tick` gets how much of the turn has gone, 0 to 1. Throws,
+   *  with the microphone off, when this browser will not record. */
+  record(tick: (gone: number) => void): Recording {
     const parts: Blob[] = [];
-    const recorder = new MediaRecorder(stream);
+    let recorder: MediaRecorder;
+    try {
+      recorder = new MediaRecorder(this.mic!);
+      recorder.start(200);
+    } catch (error) {
+      this.letGo();
+      throw error;
+    }
     const started = performance.now();
     let keep = true;
-    const release = () => stream.getTracks().forEach((track) => track.stop());
     const stop = () => {
       if (recorder.state !== "inactive") recorder.stop();
     };
@@ -155,7 +199,7 @@ export class CallAudio {
     const done = new Promise<Blob | null>((resolve) => {
       const finish = () => {
         clearInterval(timer);
-        release();
+        this.letGo();
         if (this.recording?.done === done) this.recording = null;
         resolve(keep && parts.length ? new Blob(parts, { type: recorder.mimeType }) : null);
       };
@@ -165,7 +209,6 @@ export class CallAudio {
       recorder.onstop = finish;
       recorder.onerror = stop;
     });
-    recorder.start(200);
     this.recording = {
       done,
       stop,

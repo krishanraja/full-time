@@ -18,6 +18,7 @@ const now = new Date("2026-12-28T12:00:00Z");
 const captured_at = "2026-12-28T00:15:00Z";
 const at = (rank: number) => clubTable({ rows, captured_at }, `af_${rank}`, now)!;
 const united = at(17);
+const DATED = "I’m going by the league table saved on 28 December.";
 const say = (mine: string, mate: string, table: ClubTable | null = united) =>
   hostSays("Man Utd", table, { name: "Krish", words: mine }, { name: "Dan", words: mate });
 
@@ -47,6 +48,7 @@ describe("a club's line of the table", () => {
 describe("what the host says", () => {
   it("answers each fan on the subject they raised", () => {
     expect(say("We are staying up", "The owners have ruined us")).toEqual([
+      DATED,
       "Krish brought up going down. Man Utd are 17th, one point above the bottom three.",
       "I can’t check the owners. I only have the league table.",
       "The rest is for you two to argue.",
@@ -55,34 +57,55 @@ describe("what the host says", () => {
 
   it("gives a shared subject once", () => {
     expect(say("We're staying up!", "You’re going down")).toEqual([
+      DATED,
       "You both brought up going down. Man Utd are 17th, one point above the bottom three.",
       "The rest is for you two to argue.",
     ]);
   });
 
   it("checks a number a fan gives, and never reads a score as a count", () => {
-    expect(say("Nine defeats already", "ok")[0]).toBe(
+    expect(say("Nine defeats already", "ok")[1]).toBe(
       "Krish brought up the defeats. Man Utd have lost nine of 17 games in the league. Krish has the number right.",
     );
-    expect(say("ok", "We've lost 8 games")[0]).toMatch(/lost nine of 17 .* Dan said eight\.$/);
-    expect(say("We lost 4-0 at Liverpool", "ok")[0]).toBe(
+    expect(say("ok", "We've lost 8 games")[1]).toMatch(/lost nine of 17 .* Dan said eight\.$/);
+    expect(say("We lost 4-0 at Liverpool", "ok")[1]).toBe(
       "Krish brought up the defeats. Man Utd have lost nine of 17 games in the league.",
     );
     expect(say("Nine defeats", "Eight defeats")).toEqual([
+      DATED,
       "You both brought up the defeats. Man Utd have lost nine of 17 games in the league. Krish has the number right.",
       "Dan said eight.",
       "The rest is for you two to argue.",
     ]);
   });
 
-  it("leaves a number alone when it is not about the season so far", () => {
+  it("leaves a number alone unless it can only mean this season", () => {
     for (const words of [
       "We've lost 8 games in a row",
       "Five wins needed from here",
       "Two away wins all season",
       "Eight defeats last season",
+      "We haven't lost nine games",
+      "We've not won three games all season",
+      "Chelsea have won three games",
+      "City have nine defeats and we are fine",
+      "Three wins in five",
+      "Nine defeats out of ten",
+      "Three wins in December",
+      "Two wins over Liverpool",
     ])
-      expect(say(words, "ok").join(" ")).not.toMatch(/ said | right\./);
+      expect(say(words, "ok").join(" "), words).not.toMatch(/ said | right\./);
+  });
+
+  it("does not hear a subject that is not there", () => {
+    for (const words of ["Safe hands in goal", "What's the point"])
+      expect(say(words, "ok").join(" "), words).not.toMatch(/going down|brought up the table/);
+    expect(say("We'll be safe", "ok")[1]).toMatch(/^Krish brought up going down/);
+  });
+
+  it("dates every fact, because the table is saved overnight", () => {
+    expect(say("We are staying up", "Never")[0]).toBe(DATED);
+    expect(say("", "")[0]).toBe(DATED);
   });
 
   it("always leaves one true thing about the club", () => {
@@ -90,6 +113,7 @@ describe("what the host says", () => {
     expect(say("", "")).toContain(place);
     expect(say("He is useless", "He is brilliant")).toContain(place);
     expect(say("The ref was a joke", "VAR again")).toEqual([
+      DATED,
       "I can’t check the referee. I only have the league table.",
       place,
       "The rest is for you two to argue.",

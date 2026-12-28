@@ -107,8 +107,8 @@ The same road with owners and hours is in the [release checklist](launch-checkli
 
 - **Bar.** A fan makes a call, sends it and opens the result on their own phone without help. Every fact the host states matches the league table. No recording, name or typed word reaches Full Time (Krish, 28 December, [decision log](12-roadmap.md)).
 - **Good.** Sam's call: it starts with a person mid-rant, holds one argument and keeps the result shut until somebody answers.
-- **Bad.** An early take of the host's countdown said "you're on" twice. It was found by transcribing every recording, and cut.
-- **Check.** Blocks the merge: `pnpm test` runs `src/lib/call/host-check.test.ts`, which words every place in the table and refuses an old or broken one. Run by hand: `pnpm run test:listener` runs `tests/youre-on.local.mjs`, the whole journey in a real browser on four screen sizes. Neither uses a real phone.
+- **Bad.** Before release the host told a fan who typed "Chelsea have won three games" that they had the number right, because United had also won three. A reviewer found it. The host now checks a number only when the whole line is a bare count.
+- **Check.** Blocks the merge: `pnpm test` runs `src/lib/call/host-check.test.ts`, which words every place in the table and refuses an old or broken one, and holds the phrasings that fooled the host. Run by hand: `pnpm run test:listener` runs `tests/youre-on.local.mjs`, the whole journey in a real browser on four screen sizes. It also proves that nobody is recorded after they cancel, leave, go back or put the page away. Neither uses a real phone.
 - **Judge.** Somebody who has not seen it, on their own phone, asked to send one call to a friend.
 - **Last result.** 28 December: both checks passed. No real phone has made a call yet.
 - **Raise it.** Make one call on an Android phone and one on an iPhone, send each through WhatsApp and add the reply. Write down the first step that fails.

@@ -57,6 +57,13 @@ function voiceNote() {
   return { name: "note.wav", mimeType: "audio/wav", buffer };
 }
 
+const captured = new Date(Date.now() - 6 * 3_600_000);
+const savedOn = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "long",
+  timeZone: "Europe/London",
+}).format(captured);
+
 /** Everything the page asked our server's database for. */
 const asked = [];
 
@@ -67,7 +74,7 @@ async function startApp(t) {
   const database = listen((request, response) => {
     asked.push(request.url);
     const body = request.url.startsWith("/rest/v1/standings_snapshots")
-      ? [{ rows, captured_at: new Date(Date.now() - 6 * 3_600_000).toISOString() }]
+      ? [{ rows, captured_at: captured.toISOString() }]
       : request.url.startsWith("/rest/v1/teams")
         ? teams
         : [];
@@ -161,6 +168,38 @@ async function openPage(browser, options = {}) {
       errors.push(message.text());
   });
   await page.addInitScript(() => {
+    // Every microphone and every sound engine the page opens, to prove that
+    // it turns them off again.
+    window.mics = [];
+    window.engines = [];
+    window.micDelay = 0;
+    const listen = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async (wants) => {
+      await new Promise((resolve) => setTimeout(resolve, window.micDelay));
+      const stream = await listen(wants);
+      window.mics.push(stream);
+      return stream;
+    };
+    // An iPhone's rule: a page that says it is playing sound loses its microphone.
+    let kind = "auto";
+    Object.defineProperty(navigator, "audioSession", {
+      value: {
+        get type() {
+          return kind;
+        },
+        set type(next) {
+          kind = next;
+          if (next === "playback")
+            for (const mic of window.mics) for (const track of mic.getTracks()) track.stop();
+        },
+      },
+    });
+    window.AudioContext = class extends AudioContext {
+      constructor(...args) {
+        super(...args);
+        window.engines.push(this);
+      }
+    };
     window.shared = [];
     navigator.canShare = () => true;
     navigator.share = async ({ files }) => {
@@ -280,7 +319,7 @@ async function ownCall(browser) {
   await see(page, "Send the result", 45_000);
   assert.equal(
     await line(page),
-    "Krish brought up going down. Man Utd are 17th, one point above the bottom three. I can’t check the owners. I only have the league table. The rest is for you two to argue.",
+    `I’m going by the league table saved on ${savedOn}. Krish brought up going down. Man Utd are 17th, one point above the bottom three. I can’t check the owners. I only have the league table. The rest is for you two to argue.`,
   );
   await resize(page, "done");
   await press(page, "Send the result");
@@ -323,7 +362,118 @@ async function withoutHelp(browser) {
   await context.close();
 }
 
-test("You're on", { timeout: 240_000 }, async (t) => {
+const listening = (page) =>
+  page.evaluate(
+    () =>
+      window.mics.flatMap((mic) => mic.getTracks()).filter((track) => track.readyState === "live")
+        .length,
+  );
+const step = (page) => page.locator(".call-screen").getAttribute("data-step");
+
+/** Nobody is recorded after they have cancelled, left, hidden the page or
+ *  gone back, however slowly the countdown or the microphone arrives. */
+async function movingOn(browser) {
+  const { context, page, errors } = await openPage(browser);
+  await page.route("**/youre-on/countdown.mp3", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    await route.continue();
+  });
+  const toReady = async () => {
+    await press(page, "Hear Sam");
+    await press(page, "Skip");
+  };
+
+  await toReady();
+  await press(page, "Answer Sam");
+  await press(page, "Cancel");
+  assert.equal(await listening(page), 0, "Cancel turns the microphone off at once");
+  await page.waitForTimeout(1_800);
+  assert.equal(await step(page), "ready", "a late countdown does not start");
+  assert.equal(await listening(page), 0);
+
+  await press(page, "Answer Sam");
+  await page.waitForFunction(() => window.mics.length === 2);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await see(page, "Answer Sam", 3_000);
+  assert.equal(await listening(page), 0, "a hidden page does not listen");
+  await page.evaluate(() => delete document.hidden);
+
+  // Starting the show talks over the call: it ends, and the screen says so.
+  await press(page, "Answer Sam");
+  await see(page, "Done");
+  await page.evaluate(async () => {
+    const { playerStore } = await import("/src/lib/player-store.ts");
+    void playerStore.play({ id: "test", title: "Test", audioUrl: "/youre-on/open.mp3" });
+  });
+  await see(page, "Answer Sam", 5_000);
+  assert.equal(await listening(page), 0);
+  await page.evaluate(async () => {
+    const { playerStore } = await import("/src/lib/player-store.ts");
+    playerStore.pause();
+  });
+
+  // Leaving while the countdown loads.
+  await page.reload();
+  await see(page, "Hear Sam");
+  await page.waitForTimeout(600);
+  await toReady();
+  await press(page, "Answer Sam");
+  await page.waitForFunction(() => window.mics.length === 1);
+  await page.locator("nav a:visible", { hasText: "Settings" }).click();
+  await page.waitForURL(origin + "/settings");
+  await page.waitForTimeout(1_500);
+  assert.equal(await listening(page), 0, "leaving turns the microphone off");
+  assert.deepEqual(
+    await page.evaluate(() => window.engines.map((engine) => engine.state)),
+    ["closed"],
+    "leaving closes the sound engine and starts no other",
+  );
+  // Left in call mode, an iPhone plays the daily show like a phone call.
+  assert.equal(await page.evaluate(() => navigator.audioSession.type), "auto");
+  await context.close();
+  assert.deepEqual(errors, []);
+}
+
+/** Going back while a voice arrives must not put it under another name. */
+async function rightName(browser) {
+  const { context, page, errors } = await openPage(browser);
+  await press(page, "Start your own");
+  await page.locator("input[type=file]").setInputFiles(voiceNote());
+  // A wrong file can be replaced, with or without a microphone.
+  await see(page, "Next");
+  assert.equal(await page.locator("input[type=file]").count(), 1);
+  await resize(page, "a voice note is in");
+  await press(page, "Next");
+  for (const [label, name] of [
+    ["Your first name", "Krish"],
+    ["First mate", "Dan"],
+    ["Second mate", "Priya"],
+    ["Third mate", "Jo"],
+  ])
+    await page.getByLabel(label, { exact: true }).fill(name);
+  await press(page, "Next");
+  await page.getByLabel("Your club").selectOption({ label: "Arsenal" });
+  await press(page, "Make the call");
+  await see(page, "Send it");
+  await press(page, "Later");
+  await press(page, "Somebody answered");
+  await press(page, "Dan");
+  await page.evaluate(() => (window.micDelay = 700));
+  await press(page, "Record them");
+  await press(page, "Back");
+  await page.waitForTimeout(1_200);
+  assert.equal(await listening(page), 0, "Back calls off a microphone that is still opening");
+  assert.equal(await step(page), "who");
+  await press(page, "Jo");
+  assert.match(await line(page), /^Add Jo’s voice note/);
+  await context.close();
+  assert.deepEqual(errors, []);
+}
+
+test("You're on", { timeout: 240_000, concurrency: true }, async (t) => {
   await startApp(t);
   const browser = await launchBrowser([
     "--use-fake-device-for-media-stream",
@@ -338,6 +488,8 @@ test("You're on", { timeout: 240_000 }, async (t) => {
     t.test("a fan answers Sam in their own voice", () => answerSam(browser)),
     t.test("a call is made, sent, kept, answered and checked", () => ownCall(browser)),
     t.test("it still works with no microphone", () => withoutHelp(browser)),
+    t.test("nobody is recorded after they have moved on", () => movingOn(browser)),
+    t.test("a voice stays under the right name", () => rightName(browser)),
   ]);
   await t.test("opening the page asks the database for nothing", async () => {
     const before = asked.length;

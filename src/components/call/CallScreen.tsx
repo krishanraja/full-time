@@ -63,6 +63,9 @@ const HOST = "The host, an AI";
 const MIC_HELP =
   "Full Time can’t use your microphone. Allow it in your browser’s settings, then try again.";
 
+/** The person moved on, so there is nothing to tell them. */
+const moved = (error: unknown) => error instanceof DOMException && error.name === "AbortError";
+
 const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const list = (names: readonly string[], join: "and" | "or") =>
   names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} ${join} ${names.at(-1)}`;
@@ -71,12 +74,15 @@ function Panel({
   label,
   line,
   talking,
+  captioned,
   note,
   children,
 }: {
   label: string;
   line: string;
   talking?: boolean;
+  /** The line is a caption of a voice that can be heard. */
+  captioned?: boolean;
   note?: string | null;
   children?: ReactNode;
 }) {
@@ -87,7 +93,7 @@ function Panel({
       </span>
       <div className="call-panel-body">
         <p className="call-label">{label}</p>
-        <p className="call-line" aria-live="polite">
+        <p className="call-line" aria-live={captioned ? "off" : "polite"}>
           {line}
         </p>
         {children}
@@ -191,8 +197,12 @@ export function CallScreen() {
       // Somebody already listening to Sam is left alone.
       setStep((now) => (now === "intro" ? "wait" : now));
     });
+    // Never listen while the page is out of sight. A recording keeps what it
+    // has; a countdown is called off.
     const hidden = () => {
-      if (document.hidden) stopTalking.current?.();
+      if (!document.hidden) return;
+      if (stopTalking.current) stopTalking.current();
+      else if (audioRef.current?.listening) audioRef.current.stop();
     };
     document.addEventListener("visibilitychange", hidden);
     // Starting the show again from the bar below ends the call.
@@ -283,25 +293,30 @@ export function CallScreen() {
   const answerSam = async () => {
     const { audio, turn } = take();
     setAnsweredBy(null);
-    let mic: MediaStream;
+    /** Back to the choice, unless the person has already gone elsewhere. */
+    const giveUp = (why?: string) => {
+      setFilling(null);
+      setCounting(null);
+      setStep((now) => (now === "count" || now === "talk" ? "ready" : now));
+      if (why && turn === audio.turn) setNote(why);
+    };
     try {
-      mic = await audio.openMic();
-    } catch {
-      setNote(MIC_HELP);
-      return;
+      await audio.openMic();
+    } catch (error) {
+      return giveUp(moved(error) ? undefined : MIC_HELP);
     }
-    const letGo = () => mic.getTracks().forEach((track) => track.stop());
-    if (turn !== audio.turn) return letGo();
     setStep("count");
     let countdown: AudioBuffer;
     try {
       countdown = await audio.clip("countdown");
     } catch {
-      letGo();
+      if (turn !== audio.turn) return giveUp();
+      audio.stop();
       setNote("The countdown didn’t load. Check your connection and try again.");
-      setStep("ready");
-      return;
+      return giveUp();
     }
+    // Cancelling or leaving while that loaded has already turned the microphone off.
+    if (turn !== audio.turn) return giveUp();
     const beats = CLIPS.countdown.lines[0]!.parts.flat();
     const ran = await audio.play(countdown, {
       tick: (seconds) => {
@@ -309,22 +324,30 @@ export function CallScreen() {
         setCounting(said >= 4 ? 0 : 3 - Math.max(0, said - 1));
       },
     });
-    if (!ran) return letGo();
+    if (!ran) return giveUp();
     setCounting(null);
     setStep("talk");
-    const recording = audio.record(mic, setFilling);
-    stopTalking.current = recording.stop;
-    const sound = await recording.done;
-    stopTalking.current = null;
-    if (!sound || turn !== audio.turn) return;
+    let sound: Blob | null;
+    try {
+      const recording = audio.record(setFilling);
+      stopTalking.current = recording.stop;
+      sound = await recording.done;
+    } catch {
+      return giveUp("This browser wouldn’t record. Try again, or let Priya answer.");
+    } finally {
+      stopTalking.current = null;
+    }
+    if (turn !== audio.turn) return giveUp();
+    if (!sound) return giveUp("Nothing came through that time. Try again.");
     setFilling(null);
     try {
-      voices.current.demo = await audio.voice(sound);
+      const heard = await audio.voice(sound);
+      if (turn !== audio.turn) return giveUp();
+      voices.current.demo = heard;
       setAnsweredBy("You");
       setStep("review");
     } catch {
-      setNote("Nothing came through that time. Try again.");
-      setStep("ready");
+      giveUp("Nothing came through that time. Try again.");
     }
   };
 
@@ -349,16 +372,22 @@ export function CallScreen() {
   };
 
   const keepVoice = async (audio: CallAudio, sound: Blob, whose: "mine" | "mate") => {
+    const turn = audio.turn;
+    let heard: AudioBuffer;
     try {
-      voices.current[whose] = await audio.voice(sound);
+      heard = await audio.voice(sound);
     } catch (error) {
-      setNote(
-        error instanceof SilentRecording
-          ? "Nothing came through that time. Try again."
-          : "This phone can’t read that file. Play it out loud and record it here instead.",
-      );
+      if (turn === audio.turn)
+        setNote(
+          error instanceof SilentRecording
+            ? "Nothing came through that time. Try again."
+            : "This phone can’t read that file. Play it out loud and record it here instead.",
+        );
       return;
     }
+    // Going back meanwhile must not file this voice under another name.
+    if (turn !== audio.turn) return;
+    voices.current[whose] = heard;
     if (whose === "mate") return setStep("answer-words");
     voiceFile.current = sound;
     setHasVoice(true);
@@ -369,20 +398,24 @@ export function CallScreen() {
   const talk = async (whose: "mine" | "mate") => {
     if (stopTalking.current) return stopTalking.current();
     const { audio, turn } = take();
-    let mic: MediaStream;
     try {
-      mic = await audio.openMic();
-    } catch {
-      setNote(`${MIC_HELP} You can use a voice note instead.`);
+      await audio.openMic();
+    } catch (error) {
+      if (!moved(error)) setNote(`${MIC_HELP} You can use a voice note instead.`);
       return;
     }
-    if (turn !== audio.turn) return mic.getTracks().forEach((track) => track.stop());
     setFilling(0);
-    const recording = audio.record(mic, setFilling);
-    stopTalking.current = recording.stop;
-    const sound = await recording.done;
-    stopTalking.current = null;
-    setFilling(null);
+    let sound: Blob | null = null;
+    try {
+      const recording = audio.record(setFilling);
+      stopTalking.current = recording.stop;
+      sound = await recording.done;
+    } catch {
+      setNote("This browser wouldn’t record. Use a voice note instead.");
+    } finally {
+      stopTalking.current = null;
+      setFilling(null);
+    }
     if (sound && turn === audio.turn) await keepVoice(audio, sound, whose);
   };
 
@@ -732,6 +765,7 @@ export function CallScreen() {
       );
       break;
     case "count":
+      label = "The microphone is on";
       line = counting === 0 ? "You’re on." : "Get ready.";
       controls = (
         <div className="call-controls">
@@ -806,6 +840,7 @@ export function CallScreen() {
             <Press quiet onClick={() => void talk("mine")}>
               Again
             </Press>
+            <VoiceNote label="Use a voice note" onFile={(file) => addFile(file, "mine")} />
           </div>
         ) : (
           <div className="call-controls">
@@ -1038,7 +1073,13 @@ export function CallScreen() {
             <Press quiet onClick={() => void talk("mate")}>
               Record them
             </Press>
-            <Press quiet onClick={() => setStep("who")}>
+            <Press
+              quiet
+              onClick={() => {
+                take();
+                setStep("who");
+              }}
+            >
               Back
             </Press>
           </div>
@@ -1130,7 +1171,13 @@ export function CallScreen() {
           )}
         </div>
       )}
-      <Panel label={label} line={line} talking={caption?.who === "host"} note={note ?? storageNote}>
+      <Panel
+        label={label}
+        line={line}
+        talking={caption?.who === "host"}
+        captioned={caption !== null || counting !== null}
+        note={note ?? storageNote}
+      >
         {controls}
       </Panel>
       {inSam && (
