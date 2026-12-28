@@ -1,0 +1,3 @@
+Status: The fourth Newcastle 1-2 Manchester City run of 28 December cost $0.76 in models and was withheld on insight, the only check its second draft failed. Three of that match's scripts leaned on the same thought, level shots but better chances, which the check names as a truism. The hand-written sample that held Krish scored 4 on that check, so the check stays as it is. Matches of 19 and 20 December are loaded; one match each day was left out for incomplete events.
+Next: With Krish's yes, make the 19 December show on Brentford 1-4 Newcastle, where Brentford led, lost their goalkeeper to a red card after 31 minutes and still had the higher expected goals.
+North Star check (2026-12-28): holds.
