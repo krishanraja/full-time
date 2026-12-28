@@ -40,6 +40,7 @@ Objection it answers: "AI-generated editorial cannot be held to a standard." Her
 
 <!-- north-star-state {"week_of":"2026-12-28","week_target":268,"current":0,"current_as_of":"2026-12-28","current_source":"Supabase FullTime listens: listeners with listens on two or more days in the last 7, read-only","urgency":5,"urgency_reason":"under 40% of the week's target two weeks running (0% now)"} --> **North Star number: U5, needs a new plan.** Listeners who come back within the same week: 0, against 268 this week, 268 to go, on the way to 10,000 by 31 May 2027. This number needs a new plan. The next step that moves it goes first, every time, and other building carries on.
 
+- The private storage folder `ft-review` exists, approved by Krish on 28 December. Signed-out and signed-in roles were refused reads and writes, and the site now uses it by default. (2026-12-28)
 - Match data is back. On 28 December the live site read three 27 December matches from the renewed API-Football plan. The second source, football-data.org, answered but none of its rows was accepted. The import now takes the competition from the list when a row omits it, and names any field it cannot read. (2026-12-28)
 - Match data is back. On 28 December the live site read three 27 December matches from the renewed API-Football plan. The second source, football-data.org, confirmed none of the scores and the receipt did not say why. The import now records the reason, and asks for a day either side of the match day. (2026-12-28)
 - The code is written and tested with made-up replies, and is not deployed. The match-data service (API-Football) still refuses this season, because its account is on the free plan. When that account is paid, the nightly import will ask again after a timeout, a dropped connection or a server error, and will fetch the match days missed since 20 October by itself, oldest first and at most five a night. It says how many days it expected, read, was refused and found empty. Fetching an old day never makes, publishes or announces a show and never calls a model or a voice service; a test holds this. The season now follows the date, so 1 July 2027 needs no edit. (2026-12-28)
@@ -67,7 +68,7 @@ Earlier bullets are archived verbatim in `docs/history/LOG.md`, newest first.
 
 ## What is next and what is waiting on Krish
 
-- Next (2026-12-28): Load 27 December again. Once its scores are confirmed, make the first Reporter show and have Krish listen.
+- Next (2026-12-28): Make the Reporter's shows for 27 and 26 December. Krish hears each one before it is published.
 - Waiting on Krish, separate from the next show: choose a lawyer to check the consent banner's wording and answer the open questions in `docs/11-legal.md`. The banner is already live. Clears when the answers are recorded there.
 - Hold launch and new checkout. The [engineering closeout](docs/19-release-state.md#match-mornings-engineering-closeout) records a simulated return and a direct database access gap. Follow the [release checklist](docs/launch-checklist.md) before resuming publication.
 - Open: one signed-in test play, to prove the count works. Clears when that play appears in `listens`.
