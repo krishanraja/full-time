@@ -40,6 +40,7 @@ Objection it answers: "AI-generated editorial cannot be held to a standard." Her
 
 <!-- north-star-state {"week_of":"2026-12-28","week_target":268,"current":0,"current_as_of":"2026-12-28","current_source":"Supabase FullTime listens: listeners with listens on two or more days in the last 7, read-only","urgency":5,"urgency_reason":"under 40% of the week's target two weeks running (0% now)"} --> **North Star number: U5, needs a new plan.** Listeners who come back within the same week: 0, against 268 this week, 268 to go, on the way to 10,000 by 31 May 2027. This number needs a new plan. The next step that moves it goes first, every time, and other building carries on.
 
+- The first story show, for 27 December, passed every script check and cost $0.81 in models. Its recording was withheld at 168 words a minute; the Reporter's limit is 175 and the accepted sample ran at 208. Rereading the same words with livelier directions gave 171, so the words slow it, not the directions. The writer now sees the accepted script as its example. (2026-12-28)
 - You're on, a football phone-in, is built as the app's fourth tab (Krish, 28 December: "get this feature live in a separate tab on the fulltime app"). A fan records fifteen seconds, names three mates and sends a video; when a mate answers, the host says what the league table shows. Recordings, names and typed words stay on the fan's device, the host follows fixed rules and costs nothing to run, and no database change came with it. It was tested in a real browser on four screen sizes and never on a real phone. A call does not count towards listeners who come back. (2026-12-28)
 - The private storage folder `ft-review` exists, approved by Krish on 28 December. Signed-out and signed-in roles were refused reads and writes, and the site now uses it by default. (2026-12-28)
 - Match data is back. On 28 December the live site read three 27 December matches from the renewed API-Football plan. The second source, football-data.org, answered but none of its rows was accepted. The import now takes the competition from the list when a row omits it, and names any field it cannot read. (2026-12-28)
@@ -69,7 +70,7 @@ Earlier bullets are archived verbatim in `docs/history/LOG.md`, newest first.
 
 ## What is next and what is waiting on Krish
 
-- Next (2026-12-28): Krish makes one real call after Manchester United play Sunderland on 30 December and sends it to three friends; if nobody answers by 1 January, the idea changes before a link that lets friends answer on fulltime.fm is built.
+- Next (2026-12-28): Make the 26 December show with this writer and check its pace and figures before Krish hears it.
 - Waiting on Krish, separate from the next show: choose a lawyer to check the consent banner's wording and answer the open questions in `docs/11-legal.md`. The banner is already live. Clears when the answers are recorded there.
 - Hold launch and new checkout. The [engineering closeout](docs/19-release-state.md#match-mornings-engineering-closeout) records a simulated return and a direct database access gap. Follow the [release checklist](docs/launch-checklist.md) before resuming publication.
 - Open: one signed-in test play, to prove the count works. Clears when that play appears in `listens`.
