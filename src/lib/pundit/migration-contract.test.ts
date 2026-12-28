@@ -1,6 +1,8 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { spokenDurationRange } from "./spoken-length";
+import { spokenRateRange } from "./spoken-style";
 
 function migration(name: string) {
   return readFileSync(resolve(process.cwd(), "supabase", "migrations", name), "utf8");
@@ -80,6 +82,30 @@ describe("a public night of one to six shows", () => {
     const old = definition(was, name);
     expect(old.split(before)).toHaveLength(2);
     expect(definition(now, name)).toBe(old.replace(before, after));
+  });
+});
+
+/** The writer's limits moved on 28 December 2026. A release step left on the old
+ *  ones refuses a show that was already made and heard. */
+describe("a Reporter story of one to three minutes", () => {
+  it("changes only the Reporter's three limits in the release step", () => {
+    const old = definition("20261227121500_release_one_to_six_shows.sql", "publish_reviewed_drop");
+    const expected = old
+      .replaceAll(
+        "between 120 and 180",
+        "between\n        (case when v.pundit_id='zen' then 60 else 120 end) and 180",
+      )
+      .replace("then 175 else 110", "then 165 else 110");
+    expect(newest("publish_reviewed_drop")).toBe(expected);
+  });
+
+  it("holds the same limits as the Reporter's own profile", () => {
+    const sql = newest("publish_reviewed_drop");
+    const rate = spokenRateRange("zen");
+    const length = spokenDurationRange("zen");
+    expect(sql).toContain(`then ${rate.min} else 110 end`);
+    expect(sql).toContain(`then ${rate.max} else 190 end`);
+    expect(sql.split(`then ${length.min} else 120 end) and ${length.max}`)).toHaveLength(3);
   });
 });
 
