@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "id": "product-personas-2026-12-28.1",
+  "changes": {
+    "baselineReleaseId": "product-personas-2026-10-26.3",
+    "owners": ["zen"],
+    "reason": "The Reporter tells one match as one story and is narrated on the voice model Krish approved, with a delivery note on each part. Quality decides its length within one to three minutes. Speaking rate, licensed voice and safety thresholds are unchanged. The other five pundits are unchanged."
+  },
+  "shared": {
+    "id": "full-time.shared",
+    "version": "1.1.0",
+    "path": "shared/1.1.0.json",
+    "sha256": "f4737d04bfdc3407a511ce5d2a77ca73cdc981f91dda689036abdc2308b26505"
+  },
+  "profiles": [
+    {
+      "id": "zen",
+      "version": "1.2.0",
+      "path": "profiles/zen/1.2.0.json",
+      "sha256": "d79dd7df2aac8820fb3b620d2999028f7c4821ecf3b30bdce930eed76597505a"
+    },
+    {
+      "id": "gaffer",
+      "version": "1.1.0",
+      "path": "profiles/gaffer/1.1.0.json",
+      "sha256": "6feb4029460646eda8f5bbe3aa9c8d64b94355cd44798573740c8c6f38e2c417"
+    },
+    {
+      "id": "stats",
+      "version": "1.1.0",
+      "path": "profiles/stats/1.1.0.json",
+      "sha256": "20083a18a215f462f9f7bb38c5f639394b3b6360fe40dc2d9e9beed63c840c14"
+    },
+    {
+      "id": "romantic",
+      "version": "1.1.0",
+      "path": "profiles/romantic/1.1.0.json",
+      "sha256": "c1b8d4146adcebfb14b9c48af223a934d625b8e8ffbfce820befa4e8daee06a1"
+    },
+    {
+      "id": "doomer",
+      "version": "1.1.0",
+      "path": "profiles/doomer/1.1.0.json",
+      "sha256": "1e705096addcd00c753c0ecdba1a6b307c108885ffc78ade32e23d51803c9ff4"
+    },
+    {
+      "id": "banter",
+      "version": "1.1.0",
+      "path": "profiles/banter/1.1.0.json",
+      "sha256": "1925304e85db284dfc4e348592952eedeaf2fe49cf8680727184e93cc96fb98b"
+    }
+  ],
+  "authority": "full-time owns reusable pundit identity and product speech. Growth owns scoped advertising/story variants.",
+  "humanListening": "Reporter B reference remains approved. On 28 December 2026 Krish said a hand-written 85-second story sample in the Reporter's voice held attention to the end. No show written by the nightly writer under this release has been heard, so no automated audio is approved by it. The other five casts were found acceptable and their delivery remains under revision."
+}
