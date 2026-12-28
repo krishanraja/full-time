@@ -7,6 +7,7 @@ import { modelJson } from "./model-json.server";
 import {
   BudgetExceededError,
   measureModelStep,
+  ModelAnswerError,
   ModelDeadlineError,
   onStepMeter,
   spentThisStepUsd,
@@ -371,7 +372,7 @@ function assembleCandidate(
 ): PunditVariantCandidate {
   const beatsByName = new Map(draft.beats.map((beat) => [beat.name, beat]));
   const missing = beatNames.filter((name) => !beatsByName.has(name));
-  if (missing.length) throw new Error(`Writer omitted beats: ${missing.join(", ")}`);
+  if (missing.length) throw new ModelAnswerError(`Writer omitted beats: ${missing.join(", ")}.`);
   const ordered = beatNames.map((name) => beatsByName.get(name)!);
   // A prediction is only a prediction when it was registered before kickoff.
   // Without registration timing (the daily show runs after full time) the
@@ -935,18 +936,21 @@ async function writeAndJudge(input: WritingInput): Promise<GeneratedPunditVarian
   const maxAttempts = maxRepairAttempts(input.maxAttempts);
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    const draft = freezePassedBeats(
-      await writeDraft({
-        ...input,
-        prior,
-        failures,
-        predictionTiming: input.predictionTiming,
-      }),
-      prior,
-      failures,
-    );
+    const write = async () =>
+      assembleCandidate(
+        input.punditId,
+        freezePassedBeats(await writeDraft({ ...input, prior, failures }), prior, failures),
+        input.predictionTiming,
+      );
+    // One unreadable answer used to lose the run and the claims already paid
+    // for. Its charge is known, so the writer is asked once more, inside the
+    // same spending limit. An unconfirmed charge still stops here.
+    const written = await write().catch((error: unknown) => {
+      if (!(error instanceof ModelAnswerError)) throw error;
+      return write();
+    });
     const candidate = {
-      ...assembleCandidate(input.punditId, draft, input.predictionTiming),
+      ...written,
       personalityBaseline: await compilePersonalityBaseline(input.punditId),
     };
     const hardResults = runHardGates({

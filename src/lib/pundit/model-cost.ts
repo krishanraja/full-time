@@ -293,6 +293,15 @@ export class RunLimitError extends Error {
   }
 }
 
+/** A charged answer that could not be used. The message names what was wrong
+ *  with its shape and never carries the model's words, so it can be stored. */
+export class ModelAnswerError extends Error {
+  constructor(detail: string) {
+    super(`The model's answer could not be used: ${detail}`);
+    this.name = "ModelAnswerError";
+  }
+}
+
 /** Called before every request. Throws rather than returning a flag, so a new
  *  call site cannot forget to check it. */
 export function assertWithinBudget(): void {
@@ -329,7 +338,8 @@ export async function measureModelStep<T>(
         ? "Unconfirmed model usage. Reconcile before retrying."
         : error instanceof BudgetExceededError ||
             error instanceof RunLimitError ||
-            error instanceof ModelDeadlineError
+            error instanceof ModelDeadlineError ||
+            error instanceof ModelAnswerError
           ? error.message
           : "The model did not produce a verified result.";
       return {
