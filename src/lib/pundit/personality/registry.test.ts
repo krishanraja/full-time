@@ -5,6 +5,8 @@ import { getPunditSpec } from "../specs";
 import { spokenStyleBrief, spokenRateRange } from "../spoken-style";
 import { applyPerformanceCadence, spokenIdentity } from "@/lib/api/narration.server";
 import initialRelease from "./fixtures/initial-release.json";
+import durationRelease from "./fixtures/release-2026-10-26.3.json";
+import { soloWriterSystem } from "../pundit-generator.server";
 import previousShared from "./shared/1.0.0.json";
 import {
   assertNarrationPersonality,
@@ -28,13 +30,20 @@ describe("product-owned personality release", () => {
       const current = getPersonalityProfile(id);
       expect(current.spec).toEqual(prior.spec);
       expect(current.specVersion).toBe(prior.specVersion);
-      expect(current.voice).toEqual(prior.voice);
+      if (id === "zen") {
+        // Only the model and the delivery notes moved; the licensed voice did not.
+        const { ttsModel, tags, ...casting } = current.voice;
+        const { tags: _priorTags, ...priorCasting } = prior.voice;
+        expect(casting).toEqual(priorCasting);
+        expect(ttsModel).toBe("eleven_v4");
+        expect(tags.setup).toBe("animated");
+      } else expect(current.voice).toEqual(prior.voice);
       expect(current.spoken.rateRange).toEqual(prior.spoken.rateRange);
     },
   );
   it("declares the cumulative alpha revision against the committed baseline", () => {
     const baseline = initialRelease;
-    const scope = personalityChangeScope(baseline, getPersonalityRelease());
+    const scope = personalityChangeScope(baseline, durationRelease);
     expect(scope.changedOwners).toEqual(["shared", ...PUNDIT_IDS]);
     expect(scope.affectedProfiles).toEqual([...PUNDIT_IDS]);
     expect(getSharedPersonality().policy).toEqual(previousShared.policy);
@@ -51,6 +60,33 @@ describe("product-owned personality release", () => {
     expect(personalityChangeScope(previous, next).affectedProfiles).toEqual([...PUNDIT_IDS]);
     next.changes.owners = ["doomer"];
     expect(() => personalityChangeScope(previous, next)).toThrow(/exactly/);
+  });
+  it("changes only the Reporter in the story release", () => {
+    const scope = personalityChangeScope(durationRelease, getPersonalityRelease());
+    expect(scope.changedOwners).toEqual(["zen"]);
+    expect(scope.affectedProfiles).toEqual(["zen"]);
+  });
+  it("asks the Reporter for a story and every other pundit for exactly what it asked before", () => {
+    const story = soloWriterSystem("zen");
+    expect(story).toContain("Tell the match as one story");
+    expect(story).toContain("must not state the final score");
+    expect(story).not.toContain("Open with a contestable match-specific take");
+    expect(spokenStyleBrief("zen")).toContain("Follow one thread");
+    expect(story).toContain("outer limits, not a target");
+    expect(story).not.toContain("two-to-three-minute");
+    for (const id of PUNDIT_IDS.filter((id) => id !== "zen")) {
+      expect(soloWriterSystem(id)).toContain("Open with a contestable match-specific take");
+      expect(soloWriterSystem(id)).toContain("The hook can state the take");
+      expect(soloWriterSystem(id)).not.toContain("one story");
+      expect(getPersonalityProfile(id).spoken.storyBrief).toBeUndefined();
+    }
+    // Both keep the whole evidence licence.
+    const licence = (text: string) => text.slice(text.indexOf("The evidence is closed-world."));
+    const beforeLength = (text: string) => licence(text).split("the display and spoken script")[0];
+    expect(beforeLength(story).split("outputContract.words")[0]).toBe(
+      beforeLength(soloWriterSystem("gaffer")).split("Follow outputContract.words")[0],
+    );
+    expect(licence(story).length).toBeGreaterThan(1000);
   });
   it("requires a new version and correct baseline for a targeted change", () => {
     const previous = getPersonalityRelease(),

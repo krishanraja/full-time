@@ -17,7 +17,9 @@ export function spokenStyleBrief(punditId: PunditId): string {
         )
         .join("\n")}`
     : "";
-  return `${common.productSpeech} ${common.crossSurfaceSpeech} ${getPersonalityProfile(punditId).spoken.productBrief}${examples}`;
+  const { productBrief, storyBrief } = getPersonalityProfile(punditId).spoken;
+  const story = storyBrief ? ` ${storyBrief}` : "";
+  return `${common.productSpeech} ${common.crossSurfaceSpeech} ${productBrief}${story}${examples}`;
 }
 
 export function spokenRateRange(punditId?: PunditId) {

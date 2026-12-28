@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyPerformanceCadence,
+  carryDirections,
   chunkSpokenForTts,
   fidelityNumbers,
   monthlyCapacityFloor,
@@ -100,7 +101,7 @@ describe("narration capacity gate", () => {
  *  header that records untagged delivery at 1.9, and quarantined a script that
  *  had passed all twenty-five editorial harnesses. */
 describe("delivery tags scale with the length of the script", () => {
-  it("keeps a concise ten-beat Reporter inside the unchanged tag rail", () => {
+  it("keeps a concise ten-beat read inside the unchanged tag rail", () => {
     const intents = [
       "setup",
       "explanation",
@@ -120,12 +121,43 @@ describe("delivery tags scale with the length of the script", () => {
       energy: 3 as const,
     }));
     const text = compact.map((beat) => beat.text).join(" ");
-    const spoken = applyPerformanceCadence(text, "zen", compact);
+    const spoken = applyPerformanceCadence(text, "stats", compact);
     expect(tagBudgetOk(spoken)).toBe(true);
     expect(tagsAllowlisted(spoken)).toBe(true);
     expect(spokenIdentity(spoken, text)).toBe(true);
-    expect(spoken.startsWith("[measured]")).toBe(true);
-    expect(spoken).toContain("[warmer]");
+    expect(spoken.startsWith("[")).toBe(true);
+  });
+  it("directs every part of a Reporter show, using only listed directions", () => {
+    const directions = ["animated", "curious", "excited", "Quietly", "building tension", "deadpan"];
+    const beats: PerformanceBeat[] = [...directions, "shout like a madman", undefined].map(
+      (direction, index) => ({
+        text: `Part ${index} of the story goes here.`,
+        intent: "verdict",
+        pace: "brisk",
+        energy: 4,
+        direction,
+      }),
+    );
+    const text = beats.map((beat) => beat.text).join(" ");
+    const spoken = applyPerformanceCadence(text, "zen", beats);
+    expect([...spoken.matchAll(/\[([^\]]*)\]/g)].map((match) => match[1])).toEqual([
+      ...directions.map((direction) => direction.toLowerCase()),
+      "dry", // the unlisted direction is ignored and the profile's own is used
+      "warmly",
+    ]);
+    expect(tagBudgetOk(spoken, beats.length)).toBe(true);
+    expect(tagsAllowlisted(spoken)).toBe(true);
+    expect(spokenIdentity(spoken, text)).toBe(true);
+    // Another pundit's writer cannot steer delivery this way.
+    expect(applyPerformanceCadence(text, "gaffer", beats)).not.toContain("building tension");
+  });
+  it("repeats the direction in force when a long read is split", () => {
+    expect(carryDirections(["[animated] One. [dry] Two.", "Three.", "[warmly] Four."])).toEqual([
+      "[animated] One. [dry] Two.",
+      "[dry] Three.",
+      "[warmly] Four.",
+    ]);
+    expect(carryDirections(["One.", "Two."])).toEqual(["One.", "Two."]);
   });
   // The shape that produced 2.1 LU: ten beats, 5,060 characters, 382 seconds.
   const longPlan: PerformanceBeat[] = (

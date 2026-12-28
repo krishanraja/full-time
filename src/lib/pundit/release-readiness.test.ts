@@ -11,12 +11,12 @@ describe("complete alpha listening reviews", () => {
   it.each([...PUNDIT_IDS])(
     "requires the complete %s recording within the alpha duration",
     (pundit_id) => {
-      for (const seconds of [120, 150, 180]) {
+      for (const seconds of [pundit_id === "zen" ? 60 : 120, 150, 180]) {
         const variant = { pundit_id, audio_duration_sec: seconds };
         expect(isFullAlphaAudioReview(seconds, variant)).toBe(true);
         expect(isFullAlphaAudioReview(seconds - 1, variant)).toBe(false);
       }
-      for (const seconds of [119, 181, 199, 360, NaN, Infinity]) {
+      for (const seconds of [pundit_id === "zen" ? 59 : 119, 181, 199, 360, NaN, Infinity]) {
         expect(isFullAlphaAudioReview(360, { pundit_id, audio_duration_sec: seconds })).toBe(false);
       }
       expect(isFullAlphaAudioReview(150, { pundit_id, audio_duration_sec: 150.2 })).toBe(false);

@@ -3,18 +3,24 @@ import { narrate, quotaShouldStop } from "./narration.server";
 
 const line =
   "The game changed when North Town scored again. The visitors finally had to come forward.";
+// The Reporter is read by the model Krish approved, from its own endpoint; the
+// other five keep the older one. The spending rules hold on both.
+let punditId: "zen" | "gaffer" = "zen";
 const read = (maxTakes?: number) =>
   narrate(line, "North Town scored again.", "af_71", [], {
     voiceId: "fixture-voice",
+    punditId,
     maxTakes,
   });
 const calls: string[] = [];
 let synthesis: () => Response;
 let transcript: () => Response;
 let quota: () => Response;
+let sent: { url: string; body: Record<string, unknown> }[] = [];
 
 beforeEach(() => {
   calls.length = 0;
+  sent = [];
   vi.stubEnv("PUNDIT_MODEL_STUB", "false");
   vi.stubEnv("ELEVENLABS_API_KEY", "local-simulation");
   vi.stubEnv("TTS_MONTHLY_CHARACTER_CAPACITY", "0");
@@ -24,12 +30,13 @@ beforeEach(() => {
   transcript = () => Response.json({ text: line });
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string) => {
+    vi.fn(async (url: string, init?: RequestInit) => {
       if (url.endsWith("/user/subscription")) {
         calls.push("quota");
         return quota();
       }
-      if (url.includes("/text-to-speech/fixture-voice?")) {
+      if (url.includes("/text-to-speech/fixture-voice?") || url.includes("/text-to-dialogue?")) {
+        sent.push({ url, body: JSON.parse(String(init?.body)) });
         calls.push("voice");
         return synthesis();
       }
@@ -47,7 +54,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("paid narration boundaries", () => {
+describe.each(["zen", "gaffer"] as const)("paid narration boundaries (%s)", (id) => {
+  beforeEach(() => {
+    punditId = id;
+  });
   it("does not contact speech services for a stubbed rehearsal", async () => {
     vi.stubEnv("PUNDIT_MODEL_STUB", "true");
     await expect(read()).rejects.toThrow(/stub/i);
@@ -124,11 +134,12 @@ describe("paid narration boundaries", () => {
     expect(calls).toEqual(["quota", "voice"]);
   });
   it("withholds an inserted tens word even when overall word error is below one percent", async () => {
-    const text = line.repeat(24) + " They had two shots.";
+    const text = line.repeat(10) + " They had two shots.";
     transcript = () => Response.json({ text: text.replace("two shots", "twenty two shots") });
     await expect(
       narrate(text, "They had two shots.", "af_71", [], {
         voiceId: "fixture-voice",
+        punditId,
         maxTakes: 1,
       }),
     ).rejects.toThrow(/fidelity_numbers/);
@@ -146,7 +157,10 @@ describe("paid narration boundaries", () => {
   it.each([1, 2, 3])("stops at the approved limit of %i fidelity attempts", async (limit) => {
     transcript = () => Response.json({ text: "A completely different match." });
     await expect(read(limit)).rejects.toThrow(/failed closed/);
-    expect(calls.filter((c) => c === "voice")).toHaveLength(limit);
+    // The Reporter has no third model to fall back to, so it stops at two.
+    expect(calls.filter((c) => c === "voice")).toHaveLength(
+      punditId === "zen" ? Math.min(limit, 2) : limit,
+    );
   });
   it.each([-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
     "rejects unusable capacity counts (%s)",
@@ -160,5 +174,34 @@ describe("paid narration boundaries", () => {
     quota = () => Response.json({ character_count: -40_000, character_limit: 1 });
     await expect(read()).rejects.toThrow(/capacity/i);
     expect(calls).toEqual(["quota"]);
+  });
+});
+
+describe("the voice model each pundit is read by", () => {
+  it("reads the Reporter only on the approved model, through its own endpoint", async () => {
+    punditId = "zen";
+    transcript = () => Response.json({ text: "A completely different match." });
+    await expect(read()).rejects.toThrow(/failed closed/);
+    expect(sent).toHaveLength(2);
+    for (const { url, body } of sent) {
+      expect(url).toContain("/v1/text-to-dialogue?");
+      expect(body.model_id).toBe("eleven_v4");
+      expect(body).not.toHaveProperty("voice_settings");
+      const [input, ...rest] = body.inputs as { text: string; voice_id: string }[];
+      expect(rest).toEqual([]);
+      expect(input.voice_id).toBe("fixture-voice");
+      expect(input.text).toMatch(/^\[animated\]/);
+    }
+  });
+  it("leaves every other pundit on the models they had", async () => {
+    punditId = "gaffer";
+    transcript = () => Response.json({ text: "A completely different match." });
+    await expect(read()).rejects.toThrow(/failed closed/);
+    expect(sent.map(({ body }) => body.model_id)).toEqual([
+      "eleven_v3",
+      "eleven_v3",
+      "eleven_multilingual_v2",
+    ]);
+    expect(sent.every(({ url }) => url.includes("/text-to-speech/fixture-voice?"))).toBe(true);
   });
 });

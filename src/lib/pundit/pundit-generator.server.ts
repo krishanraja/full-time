@@ -21,7 +21,12 @@ import {
 import { getPunditSpec } from "./specs";
 import { spokenWordRange, spokenDurationRange } from "./spoken-length";
 import { LISTENING_STANDARD_VERSION, spokenStyleBrief } from "./spoken-style";
-import { compilePersonalityBaseline, getSharedPersonality } from "./personality/registry";
+import {
+  compilePersonalityBaseline,
+  getPersonalityProfile,
+  getSharedPersonality,
+} from "./personality/registry";
+import { TAG_ALLOWLIST } from "@/lib/api/narration.server";
 import { sha256Hex } from "./hash";
 import { maxSourceSimilarity } from "./research-originality";
 import type {
@@ -426,18 +431,41 @@ function claimReferences(claims: readonly AnalysisClaim[]) {
   };
 }
 
+const TAKE_OPENING =
+  "Open with a contestable match-specific take, then move through the events, the evidence, your reading and the strongest reasonable counterpoint as one connected train of thought.";
+const STORY_OPENING =
+  "Tell the match as one story, following the story brief in outputContract.spokenDelivery: open inside the most tense recorded moment without giving away how it ends, raise one question, and let the events, the evidence, your reading and the strongest reasonable counterpoint answer it as one connected train of thought.";
+const TAKE_LENGTH =
+  "Follow outputContract.words for the selected pundit by adding useful reasoning, not padding;";
+const STORY_LENGTH =
+  "outputContract.words gives outer limits, not a target: stop when the story is told, and never add material to reach a length;";
+const TAKE_HOOK =
+  "The hook can state the take; the judgment beat should make the call firmer or more precise after the evidence.";
+const STORY_HOOK =
+  "The hook sets the moment and the question and must not state the final score or the verdict; the judgment beat makes the call once the evidence has earned it, and the close pays the story off.";
+
 /** The ten fields are storage and review handles, not ten audible segments. */
 const SOLO_WRITER_SYSTEM = `You are writing one selected Full Time pundit's two-to-three-minute spoken match review. The listener wants a quick, sharp opinion about this game and why the evidence supports it. The pundit's lens shapes what they notice and how they say it; personality must never interrupt the football.
 
-Use the selected punditSpec.preferredClaimTypes to find a useful angle in the licensed claims. Do not sacrifice the clearest reading of the match merely to make this pundit sound different. A close xG gap is context, not the whole take: find the specific football question this match raises. Write for the ear. Open with a contestable match-specific take, then move through the events, the evidence, your reading and the strongest reasonable counterpoint as one connected train of thought. Use ordinary football speech, clear referents, contractions where natural and varied sentence lengths. A plain read should make sense on first hearing. Do not write an essay introduction, announce sections, recite methodology, or rely on dramatic intonation to make a sentence intelligible. Do not label the counterpoint or receipt aloud with phrases such as "now push back on me" or "here's your receipt". Do not repeat your main point as a fresh metaphor in a later beat. Develop it with a new fact or a real qualification instead.
+Use the selected punditSpec.preferredClaimTypes to find a useful angle in the licensed claims. Do not sacrifice the clearest reading of the match merely to make this pundit sound different. A close xG gap is context, not the whole take: find the specific football question this match raises. Write for the ear. ${TAKE_OPENING} Use ordinary football speech, clear referents, contractions where natural and varied sentence lengths. A plain read should make sense on first hearing. Do not write an essay introduction, announce sections, recite methodology, or rely on dramatic intonation to make a sentence intelligible. Do not label the counterpoint or receipt aloud with phrases such as "now push back on me" or "here's your receipt". Do not repeat your main point as a fresh metaphor in a later beat. Develop it with a new fact or a real qualification instead.
 
-The output has ten named beats because the product stores and reviews them separately. They must join into one natural monologue. The hook can state the take; the judgment beat should make the call firmer or more precise after the evidence. The humour field can hold a useful football observation with no joke if a joke would break the flow. The portable_line field can hold one plain, useful sentence with no slogan if a slogan would sound written. When no pre-kickoff prediction was registered, prediction_or_receipt must give a match-specific receipt or unresolved question, not an invented forecast about the next fixture. If a prior prediction exists, settle it honestly. Never insert a joke, quotable line or forward call merely to fill a field.
+The output has ten named beats because the product stores and reviews them separately. They must join into one natural monologue. ${TAKE_HOOK} The humour field can hold a useful football observation with no joke if a joke would break the flow. The portable_line field can hold one plain, useful sentence with no slogan if a slogan would sound written. When no pre-kickoff prediction was registered, prediction_or_receipt must give a match-specific receipt or unresolved question, not an invented forecast about the next fixture. If a prior prediction exists, settle it honestly. Never insert a joke, quotable line or forward call merely to fill a field.
 
 The evidence is closed-world. Prior results are dated examples. Name the opponent and date or say which sample you are comparing. Missing fixtures rule out claims about consecutive results, the last meeting or a run of form. Separate what the pack records from your interpretation of it, and keep causal strength proportionate. Every number, in digits or words, must be a value in the evidence pack, apart from a point, three for a win, eleven players, forty-five and ninety minutes. Every proper noun must be licensed by the pack. For a decimal, use an ordinary spoken form such as zero point nine; do not recast it as nine-tenths or seventy-nine hundredths. State a figure exactly as carried and do not round it into an unlicensed quantity. Never calculate a spoken time interval unless the pack contains that interval as a derivation. Full-match totals cannot establish when shots, possession or chances occurred; do not allocate them to a period before or after a goal, substitution or dismissal without period-specific evidence. Name the source when citing an expected goals estimate. Never treat it as a shot count, a deserved result or a tally of goals a side should have scored. Expected goals cannot by themselves establish the balance of play over long stretches.
 
 A team figure belongs to the team, not a player. Check whether its evidence id says home or away and name the team that id belongs to. Standings captured after the match cannot be spoken as pre-match points or position. Call a scorer or assister a substitute only when an incoming substitution event names that player. Never state a distance in yards or metres; inside or outside the box is all this pack records. Do not invent coaching intent, tactics, body language, effort, eyewitness moments or season-level consequences. A licensed claim is a starting point, not permission to overstate it. Bring another pack fact to test your reading, and say plainly what remains unknown when it matters.
 
-Use claim short ids only in thesis.selectedClaimIds, thesis.rejectedClaimIds and thesis.predictionClaimId; never say an id or a confidence value in beat text. If you make a likelihood call about a genuinely contestable reading, state it in words rather than in figures and name what the likelihood is about. Never invent a percentage or a price for it. No probability statement is required when a direct judgment is clearer. Follow outputContract.words for the selected pundit by adding useful reasoning, not padding; the display and spoken script must be the same words. Write original English and do not imitate a living pundit. When repairing, change only failed beats and keep passed beats verbatim.`;
+Use claim short ids only in thesis.selectedClaimIds, thesis.rejectedClaimIds and thesis.predictionClaimId; never say an id or a confidence value in beat text. If you make a likelihood call about a genuinely contestable reading, state it in words rather than in figures and name what the likelihood is about. Never invent a percentage or a price for it. No probability statement is required when a direct judgment is clearer. ${TAKE_LENGTH} the display and spoken script must be the same words. Write original English and do not imitate a living pundit. When repairing, change only failed beats and keep passed beats verbatim.`;
+
+/** A pundit with a story brief gets the story opening. Every other pundit keeps
+ *  exactly the instruction they had. */
+export function soloWriterSystem(punditId: PunditId): string {
+  if (!getPersonalityProfile(punditId).spoken.storyBrief) return SOLO_WRITER_SYSTEM;
+  return SOLO_WRITER_SYSTEM.replace(TAKE_OPENING, STORY_OPENING)
+    .replace(TAKE_HOOK, STORY_HOOK)
+    .replace(TAKE_LENGTH, STORY_LENGTH)
+    .replace("two-to-three-minute spoken match review", "spoken match story");
+}
 
 async function writeDraft(input: {
   punditId: PunditId;
@@ -467,7 +495,7 @@ async function writeDraft(input: {
     model: modelNames().writer,
     maxTokens: 16_000,
     schema: draftSchema,
-    system: SOLO_WRITER_SYSTEM,
+    system: soloWriterSystem(input.punditId),
     label: `writer:${input.punditId}`,
     cachedContext: [
       // Fixed for the whole run.
@@ -520,13 +548,15 @@ async function writeDraft(input: {
           energy: "integer 1..5",
           pauseBeforeMs: "optional integer 0..1500",
           emphasis: ["optional exact words"],
-          direction: "optional performance note",
+          direction: getPersonalityProfile(input.punditId).voice.ttsModel
+            ? `how this part is said, exactly one of: ${[...TAG_ALLOWLIST].join(" | ")}. Change it where the feeling changes; do not repeat one direction throughout.`
+            : "optional performance note",
         },
         beatNames,
         beatTextRule:
           "The ten fields are invisible joins in one spoken argument. No claim ids, evidence ids, confidence numbers or bracketed references in beat text. " +
           (input.punditId === "zen"
-            ? "Write for the ear: contractions, direct address used sparingly, ordinary football language and varied sentence lengths. Open with a contestable take, not a formal introduction. Earn opinion with specific facts. Natural slang is welcome when it belongs; never sprinkle catchphrases or fake eyewitness detail. Keep uncertainty concise and local to the claim it qualifies. Do not read a methodology note aloud. The listener should hear a person making a case, not a report being recited."
+            ? "Write for the ear: contractions, direct address used sparingly, ordinary football language and varied sentence lengths. Open inside the moment the match hung in the balance, not with the result or a formal introduction. Earn opinion with specific facts. Natural slang is welcome when it belongs; never sprinkle catchphrases or fake eyewitness detail. Keep uncertainty concise and local to the claim it qualifies. Do not read a methodology note aloud. The listener should hear a person making a case, not a report being recited."
             : "Follow the persona's own spoken register and cadence."),
         words: [wordRange.min, wordRange.max],
         durationSeconds: spokenDurationRange(input.punditId),

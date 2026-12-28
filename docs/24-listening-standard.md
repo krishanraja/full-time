@@ -46,18 +46,24 @@ The Reporter reference uses the audition's contemporary conversational voice, sp
 
 A loudness-range measurement is a warning signal, not an intonation or enjoyment detector. Automated editorial and audio success does not imply human listening approval. Record those outcomes separately. Listen to the entire candidate before selecting growth excerpts.
 
+Ruling (Krish, 2026-12-28): the Reporter's voice passes, but the 19 October show is hard to enjoy and to follow, and does not take the listener on a journey. A first story rewrite, read on `eleven_v3` with no directions, was "so monotonous". A second, read by the same voice on `eleven_v4` with a direction on each part, held him to the end ("It held me").
+
+Measured with one script on all three: pitch range (10th to 90th percentile) 13.0 semitones for the approved October recording, 5.0 for the rejected sample and 13.9 for the accepted one. This is a warning signal for a flat read, not a measure of enjoyment.
+
+Reporter profile `1.2.0` carries the lesson: one story, one question, one thread, few numbers and a payoff, read only on `eleven_v4`. ElevenLabs serves that model from its text-to-dialogue endpoint, not the text-to-speech one. The accepted sample was written by hand. Ruling (Krish, 2026-12-28): "quality is more important than length, within limits". The Reporter's limits are therefore one to three minutes and 220 to 500 words, and the writer stops when the story is told. This replaces the two-to-three-minute rule for the Reporter only. The accepted sample passes all eleven free script checks under it. Its one paid review on 28 December (14 judge calls, $0.30) passed ten of twelve checks, story and clarity included. It failed on fact: the script said Coventry's shots kept missing, but four were blocked. It has not been through the paid reviewers, and the nightly writer has not yet produced a show this way.
+
 ## Six distinct performances
 
 The executable owner is now the versioned product [personality registry](./25-personality-system.md). Writer, judges, performance and narration read its selected profile. Growth imports a pinned product core and keeps ad-only exaggeration and dialogue scoped to the creative. This does not turn any pending audition into a listening approval.
 
-| AI Pundit | Argument and delivery | Next proof |
-|---|---|---|
-| Reporter | Brisk, animated, opinionated, wry confidence; clear contrast rather than recital | Full-length B remake approved by Krish on 22 October; retain that exact recording |
-| Gaffer | Clipped and candid; a defensible call on recorded decisions, occasional incredulity | Short audition on a decision with sufficient evidence |
-| Numbers Guy | Curious and animated; explain the surprising implication, slow locally for a difficult number | Short audition that makes a numerical contrast easy to follow |
-| Romantic | Emotional rise and fall; earn the feeling through recorded moments, avoid constant poetry | Short audition with a genuine turning point |
-| Doomer | Conversational deadpan; precise timing and a concrete failure mode, never sluggish recital | Short audition; flat affect can be intentional and must be judged as character |
-| Wind-Up | Gleeful and teasing; a specific contradiction, punchline, then supporting fact | Short audition with a sting that survives without shouting |
+| AI Pundit   | Argument and delivery                                                                         | Next proof                                                                        |
+| ----------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Reporter    | Brisk, animated, opinionated, wry confidence; clear contrast rather than recital              | Full-length B remake approved by Krish on 22 October; retain that exact recording |
+| Gaffer      | Clipped and candid; a defensible call on recorded decisions, occasional incredulity           | Short audition on a decision with sufficient evidence                             |
+| Numbers Guy | Curious and animated; explain the surprising implication, slow locally for a difficult number | Short audition that makes a numerical contrast easy to follow                     |
+| Romantic    | Emotional rise and fall; earn the feeling through recorded moments, avoid constant poetry     | Short audition with a genuine turning point                                       |
+| Doomer      | Conversational deadpan; precise timing and a concrete failure mode, never sluggish recital    | Short audition; flat affect can be intentional and must be judged as character    |
+| Wind-Up     | Gleeful and teasing; a specific contradiction, punchline, then supporting fact                | Short audition with a sting that survives without shouting                        |
 
 Do not give every persona the Reporter's speed or argument. The other five were auditioned and heard on 26 October 2026; casting was accepted and the performances were not ([`25-personality-system.md`](./25-personality-system.md#owner-feedback-after-the-five-auditions-26-october-2026)). Each still needs an accepted performance before full episodes. Existing locked fictional growth treatments have their own dialogue and casting approvals; this standard does not rewrite them or turn fictional comedy into product evidence.
 

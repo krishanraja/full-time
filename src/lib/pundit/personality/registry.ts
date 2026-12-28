@@ -2,7 +2,7 @@ import { z } from "zod";
 import { sha256Hex } from "../hash.ts";
 import { PUNDIT_IDS, type PunditId, type PunditSpec } from "../types.ts";
 import sharedData from "./shared/1.1.0.json" with { type: "json" };
-import reporter from "./profiles/zen/1.1.0.json" with { type: "json" };
+import reporter from "./profiles/zen/1.2.0.json" with { type: "json" };
 import gaffer from "./profiles/gaffer/1.1.0.json" with { type: "json" };
 import numbers from "./profiles/stats/1.1.0.json" with { type: "json" };
 import romantic from "./profiles/romantic/1.1.0.json" with { type: "json" };
@@ -32,6 +32,11 @@ const tags = z.enum([
   "excited",
   "sarcastic",
   "mischievously",
+  "animated",
+  "building tension",
+  "deadpan",
+  "incredulous",
+  "warmly",
 ]);
 const thresholds = z
   .object({
@@ -139,7 +144,14 @@ export const PersonalityProfileSchema = z
       })
       .strict(),
     spoken: z
-      .object({ productBrief: nonempty, rateRange: range, wordRange: range, durationRange: range })
+      .object({
+        productBrief: nonempty,
+        /** Present only for a pundit whose shows are told as one story. */
+        storyBrief: nonempty.optional(),
+        rateRange: range,
+        wordRange: range,
+        durationRange: range,
+      })
       .strict(),
     voice: z
       .object({
@@ -147,6 +159,8 @@ export const PersonalityProfileSchema = z
         tags: z
           .object({ setup: tags, evidence: tags, verdict: tags, punchline: tags, close: tags })
           .strict(),
+        /** The voice model a person approved. Absent means the older default ladder. */
+        ttsModel: z.literal("eleven_v4").optional(),
         castingTarget: nonempty,
         listeningStatus: z.enum(["reference_approved", "audition_required"]),
         automationEquivalentToReference: z.literal(false),

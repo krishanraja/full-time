@@ -3,7 +3,7 @@ import { PUNDIT_IDS, type EvidencePack, type PunditVariantCandidate } from "./ty
 import { getSharedPersonality, compilePersonalityBaseline } from "./personality/registry";
 import { DIMENSION_STANDARDS } from "./dimensions";
 import { spokenStyleBrief } from "./spoken-style";
-import { spokenWordRange } from "./spoken-length";
+import { spokenDurationRange, spokenWordRange } from "./spoken-length";
 const captured = vi.hoisted(() => ({ requests: [] as Array<Record<string, unknown>> }));
 vi.mock("./model-json.server", () => ({
   modelJson: vi.fn(async (request: Record<string, unknown>) => {
@@ -46,7 +46,7 @@ describe("real writer consumes the selected product baseline", () => {
       const output = JSON.parse(request.user as string).outputContract;
       const words = spokenWordRange(punditId);
       expect(output.words).toEqual([words.min, words.max]);
-      expect(output.durationSeconds).toEqual({ min: 120, max: 180 });
+      expect(output.durationSeconds).toEqual(spokenDurationRange(punditId));
       expect(output.requiredHumourBeats).toBe(DIMENSION_STANDARDS.humour);
       expect(request.system).not.toMatch(/two to four|eight hundred words/i);
       expect(request.system).toContain("ten named beats because the product stores and reviews them separately");

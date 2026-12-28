@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "id": "product-personas-2026-10-26.3",
+  "id": "product-personas-2026-12-28.1",
   "changes": {
-    "baselineReleaseId": "product-personas-2026-10-26.1",
-    "owners": ["shared", "zen", "gaffer", "stats", "romantic", "doomer", "banter"],
-    "reason": "Cumulative local candidate over committed .1, superseding uncommitted .2: accepted spoken-writing guidance plus two-to-three-minute alpha word/duration ranges for all six pundits. Writer and reviewer prioritise earned humour over a joke quota. Casting, rate calibration and safety thresholds preserved."
+    "baselineReleaseId": "product-personas-2026-10-26.3",
+    "owners": ["zen"],
+    "reason": "The Reporter tells one match as one story and is narrated on the voice model Krish approved, with a delivery note on each part. Quality decides its length within one to three minutes. Speaking rate, licensed voice and safety thresholds are unchanged. The other five pundits are unchanged."
   },
   "shared": {
     "id": "full-time.shared",
@@ -15,9 +15,9 @@
   "profiles": [
     {
       "id": "zen",
-      "version": "1.1.0",
-      "path": "profiles/zen/1.1.0.json",
-      "sha256": "65b7011f58c55d164b4376edecfdbf34a3ab786fd64451ffdd4c13ea718b15a3"
+      "version": "1.2.0",
+      "path": "profiles/zen/1.2.0.json",
+      "sha256": "d79dd7df2aac8820fb3b620d2999028f7c4821ecf3b30bdce930eed76597505a"
     },
     {
       "id": "gaffer",
@@ -51,5 +51,5 @@
     }
   ],
   "authority": "full-time owns reusable pundit identity and product speech. Growth owns scoped advertising/story variants.",
-  "humanListening": "Reporter B reference remains approved. Five short casts were found acceptable; synthetic delivery remains under revision. The solo rewrite was accepted as a writing improvement only. No new audio is approved by this release."
+  "humanListening": "Reporter B reference remains approved. On 28 December 2026 Krish said a hand-written 85-second story sample in the Reporter's voice held attention to the end. No show written by the nightly writer under this release has been heard, so no automated audio is approved by it. The other five casts were found acceptable and their delivery remains under revision."
 }
