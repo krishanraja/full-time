@@ -40,6 +40,7 @@ Objection it answers: "AI-generated editorial cannot be held to a standard." Her
 
 <!-- north-star-state {"week_of":"2026-12-28","week_target":268,"current":0,"current_as_of":"2026-12-28","current_source":"Supabase FullTime listens: listeners with listens on two or more days in the last 7, read-only","urgency":5,"urgency_reason":"under 40% of the week's target two weeks running (0% now)"} --> **North Star number: U5, needs a new plan.** Listeners who come back within the same week: 0, against 268 this week, 268 to go, on the way to 10,000 by 31 May 2027. This number needs a new plan. The next step that moves it goes first, every time, and other building carries on.
 
+- The third Newcastle 1-2 Manchester City run of 28 December cost $0.46 in models and was withheld before recording. A free wording check used up its first draft, and its second failed one judge of fourteen, on insight. The first draft refused by a free check no longer uses up a round. No check is looser. (2026-12-28)
 - With Krish's yes, `20261228150000_release_story_length.sql` was applied to the live database on 28 December and read back: it matches the file. A Reporter show can now be released from 60 seconds and 165 words a minute. (2026-12-28)
 - The second Newcastle 1-2 Manchester City run of 28 December stopped at $0.51 with no script, because the writer gave one part an unknown reading speed twice. Reading labels now fall back to a neutral value; the words and every check on them stay strict. (2026-12-28)
 - The live database's release step still requires a Reporter show of at least 120 seconds at 175 words a minute, so it would refuse every new story show. `20261228150000_release_story_length.sql` changes those limits to 60 and 165 for the Reporter only. It is tested on a throwaway database and not applied to the live one. (2026-12-28)
@@ -75,7 +76,7 @@ Earlier bullets are archived verbatim in `docs/history/LOG.md`, newest first.
 
 ## What is next and what is waiting on Krish
 
-- Next (2026-12-28): Krish hears the new Newcastle 1-2 Manchester City recording to the end; with his yes it is published.
+- Next (2026-12-28): With Krish's yes, make that show again and send him the recording.
 - Waiting on Krish, separate from the next show: choose a lawyer to check the consent banner's wording and answer the open questions in `docs/11-legal.md`. The banner is already live. Clears when the answers are recorded there.
 - Hold launch and new checkout. The [engineering closeout](docs/19-release-state.md#match-mornings-engineering-closeout) records a simulated return and a direct database access gap. Follow the [release checklist](docs/launch-checklist.md) before resuming publication.
 - Open: one signed-in test play, to prove the count works. Clears when that play appears in `listens`.
