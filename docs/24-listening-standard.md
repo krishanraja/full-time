@@ -46,6 +46,12 @@ The Reporter reference uses the audition's contemporary conversational voice, sp
 
 A loudness-range measurement is a warning signal, not an intonation or enjoyment detector. Automated editorial and audio success does not imply human listening approval. Record those outcomes separately. Listen to the entire candidate before selecting growth excerpts.
 
+Ruling (Krish, 2026-12-28): the Reporter's voice passes, but the 19 October show is hard to enjoy and to follow, and does not take the listener on a journey. A first story rewrite, read on `eleven_v3` with no directions, was "so monotonous". A second, read by the same voice on `eleven_v4` with a direction on each part, held him to the end ("It held me").
+
+Measured with one script on all three: pitch range (10th to 90th percentile) 13.0 semitones for the approved October recording, 5.0 for the rejected sample and 13.9 for the accepted one. This is a warning signal for a flat read, not a measure of enjoyment.
+
+Reporter profile `1.2.0` carries the lesson: one story, one question, one thread, few numbers and a payoff, read only on `eleven_v4`. ElevenLabs serves that model from its text-to-dialogue endpoint, not the text-to-speech one. The accepted sample was written by hand. It passes ten of the eleven free script checks and fails the length rule (295 words against 420 to 500). It has not been through the paid reviewers, and the nightly writer has not yet produced a show this way.
+
 ## Six distinct performances
 
 The executable owner is now the versioned product [personality registry](./25-personality-system.md). Writer, judges, performance and narration read its selected profile. Growth imports a pinned product core and keeps ad-only exaggeration and dialogue scoped to the creative. This does not turn any pending audition into a listening approval.
