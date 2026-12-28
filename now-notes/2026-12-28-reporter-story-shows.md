@@ -1,5 +1,3 @@
-# The Reporter tells one match as one story
-
-Status: drafted and held. Krish heard a hand-written 85-second story sample in the Reporter's voice and said "It held me". This change asks the nightly writer for that shape and reads it on the voice model used for the sample. It is not live, and no show written by the nightly writer this way exists yet.
-Next: Krish decides whether the Reporter's shows should run about 75 to 120 seconds instead of two to three minutes; the approved sample is 295 words and the current rule refuses anything under 420.
+Status: The Reporter's writing brief now asks for one match told as one story, read on the voice model of the 85-second sample Krish said held him on 28 December. That sample was written by hand; no show written by the nightly writer this way has been heard yet.
+Next: Settle how long the Reporter's shows should run with Krish: the sample is 295 words and the current rule refuses anything under 420.
 North Star check (2026-12-28): holds.
