@@ -207,6 +207,36 @@ describe("the writing and judging path, end to end and free", () => {
     }
   });
 
+  it("returns one round when a free check refuses a draft before any judge", async () => {
+    const original = models.stubResponse;
+    const claims = await generateClaimLaboratory(pack);
+    let drafts = 0;
+    let refused = ["They are now top of the league.", "They had 987 shots."];
+    const responses = vi.spyOn(models, "stubResponse").mockImplementation((label, ...rest) => {
+      const answer = original(label, ...rest);
+      if (!("beats" in answer)) return answer;
+      const extra = refused[drafts++];
+      if (!extra) return answer;
+      const beats = answer.beats.map((beat, index) =>
+        index === 1 ? { ...beat, text: `${beat.text} ${extra}` } : beat,
+      );
+      return { ...answer, beats };
+    });
+    const write = (maxAttempts?: number) =>
+      generatePunditVariant({ punditId: "zen", pack, claims, maxAttempts });
+    try {
+      expect(await write()).toMatchObject({ status: "approved", attempts: 3 });
+      drafts = 0;
+      expect(await write(2)).toMatchObject({ status: "quarantined", attempts: 2 });
+      // One round comes back, however many drafts the free checks refuse.
+      drafts = 0;
+      refused = [...refused, "They are now top of the league.", "They had 987 shots."];
+      expect(await write()).toMatchObject({ status: "quarantined", attempts: 3 });
+    } finally {
+      responses.mockRestore();
+    }
+  });
+
   it("reads an unusable delivery label neutrally, and still refuses unusable words", () => {
     const beat = { name: "hook", text: "Newcastle are level.", intent: "setup" };
     const labels = {
