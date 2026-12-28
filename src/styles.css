@@ -825,6 +825,414 @@ span.match-split-crest > img {
   }
 }
 
+/* ---- You're on (src/components/call) -------------------------------------
+   One screen that never scrolls: the board takes the height the words and
+   buttons beneath it leave. Two people split it as two clubs split a match.
+   A side with nobody in it is dark, with only the outline of a name. */
+.call-screen {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  outline: none;
+}
+
+@media (scripting: enabled) {
+  #screen > div:has(> main > .call-screen),
+  #screen main:has(> .call-screen) {
+    min-height: 0;
+  }
+}
+
+.call-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: clamp(4px, 1.4dvh, 14px) var(--gutter) clamp(8px, 1.8dvh, 16px);
+}
+
+.call-intro h1 {
+  font-size: clamp(34px, 6.4dvh, 64px);
+}
+
+.call-intro p {
+  max-width: 44ch;
+  font-size: 16px;
+  line-height: 1.35;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+.call-board {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  border-block: 1px solid var(--pitch-line);
+}
+
+.call-side {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-width: 0;
+  overflow: hidden;
+  padding: 14px 12px 12px 14px;
+  color: var(--ink);
+  background: var(--seal-ground);
+  box-shadow: inset 0 0 0 2px rgb(241 233 218 / 26%);
+  transition: flex-grow 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.call-side:first-child {
+  padding-left: var(--gutter);
+}
+
+.call-side.is-full {
+  color: var(--on);
+  background: var(--bg);
+  box-shadow: none;
+}
+
+.call-side.is-wide {
+  flex-grow: 2.3;
+}
+
+.call-fill {
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(var(--fill) * 100%);
+  background: var(--bg);
+}
+
+.call-name {
+  position: relative;
+  font-size: clamp(28px, 5dvh, 64px);
+  white-space: nowrap;
+}
+
+.call-side:not(.is-full, .is-filling) .call-name {
+  color: var(--seal-ground);
+  -webkit-text-stroke: 3px var(--ink);
+  paint-order: stroke fill;
+}
+
+.call-side.is-covered .call-name {
+  color: var(--on);
+}
+
+/* Four sides leave no room to set a name flat, so an empty one stands up. */
+.call-board-many .call-side:not(:first-child) {
+  align-items: center;
+  padding-inline: 4px;
+}
+
+.call-board-many .call-side:not(:first-child) .call-name {
+  max-height: 100%;
+  overflow: hidden;
+  font-size: clamp(22px, 4dvh, 48px);
+  writing-mode: vertical-rl;
+  rotate: 180deg;
+}
+
+.call-board-many .call-side:first-child {
+  flex-grow: 1.9;
+}
+
+.call-words {
+  position: absolute;
+  top: 14px;
+  right: 12px;
+  left: 14px;
+  max-width: 20ch;
+  font-size: clamp(20px, min(3.5dvh, 6.4vw), 44px);
+  line-height: 1.06;
+  transition: opacity 0.2s 0.4s;
+}
+
+.call-side:first-child .call-words {
+  left: var(--gutter);
+}
+
+.call-words > span {
+  opacity: 0;
+}
+
+.call-words > .is-said {
+  opacity: 1;
+}
+
+.call-side.is-narrow .call-words {
+  opacity: 0;
+  transition: none;
+}
+
+.call-count {
+  position: absolute;
+  inset: 0 0 0 30%;
+  display: grid;
+  place-items: center;
+  font-size: min(38dvh, 44vw);
+  pointer-events: none;
+}
+
+.call-film {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: var(--seal-ground);
+  border-block: 1px solid var(--pitch-line);
+}
+
+.call-film canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.call-panel {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-columns: 46px minmax(0, 1fr);
+  gap: 13px;
+  padding: clamp(10px, 1.8dvh, 18px) var(--gutter) clamp(10px, 1.6dvh, 16px);
+  background: var(--raise);
+}
+
+.call-panel-body {
+  max-width: 46rem;
+}
+
+.call-seal {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  background: var(--seal-ground);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--pitch-line);
+}
+
+.call-seal img {
+  width: 28px;
+  height: 28px;
+}
+
+.call-seal.is-talking {
+  box-shadow: 0 0 0 3px var(--ink);
+}
+
+.call-label {
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--ink-2);
+}
+
+.call-line {
+  min-height: 2.5em;
+  font-size: clamp(17px, 2.5dvh, 23px);
+  font-weight: 500;
+  line-height: 1.25;
+  text-wrap: pretty;
+}
+
+.call-screen[data-step="done"] .call-line {
+  font-size: clamp(16px, 2.1dvh, 20px);
+}
+
+.call-controls,
+.call-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: clamp(7px, 1.3dvh, 12px);
+}
+
+.call-links {
+  gap: 0 20px;
+  margin-top: 2px;
+}
+
+.call-links > button {
+  min-height: 44px;
+  font-size: 15px;
+}
+
+.call-press {
+  position: relative;
+  display: inline-grid;
+  flex: 1 1 auto;
+  min-height: 46px;
+  place-items: center;
+  padding: 0 16px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ground);
+  white-space: nowrap;
+  background: var(--ink);
+}
+
+.call-press.is-quiet {
+  color: var(--ink);
+  background: none;
+  box-shadow: inset 0 0 0 1.5px rgb(241 233 218 / 45%);
+}
+
+.call-press:disabled {
+  opacity: 0.45;
+}
+
+.call-file > input {
+  position: absolute;
+  inset: 0;
+  font-size: 16px;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.call-file:focus-within {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+.call-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.call-fields.is-stacked {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.call-fields :is(input, select) {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  /* Under 16px an iPhone zooms the page when a field is pressed. */
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--ground-2);
+  border: 1.5px solid rgb(241 233 218 / 30%);
+}
+
+.call-fields ::placeholder {
+  color: var(--ink-3);
+}
+
+.call-note {
+  margin-top: 8px;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.call-small {
+  padding: 0 var(--gutter) 8px;
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--ink-3);
+  background: var(--raise);
+}
+
+.call-screen:has(.call-fields) .call-line {
+  min-height: 0;
+  margin-bottom: 6px;
+}
+
+@media (min-width: 48rem) {
+  .call-intro {
+    flex-flow: row wrap;
+    gap: 8px 40px;
+    align-items: end;
+  }
+  .call-panel {
+    grid-template-columns: 58px minmax(0, 1fr);
+    gap: 18px;
+  }
+  .call-seal {
+    width: 58px;
+    height: 58px;
+  }
+  .call-seal img {
+    width: 36px;
+    height: 36px;
+  }
+  .call-press {
+    flex: 0 1 auto;
+    min-width: 128px;
+  }
+  .call-fields {
+    max-width: 34rem;
+  }
+}
+
+/* A short phone keeps the board and the buttons, and says the rest aloud. */
+@media (max-height: 690px) {
+  .call-intro p,
+  .call-screen:not([data-step="intro"]) .call-small {
+    display: none;
+  }
+}
+
+@media (max-height: 600px) {
+  .call-intro {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* A phone on its side: the board on the left, the words on the right. */
+@media (min-width: 500px) and (max-height: 480px) {
+  .call-screen {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .call-screen > :is(.relative, .call-film) {
+    flex: 1 1 40%;
+    min-height: 200px;
+  }
+  .call-panel {
+    flex: 1 1 50%;
+    align-content: center;
+  }
+  .call-small {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .call-side,
+  .call-words {
+    transition: none;
+  }
+}
+
+/* Forced colours drop the grounds. A taken side keeps a solid edge and an
+   empty one a dashed edge, so the two still read apart. */
+@media (forced-colors: active) {
+  .call-side {
+    border: 2px dashed CanvasText;
+  }
+  .call-side.is-full {
+    border-style: solid;
+  }
+  .call-side .call-name {
+    -webkit-text-stroke: 0;
+    color: CanvasText;
+  }
+  .call-press {
+    border: 1px solid ButtonText;
+  }
+}
+
 /* ---- Today ---------------------------------------------------------------
    One screen that never scrolls: the board takes whatever height the rows
    beneath it leave. Every row's height is a custom property, used both by
@@ -911,22 +1319,22 @@ span.match-split-crest > img {
 
 @media (min-width: 48rem) {
   .today-date {
-    right: 310px;
-    left: 310px;
+    right: 336px;
+    left: 336px;
     justify-content: center;
     font-size: 17px;
     text-align: center;
   }
 }
 
-/* Up to about 880px the centred box above is too narrow (148px at 768), and
+/* Up to about 880px the centred box above is too narrow (96px at 768), and
    the date broke onto two lines under the refresh icon. Here the box runs
    from the wordmark to the navigation, which holds the widest date and the
    icon on one line. */
 @media (min-width: 48rem) and (max-width: 54.99rem) and (min-height: 481px) {
   .today-date {
-    right: 306px;
-    left: 212px;
+    right: 336px;
+    left: 206px;
     white-space: nowrap;
   }
 }
@@ -934,6 +1342,14 @@ span.match-split-crest > img {
 @media (min-width: 64rem) {
   .today-date {
     font-size: 20px;
+  }
+}
+
+/* From here the four names of the navigation are set at full size. */
+@media (min-width: 80rem) {
+  .today-date {
+    right: 416px;
+    left: 416px;
   }
 }
 

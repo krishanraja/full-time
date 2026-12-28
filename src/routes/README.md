@@ -5,7 +5,7 @@
 - **Purpose:** Explain TanStack Start file routing and identify the exact public, compatibility, crawler, and operator surfaces.
 - **Last reviewed:** 2026-12-26
 
-TanStack Start generates routes from files in this directory. Do not create `src/pages`, `app`, or a second root layout. [`__root.tsx`](./__root.tsx) owns the document shell, the no-scroll frame, Today/Teams/Settings navigation, providers, shared player, and error boundaries. Never edit generated `routeTree.gen.ts`.
+TanStack Start generates routes from files in this directory. Do not create `src/pages`, `app`, or a second root layout. [`__root.tsx`](./__root.tsx) owns the document shell, the no-scroll frame, Today/You're on/Teams/Settings navigation, providers, shared player, and error boundaries. Never edit generated `routeTree.gen.ts`.
 
 ## File naming
 
@@ -25,15 +25,16 @@ Use a bare `$` for a dynamic segment. Square brackets escape a literal character
 
 ## Public navigation
 
-Only three destinations appear in the app shell:
+Only four destinations appear in the app shell:
 
 | Label    | URL          | File            | Current purpose                                                                                                                                                            |
 | -------- | ------------ | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Today    | `/`          | `index.tsx`     | One Premier League match at a time: competition and date with earlier and later chevrons, crests and score, the six AI Pundits as a rail, the player, written show and proof |
+| You're on | `/youre-on` | `youre-on.tsx` | A call made on the fan's own device: Sam's call, a call of your own as a video, and the host's result from the league table |
 | Teams    | `/following` | `following.tsx` | Follow Premier League clubs. A partial list or an older season is labelled.                                                                                              |
 | Settings | `/settings`  | `settings.tsx`  | AI Pundit picker, account, recap, feedback, eligible billing management, AI disclosure and legal links                      |
 
-The route remains `/following` to preserve stored links and compatibility. The user-facing label is Teams. On this local branch guest follows stay on the device and signing in leaves the account list alone. Signed-in saves use an explicit state and readback through `setFollow`. A failed read blocks changes to that account until Retry succeeds. A failed save retains the prior state and offers the same intent again. The three tabs use the existing desktop header on short landscape phones to keep the player and clubs reachable.
+The route remains `/following` to preserve stored links and compatibility. The user-facing label is Teams. On this local branch guest follows stay on the device and signing in leaves the account list alone. Signed-in saves use an explicit state and readback through `setFollow`. A failed read blocks changes to that account until Retry succeeds. A failed save retains the prior state and offers the same intent again. The four tabs use the existing desktop header on short landscape phones to keep the player and clubs reachable.
 
 The app is a completely no-scroll experience (Ruling, Krish, 2026-09-27). The document never scrolls: `__root.tsx` holds the header, the screen region (`#screen`), the mini player, and the tab bar in normal flow inside the `app-frame` utility (100dvh, with a 100vh fallback, in `src/styles.css`). `#screen` scrolls only as a last resort, for legal text or zoom. Off Today, the mini player names the match once a listener requests playback. It can pause a pending start or retry a failed stream. Silently preloading a different edition never opens it. The speed button on Today opens the same player dialog as the mini player. The dialog keeps focus until closed, supports a one-second keyboard seek, 15-second skips and speed changes, and returns focus to its opener. Opening the dialog before Play is silent. A new match arriving during that choice waits in the background. On short landscape screens the score and player sit beside the AI Pundits and proof. At larger text sizes the date and score wrap. Legacy direct-URL routes (`/receipts`, `/archive`, `/episode/:id`, `/pro`, `/waitlist`, and the legal pages) were not re-laid-out and scroll inside the screen region.
 
@@ -149,7 +150,7 @@ Record a gap in `docs/product-state.json` until code and live readback close it.
 
 For a new or changed page:
 
-- keep Today, Teams, Settings as the only shell navigation unless doctrine changes;
+- keep Today, You're on, Teams, Settings as the only shell navigation unless doctrine changes;
 - use AI Pundit in user-facing copy;
 - add accurate title, description, canonical, and social metadata;
 - provide loading, empty, unavailable, error, and recovery states;

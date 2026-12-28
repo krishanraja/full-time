@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "asOf": "2026-09-27",
+  "asOf": "2026-12-28",
   "authority": {
     "repository": "https://github.com/krishanraja/full-time",
     "branch": "main",
@@ -19,6 +19,10 @@
       {
         "label": "Today",
         "route": "/"
+      },
+      {
+        "label": "You’re on",
+        "route": "/youre-on"
       },
       {
         "label": "Teams",
@@ -132,13 +136,18 @@
   },
   "currentGaps": [
     {
+      "surface": "You’re on",
+      "truth": "A fan makes a call on their own device, sends it as a video and adds the reply by hand. The host checks it against the stored league table with fixed rules. No real phone was used in testing. A friend cannot answer on fulltime.fm, and a call does not count as a listen.",
+      "promiseBoundary": "Never say that Full Time stores or hears a fan’s voice, that the host settles arguments, or that fans are using it, until each is true and read back."
+    },
+    {
       "surface": "Track record",
       "truth": "Today has had no entry since 2026-09-27. On the 2026-12-22 local branch the unlisted /receipts view checks the locked result call and registered test against the confirmed match. It distinguishes withheld, unavailable and empty results. Only settled calls have links. No live ledger or permission change is implied.",
       "promiseBoundary": "Do not enable or market forecasts. Registration stays off. Review the broader predictions API and direct reads of prediction_ledger, then verify availability and discovery in an authorised release."
     },
     {
       "surface": "Legacy routes",
-      "truth": "The three tabs target one screen at ordinary sizes. The 2026-12-22 local branch preserves scrolling inside the frame for short viewports, enlarged text, lists, transcripts and longer direct pages.",
+      "truth": "The four tabs target one screen at ordinary sizes. The 2026-12-22 local branch preserves scrolling inside the frame for short viewports, enlarged text, lists, transcripts and longer direct pages.",
       "promiseBoundary": "Describe one match on one screen. Avoid an absolute claim about all pages, devices or text sizes."
     },
     {

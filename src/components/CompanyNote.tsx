@@ -25,7 +25,7 @@ export function CompanyNote({ className }: { className?: string }) {
 
 /**
  * The footer for pages that are allowed to scroll (legal, archive, waitlist,
- * episode and the other legacy routes). Today, Teams and Settings are
+ * episode and the other legacy routes). Today, You're on, Teams and Settings are
  * one-screen tabs (Ruling, Krish, 2026-09-27: no scroll), so they get no
  * footer; Settings carries the note beside its own Privacy and Terms links.
  */

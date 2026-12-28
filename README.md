@@ -25,8 +25,8 @@ Operators should [trace one missing match day](docs/06-ops.md) before retrying a
 | Surface     | Repository and public site read on 2026-12-21; details in [`docs/19-release-state.md`](./docs/19-release-state.md) |
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | Lifecycle   | Live beta by founder override since 2026-09-04, run as a pilot beta for invited fans since 2026-10-16; the December 2026 release target will be missed |
-| Production  | [fulltime.fm](https://fulltime.fm) serves the three-tab AI Pundit shell                                                                 |
-| Navigation  | Today, Teams, Settings, in a frame that never scrolls                                                                                   |
+| Production  | [fulltime.fm](https://fulltime.fm) serves the four-tab AI Pundit shell                                                                  |
+| Navigation  | Today, You're on, Teams, Settings, in a frame that never scrolls                                                                        |
 | Today       | One Premier League match at a time: competition, date, crests, score, the six AI Pundits as a rail, the player, and Show me why proof  |
 | Teams       | The twenty clubs of the current Premier League season                                                                                  |
 | AI Pundits  | All six are free and selectable without an account                                                                                      |

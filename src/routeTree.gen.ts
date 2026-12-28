@@ -22,6 +22,7 @@ import { Route as ReceiptsRouteImport } from './routes/receipts'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as WaitlistRouteImport } from './routes/waitlist'
+import { Route as YoureOnRouteImport } from './routes/youre-on'
 import { Route as AnswersIndexRouteImport } from './routes/answers.index'
 import { Route as AnswersSlugRouteImport } from './routes/answers.$slug'
 import { Route as AnswersFeedDotxmlRouteImport } from './routes/answers.feed[.]xml'
@@ -120,6 +121,11 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
 const WaitlistRoute = WaitlistRouteImport.update({
   id: '/waitlist',
   path: '/waitlist',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const YoureOnRoute = YoureOnRouteImport.update({
+  id: '/youre-on',
+  path: '/youre-on',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AnswersIndexRoute = AnswersIndexRouteImport.update({
@@ -322,6 +328,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/waitlist': typeof WaitlistRoute
+  '/youre-on': typeof YoureOnRoute
   '/answers/$slug': typeof AnswersSlugRoute
   '/answers/feed.xml': typeof AnswersFeedDotxmlRoute
   '/answers/{$slug}.md': typeof AnswersChar123slugChar125DotmdRoute
@@ -371,6 +378,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/waitlist': typeof WaitlistRoute
+  '/youre-on': typeof YoureOnRoute
   '/answers/$slug': typeof AnswersSlugRoute
   '/answers/feed.xml': typeof AnswersFeedDotxmlRoute
   '/answers/{$slug}.md': typeof AnswersChar123slugChar125DotmdRoute
@@ -421,6 +429,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/waitlist': typeof WaitlistRoute
+  '/youre-on': typeof YoureOnRoute
   '/answers/$slug': typeof AnswersSlugRoute
   '/answers/feed.xml': typeof AnswersFeedDotxmlRoute
   '/answers/{$slug}.md': typeof AnswersChar123slugChar125DotmdRoute
@@ -472,6 +481,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sitemap.xml'
     | '/waitlist'
+    | '/youre-on'
     | '/answers/$slug'
     | '/answers/feed.xml'
     | '/answers/{$slug}.md'
@@ -521,6 +531,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sitemap.xml'
     | '/waitlist'
+    | '/youre-on'
     | '/answers/$slug'
     | '/answers/feed.xml'
     | '/answers/{$slug}.md'
@@ -570,6 +581,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sitemap.xml'
     | '/waitlist'
+    | '/youre-on'
     | '/answers/$slug'
     | '/answers/feed.xml'
     | '/answers/{$slug}.md'
@@ -620,6 +632,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   WaitlistRoute: typeof WaitlistRoute
+  YoureOnRoute: typeof YoureOnRoute
   AnswersSlugRoute: typeof AnswersSlugRoute
   AnswersFeedDotxmlRoute: typeof AnswersFeedDotxmlRoute
   AnswersChar123slugChar125DotmdRoute: typeof AnswersChar123slugChar125DotmdRoute
@@ -745,6 +758,13 @@ declare module '@tanstack/react-router' {
       path: '/waitlist'
       fullPath: '/waitlist'
       preLoaderRoute: typeof WaitlistRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/youre-on': {
+      id: '/youre-on'
+      path: '/youre-on'
+      fullPath: '/youre-on'
+      preLoaderRoute: typeof YoureOnRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/answers/': {
@@ -1015,6 +1035,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   WaitlistRoute: WaitlistRoute,
+  YoureOnRoute: YoureOnRoute,
   AnswersSlugRoute: AnswersSlugRoute,
   AnswersFeedDotxmlRoute: AnswersFeedDotxmlRoute,
   AnswersChar123slugChar125DotmdRoute: AnswersChar123slugChar125DotmdRoute,

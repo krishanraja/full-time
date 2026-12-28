@@ -3,7 +3,7 @@
 - **Status:** Current release source of truth
 - **Owner:** Founder and release operator
 - **Purpose:** Record what is live, what is disabled, what remains inconsistent, and what must happen next.
-- **Last reviewed:** 2026-12-27
+- **Last reviewed:** 2026-12-28
 
 ## Match mornings engineering closeout
 
@@ -71,6 +71,17 @@ Four rulings (Krish, 2026-09-27), recorded in the [roadmap decision log](./12-ro
 - The header's "Pre-launch" chip was hard-coded, read no flag, and stayed on screen after the 2026-09-04 override. It was removed in code (`src/components/AppHeader.tsx`).
 - Checked locally on 2026-09-27: typecheck, 441 tests across 40 files, lint with zero errors and the six existing warnings, and the production build with the workflow manifest verified. Playwright measured zero document scroll and zero screen-region overflow on Today, Teams, Settings, and Teams with the mini player at 412x765, 390x664, 375x548, and 1280x800. No later measurement of the deployed frame is recorded. Model spend: $0.
 
+## You're on, 2026-12-28
+
+Ruling (Krish, 2026-12-28): "get this feature live in a separate tab on the fulltime app". The fourth tab, `/youre-on`, is a football phone-in ([decision log](./12-roadmap.md)).
+
+- **What it does.** A fan hears Sam's call and can answer it. Then they record fifteen seconds of their own, name three mates and send a video that ends on three empty sides. When a mate's voice note comes back they add it, and the host says what it checked.
+- **What the host can say.** Fixed rules, no model, so a call costs nothing (`src/lib/call/host-check.ts`). It states a club's place, points, gaps, wins, draws, defeats and goal difference from the latest stored table, says which day that table was saved, and says when it cannot check: owners, referees, managers and transfers. A table that is missing, broken or more than three days old gives no fact at all (`src/lib/call/club-table.ts`).
+- **What leaves the device.** Nothing a fan records or types ([legal posture](./11-legal.md)). The server answers one question, a club's line of the table.
+- **What is not built.** A friend cannot open a link and answer on fulltime.fm; the reply comes back through the chat app and the fan adds it. A call does not count towards listeners who come back, because that number counts plays of a daily show.
+- **What was checked before release.** `src/lib/call/*.test.ts` against the real table of 27 December, and `tests/youre-on.local.mjs`, which runs the whole journey in a real browser at 412x765, 390x664, 375x548 and 1280x800. An independent review before release found ten faults, among them a microphone that could record after somebody had cancelled or left; each is fixed and the ones a browser can show have a test. No real phone was used, so the share sheet, the iPhone microphone and the video in WhatsApp are unproven.
+- **Going back.** Revert the pull request. No database change and no setting came with it.
+
 ## Current state
 
 | Item                            | Verified state                                                                    |
@@ -78,7 +89,7 @@ Four rulings (Krish, 2026-09-27), recorded in the [roadmap decision log](./12-ro
 | Product                         | AI-native, player-first, live beta                                                |
 | Production URL                  | [fulltime.fm](https://fulltime.fm)                                                |
 | Production branch               | `main`                                                                            |
-| Public navigation               | Today, Teams, Settings                                                            |
+| Public navigation               | Today, You're on, Teams, Settings                                                 |
 | Today metadata                  | Six AI Pundits, one real match                                                    |
 | Public launch                   | Enabled by founder override; migration applied and read back as live on 2026-09-04 (`product-state.json`) |
 | Automated publication           | Per edition from 2026-09-05 (`publish_daily_drop()`). The code in `main` since 2026-12-23 stops at a private listening review instead, and a person releases each edition ([`06-ops.md`](./06-ops.md#review-and-release)). Which one production runs is read live in Vercel and Supabase |
@@ -100,7 +111,7 @@ The table above was reconciled against the repository record at `adddf64` on 202
 2. Transactional AI Pundit and match switching with load-before-commit, restart from zero, play or pause intent preservation, saved preference after success, old-edition retention on failure, and retry.
 3. A Premier League match list newest first by coverage date, the requested AI Pundit's edition else the canonical one, match and team identifiers, and up to three proof cards from a deterministically chosen sealed evidence pack and licensed claims.
 4. Six abstract AI Pundit motifs with deterministic per-edition variation.
-5. Three-tab navigation, `/feed` redirect, and a no-scroll full-height frame for Today, Teams, and Settings.
+5. Four-tab navigation, `/feed` redirect, and a no-scroll full-height frame for Today, You're on, Teams, and Settings.
 6. Immutable evidence, licensed claims, six internal AI Pundit specs, independent gates, targeted repair, and quarantine.
 7. Performance plans, transcript and number identity, pronunciation controls, mastering, share cards, and content-addressed storage.
 8. Durable orchestration, bounded parallel production, promise checks, and atomic publication.

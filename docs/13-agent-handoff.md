@@ -27,7 +27,7 @@ Full Time is an AI-native football audio product in live beta by founder overrid
 ## Current truth
 
 - Production: [fulltime.fm](https://fulltime.fm), live beta
-- Public navigation: Today, Teams, Settings
+- Public navigation: Today, You're on, Teams, Settings
 - AI Pundits: six, free, selectable, and named in `product-state.json`
 - Public mode: live beta by founder override, 2026-09-04; the waived gates are listed in [`19-release-state.md`](./19-release-state.md)
 - The 04:45 UTC workflow historically published automatically. The 22 December local revision queues a private listening review. Follow [Review and release](./06-ops.md#review-and-release). The last recorded public match covered 19 October. Recheck logs, configuration and public readback only within an authorised investigation.

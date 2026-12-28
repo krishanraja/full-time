@@ -248,8 +248,12 @@ function RootComponent() {
   const wideLayout = pathname === "/receipts";
   // The answer hub is reading copy, so it gets a comfortable measure.
   const readingLayout = pathname === "/answers" || pathname.startsWith("/answers/");
-  // The three tabs fit one screen and never scroll, so they carry no footer.
-  const oneScreenTab = pathname === "/" || pathname === "/following" || pathname === "/settings";
+  // The four tabs fit one screen and never scroll, so they carry no footer.
+  const oneScreenTab =
+    pathname === "/" ||
+    pathname === "/youre-on" ||
+    pathname === "/following" ||
+    pathname === "/settings";
 
   useEffect(() => startShareCount(playerStore.onComplete), []);
 
@@ -299,11 +303,11 @@ function RootComponent() {
           className="relative z-[1] flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-contain"
         >
           <div
-            // Today runs edge to edge, with its own gutter on each row.
+            // Today and You’re on run edge to edge, with their own gutter on each row.
             // Teams does the same from 768px. Every other route keeps a
             // column whose text starts at the header's own margin on a phone.
             className={`mx-auto flex w-full flex-1 flex-col ${
-              pathname === "/"
+              pathname === "/" || pathname === "/youre-on"
                 ? ""
                 : wideLayout
                   ? "max-w-6xl px-[var(--gutter)]"

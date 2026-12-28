@@ -37,9 +37,10 @@ The interface should feel playful, warm, and obvious to a ten-year-old. Technica
 
 ## Current product shape
 
-The public shell has three destinations:
+The public shell has four destinations:
 
 - **Today:** one Premier League match at a time, with the match, the six AI Pundits as a rail, the player, and proof in a sheet;
+- **You're on:** the route at `/youre-on`, a football phone-in where everyone gets on. A fan talks for fifteen seconds and names three mates; it leaves as a video with three empty sides; when a mate answers, the host says what the league table shows. Everything a fan records or types stays on their device (Ruling, Krish, 2026-12-28);
 - **Teams:** the route at `/following` for following the twenty clubs of the current Premier League season;
 - **Settings:** one card of rows for AI Pundit choice, account, the morning recap, **Send feedback** (an email to krish@fulltime.fm with the three beta questions written in), and existing billing management, with the AI disclosure beneath it.
 

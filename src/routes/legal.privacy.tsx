@@ -17,7 +17,7 @@ export const Route = createFileRoute("/legal/privacy")({
       </Link>
       <div className="eyebrow mt-4">Legal</div>
       <h1 className="serif mt-3 text-[clamp(36px,9vw,48px)]">Privacy</h1>
-      <p className="mt-1 text-[14px] text-muted-foreground">Updated 26 December 2026</p>
+      <p className="mt-1 text-[14px] text-muted-foreground">Updated 28 December 2026</p>
       <p className="mt-4 text-muted-foreground">
         Full Time is operated by Mindmaker LLC, a United States company, and Mindmaker Ltd, a United
         Kingdom company (together, “Mindmaker”, “we”, “us”).
@@ -47,6 +47,14 @@ export const Route = createFileRoute("/legal/privacy")({
         This device remembers the last unfinished daily show and your place for up to a week. When
         you play a daily show while signed in, we may record the edition and time against your
         account to measure how often listeners return.
+      </p>
+      <p className="mt-3 text-muted-foreground">
+        In You’re on, you can record yourself, or add a voice note from somebody else. The
+        recordings, the names and what you type stay on this device. We never receive them. This
+        device keeps your call until you press Delete this call or clear this site’s data. When you
+        press Send it, your phone passes the video to the app you choose. To check a result, we look
+        up the club you picked in the league table. Ask people before you add their voice, and only
+        add adults.
       </p>
       <p className="mt-3 text-muted-foreground">
         We do not sell your data. If you allow it, product analytics from PostHog tell us which

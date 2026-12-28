@@ -9,11 +9,11 @@
 
 Full Time has six solo AI Pundits and a player-first Today surface. Production was recorded as a live beta under the [September override](./19-release-state.md). The local branch adds a private listening hold for the exact recording and an [independent release decision](./06-ops.md#review-and-release). Deployment, founder listening and public recovery remain unverified.
 
-The local branch keeps three tabs and one Premier League match at a time. All six solo voices are free. Each printed cover represents a different reading of the same match. A dimmed cover has no released edition for this match. A single available recording is named directly. The match chevrons change the fixture. The initial scoreboard uses the coverage date, with Archive and the year for older shows.
+The local branch keeps its tabs and one Premier League match at a time. All six solo voices are free. Each printed cover represents a different reading of the same match. A dimmed cover has no released edition for this match. A single available recording is named directly. The match chevrons change the fixture. The initial scoreboard uses the coverage date, with Archive and the year for older shows.
 
 Play, pause, resume and seek work on the actual recording. A listener can read the script when available, check up to three proof cards, change speed or skip 15 seconds. Switching preloads the requested recording. On success it starts at zero with the same play or pause intent. On failure the current recording stays available with a retry. A shared match or voice that cannot be opened gets an explanation. A confirmed withdrawal stops playback and any replacement waits for Play.
 
-The web app keeps the three-tab frame on one screen at ordinary sizes. The screen region and longer sheets allow scrolling where needed for text size and short viewports. `/feed` redirects to Today. The Reporter RSS endpoint remains separate. See [the route guide](../src/routes/README.md) for the supported states and [product state](./product-state.json) for dated release observations.
+The web app keeps the tabbed frame on one screen at ordinary sizes. The screen region and longer sheets allow scrolling where needed for text size and short viewports. `/feed` redirects to Today. The Reporter RSS endpoint remains separate. See [the route guide](../src/routes/README.md) for the supported states and [product state](./product-state.json) for dated release observations.
 
 ## Public Today flow
 

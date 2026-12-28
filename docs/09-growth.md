@@ -63,6 +63,11 @@ All calls pass through `src/lib/analytics.ts`. Without a yes on the consent bann
 | `push_opt_in`             | none                                 | `push-client.ts`         | Notification conversion            |
 | `follow`                  | `{ entity_type, entity_id, action }` | `follow-store.ts`        | Follow/unfollow engagement         |
 | `waitlist_join`           | `{ source }`                         | `waitlist.tsx`           | Launch-note source attribution     |
+| `call_sample_played` | none | `CallScreen.tsx` | Somebody tried You're on |
+| `call_made` | `{ video }` | `CallScreen.tsx` | A call reached its end, and the kind of video made |
+| `call_sent` | none | `CallScreen.tsx` | The share sheet or the download finished |
+| `call_result_opened` | `{ checked }` | `CallScreen.tsx` | A mate answered. Divide by `call_sent` to see whether calls get answered |
+| `call_result_sent` | none | `CallScreen.tsx` | A finished call was passed on |
 | `signin_gate_shown`       | `{ surface }`                        | gated surfaces           | Auth friction                      |
 | `name_a_game`             | `{ generated }`                      | `archive.tsx`            | Legacy archive demand and failures |
 

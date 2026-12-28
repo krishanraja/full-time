@@ -25,6 +25,7 @@ export const LLMS_ORIENTATION: readonly string[] = [
   "## Key surfaces",
   "",
   `- [Today](${SITE_URL}/): one Premier League match, its available AI Pundits and the player.`,
+  `- [You’re on](${SITE_URL}/youre-on): make a fifteen second call about your club on your own device and send it to three mates.`,
   `- [Teams](${SITE_URL}/following): save club preferences. The page labels a partial list or an earlier season.`,
   `- [Settings](${SITE_URL}/settings): AI Pundit choice, optional account, recap availability, feedback and disclosure.`,
   `- [Answers](${SITE_URL}/answers): plain answers to common questions about Full Time.`,
