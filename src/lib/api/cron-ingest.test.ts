@@ -889,6 +889,18 @@ it("never writes a partial or cross-season table", async () => {
   ).toBe(false);
 });
 
+it.each([
+  ["no key", "", undefined, "FOOTBALL_DATA_KEY is not set"],
+  ["no list", "fixture", {}, "sent no match list"],
+  ["an empty list", "fixture", { matches: [] }, "listed no matches"],
+])("says why the second score is missing: %s", async (_case, key, answer, reason) => {
+  vi.stubEnv("FOOTBALL_DATA_KEY", key);
+  if (answer) provider["/v4/competitions/PL/matches"] = answer;
+  const { body } = await ingest();
+  expect(body.crosscheck).toMatchObject({ agreed: 0, unmatched: 1 });
+  expect(body.warnings.join(" ")).toContain(reason);
+});
+
 describe("which result was independently confirmed", () => {
   const second = {
     status: "FINISHED",

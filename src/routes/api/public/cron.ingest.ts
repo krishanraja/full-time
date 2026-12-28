@@ -575,30 +575,50 @@ async function runIngest(
   // otherwise remain eligible despite a newly disputed result.
   const confirmation = new Map<FinishedFixture, boolean>();
   const disputes: FinishedFixture[] = [];
-  if (FD_KEY) {
+  // Say why a check gave no answer. A missing key, a refusal and an empty
+  // list each need a different fix and used to leave the same receipt.
+  const unanswered = (reason: string) => warnings.push(`Score check unanswered: ${reason}.`);
+  // Ask for a day either side. scoreAgreement keeps only the London match day.
+  const aDayFrom = (days: number) =>
+    new Date(Date.parse(`${DATE}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+  if (!FD_KEY) unanswered("FOOTBALL_DATA_KEY is not set");
+  else {
     for (const lg of live) {
       const mine = all.filter(({ f }) => f.league.id === lg.afId);
       if (!mine.length) continue;
       let scores: unknown[];
       try {
         const response = await fetch(
-          `https://api.football-data.org/v4/competitions/${lg.fd}/matches?dateFrom=${DATE}&dateTo=${DATE}`,
+          `https://api.football-data.org/v4/competitions/${lg.fd}/matches?dateFrom=${aDayFrom(-1)}&dateTo=${aDayFrom(1)}`,
           {
             headers: { "X-Auth-Token": FD_KEY },
             signal: signal(),
           },
         );
-        if (!response.ok) continue;
+        if (!response.ok) {
+          unanswered(`football-data.org answered HTTP ${response.status}`);
+          continue;
+        }
         const matches = ((await response.json()) as Json)?.matches;
-        if (!Array.isArray(matches)) continue;
+        if (!Array.isArray(matches)) {
+          unanswered("football-data.org sent no match list");
+          continue;
+        }
         scores = matches;
+        if (!matches.length) unanswered("football-data.org listed no matches");
       } catch {
         // An unanswered check is unknown. It can never lift a prior hold.
+        unanswered("football-data.org could not be reached or read");
         continue;
       }
       for (const { f } of mine) {
         const agrees = scoreAgreement(scores, f);
-        if (agrees === null) continue;
+        if (agrees === null) {
+          unanswered(
+            `football-data.org gave no single result for ${f.teams.home.name} v ${f.teams.away.name}`,
+          );
+          continue;
+        }
         confirmation.set(f, agrees);
         if (agrees) continue;
         disputes.push(f);
