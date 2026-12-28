@@ -138,8 +138,8 @@ async function prepareListeningReview(
     truePeakDb: -1.5,
     pauseVariationMs: 130,
     dynamicRangeDb: 4,
-    speakingRateWpm: 190,
-    durationSec: 125.17,
+    speakingRateWpm: 166,
+    durationSec: 99.17,
     transcriptVerified: true,
     numbersVerified: true,
     performanceProfileVerified: true,
@@ -155,7 +155,7 @@ async function prepareListeningReview(
     audio_url: audio.url,
     audio_storage_path: audio.path,
     audio_bytes: audioBytes.length,
-    audio_duration_sec: 125,
+    audio_duration_sec: 99,
     transcript: scripts[0].candidate.displayScript,
     tts_model: "fixture",
     tts_voice_id: "local-reviewed-voice",
@@ -192,7 +192,7 @@ async function prepareListeningReview(
     runId: run!.id,
     dropId,
     revision,
-    editions: [{ pundit: "zen", variantId, seconds: 126, privateObject: audio.path }],
+    editions: [{ pundit: "zen", variantId, seconds: 100, privateObject: audio.path }],
   });
   expect(JSON.stringify(handoff)).not.toContain(run!.claim_token);
   expect(handoff).toMatchObject({
@@ -439,7 +439,7 @@ it
     } = await prepareListeningReview(change === "partial");
     const panel = () => serviceRest<unknown[]>(column("current_audio_reviews", reviewId));
     expect(await panel()).toMatchObject([
-      { id: reviewId, pundit_id: "zen", sample_seconds: 126, metrics: { durationSec: 125.17 } },
+      { id: reviewId, pundit_id: "zen", sample_seconds: 100, metrics: { durationSec: 99.17 } },
     ]);
     if (change === "score") {
       const [row] = await panel();
@@ -478,9 +478,9 @@ it
     for (const [path, changed, restore] of [
       [parent, { status: "quarantined" }, { status: "approved" }],
       [parent, { publication_requested: false }, { publication_requested: true }],
-      [review, { sample_seconds: 30 }, { sample_seconds: 126 }],
-      // The player shows 2:05. A 125-second review still misses the final fraction.
-      [review, { sample_seconds: 125 }, { sample_seconds: 126 }],
+      [review, { sample_seconds: 30 }, { sample_seconds: 100 }],
+      // The player shows 1:39. A 99-second review still misses the final fraction.
+      [review, { sample_seconds: 99 }, { sample_seconds: 100 }],
       [review, { approved: false }, { approved: true }],
       [
         review,
@@ -507,7 +507,7 @@ it
       [review, { facts_confirmed: false }, { facts_confirmed: true }],
       [review, { pronunciation_errors: ["Test"] }, { pronunciation_errors: [] }],
       [review, { reviewed_revision: randomUUID() }, { reviewed_revision: revision }],
-      [child, { audio_duration_sec: 3 }, { audio_duration_sec: 125 }],
+      [child, { audio_duration_sec: 3 }, { audio_duration_sec: 99 }],
       [child, { transcript: "Other words" }, { transcript: scripts[0].candidate.displayScript }],
       [
         child,
@@ -1026,7 +1026,7 @@ it.runIf(reviewer)(
       reviewed_revision: revision,
       reviewed_edition_sha256: reviewed,
       reviewer_panel: "audio_producer",
-      sample_seconds: 126,
+      sample_seconds: 100,
       monotone: i === 1000,
       approved: i !== 1000,
     }));
