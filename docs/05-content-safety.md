@@ -68,7 +68,7 @@ The local 22 December change formats the existing sealed rows for supporters. An
 4. A ten-beat outline separates story, evidence, judgment, counterpoint, humour, and prediction.
 5. The writer realizes the approved outline in 220 to 500 spoken words for The Reporter, or 330 to 450 for the other personas. A Reporter recording lasts 60 to 180 seconds and the others 120 to 180. The versioned profiles hold these limits ([`24-listening-standard.md`](./24-listening-standard.md)); factual, editorial, audio and publication checks still apply.
 6. Hard gates and independent qualitative harnesses review the same candidate.
-7. Only failed beats may change, for a bounded number of rounds (`PUNDIT_MAX_ATTEMPTS`, default two, ceiling ten); the loop stops early when a round changes the prose without changing the verdict.
+7. Only failed beats may change, for a bounded number of rounds (`PUNDIT_MAX_ATTEMPTS`, default two, ceiling ten). The first draft that a free check refuses before any judge reads it does not use up a round; the loop stops early when a round changes the prose without changing the verdict.
 8. Persistent safe-but-forgettable output is quarantined.
 
 Independent judges never rewrite the whole script. The showrunner owns repairs so personality does not dissolve through serial rewrites.

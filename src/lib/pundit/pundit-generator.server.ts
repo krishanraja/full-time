@@ -937,7 +937,12 @@ async function writeAndJudge(input: WritingInput): Promise<GeneratedPunditVarian
   let attemptsUsed = 0;
   const attemptResults: GeneratedPunditVariant["attemptResults"] = [];
   // Each edition must independently pass all checks on its final attempt.
-  const maxAttempts = maxRepairAttempts(input.maxAttempts);
+  let maxAttempts = maxRepairAttempts(input.maxAttempts);
+  // The free checks can refuse a draft before a judge reads it. On 2026-12-28
+  // that used one of two rounds, and the next draft failed a single judge with
+  // no round left to repair it. The first such refusal now gives one round
+  // back, unless the caller set its own limit. The spending limit still holds.
+  let roundReturned = input.maxAttempts !== undefined;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const write = async () =>
@@ -976,6 +981,10 @@ async function writeAndJudge(input: WritingInput): Promise<GeneratedPunditVarian
       const signature = failureSignature(hardResults);
       if (signature === previousFailureSignature) break;
       previousFailureSignature = signature;
+      if (!roundReturned) {
+        roundReturned = true;
+        maxAttempts = Math.min(10, maxAttempts + 1);
+      }
       continue;
     }
 

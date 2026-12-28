@@ -105,7 +105,7 @@ These rules protect the product contract:
 1. **Flags fail closed.** A missing flag denies checkout, rehearsals, forecasts, evaluation, snapshots, publication, and legacy on-demand narration. Production has run with `PRELAUNCH_MODE=false` and `PUNDIT_PUBLICATION_ENABLED=true` since the 2026-09-04 override; every other execution flag stays false.
 2. **Facts precede prose.** Writers consume an immutable evidence pack and licensed claims.
 3. **Hard gates are binary.** Do not average them with qualitative scores.
-4. **Repair is targeted and bounded.** Passed beats stay frozen; failed beats receive at most `PUNDIT_MAX_ATTEMPTS` rounds (default two, ceiling ten), a run may only lower that, and the loop stops early when a round leaves the failed set unchanged.
+4. **Repair is targeted and bounded.** Passed beats stay frozen; failed beats receive at most `PUNDIT_MAX_ATTEMPTS` rounds (default two, ceiling ten), the first draft a free check refuses gives one round back, a run may only lower the limit, and the loop stops early when a round leaves the failed set unchanged.
 5. **Scripts and performance plans are separate.** Code renders only allowlisted delivery directions.
 6. **Audio verification fails closed.** Transcription or pronunciation outages cannot approve a take.
 7. **Publication is per edition.** The local workflow stops at listening review. Release requires distinct decisions for the exact approved revision, full private media verification and matching readback. See [the release runbook](./06-ops.md#review-and-release).
