@@ -1,11 +1,15 @@
 # 28 - Why the match data stopped, and what restoring it costs
 
-- **Status:** Finding of 26 December 2026. The remaining step is a payment, which is Krish's decision
+- **Status:** Restored on 28 December 2026. The rest of this page is the record of the outage
 - **Owner:** Founder
 - **Purpose:** Record why the match-data service refuses Full Time's requests, how that is known, and what each way of restoring the data costs.
 - **Last reviewed:** 2026-12-28
 
-## The answer
+## Restored on 28 December 2026
+
+Krish paid for the Pro plan on a second account and put its key in GitHub and Vercel. The site picked it up at its next deployment. At 12:45 UTC [ingest run 52297744876](https://github.com/krishanraja/full-time/actions/runs/52297744876) stored all three matches of 27 December in 15 requests with no refusal. The run is marked failed because the import accepted none of football-data.org's scores, and a show needs that second confirmation.
+
+## The answer during the outage
 
 Full Time buys its match facts (fixtures, scores, goals, line-ups and statistics) from a service called API-Football. The account behind the stored key is now on that service's free plan, and the free plan cannot read the 2026 season. The service says so itself:
 

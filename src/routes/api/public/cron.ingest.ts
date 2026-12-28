@@ -15,7 +15,9 @@ import {
   checkedStandings,
   startingKeeper,
   keeperMinutes,
+  listedScores,
   scoreAgreement,
+  unreadableScoreFields,
   finishedFixtures,
   type FinishedFixture,
 } from "@/lib/api/ingest-validation";
@@ -599,13 +601,16 @@ async function runIngest(
           unanswered(`football-data.org answered HTTP ${response.status}`);
           continue;
         }
-        const matches = ((await response.json()) as Json)?.matches;
-        if (!Array.isArray(matches)) {
+        const matches = listedScores(await response.json());
+        if (!matches) {
           unanswered("football-data.org sent no match list");
           continue;
         }
         scores = matches;
         if (!matches.length) unanswered("football-data.org listed no matches");
+        const unreadable = unreadableScoreFields(matches);
+        if (unreadable.length)
+          warnings.push(`football-data.org rows not usable as finals: ${unreadable.join(", ")}.`);
       } catch {
         // An unanswered check is unknown. It can never lift a prior hold.
         unanswered("football-data.org could not be reached or read");

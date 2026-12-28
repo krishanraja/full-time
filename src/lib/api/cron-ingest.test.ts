@@ -925,6 +925,17 @@ describe("which result was independently confirmed", () => {
     expect(body.crosscheck).toEqual({ agreed: 0, disagreed: 0, unmatched: 1 });
     expect(rest.rpc.mock.calls[0][1].p_context.feeds_agree).toBeNull();
   });
+  it.each([
+    ["PL", { agreed: 1, disagreed: 0, unmatched: 0 }],
+    ["EL", { agreed: 0, disagreed: 0, unmatched: 1 }],
+  ])("reads the competition from the list when a row omits it (%s)", async (code, expected) => {
+    vi.stubEnv("FOOTBALL_DATA_KEY", "fixture");
+    const { competition: _omitted, ...row } = second;
+    provider["/v4/competitions/PL/matches"] = { competition: { code }, matches: [row] };
+    const { body } = await ingest();
+    expect(body.crosscheck).toEqual(expected);
+    if (code === "EL") expect(body.warnings.join(" ")).toContain("competition.code");
+  });
   it("matches only the unambiguous competition and date after normalising club suffixes", async () => {
     vi.stubEnv("FOOTBALL_DATA_KEY", "fixture");
     provider["/v4/competitions/PL/matches"] = {

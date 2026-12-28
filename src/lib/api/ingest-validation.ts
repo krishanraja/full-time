@@ -419,6 +419,31 @@ const confirmedScore = z.object({
   score: z.object({ fullTime: z.object({ home: score, away: score }) }),
 });
 
+/** The feed names the competition once for the whole list. A row that carries
+ *  its own label keeps it, so a match from elsewhere is still refused. */
+export function listedScores(answer: unknown): unknown[] | null {
+  const list = z
+    .object({ matches: z.array(z.unknown()), competition: z.unknown().optional() })
+    .safeParse(answer).data;
+  if (!list) return null;
+  return list.matches.map((row) =>
+    row && typeof row === "object" && !("competition" in row)
+      ? { ...row, competition: list.competition }
+      : row,
+  );
+}
+
+/** Which fields stopped the finished rows being read. Names only, no values. */
+export function unreadableScoreFields(rows: unknown[]): string[] {
+  return [
+    ...new Set(
+      rows.flatMap(
+        (row) => confirmedScore.safeParse(row).error?.issues.map((i) => i.path.join(".")) ?? [],
+      ),
+    ),
+  ];
+}
+
 export function scoreAgreement(rows: unknown[], f: FinishedFixture): boolean | null {
   const day = londonDate(new Date(f.fixture.date));
   const home = clubKey(f.teams.home.name);
