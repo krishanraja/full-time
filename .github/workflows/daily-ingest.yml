@@ -9,7 +9,7 @@ on:
         description: "Approved match date in London (YYYY-MM-DD)"
         required: true
       season:
-        description: "Season year (default: FT_SEASON, else 2026)"
+        description: "Season year (default: worked out from the date)"
         required: false
 
 jobs:

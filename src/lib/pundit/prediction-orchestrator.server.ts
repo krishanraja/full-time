@@ -6,7 +6,7 @@ import { applyPersonaRiskTilt, mostLikelyOutcome } from "./predictions";
 import { serviceRest } from "./service-rest.server";
 import { PUNDIT_IDS, type AnalysisClaim, type EvidencePack, type PunditId } from "./types";
 import { apiFootballClient } from "@/lib/api/api-football.server";
-import { PREMIER_LEAGUE } from "@/lib/premier-league";
+import { configuredSeason, PREMIER_LEAGUE } from "@/lib/premier-league";
 import { upcomingFixtures } from "@/lib/api/ingest-validation";
 import { addCalendarDays, londonDate } from "@/lib/london-date";
 
@@ -46,15 +46,16 @@ function shortName(name: string) {
  *  a correct answer and would be acted on as "no matches to register". Nobody
  *  finds out until a receipt is missing, and by then kickoff has passed and the
  *  prediction can no longer be registered honestly. */
-const provider = apiFootballClient({ onError: "throw", timeoutMs: 20_000 });
+const scheduleProvider = () => apiFootballClient({ onError: "throw", timeoutMs: 20_000 });
 
 export async function syncUpcomingFixtures(now = new Date()) {
+  // One client a run: its retries and refusals must not outlive the run in a
+  // warm server.
+  const provider = scheduleProvider();
   const from = londonDate(now);
   const to = addCalendarDays(from, 3);
-  const [year, month] = from.split("-").map(Number);
-  const season = Number(process.env.FT_SEASON ?? (month < 7 ? year - 1 : year));
-  if (!Number.isSafeInteger(season) || season < 1992 || season > year)
-    throw new Error("Invalid Premier League season.");
+  const { season, ignored } = configuredSeason(from, process.env.FT_SEASON);
+  if (ignored) console.warn(`FT_SEASON does not cover ${from} and was not used.`);
   const league = PREMIER_LEAGUE;
   const rows = await provider.get(
     `/fixtures?league=${league.providerId}&season=${season}&from=${from}&to=${to}&timezone=Europe%2FLondon`,

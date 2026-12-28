@@ -124,10 +124,24 @@ export function currentSeasonClubIds(matches: Parameters<typeof clubSeason>[0]) 
   return clubSeason(matches).ids;
 }
 
-/** Same July boundary as the ingestion route, using the London day. */
+/** The one season rule: a European season is named after the year it starts
+ *  in, and a new one starts on 1 July. `day` is a London day. The ingest, the
+ *  prediction schedule, Teams, the evidence intake and the show alarm all use
+ *  this, so the turn of the season needs no edit. */
 export function leagueSeasonFor(day: string) {
   const year = Number(day.slice(0, 4));
   return day.slice(5, 7) < "07" ? year - 1 : year;
+}
+
+/** `FT_SEASON` as an override for one day, or the rule when it is not set.
+ *
+ *  A value naming a season the day is not in is reported and not used. It is
+ *  far more likely to be last season's setting than a decision, and on 1 July
+ *  it would otherwise turn every request away until somebody removed it. */
+export function configuredSeason(day: string, override: string | undefined) {
+  const season = leagueSeasonFor(day);
+  const ignored = override?.trim() && override.trim() !== String(season) ? override.trim() : null;
+  return { season, ignored };
 }
 
 export function tableClubIds(rows: unknown) {

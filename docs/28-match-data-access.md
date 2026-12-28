@@ -3,7 +3,7 @@
 - **Status:** Finding of 26 December 2026. The remaining step is a payment, which is Krish's decision
 - **Owner:** Founder
 - **Purpose:** Record why the match-data service refuses Full Time's requests, how that is known, and what each way of restoring the data costs.
-- **Last reviewed:** 2026-12-27
+- **Last reviewed:** 2026-12-28
 
 ## The answer
 
@@ -24,6 +24,7 @@ Every line below is a request that was made and the answer that came back, read 
 | 22 October 2026, 12:49 | [Evidence run 39781515115](https://github.com/krishanraja/full-time/actions/runs/39781515115) | Refused for all three dates. The code did not yet record the service's reason |
 | 20 December 2026, 13:30 | [Evidence run 50631463212](https://github.com/krishanraja/full-time/actions/runs/50631463212), for 17, 18 and 19 December | Refused, with the reason now recorded: the sentence quoted above |
 | 24 December 2026 | [Evidence run 51614912400](https://github.com/krishanraja/full-time/actions/runs/51614912400) | Refused, same reason |
+| 28 December 2026 | A check with this repository's own key | Refused, same reason |
 
 So the paid access ended between 14:00 on 20 October and 12:49 on 22 October. "Since 20 October", the phrase used in earlier notes, is slightly early: the service was still answering that afternoon.
 
@@ -52,7 +53,7 @@ Option 1 is the cheapest of the three that bring shows back, and the only one th
 1. **Krish** renews the plan on the account whose key is stored as `API_FOOTBALL_KEY`. If it is a different account, the key must be replaced in both places: the GitHub repository secrets and the Vercel project settings.
 2. **A session** runs the evidence intake (`premier-league-evidence.yml`) for one recent match day. It writes no match rows. The check is that its receipt says API-Football answered for the 2026 season.
 3. **Done on 26 December.** The live database lacked 16 changes the import needs. With Krish's yes they were applied at 22:08 UTC, in one step that would have undone itself on any error. Row counts were the same before and after.
-4. **The import then runs by itself** at 00:15 UTC each night. `daily-ingest.yml` is needed only to fetch an earlier day, and needs Krish's yes. The check is a receipt with no refusal, which also proves that the live product's own key works.
+4. **The import then runs by itself** at 00:15 UTC each night. After its own day it also refills the match days missed since the season began, oldest first and at most five a night, so nobody has to fetch them by hand. The days since 20 October should take about a week. A refilled day never makes a show and spends nothing on models or voices. The code for this was written on 28 December and works only once it is deployed and the plan is paid ([operations](./06-ops.md)). `daily-ingest.yml` is still there to fetch one named day at once, and needs Krish's yes. The check is a receipt with no refusal, which also proves that the live product's own key works.
    **A stored match does not yet lead to a show.** The 04:45 UTC run starts by itself, but on 26 December no AI Pundit voice passed the live voice check, so it stops before any model call. The records for doomer, gaffer, romantic and stats rest on the old launch override, which the check refuses. The Reporter (zen) passed the last four listening checks on 28 December 2026, so its voice now clears. Banter has no selected voice.
    **A public night needs at least one approved voice.** Krish decided on 27 December 2026 that one to five shows are enough, and the live database has accepted them since that day ([data model](./04-data-model.md#a-public-night-with-fewer-than-six-shows)). With no approved voice the run stops before it spends anything and says so. The Reporter's voice has passed since 28 December 2026. Once a match is stored, the run would therefore write and pay for a Reporter show by itself, so the show's writing should be settled before the plan is renewed.
    **Once one voice passes, the run spends money with nobody pressing anything.** It makes one match a day, however many were played, and writes only the AI Pundits whose voice has passed. The four runs with a recorded cost, all in October, came to $5.12, $8.25, $8.99 and $8.32 on models. Krish allowed about $6 on 26 December, before these figures were read, and the code now stops each run at $6 ([operations](./06-ops.md#what-a-run-costs-and-how-to-spend-less)). Speech credits are extra.

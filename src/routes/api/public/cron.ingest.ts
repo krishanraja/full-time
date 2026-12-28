@@ -7,7 +7,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { requestTimeout, RunDeadline } from "@/lib/api/request-budget";
 import { emptyDispatchBody } from "@/lib/api/editorial-request";
-import { apiFootballClient } from "@/lib/api/api-football.server";
+import { apiFootballClient, type ApiFootballClient } from "@/lib/api/api-football.server";
 import {
   checkedEvents,
   checkedMeetings,
@@ -27,7 +27,14 @@ import {
   londonDate,
   londonDayBounds,
 } from "@/lib/london-date";
-import { PREMIER_LEAGUE } from "@/lib/premier-league";
+import { configuredSeason, PREMIER_LEAGUE } from "@/lib/premier-league";
+import {
+  catchUp,
+  countDay,
+  REFUSED,
+  type DayResult,
+  type IngestDays,
+} from "@/lib/api/ingest-catch-up";
 import {
   hasStat,
   statLabels,
@@ -115,6 +122,9 @@ type IngestRun = {
   lostWrites: string[];
   calls: () => number;
   warnings: string[];
+  /** A missed day read again after tonight's. It stores the finished matches
+   *  and nothing that belongs to tonight or to a show. */
+  catchUp: boolean;
 };
 type IngestOutcome = {
   status: number;
@@ -155,7 +165,10 @@ async function handleIngest({ request }: { request: Request }) {
   // on the operator's date, including when the same dispatch is run again.
   const date =
     url.searchParams.get("date") ?? (request.method === "GET" ? currentCoverageDate() : "");
-  const season = url.searchParams.get("season") ?? process.env.FT_SEASON ?? "2026";
+  const configured = z.iso.date().safeParse(date).success
+    ? configuredSeason(date, process.env.FT_SEASON)
+    : null;
+  const season = url.searchParams.get("season") ?? String(configured?.season ?? "");
   if (
     !z.iso.date().safeParse(date).success ||
     date > londonDate() ||
@@ -174,26 +187,164 @@ async function handleIngest({ request }: { request: Request }) {
     console.error(JSON.stringify({ level: "error", message: "ingest_rejected", requestId, error }));
     return Response.json({ ok: false, error, calls: 0 }, { status: 400 });
   }
-  const run: IngestRun = {
-    startedAt: new Date(started).toISOString(),
-    date,
-    season: Number(season),
-    finished: 0,
-    enriched: 0,
-    heldContent: 0,
-    crosscheck: null,
-    rejected: [],
-    lostWrites: [],
-    calls: () => 0,
-    warnings: [],
-  };
-
   // Both the host and the manual operator stop at 800s. Leave the ledger
   // its own 15s, plus headroom for module startup, logging and the response.
   const deadline = started + 735_000;
+
+  // One client for the whole request, so the retries, the plan's refusals and
+  // the requests left today are shared by every day it reads.
+  //
+  // "empty" because one bad endpoint must cost one statistic, not a day of
+  // fixtures. It is only safe because the warning is recorded: an endpoint
+  // erroring and a day with no fixtures used to produce the same empty
+  // response body, and neither a reader nor the run ledger could tell them
+  // apart.
+  let warnings: string[] = [];
+  const provider = apiFootballClient({
+    onError: "empty",
+    deadline,
+    onWarning: (message) => {
+      console.error("[ingest] " + message);
+      warnings.push(message);
+    },
+  });
+  const readDay = (day: string, id: string, startedAt: number, again: boolean) => {
+    const before = provider.calls();
+    const run: IngestRun = {
+      startedAt: new Date(startedAt).toISOString(),
+      date: day,
+      season: Number(season),
+      finished: 0,
+      enriched: 0,
+      heldContent: 0,
+      crosscheck: null,
+      rejected: [],
+      lostWrites: [],
+      calls: () => provider.calls() - before,
+      warnings: [],
+      catchUp: again,
+    };
+    warnings = run.warnings;
+    return ingestDay(run, { deadline, provider, requestId: id, method: request.method });
+  };
+
+  const tonight = await readDay(date, requestId, started, false);
+  const { run, outcome } = tonight;
+  if (configured?.ignored)
+    run.warnings.push(`FT_SEASON does not cover ${date} and was not used. Season ${season}.`);
+  const days: IngestDays = {
+    expected: 0,
+    read: 0,
+    refused: 0,
+    empty: 0,
+    waiting: null,
+    stuck: [],
+    stopped: null,
+  };
+  countDay(days, { ok: outcome.body.ok, finished: run.finished });
+  const refusedTonight = outcome.body.ok ? null : provider.refusal();
+  if (refusedTonight) days.stopped = REFUSED[refusedTonight.kind];
+
+  // Only the schedule catches up, and only behind a good night: the newest day
+  // is the one tomorrow's show needs, so it always goes first.
+  let caughtUpHeld = 0;
+  if (request.method === "GET" && !url.search && outcome.body.ok && tonight.ledgerConfirmed) {
+    const calls = provider.calls();
+    warnings = [];
+    try {
+      const { serviceRest, serviceRestAll } = await import("@/lib/pundit/service-rest.server");
+      await catchUp({
+        days,
+        season: run.season,
+        before: date,
+        deadline,
+        provider,
+        leagueId: PREMIER_LEAGUE.providerId,
+        // `match_context` is written only with the whole match, so a match that
+        // has one is stored whole.
+        storedMatches: async () =>
+          (
+            await serviceRestAll<{ id: string }>(
+              `matches?league_id=eq.${PREMIER_LEAGUE.id}&status=eq.finished` +
+                `&kickoff_at=gte.${run.season}-06-30&select=id,context:match_context!inner(match_id)`,
+            )
+          ).map(({ id }) => id),
+        attempts: async (missed) =>
+          (
+            await serviceRest<Array<{ coverage_date: string; started_at: string }>>(
+              `ingest_runs?coverage_date=in.(${missed.join(",")})&finished=gt.0` +
+                `&select=coverage_date,started_at&order=started_at.desc&limit=1000`,
+              { timeoutMs: requestTimeout(deadline) },
+            )
+          ).map((row) => ({ day: row.coverage_date, at: row.started_at })),
+        readDay: async (day): Promise<DayResult> => {
+          const past = await readDay(day, `${requestId}:${day}`, Date.now(), true);
+          caughtUpHeld += past.run.heldContent;
+          return {
+            ok: past.outcome.body.ok,
+            finished: past.run.finished,
+            held: past.run.heldContent,
+            ledgerConfirmed: past.ledgerConfirmed,
+            expired: past.outcome.code === "deadline",
+          };
+        },
+      });
+    } catch (error: unknown) {
+      // Tonight's day is stored and recorded. Catch-up can only end early.
+      days.stopped = error instanceof RunDeadline ? "time" : "records_unreadable";
+      console.error("[ingest] Catch-up ended early: " + messageOf(error));
+    }
+    const refusal = provider.refusal();
+    const clean = !days.refused && !days.stuck.length && !days.stopped;
+    console[clean ? "log" : "error"](
+      JSON.stringify({
+        level: clean ? "info" : "error",
+        message: "ingest_catch_up",
+        requestId,
+        days,
+        calls: provider.calls() - calls,
+        ...(refusal ? { refusal } : {}),
+      }),
+    );
+  }
+
+  // A correction that withdrew a published show needs a person, whichever day
+  // it was found on.
+  const { body } = outcome;
+  if (caughtUpHeld) {
+    body.ok = false;
+    body.heldContent = run.heldContent + caughtUpHeld;
+  }
+  return Response.json(
+    {
+      ...body,
+      requestId,
+      ledgerConfirmed: tonight.ledgerConfirmed,
+      date: run.date,
+      season: run.season,
+      enriched: run.enriched,
+      finished: run.finished,
+      calls: run.calls(),
+      warnings: run.warnings,
+      days,
+    },
+    { status: caughtUpHeld ? 409 : outcome.status },
+  );
+}
+
+type DayContext = {
+  deadline: number;
+  provider: ApiFootballClient;
+  requestId: string;
+  method: string;
+};
+
+/** Reads one London day and leaves its receipt, whatever happened. */
+async function ingestDay(run: IngestRun, { deadline, provider, requestId, method }: DayContext) {
+  const started = Date.now();
   let outcome: IngestOutcome;
   try {
-    outcome = await runIngest(run, deadline);
+    outcome = await runIngest(run, deadline, provider);
     requestTimeout(deadline);
   } catch (error: unknown) {
     const expired = error instanceof RunDeadline || Date.now() >= deadline;
@@ -220,7 +371,8 @@ async function handleIngest({ request }: { request: Request }) {
   // finals. Retain the distinction after the HTTP reply and host logs expire.
   // A null crosscheck means the comparison was never completed.
   const receipt = {
-    method: request.method,
+    method,
+    ...(run.catchUp ? { catchUp: true } : {}),
     season: run.season,
     outcome: outcome.code,
     crosscheck: run.crosscheck,
@@ -256,7 +408,12 @@ async function handleIngest({ request }: { request: Request }) {
   } catch (error: unknown) {
     run.warnings.push(`Ingest ledger unavailable: ${messageOf(error)}`);
     console.error(
-      JSON.stringify({ level: "error", message: "ingest_ledger_failed", requestId, date }),
+      JSON.stringify({
+        level: "error",
+        message: "ingest_ledger_failed",
+        requestId,
+        date: run.date,
+      }),
     );
   }
 
@@ -280,23 +437,14 @@ async function handleIngest({ request }: { request: Request }) {
       durationMs: Date.now() - started,
     }),
   );
-  return Response.json(
-    {
-      ...outcome.body,
-      requestId,
-      ledgerConfirmed,
-      date: run.date,
-      season: run.season,
-      enriched: run.enriched,
-      finished: run.finished,
-      calls: run.calls(),
-      warnings: run.warnings,
-    },
-    { status: outcome.status },
-  );
+  return { run, outcome, ledgerConfirmed };
 }
 
-async function runIngest(run: IngestRun, deadline: number): Promise<IngestOutcome> {
+async function runIngest(
+  run: IngestRun,
+  deadline: number,
+  provider: ApiFootballClient,
+): Promise<IngestOutcome> {
   if (!process.env.API_FOOTBALL_KEY) throw new Error("API_FOOTBALL_KEY missing");
   const FD_KEY = process.env.FOOTBALL_DATA_KEY ?? "";
 
@@ -307,20 +455,6 @@ async function runIngest(run: IngestRun, deadline: number): Promise<IngestOutcom
     request<T>(path, { ...init, timeoutMs: requestTimeout(deadline) });
   const signal = () => AbortSignal.timeout(requestTimeout(deadline));
   const { date: DATE, season: SEASON, warnings } = run;
-  // "empty" because one bad endpoint must cost one statistic, not a day of
-  // fixtures. It is only safe because the warning is recorded: an endpoint
-  // erroring and a day with no fixtures used to produce the same empty
-  // response body, and neither a reader nor the run ledger could tell them
-  // apart.
-  const provider = apiFootballClient({
-    onError: "empty",
-    deadline,
-    onWarning: (message) => {
-      console.error("[ingest] " + message);
-      warnings.push(message);
-    },
-  });
-  run.calls = provider.calls;
   const af = (path: string): Promise<Json[]> => provider.get<Json>(path);
 
   let absentStatsReported = false;
@@ -337,8 +471,10 @@ async function runIngest(run: IngestRun, deadline: number): Promise<IngestOutcom
   // ---- coverage preflight. RISK 1 and the single highest-probability
   // launch-day failure: if events coverage is off, events come back empty,
   // the score check fails on every match, and the whole day drops silently.
-  const live: typeof LEAGUES = [];
-  for (const lg of LEAGUES) {
+  //
+  // Catch-up only follows a night that passed this for the same season.
+  const live: typeof LEAGUES = run.catchUp ? [...LEAGUES] : [];
+  for (const lg of run.catchUp ? [] : LEAGUES) {
     const res = await af(`/leagues?id=${lg.afId}`);
     const seasons = res.find((row) => row?.league?.id === lg.afId)?.seasons;
     const season = Array.isArray(seasons) && seasons.find((s: Json) => s?.year === SEASON);
@@ -738,6 +874,33 @@ async function runIngest(run: IngestRun, deadline: number): Promise<IngestOutcom
     };
   }
 
+  const settleCalls = async () => {
+    try {
+      const { settleOpenPredictionsForMatches } =
+        await import("@/lib/pundit/prediction-settlement.server");
+      return await settleOpenPredictionsForMatches(
+        accepted
+          .filter(({ f }) => snapshots.find((s) => s.fixture === f)?.context.feeds_agree === true)
+          .map(({ f }) => `af_${f.fixture.id}`),
+        deadline,
+      );
+    } catch (error: unknown) {
+      warnings.push(`Prediction settlement unavailable: ${messageOf(error)}`);
+      return null;
+    }
+  };
+
+  // A missed day needs its finished matches and any open call settled. The rest
+  // is tonight's table and tonight's evidence, already read once by this run.
+  if (run.catchUp) {
+    await settleCalls();
+    return {
+      code: lostWrites.length || rejected.length ? "incomplete" : "stored",
+      status: lostWrites.length ? 500 : rejected.length ? 502 : 200,
+      body: { ok: !lostWrites.length && !rejected.length },
+    };
+  }
+
   // ---- h2h cache: one call per pairing per season, the only
   // history-bearing angle available on matchday 1.
   //
@@ -776,21 +939,7 @@ async function runIngest(run: IngestRun, deadline: number): Promise<IngestOutcom
     cached.add(`${lg.id}|${x}|${y}`);
   }
 
-  let predictionSettlement: { settled: number; unjudgeable: number; matches: number } | null = null;
-  try {
-    const { settleOpenPredictionsForMatches } =
-      await import("@/lib/pundit/prediction-settlement.server");
-    predictionSettlement = await settleOpenPredictionsForMatches(
-      accepted
-        .filter(({ f }) => snapshots.find((s) => s.fixture === f)?.context.feeds_agree === true)
-        .map(({ f }) => `af_${f.fixture.id}`),
-      deadline,
-    );
-  } catch (error: unknown) {
-    warnings.push(
-      `Prediction settlement unavailable: ${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
+  const predictionSettlement = await settleCalls();
 
   // ---- second opinions on the numbers.
   //
