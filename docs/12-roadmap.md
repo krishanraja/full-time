@@ -152,6 +152,13 @@ Four product steps that hold whichever show Krish chooses. A step is ticked when
 
 Use: **Decision - Context - Tradeoff - Reversible?** Add new entries at the top.
 
+### 2026-12-28 - The Reporter's voice passes, the show does not
+
+- **Decision:** Ruling (Krish, 2026-12-28): "reporters voice sounds good, in all the ways you asked. I find it very difficult to enjoy though, it's not attention grabbing enough or easy to follow enough, it doesnt take the listener on a journey".
+- **Context:** He heard the full Reporter show for 19 October. The four voice answers are saved against that exact recording. The script has 637 words and moves through about a dozen subjects, most of them match statistics. It opens with the final score, so nothing is left to find out. The writing rules changed on 27 October, after that show was written, and still do not ask for tension or a payoff. No show written under them has been heard.
+- **Tradeoff:** The voice check no longer stops the nightly run. Only the refused match data does. Renewing that plan before the writing is fixed would pay for shows he does not enjoy.
+- **Reversible?** Yes. The four answers can be withdrawn on the voice's record.
+
 ### 2026-12-27 - A public night may go out with one to five shows
 
 - **Decision:** Ruling (Krish, 2026-12-27): a public Full Time night may go out with one to five shows: "Approved voices are enough".
