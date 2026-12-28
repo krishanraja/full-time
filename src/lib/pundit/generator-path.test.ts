@@ -1,8 +1,12 @@
-import { onStepMeter, recordSpend } from "./model-cost";
+import { onStepMeter, recordSpend, UnknownUsageError } from "./model-cost";
 import * as models from "./model-stub.server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildEvidencePack, type StructuredMatchInput } from "./evidence";
-import { generateClaimLaboratory, generatePunditVariant } from "./pundit-generator.server";
+import {
+  generateClaimLaboratory,
+  generateMeasuredVariant,
+  generatePunditVariant,
+} from "./pundit-generator.server";
 import { REQUIRED_HARNESS_NAMES } from "./promise-checks.server";
 import { PUNDIT_IDS } from "./types";
 
@@ -160,6 +164,41 @@ describe("the writing and judging path, end to end and free", () => {
       expect(responses).toHaveBeenCalledTimes(1 + 6 * 15);
       expect(costUsd).toBeCloseTo(0.091, 7);
       for (const edition of result) expect(edition.costUsd).toBeCloseTo(0.015, 7);
+    } finally {
+      responses.mockRestore();
+    }
+  });
+
+  it("asks the writer once more after an unusable answer, then says what was wrong", async () => {
+    const original = models.stubResponse;
+    const claims = await generateClaimLaboratory(pack);
+    let answers = 0;
+    let broken = 1;
+    let failure: Error | undefined;
+    const responses = vi.spyOn(models, "stubResponse").mockImplementation((label, ...rest) => {
+      const answer = original(label, ...rest);
+      if (!("beats" in answer)) return answer;
+      recordSpend("claude-opus-4-8", { output_tokens: 40 }); // virtual $0.001
+      if (failure) throw failure;
+      if (++answers > broken) return answer;
+      return { ...answer, beats: answer.beats.map((beat) => ({ ...beat, name: "hook" as const })) };
+    });
+    const write = () => generateMeasuredVariant({ punditId: "zen", pack, claims, maxAttempts: 1 });
+    try {
+      expect(await write()).toMatchObject({ attempts: 1, costUsd: 0.002 });
+      expect(answers).toBe(2);
+      answers = 0;
+      broken = 9;
+      expect(await write()).toMatchObject({
+        failed: true,
+        failure: expect.stringContaining("Writer omitted beats: match_story"),
+      });
+      expect(answers).toBe(2);
+      // A request that may have been charged is never repeated.
+      responses.mockClear();
+      failure = new UnknownUsageError("Lost reply.");
+      expect(await write()).toMatchObject({ failed: true });
+      expect(responses).toHaveBeenCalledOnce();
     } finally {
       responses.mockRestore();
     }

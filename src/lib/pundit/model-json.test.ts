@@ -64,6 +64,23 @@ describe("private diagnostic spend reservation", () => {
     expect(countBody).toEqual({ model: messageBody.model, system: messageBody.system, messages: messageBody.messages });
   });
 
+  it("names the unreadable field and never repeats the answer", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          content: [{ text: '{"ok":"private words"}' }],
+          stop_reason: "end_turn",
+          usage: { input_tokens: 100, output_tokens: 5 },
+        }),
+      ),
+    );
+    const failure = await modelJson(request).catch((error: Error) => error.message);
+    expect(failure).toContain("ok (invalid_type)");
+    expect(failure).not.toContain("private words");
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
   it("refuses an oversized prompt before a paid message", async () => {
     const fetchMock = vi.fn(async () =>
       new Response(JSON.stringify({ input_tokens: 20_001 }), { status: 200 }),

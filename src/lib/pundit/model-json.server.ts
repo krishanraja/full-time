@@ -3,6 +3,7 @@ import { z } from "zod";
 import { providerFor, type Provider } from "./model-selection.server";
 import {
   assertWithinBudget,
+  ModelAnswerError,
   ModelDeadlineError,
   onStepMeter,
   recordUnknownUsage,
@@ -578,13 +579,21 @@ export async function modelJson<T>(input: {
       }),
     );
     if (result.truncated) {
-      throw new Error(`Model response was cut off at the ${input.maxTokens} token limit.`);
+      throw new ModelAnswerError(`Model response was cut off at the ${input.maxTokens} token limit.`);
     }
-    if (!result.completed) throw new Error("The provider did not complete a single response.");
+    if (!result.completed)
+      throw new ModelAnswerError("The provider did not complete a single response.");
     try {
       return input.schema.parse(extractJson(result.text));
-    } catch {
-      throw new Error("Model response did not contain one valid result.");
+    } catch (error) {
+      // Field names and rule names only. The answer itself is never repeated.
+      const fields =
+        error instanceof z.ZodError
+          ? [...new Set(error.issues.map((issue) => `${issue.path.join(".")} (${issue.code})`))]
+          : [];
+      throw new ModelAnswerError(
+        `Model response did not contain one valid result${fields.length ? `: ${fields.slice(0, 5).join(", ")}` : ""}.`,
+      );
     }
   } catch (error) {
     // Mark failure before releasing the permit: otherwise a queued judge can
