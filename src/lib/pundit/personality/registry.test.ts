@@ -72,6 +72,8 @@ describe("product-owned personality release", () => {
     expect(story).toContain("must not state the final score");
     expect(story).not.toContain("Open with a contestable match-specific take");
     expect(spokenStyleBrief("zen")).toContain("Follow one thread");
+    expect(story).toContain("outer limits, not a target");
+    expect(story).not.toContain("two-to-three-minute");
     for (const id of PUNDIT_IDS.filter((id) => id !== "zen")) {
       expect(soloWriterSystem(id)).toContain("Open with a contestable match-specific take");
       expect(soloWriterSystem(id)).toContain("The hook can state the take");
@@ -80,7 +82,10 @@ describe("product-owned personality release", () => {
     }
     // Both keep the whole evidence licence.
     const licence = (text: string) => text.slice(text.indexOf("The evidence is closed-world."));
-    expect(licence(story)).toBe(licence(soloWriterSystem("gaffer")));
+    const beforeLength = (text: string) => licence(text).split("the display and spoken script")[0];
+    expect(beforeLength(story).split("outputContract.words")[0]).toBe(
+      beforeLength(soloWriterSystem("gaffer")).split("Follow outputContract.words")[0],
+    );
     expect(licence(story).length).toBeGreaterThan(1000);
   });
   it("requires a new version and correct baseline for a targeted change", () => {

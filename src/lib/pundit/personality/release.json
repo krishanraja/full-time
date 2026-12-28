@@ -4,7 +4,7 @@
   "changes": {
     "baselineReleaseId": "product-personas-2026-10-26.3",
     "owners": ["zen"],
-    "reason": "The Reporter tells one match as one story and is narrated on the voice model Krish approved, with a delivery note on each part. Rate, word and duration ranges, licensed voice and safety thresholds are unchanged. The other five pundits are unchanged."
+    "reason": "The Reporter tells one match as one story and is narrated on the voice model Krish approved, with a delivery note on each part. Quality decides its length within one to three minutes. Speaking rate, licensed voice and safety thresholds are unchanged. The other five pundits are unchanged."
   },
   "shared": {
     "id": "full-time.shared",
@@ -17,7 +17,7 @@
       "id": "zen",
       "version": "1.2.0",
       "path": "profiles/zen/1.2.0.json",
-      "sha256": "8eca2d457bfed2eafdbbdee326aada8251fd256dd48514fd506e29d7db15d51b"
+      "sha256": "d79dd7df2aac8820fb3b620d2999028f7c4821ecf3b30bdce930eed76597505a"
     },
     {
       "id": "gaffer",

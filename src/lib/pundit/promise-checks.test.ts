@@ -56,12 +56,13 @@ const passing = (name: string) => (checks: ReturnType<typeof decide>["checks"]) 
 
 describe("deciding which pundits publish", () => {
   it.each([...PUNDIT_IDS])("applies the same alpha duration at publication for %s", (id) => {
-    for (const seconds of [120, 150, 180]) {
+    for (const seconds of [id === "zen" ? 60 : 120, 150, 180]) {
       expect(
         decide([ready(id, { audio_duration_sec: seconds })], allPassed(`v-${id}`)).publishable,
       ).toHaveLength(1);
     }
-    for (const seconds of [119.99, 180.01, 199, 360, NaN, Infinity]) {
+    const shortest = id === "zen" ? 60 : 120;
+    for (const seconds of [shortest - 0.01, 180.01, 199, 360, NaN, Infinity]) {
       const result = decide([ready(id, { audio_duration_sec: seconds })], allPassed(`v-${id}`));
       expect(result.publishable).toHaveLength(0);
       expect(result.withheld.join(" ")).toContain("duration");

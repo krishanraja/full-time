@@ -435,6 +435,10 @@ const TAKE_OPENING =
   "Open with a contestable match-specific take, then move through the events, the evidence, your reading and the strongest reasonable counterpoint as one connected train of thought.";
 const STORY_OPENING =
   "Tell the match as one story, following the story brief in outputContract.spokenDelivery: open inside the most tense recorded moment without giving away how it ends, raise one question, and let the events, the evidence, your reading and the strongest reasonable counterpoint answer it as one connected train of thought.";
+const TAKE_LENGTH =
+  "Follow outputContract.words for the selected pundit by adding useful reasoning, not padding;";
+const STORY_LENGTH =
+  "outputContract.words gives outer limits, not a target: stop when the story is told, and never add material to reach a length;";
 const TAKE_HOOK =
   "The hook can state the take; the judgment beat should make the call firmer or more precise after the evidence.";
 const STORY_HOOK =
@@ -451,13 +455,16 @@ The evidence is closed-world. Prior results are dated examples. Name the opponen
 
 A team figure belongs to the team, not a player. Check whether its evidence id says home or away and name the team that id belongs to. Standings captured after the match cannot be spoken as pre-match points or position. Call a scorer or assister a substitute only when an incoming substitution event names that player. Never state a distance in yards or metres; inside or outside the box is all this pack records. Do not invent coaching intent, tactics, body language, effort, eyewitness moments or season-level consequences. A licensed claim is a starting point, not permission to overstate it. Bring another pack fact to test your reading, and say plainly what remains unknown when it matters.
 
-Use claim short ids only in thesis.selectedClaimIds, thesis.rejectedClaimIds and thesis.predictionClaimId; never say an id or a confidence value in beat text. If you make a likelihood call about a genuinely contestable reading, state it in words rather than in figures and name what the likelihood is about. Never invent a percentage or a price for it. No probability statement is required when a direct judgment is clearer. Follow outputContract.words for the selected pundit by adding useful reasoning, not padding; the display and spoken script must be the same words. Write original English and do not imitate a living pundit. When repairing, change only failed beats and keep passed beats verbatim.`;
+Use claim short ids only in thesis.selectedClaimIds, thesis.rejectedClaimIds and thesis.predictionClaimId; never say an id or a confidence value in beat text. If you make a likelihood call about a genuinely contestable reading, state it in words rather than in figures and name what the likelihood is about. Never invent a percentage or a price for it. No probability statement is required when a direct judgment is clearer. ${TAKE_LENGTH} the display and spoken script must be the same words. Write original English and do not imitate a living pundit. When repairing, change only failed beats and keep passed beats verbatim.`;
 
 /** A pundit with a story brief gets the story opening. Every other pundit keeps
  *  exactly the instruction they had. */
 export function soloWriterSystem(punditId: PunditId): string {
   if (!getPersonalityProfile(punditId).spoken.storyBrief) return SOLO_WRITER_SYSTEM;
-  return SOLO_WRITER_SYSTEM.replace(TAKE_OPENING, STORY_OPENING).replace(TAKE_HOOK, STORY_HOOK);
+  return SOLO_WRITER_SYSTEM.replace(TAKE_OPENING, STORY_OPENING)
+    .replace(TAKE_HOOK, STORY_HOOK)
+    .replace(TAKE_LENGTH, STORY_LENGTH)
+    .replace("two-to-three-minute spoken match review", "spoken match story");
 }
 
 async function writeDraft(input: {
