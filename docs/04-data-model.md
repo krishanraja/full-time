@@ -156,7 +156,7 @@ Key functions and triggers:
 
 ### The Reporter's shorter show
 
-`20261228150000_release_story_length.sql` replaces `publish_reviewed_drop` once more. For the Reporter only, a show can be released from 60 seconds, where it was 120, and from 165 words a minute, where it was 175. Every other line, the grants and all stored rows stay the same. It is **not applied to the live database yet**: until it is, the live release step refuses a Reporter show shorter than two minutes. To undo it, run the same function's create statement from `20261227121500_release_one_to_six_shows.sql` as `create or replace function`.
+`20261228150000_release_story_length.sql` replaces `publish_reviewed_drop` once more. For the Reporter only, a show can be released from 60 seconds, where it was 120, and from 165 words a minute, where it was 175. Every other line, the grants and all stored rows stay the same. Krish approved it and it was applied to the live database on 28 December 2026. The function was read back afterwards and matches the file. To undo it, run the same function's create statement from `20261227121500_release_one_to_six_shows.sql` as `create or replace function`.
 
 ### A public night with fewer than six shows
 

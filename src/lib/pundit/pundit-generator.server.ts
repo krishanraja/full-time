@@ -98,7 +98,11 @@ function optionalList<T extends z.ZodTypeAny>(schema: T) {
   return schema.nullish().transform((value: z.infer<T> | null | undefined) => value ?? []);
 }
 
-const beatSchema = z.object({
+/** The words, and what each part is for, are strict. How a part is read is only
+ *  a label: on 2026-12-28 one unknown `pace` threw away two paid scripts, so an
+ *  unusable label now falls back to a neutral reading. The recording is still
+ *  measured and heard before anything is released. */
+export const beatSchema = z.object({
   name: z.enum(beatNames),
   text: z.string().min(1),
   intent: z.enum([
@@ -111,11 +115,11 @@ const beatSchema = z.object({
     "prediction",
     "receipt",
   ]),
-  pace: z.enum(["slow", "measured", "brisk"]),
-  energy: z.number().int().min(1).max(5),
-  pauseBeforeMs: optional(z.number().int().min(0).max(1500)),
-  emphasis: optional(z.array(z.string())),
-  direction: optional(z.string()),
+  pace: z.enum(["slow", "measured", "brisk"]).catch("measured"),
+  energy: z.number().int().min(1).max(5).catch(3),
+  pauseBeforeMs: optional(z.number().int().min(0).max(1500)).catch(undefined),
+  emphasis: optional(z.array(z.string())).catch(undefined),
+  direction: optional(z.string()).catch(undefined),
 });
 
 /** Writers sometimes return the ten beats keyed by beat name instead of as an

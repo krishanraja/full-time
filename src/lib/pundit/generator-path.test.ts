@@ -3,6 +3,7 @@ import * as models from "./model-stub.server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildEvidencePack, type StructuredMatchInput } from "./evidence";
 import {
+  beatSchema,
   generateClaimLaboratory,
   generateMeasuredVariant,
   generatePunditVariant,
@@ -157,9 +158,11 @@ describe("the writing and judging path, end to end and free", () => {
     try {
       const { costUsd, result } = await onStepMeter(async () => {
         const claims = await generateClaimLaboratory(pack);
-        return Promise.all(PUNDIT_IDS.map((punditId) =>
-          generatePunditVariant({ punditId, pack, claims, maxAttempts: 1 }),
-        ));
+        return Promise.all(
+          PUNDIT_IDS.map((punditId) =>
+            generatePunditVariant({ punditId, pack, claims, maxAttempts: 1 }),
+          ),
+        );
       });
       expect(responses).toHaveBeenCalledTimes(1 + 6 * 15);
       expect(costUsd).toBeCloseTo(0.091, 7);
@@ -202,6 +205,26 @@ describe("the writing and judging path, end to end and free", () => {
     } finally {
       responses.mockRestore();
     }
+  });
+
+  it("reads an unusable delivery label neutrally, and still refuses unusable words", () => {
+    const beat = { name: "hook", text: "Newcastle are level.", intent: "setup" };
+    const labels = {
+      pace: "quick",
+      energy: 9,
+      pauseBeforeMs: 4000,
+      emphasis: "level",
+      direction: 3,
+    };
+    expect(beatSchema.parse({ ...beat, ...labels })).toEqual({
+      ...beat,
+      pace: "measured",
+      energy: 3,
+    });
+    const usable = { pace: "brisk", energy: 5, pauseBeforeMs: 300, emphasis: ["level"] };
+    expect(beatSchema.parse({ ...beat, ...usable })).toMatchObject(usable);
+    for (const change of [{ text: "" }, { name: "opening" }, { intent: "filler" }])
+      expect(beatSchema.safeParse({ ...beat, ...usable, ...change }).success).toBe(false);
   });
 
   it("licenses claims from a sealed pack", async () => {
