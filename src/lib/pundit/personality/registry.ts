@@ -2,7 +2,7 @@ import { z } from "zod";
 import { sha256Hex } from "../hash.ts";
 import { PUNDIT_IDS, type PunditId, type PunditSpec } from "../types.ts";
 import sharedData from "./shared/1.1.0.json" with { type: "json" };
-import reporter from "./profiles/zen/1.2.0.json" with { type: "json" };
+import reporter from "./profiles/zen/1.3.0.json" with { type: "json" };
 import gaffer from "./profiles/gaffer/1.1.0.json" with { type: "json" };
 import numbers from "./profiles/stats/1.1.0.json" with { type: "json" };
 import romantic from "./profiles/romantic/1.1.0.json" with { type: "json" };

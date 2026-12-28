@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "id": "product-personas-2026-12-28.1",
+  "id": "product-personas-2026-12-28.2",
   "changes": {
-    "baselineReleaseId": "product-personas-2026-10-26.3",
+    "baselineReleaseId": "product-personas-2026-12-28.1",
     "owners": ["zen"],
-    "reason": "The Reporter tells one match as one story and is narrated on the voice model Krish approved, with a delivery note on each part. Quality decides its length within one to three minutes. Speaking rate, licensed voice and safety thresholds are unchanged. The other five pundits are unchanged."
+    "reason": "The Reporter's lowest accepted speaking rate moves from 175 to 165 words a minute. The old limit came from one October recording; the first two shows written as stories were read at 168 and 169. Story, voice, length and safety thresholds are unchanged. The other five pundits are unchanged."
   },
   "shared": {
     "id": "full-time.shared",
@@ -15,9 +15,9 @@
   "profiles": [
     {
       "id": "zen",
-      "version": "1.2.0",
-      "path": "profiles/zen/1.2.0.json",
-      "sha256": "d79dd7df2aac8820fb3b620d2999028f7c4821ecf3b30bdce930eed76597505a"
+      "version": "1.3.0",
+      "path": "profiles/zen/1.3.0.json",
+      "sha256": "7b0a0e10a5448a59356f85c43dcfef2b91879954d445ffe1cd9cb17bd0ace933"
     },
     {
       "id": "gaffer",

@@ -6,6 +6,7 @@ import { spokenStyleBrief, spokenRateRange } from "../spoken-style";
 import { applyPerformanceCadence, spokenIdentity } from "@/lib/api/narration.server";
 import initialRelease from "./fixtures/initial-release.json";
 import durationRelease from "./fixtures/release-2026-10-26.3.json";
+import storyRelease from "./fixtures/release-2026-12-28.1.json";
 import { soloWriterSystem } from "../pundit-generator.server";
 import previousShared from "./shared/1.0.0.json";
 import {
@@ -38,7 +39,9 @@ describe("product-owned personality release", () => {
         expect(ttsModel).toBe("eleven_v4");
         expect(tags.setup).toBe("animated");
       } else expect(current.voice).toEqual(prior.voice);
-      expect(current.spoken.rateRange).toEqual(prior.spoken.rateRange);
+      expect(current.spoken.rateRange).toEqual(
+        id === "zen" ? { ...prior.spoken.rateRange, min: 165 } : prior.spoken.rateRange,
+      );
     },
   );
   it("declares the cumulative alpha revision against the committed baseline", () => {
@@ -62,9 +65,14 @@ describe("product-owned personality release", () => {
     expect(() => personalityChangeScope(previous, next)).toThrow(/exactly/);
   });
   it("changes only the Reporter in the story release", () => {
-    const scope = personalityChangeScope(durationRelease, getPersonalityRelease());
-    expect(scope.changedOwners).toEqual(["zen"]);
-    expect(scope.affectedProfiles).toEqual(["zen"]);
+    for (const [before, after] of [
+      [durationRelease, storyRelease],
+      [storyRelease, getPersonalityRelease()],
+    ]) {
+      const scope = personalityChangeScope(before, after);
+      expect(scope.changedOwners).toEqual(["zen"]);
+      expect(scope.affectedProfiles).toEqual(["zen"]);
+    }
   });
   it("asks the Reporter for a story and every other pundit for exactly what it asked before", () => {
     const story = soloWriterSystem("zen");
@@ -155,7 +163,7 @@ describe("product-owned personality release", () => {
     expect(PUNDIT_IDS.map((id) => getPunditSpec(id))).toEqual(before);
   });
   it("retains Reporter calibration and avoids copying it to other personas", () => {
-    expect(spokenRateRange("zen")).toEqual({ min: 175, max: 210 });
+    expect(spokenRateRange("zen")).toEqual({ min: 165, max: 210 });
     for (const id of PUNDIT_IDS.filter((id) => id !== "zen"))
       expect(spokenRateRange(id)).toEqual({ min: 110, max: 190 });
   });
