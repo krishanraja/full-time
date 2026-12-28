@@ -444,6 +444,13 @@ const TAKE_HOOK =
 const STORY_HOOK =
   "The hook sets the moment and the question and must not state the final score or the verdict; the judgment beat makes the call once the evidence has earned it, and the close pays the story off.";
 
+/** The script Krish accepted ("It held me", 28 December 2026), with the one
+ *  sentence his paid review found untrue left out. It shows the shape; its
+ *  names and facts belong to another match and the entity gate refuses them. */
+const STORY_REFERENCE = `This is a complete show the listener loved, about a different match. Learn its shape, pace and restraint with numbers. Never reuse its names, facts or sentences.
+"Tottenham are two-one up, we're six minutes into stoppage time, and I'm telling you, they have not won this yet. One Coventry goal ruins the whole night. So how on earth did Spurs get away with it? Well, it starts beautifully. Maddison scores early, they're still ahead at half-time, and you're thinking, lovely, job done. It's Tottenham. Of course it isn't done. Just after the break Jack Rudoni equalises, and there goes your nice quiet evening. Now, remember that Rudoni goal, because it ends up telling you everything. Marmoush puts Spurs back in front, and from there you're just waiting for Coventry to come again, waiting for the one huge save that keeps Tottenham ahead. And it never comes. Nobody needs one. Coventry had one shot on target. All night! It was the Rudoni goal, and that was your lot. So back we go to stoppage time, one goal in it, and if you're a Spurs fan you're watching through your fingers, when up pops Ben Davies, who'd only come on as a substitute for the man who made the second! Three-one! Breathe. And tomorrow everybody's going to look at that score and call it comfortable. Don't you dare. Coventry fans, I'm sorry, that's the one that keeps you up tonight."
+Notice what it leaves out. One statistic carries the whole show, and it lands as a surprise. In your script, choose the one or two figures that answer the question and leave the rest of the pack unspoken: no run of paired totals, no second statistic that says the same thing. The evidence, counterpoint, humour and receipt beats move the story on; each may be a single sentence with no figure in it. If a recorded figure points against your reading, admit it once in plain words. Never use analyst phrases such as "shooting profile", "process edge", "location profile" or "the evidence leans".`;
+
 /** The ten fields are storage and review handles, not ten audible segments. */
 const SOLO_WRITER_SYSTEM = `You are writing one selected Full Time pundit's two-to-three-minute spoken match review. The listener wants a quick, sharp opinion about this game and why the evidence supports it. The pundit's lens shapes what they notice and how they say it; personality must never interrupt the football.
 
@@ -464,7 +471,8 @@ export function soloWriterSystem(punditId: PunditId): string {
   return SOLO_WRITER_SYSTEM.replace(TAKE_OPENING, STORY_OPENING)
     .replace(TAKE_HOOK, STORY_HOOK)
     .replace(TAKE_LENGTH, STORY_LENGTH)
-    .replace("two-to-three-minute spoken match review", "spoken match story");
+    .replace("two-to-three-minute spoken match review", "spoken match story")
+    .concat("\n\n", STORY_REFERENCE);
 }
 
 async function writeDraft(input: {

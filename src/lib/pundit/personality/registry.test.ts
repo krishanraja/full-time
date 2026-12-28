@@ -74,6 +74,8 @@ describe("product-owned personality release", () => {
     expect(spokenStyleBrief("zen")).toContain("Follow one thread");
     expect(story).toContain("outer limits, not a target");
     expect(story).not.toContain("two-to-three-minute");
+    expect(story).toContain("One statistic carries the whole show");
+    expect(soloWriterSystem("gaffer")).not.toContain("One statistic carries");
     for (const id of PUNDIT_IDS.filter((id) => id !== "zen")) {
       expect(soloWriterSystem(id)).toContain("Open with a contestable match-specific take");
       expect(soloWriterSystem(id)).toContain("The hook can state the take");
