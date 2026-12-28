@@ -1,0 +1,3 @@
+Status: The Reporter's voice passed the live voice check on 28 December, after Krish answered the four questions. He also said the show itself is hard to enjoy and to follow, and does not take the listener on a journey. The decision log in `docs/12-roadmap.md` holds his words. Model spend: $0.
+Next: Make the Reporter's show worth listening to. Krish reads the same 19 October match rewritten as a story and says whether that is the direction. The API-Football plan is not renewed until a show he enjoys exists, because the nightly run would then spend by itself.
+North Star check (2026-12-28): holds.
