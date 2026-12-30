@@ -38,8 +38,31 @@ const count = String.raw`(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten
 const result = String.raw`(?:wins?|victor(?:y|ies)|draws?|defeats?|loss(?:es)?|clean sheets?)`;
 const game = String.raw`(?:games?|matches|match|meetings?|fixtures?|encounters?|results?)`;
 const competition = String.raw`(?:(?:home|away|league|premier league|competitive) )*`;
+const sampled = String.raw`(?:(?:recorded|listed|stored|available|checked|dated) )*`;
+// "Seven points from six matches" is the league table, which counts every game.
+// The same words about the games "before" this one are a run of results.
+const before = String.raw` (?:before|coming into|going into|heading into)\b`;
 const historyPatterns = [
-  new RegExp(String.raw`\b(?:last|past|previous|prior) (?:${count} )?${competition}${game}\b`, "i"),
+  new RegExp(
+    String.raw`\b(?:no|without|${count}) (?:an? |any )?${competition}${result} (?:in|from) (?:their )?${count}(?= ${competition}${game}\b|${before}|\s*(?:[.,;:!?]|$))`,
+    "i",
+  ),
+  new RegExp(
+    String.raw`\b(?:no|zero|nil|${count}) points? from (?:their )?${count}(?: ${competition}${game})?${before}`,
+    "i",
+  ),
+  new RegExp(
+    String.raw`\b(?:came|come|arrived|entered)\b[^.!?]{0,40}\b(?:no|zero|nil|${count}) points? from (?:their )?${count}\b(?! recorded)`,
+    "i",
+  ),
+  new RegExp(
+    String.raw`\b(?:won|lost|drawn|drew) (?:both|all ${count}|every one) (?:of )?(?:their |the )?${competition}${game}${before}`,
+    "i",
+  ),
+  new RegExp(
+    String.raw`\b(?:last|past|previous|prior) (?:${count} )?${sampled}${competition}${game}\b`,
+    "i",
+  ),
   new RegExp(
     String.raw`\b(?:last|previous) time (?:\w+ ){0,4}(?:met|played|faced|hosted|visited|out)\b`,
     "i",

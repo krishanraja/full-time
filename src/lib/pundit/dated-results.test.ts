@@ -4,6 +4,7 @@ import { tierD } from "@/lib/api/angles.server";
 import { runGate } from "@/lib/api/recap-generator.server";
 import { buildEvidencePack, evidenceById, type StructuredMatchInput } from "./evidence";
 import { licenseClaim } from "./claim-lab";
+import { historyFailure } from "./dated-results";
 import type { EvidenceItem } from "./types";
 
 const match = {
@@ -172,6 +173,37 @@ describe("three results with no evidence of a complete schedule", () => {
       2,
     ]);
     expect(evidence.has("h2h.meeting_2")).toBe(false);
+  });
+});
+
+describe("the false lines that reached listeners in 2026", () => {
+  // Two rounds were missing when these shows were written, so each was wrong.
+  it.each([
+    "Villa also arrived from the same listed run of zero points across their previous two matches.",
+    "Tottenham and Aston Villa entered with 0 points from their 2 listed previous matches.",
+    "A draw at Manchester United, then home defeats by Aston Villa and Newcastle, had given them one point from their previous three matches.",
+    "Each had collected one point across the previous three results available in the record.",
+    "Both teams took no points from their previous two recorded matches.",
+    "They arrived without a win in three.",
+    "They have one win in five matches.",
+    "They had one point from three before tonight.",
+    "They came in with zero points from two games.",
+    "They had lost both games before this one.",
+  ])("refuses %s", (line) => {
+    expect(historyFailure(line)).toBeTruthy();
+  });
+  it.each([
+    "They had lost at home to Newcastle on 29 August.",
+    "The three recorded results before this include a draw at Manchester United.",
+    "Crystal Palace have seven points from six Premier League matches.",
+    "Seven matches, six points each: Tottenham sixteenth, Coventry seventeenth.",
+    "They came in with one point from three recorded matches.",
+    "He had won three duels before this one.",
+    "Without a win in the air, they looked short.",
+    "They had two draws in three recorded matches.",
+    "They scored two goals in three minutes.",
+  ])("allows %s", (line) => {
+    expect(historyFailure(line)).toBeUndefined();
   });
 });
 
