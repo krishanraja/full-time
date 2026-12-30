@@ -1,0 +1,3 @@
+Status: The nightly refill of missed match days no longer reads a day whose show is published, so it cannot take that show down. One look at the live database, with Krish's yes, confirmed why the show for 19 September vanished: on 30 December at 00:15 UTC the supplier's new copy of Tottenham 2-3 Aston Villa lacked a yellow card for Villa's manager, and the import treated the shorter list as incomplete. The score and scorers are the same in both copies. That show is still withdrawn.
+Next: With Krish's yes, put the 19 September show back, and make the comparison ignore name spelling and small timing differences. Both change the live database.
+North Star check (2026-12-30): holds.

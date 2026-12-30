@@ -21,6 +21,7 @@ const rest = vi.hoisted(() => ({
   fail: (_path: string) => false as boolean,
   /** Matches already stored whole, and earlier tries at a missed day. */
   stored: [] as string[],
+  published: [] as string[],
   attempts: [] as Array<{ coverage_date: string; started_at: string }>,
 }));
 
@@ -71,6 +72,8 @@ vi.mock("@/lib/pundit/service-rest.server", () => ({
   serviceRest: async (path: string, init?: { method?: string; body?: unknown }) => {
     rest.calls.push({ path, init });
     if (rest.fail(path)) throw new Error(`refused ${path}`);
+    if (path.startsWith("daily_drops?"))
+      return rest.published.map((day) => ({ coverage_date: day }));
     return path.startsWith("ingest_runs?") ? rest.attempts : [];
   },
 }));
@@ -159,6 +162,7 @@ beforeEach(() => {
   rest.calls.length = 0;
   rest.fail = () => false;
   rest.stored = [];
+  rest.published = [];
   rest.attempts = [];
   db.answer = () => undefined;
   rest.fetchEstimate.mockReset().mockResolvedValue(null);
@@ -1064,6 +1068,7 @@ describe("missed days are read again behind tonight's", () => {
       empty: 0,
       waiting: 0,
       stuck: [],
+      kept: [],
       stopped: null,
     });
     // Each day leaves its own receipt, marked as catch-up, with its own count.
@@ -1096,6 +1101,23 @@ describe("missed days are read again behind tonight's", () => {
     rest.stored = ["af_100"];
     await nightly();
     expect(readDays()).toEqual([TONIGHT, "2026-10-25"]);
+  });
+
+  it("never reads a day again while its show is out", async () => {
+    season.push(...days("2026-10-25", "2026-10-26"));
+    rest.published = ["2026-10-25"];
+    const { status, body } = await nightly();
+    expect(status).toBe(200);
+    expect(readDays()).toEqual([TONIGHT, "2026-10-26"]);
+    expect(body.days).toMatchObject({ read: 2, waiting: 0, kept: ["2026-10-25"], stopped: null });
+  });
+
+  it("reads no old day when it cannot tell which shows are out", async () => {
+    season.push(...days("2026-10-25"));
+    rest.fail = (path) => path.startsWith("daily_drops?");
+    const { body } = await nightly();
+    expect(readDays()).toEqual([TONIGHT]);
+    expect(body.days.stopped).toBe("records_unreadable");
   });
 
   it("reads at most five a night and says how many wait", async () => {

@@ -41,10 +41,12 @@ export type IngestDays = {
   refused: number;
   /** The provider answered and the day has no final. */
   empty: number;
-  /** Match days still missing after this run. Null when it was not checked. */
+  /** Match days still to read after this run. Null when it was not checked. */
   waiting: number | null;
   /** Days read three times or more and still short. A person should look. */
   stuck: string[];
+  /** Days left alone because their show is out. Some of their facts are missing. */
+  kept: string[];
   /** Why catch-up ended before its nightly number of days, if it did. */
   stopped: CatchUpStop | null;
 };
@@ -106,6 +108,8 @@ export async function catchUp(input: {
   };
   leagueId: number;
   storedMatches(): Promise<string[]>;
+  /** Days whose show listeners can hear now. */
+  publishedDays(): Promise<string[]>;
   attempts(days: string[]): Promise<Array<{ day: string; at: string }>>;
   readDay(day: string): Promise<DayResult>;
 }) {
@@ -131,6 +135,13 @@ export async function catchUp(input: {
   let plan: ReturnType<typeof nightlyQueue>;
   try {
     missed = missedDays(finals, new Set(await input.storedMatches()), input.before);
+    // Reading a match again withdraws its show if any stored detail differs,
+    // even how a name is spelt. Filling a gap is never worth a show that is out.
+    if (missed.length) {
+      const published = new Set(await input.publishedDays());
+      days.kept = missed.filter((day) => published.has(day));
+      missed = missed.filter((day) => !published.has(day));
+    }
     plan = nightlyQueue(missed, missed.length ? await input.attempts(missed) : []);
   } catch {
     days.stopped = "records_unreadable";

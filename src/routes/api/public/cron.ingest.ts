@@ -241,6 +241,7 @@ async function handleIngest({ request }: { request: Request }) {
     empty: 0,
     waiting: null,
     stuck: [],
+    kept: [],
     stopped: null,
   };
   countDay(days, { ok: outcome.body.ok, finished: run.finished });
@@ -271,6 +272,13 @@ async function handleIngest({ request }: { request: Request }) {
                 `&kickoff_at=gte.${run.season}-06-30&select=id,context:match_context!inner(match_id)`,
             )
           ).map(({ id }) => id),
+        publishedDays: async () =>
+          (
+            await serviceRest<Array<{ coverage_date: string }>>(
+              "daily_drops?status=eq.published&select=coverage_date",
+              { timeoutMs: requestTimeout(deadline) },
+            )
+          ).map((row) => row.coverage_date),
         attempts: async (missed) =>
           (
             await serviceRest<Array<{ coverage_date: string; started_at: string }>>(

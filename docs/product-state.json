@@ -158,7 +158,7 @@
     },
     {
       "surface": "Pipeline",
-      "truth": "Match data came back on 2026-12-28, when the live site stored three matches of 27 December from the renewed plan. The migrations up to 20261228150000 were applied by 2026-12-28 and read back. The nightly import refills missed match days. No show has been published since the one covering 2026-10-19: four runs on 2026-12-28 were withheld by their checks. The licence basis for the provider's standings endpoint is still not recorded in release_signoffs. The show covering 2026-09-19 left the public list between 2026-12-29 11:15 and 2026-12-30 00:47 UTC. The nightly refill withdraws a show when a stored match fact changes, which is the likely cause and is not confirmed.",
+      "truth": "Match data came back on 2026-12-28, when the live site stored three matches of 27 December from the renewed plan. The migrations up to 20261228150000 were applied by 2026-12-28 and read back. The nightly import refills missed match days. No show has been published since the one covering 2026-10-19: four runs on 2026-12-28 were withheld by their checks. The licence basis for the provider's standings endpoint is still not recorded in release_signoffs. The show covering 2026-09-19 left the public list between 2026-12-29 11:15 and 2026-12-30 00:47 UTC. The nightly refill withdrew it because the supplier's new copy of the match lacked a manager's yellow card, confirmed in the database on 2026-12-30. The refill now leaves days with a published show alone.",
       "promiseBoundary": "Do not promise a show for any given day. Say match data is arriving, not that daily shows are back, until a new coverage date is read from /api/public/drops/today."
     }
   ],
