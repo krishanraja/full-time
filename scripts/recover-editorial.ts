@@ -15,7 +15,10 @@ import {
   recordDraftOutcome,
 } from "../src/lib/pundit/editorial-repository.server";
 import { startEditorialStep } from "../src/lib/pundit/editorial-step.server";
-import { runDropPromiseChecks } from "../src/lib/pundit/promise-checks.server";
+import {
+  REQUIRED_HARNESS_NAMES,
+  runDropPromiseChecks,
+} from "../src/lib/pundit/promise-checks.server";
 import { compilePersonalityBaseline } from "../src/lib/pundit/personality/registry";
 import {
   verifiedOriginality,
@@ -27,6 +30,7 @@ import {
   finishRun,
   queueListeningReview,
 } from "../src/lib/pundit/daily-orchestrator.server";
+import { savedReview, reviewRequestId, type ReviewedRun } from "../src/lib/pundit/saved-review";
 import type { HarnessResult, PunditVariantCandidate } from "../src/lib/pundit/types";
 
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -37,6 +41,7 @@ if (relative(root, file).startsWith("..") || !file.endsWith(".json"))
 const manifest = JSON.parse(await readFile(file, "utf8")) as {
   dropId: string;
   matchId: string;
+  evidencePackId: string;
   coverageDate: string;
   originalScriptSha256: string;
   /** The most this one review may spend on models. */
@@ -117,7 +122,9 @@ try {
     !preflight.punditsWithSelectedVoice?.includes("zen")
   )
     throw Error(`Production preflight is not ready. ${preflight.blockers?.join(" ") ?? ""}`);
-  const { pack, claims } = await loadSealedEvidence(dropId);
+  const { pack, claims } = await loadSealedEvidence(dropId, manifest.evidencePackId);
+  if (pack.id !== manifest.evidencePackId || !claims.length)
+    throw Error("The sealed evidence or its claims are missing.");
   if (pack.matchId !== manifest.matchId) throw Error("Sealed match mismatch.");
   const { spans: originalitySources, version: originalityVersion } = await verifiedOriginality();
   const hard = runHardGates({
@@ -129,12 +136,24 @@ try {
   });
   report.hardChecks = hard;
   if (hard.some((item) => !item.passed)) throw Error("Free publication gates refused the repair.");
+  // Claiming the day clears the last receipt, so read a saved review first.
+  const scriptSha256 = hash(candidate.displayScript);
+  const freeChecks = new Set<string>(hard.map((item) => item.harness));
+  const [lastRun] = await serviceRest<ReviewedRun[]>(
+    `editorial_runs?coverage_date=eq.${coverageDate}&mode=eq.publication&select=request_id,mode,status,draft_revision,promise_checks&limit=1`,
+  );
+  const reviewed = savedReview(
+    lastRun,
+    scriptSha256,
+    REQUIRED_HARNESS_NAMES.filter((name) => !freeChecks.has(name)),
+  );
+  report.reusedReview = reviewed !== null;
   // The day lock excludes other writers. This request name comes from the exact
   // words, so the database refuses a second paid review of the same script.
   const run = await claimRun({
     coverageDate,
     mode: "publication",
-    requestId: `manual:recovery-${hash(candidate.displayScript)}`,
+    requestId: reviewed ? `manual:recorded-${scriptSha256}` : reviewRequestId(scriptSha256),
   });
   if (!run) throw Error("Recovery was not claimed.");
   runId = run.id;
@@ -151,16 +170,22 @@ try {
   const owner = { runId, claimToken, mode: "publication" as const };
   await startEditorialStep(owner, coverageDate, "claims");
   await startEditorialStep(owner, coverageDate, "write:zen");
-  // The approved amount is set aside before each call, so it cannot be passed.
-  const judged = await measureModelStep(
-    () => judgeCandidate({ candidate, pack, claims }),
-    Date.now(),
-    reviewBudgetUsd,
-  );
-  if (!judged.failed || !judged.unpricedRequests) report.costUsd = judged.costUsd;
-  if (judged.failed) throw Error(judged.failure);
-  report.editorialChecks = judged.value;
-  const results = [...hard, ...judged.value];
+  let review = reviewed;
+  if (reviewed) report.costUsd = 0;
+  else {
+    // The approved amount is set aside before each call, so it cannot be passed.
+    const judged = await measureModelStep(
+      () => judgeCandidate({ candidate, pack, claims }),
+      Date.now(),
+      reviewBudgetUsd,
+    );
+    if (!judged.failed || !judged.unpricedRequests) report.costUsd = judged.costUsd;
+    if (judged.failed) throw Error(judged.failure);
+    review = { checks: judged.value, costUsd: judged.costUsd };
+  }
+  if (!review) throw Error("No editorial review is available.");
+  report.editorialChecks = review.checks;
+  const results = [...hard, ...review.checks];
   if (!publicationDecision(results).publishable)
     throw Error("Independent editorial checks refused the repair.");
   const prior = await serviceRest<Array<{ attempt: number; result: HarnessResult }>>(
@@ -172,6 +197,7 @@ try {
     originalityVersion,
     claimToken,
     publicationRequested: true,
+    sealedPackId: pack.id,
     coverageDate,
     pack,
     claims,
@@ -180,7 +206,7 @@ try {
         candidate,
         status: "approved",
         attempts: attempt,
-        costUsd: Number(drops[0].generation_cost_usd ?? 0) + judged.costUsd,
+        costUsd: Number(drops[0].generation_cost_usd ?? 0) + review.costUsd,
         results,
         attemptResults: [
           ...attempts.map((value) => ({
