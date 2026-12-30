@@ -1,0 +1,3 @@
+Status: No Brentford 1-4 Newcastle show yet, and $1.12 of the $1.30 Krish approved is spent: $0.85 on the first run, $0.27 on a second review. The review refused four lines that treated the red card as the cause of the result, and one that was wrong: Harvey Barnes had no part in Newcastle's fourth goal. Those lines are corrected in `scripts/editorial-recovery/newcastle-2026-12-19-zen.json` and pass the free checks. The first review had passed the same lines, so one review can miss a real mistake. The $0.45 in the file is a proposed limit, not an approval.
+Next: Krish says yes or no to one more review and recording of the corrected script, at most $0.45.
+North Star check (2026-12-30): holds.
