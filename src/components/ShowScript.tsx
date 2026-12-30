@@ -50,7 +50,11 @@ export function ShowScript({
         disabled={disabled}
         className="tap inline-flex min-h-11 min-w-11 items-center disabled:opacity-50"
       >
-        <span className="textlink">{script ? "Read show" : "About this show"}</span>
+        {/* One word on screen, so four controls keep one line on a phone. */}
+        <span className="textlink">
+          {script ? "Read" : "About"}
+          <span className="sr-only">{script ? " show" : " this show"}</span>
+        </span>
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/80" />

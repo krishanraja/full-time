@@ -6,7 +6,7 @@ export const Route = createFileRoute("/legal/terms")({
   head: () =>
     pageSeo({
       path: "/legal/terms",
-      title: "Terms • Full Time",
+      title: "Terms · Full Time",
       description: "Terms of use for Full Time.",
     }),
   component: () => (

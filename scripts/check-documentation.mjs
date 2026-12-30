@@ -37,8 +37,9 @@ if (state) {
   // a stale product-state cannot pass by accident; it moves when the state is
   // genuinely reconciled, in the same commit.
   // 2026-09-27 is Premier League only, one match on Today, and the no-scroll frame.
-  // 2026-12-28 is You're on, the fourth tab.
-  if (state.asOf !== "2026-12-28")
+  // 2026-12-28 is You're on, the fourth tab. 2026-12-30 moves the work of
+  // 22 December from a local branch to live, and match data to restored.
+  if (state.asOf !== "2026-12-30")
     failures.push(`${statePath}: asOf must match this reconciliation`);
   if (state.product?.lifecycle !== "live-beta") failures.push(`${statePath}: lifecycle drifted`);
   if (

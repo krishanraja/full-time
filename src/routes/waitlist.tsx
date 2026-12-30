@@ -16,7 +16,7 @@ export const Route = createFileRoute("/waitlist")({
   head: () =>
     pageSeo({
       path: "/waitlist",
-      title: "Waitlist • Full Time",
+      title: "Launch note · Full Time",
       description:
         "Ask for one email when Full Time launches. All six AI Pundits are free during the beta.",
     }),
@@ -158,7 +158,7 @@ function Membership({
         </p>
       )}
       <HapticButton type="button" onClick={confirm} disabled={busy} className={action}>
-        {busy ? "Checking your place…" : uncertain ? "Retry" : "Join the waitlist"}
+        {busy ? "Checking your place…" : uncertain ? "Retry" : "Get the launch note"}
       </HapticButton>
     </>
   );

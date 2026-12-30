@@ -8,7 +8,7 @@ export const Route = createFileRoute("/pro")({
   head: () =>
     pageSeo({
       path: "/pro",
-      title: "Billing • Full Time",
+      title: "Billing · Full Time",
       description: "All six AI Pundits are free during the beta. Manage an existing subscription.",
       noindex: true,
     }),

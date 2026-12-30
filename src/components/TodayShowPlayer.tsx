@@ -20,6 +20,8 @@ import { coverageDateLabel, coverageDateShortLabel } from "@/lib/london-date";
 import type { Episode } from "@/data/mockEpisodes";
 import { canPause, playerStore, usePlayer, usePlayerControls } from "@/lib/player-store";
 import { isPreviewAudio } from "@/lib/playback-evidence";
+import { shareShowPath } from "@/lib/share-count";
+import { shareSiteLink } from "@/lib/share-link";
 import { splitGrounds } from "@/lib/match-split";
 import { clubDisplayName } from "@/lib/premier-league";
 import type { PunditId } from "@/lib/pundit/types";
@@ -660,6 +662,15 @@ export function TodayShowPlayer({
     if (active) playerStore.toggle();
     else playerStore.play(episode, [episode], resume);
   };
+  const share = async () => {
+    const path = await shareShowPath({ drop: match.dropId, pundit: madeBy, asset: "show" });
+    const { result } = await shareSiteLink(
+      path,
+      `${shown.name} on ${matchLabel(fixture) ?? "this match"}`,
+    );
+    if (result === "copied") setNotice("Link copied");
+    if (result === "failed") setNotice("Couldn’t share it. Try again.");
+  };
   const status = switchError ? (
     <span className="text-[#ff8877]">
       {switchError}{" "}
@@ -873,11 +884,7 @@ export function TodayShowPlayer({
                 : `${action} ${shown.name} on ${matchLabel(fixture) ?? "this match"}`
           }
         >
-          {pause ? (
-            <PauseGlyph className="size-[41%]" />
-          ) : (
-            <PlayGlyph className="size-[41%]" />
-          )}
+          {pause ? <PauseGlyph className="size-[41%]" /> : <PlayGlyph className="size-[41%]" />}
         </HapticButton>
         <ShowProgress episode={episode} resume={resume} ready={ready} />
       </section>
@@ -906,6 +913,15 @@ export function TodayShowPlayer({
           onToggle={toggle}
           error={active && player.status === "error" ? player.error : null}
         />
+        <HapticButton
+          hapticPattern="soft"
+          onClick={() => void share()}
+          disabled={!ready || busy}
+          className="tap inline-flex min-h-11 min-w-11 items-center disabled:opacity-50"
+        >
+          <span className="textlink">Share</span>
+          <span className="sr-only"> this show</span>
+        </HapticButton>
         <Dialog.Root
           open={expanded && panel?.name === "controls"}
           onOpenChange={setVisible("controls")}

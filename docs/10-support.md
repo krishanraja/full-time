@@ -9,7 +9,7 @@
 
 Be warm, brief, and specific. Use words a ten-year-old can understand. Say **AI Pundit** everywhere. Do not defend a bad output, hide behind the beta, or explain internal machinery before answering the question.
 
-Answer from the product inbox, krish@fulltime.fm, and sign as **Full Time**. Do not promise a release date (December 2026 was the target and will be missed; no new date is set), fix time, coverage expansion, refund, deletion completion, paid plan, or daily show without the owner and evidence needed to deliver it.
+Answer from the product inbox, krish@fulltime.fm, and sign as **Full Time**. Do not promise a release date (there is none until the release bar is met), fix time, coverage expansion, refund, deletion completion, paid plan, or daily show without the owner and evidence needed to deliver it.
 
 ## Canonical answers
 
@@ -63,6 +63,10 @@ No. Full Time is football commentary, not betting advice. Public forecast scores
 
 Premier League only. Teams says when clubs are missing or the list comes from last season. Older follows from other leagues stay saved but do not count.
 
+### What is You're on?
+
+It is a football phone-in on your own phone. Record fifteen seconds about your club, name three mates and send them the video. The host tells you what the league table shows; the host does not decide who is right. Your recording and the names stay on your device, and Full Time never hears them. To add a mate's answer, open their reply on your phone and add it yourself.
+
 ### What does following a team change?
 
 Everyone gets the same match. Following saves your choice on this device as a guest. Sign in and follow the club to keep that choice with your account. Signing in leaves the choices already saved there alone.
@@ -81,7 +85,7 @@ Open Settings and choose **Manage billing** on the account linked to your subscr
 
 ### Why will the audio not play?
 
-Choose **Retry** once. If the player is still loading, use the audio link or **Read show** when available. If the recording has been withdrawn, choose an available show and press Play. For help, send the match, AI Pundit, device, browser, exact message and time. Leave out sign-in links, tokens and private audio links.
+Choose **Retry** once. If the player is still loading, use the audio link or **Read** when available. If the recording has been withdrawn, choose an available show and press Play. For help, send the match, AI Pundit, device, browser, exact message and time. Leave out sign-in links, tokens and private audio links.
 
 ### Can I install it?
 
@@ -89,7 +93,7 @@ Yes, as a web app. On iPhone or iPad, use Share then Add to Home Screen. On supp
 
 ### Why are notifications unavailable?
 
-Morning notifications are paused during private verification. They stay off until the daily system proves reliable.
+Morning notifications are not switched on yet. They stay off until new shows arrive reliably.
 
 ### I want my account or data deleted.
 
@@ -120,7 +124,7 @@ Record the authenticated email and send the request to the privacy owner. Never 
 - **P2:** isolated playback, switching, auth, preference, generated avatar, pronunciation, or accessibility defect. Reproduce with evidence.
 - **P3:** feature, team, league, copy, or AI Pundit feedback. Record for product review.
 
-A tester's report of a wrong score, name, or fact is P1, whatever its tone: the December release bar counts every one ([`22-vision-and-beta.md`](./22-vision-and-beta.md)). Record answers to the three beta questions for the same bar.
+A tester's report of a wrong score, name, or fact is P1, whatever its tone: the release bar counts every one ([`22-vision-and-beta.md`](./22-vision-and-beta.md)). Record answers to the three beta questions for the same bar.
 
 ## Escalation
 

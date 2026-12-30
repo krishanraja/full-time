@@ -1,6 +1,7 @@
 import { useHydrated } from "@tanstack/react-router";
 import { Copy, Share2 } from "lucide-react";
 import { useState } from "react";
+import { shareSiteLink } from "@/lib/share-link";
 import { HapticButton } from "./HapticButton";
 
 type Props = { path: string; label: string; title: string; context: string };
@@ -11,23 +12,11 @@ export function ShareLink({ path, label, title, context }: Props) {
   const [copied, setCopied] = useState(false);
   const [manual, setManual] = useState("");
   async function share() {
-    // Share only a route chosen by the page. Never propagate auth codes,
-    // unrelated query parameters or the visitor's search.
-    const url = new URL(path, location.origin);
-    if (url.origin !== location.origin) return;
-    const link = url.toString();
     setCopied(false);
     setManual("");
-    try {
-      if (canShare) await navigator.share({ title, url: link });
-      else {
-        await navigator.clipboard.writeText(link);
-        setCopied(true);
-      }
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") return;
-      setManual(link);
-    }
+    const { result, link } = await shareSiteLink(path, title);
+    if (result === "copied") setCopied(true);
+    if (result === "failed") setManual(link);
   }
   const Icon = canShare ? Share2 : Copy;
   return (

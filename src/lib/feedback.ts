@@ -3,7 +3,7 @@
 // page names it for deletion requests, so both read the address from here.
 //
 // The three questions are the ones docs/22-vision-and-beta.md asks every
-// tester. The third is the Sean Ellis test the December release bar reads,
+// tester. The third is the Sean Ellis test the release bar reads,
 // so change the wording there and here together.
 
 export const FEEDBACK_EMAIL = "krish@fulltime.fm";

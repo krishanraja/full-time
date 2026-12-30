@@ -19,7 +19,7 @@ const post: AnswerPost = {
     {
       heading: "Step two: twenty-five checks per show",
       paragraphs: [
-        "Each AI Pundit’s script must pass twenty-five named checks before it can be published. Some are fixed rules that run without a model: every number must be licensed, every name must match the record, and the score has to be the score. The rest are independent judges, each scoring one quality such as insight, clarity, judgement or restraint against a written standard, with four out of five as the floor.",
+        "Each AI Pundit’s script must pass twenty-five named checks before it can be published. Some are fixed rules that run without a model: every number must be licensed, every name must match the record, and the score has to be the score. The rest are independent judges, each scoring one quality such as insight, clarity, judgement or restraint against a written standard, with four out of five as the floor, or three for humour.",
         "If a script falls short, it gets a targeted repair and is checked again. If it still fails, that edition is withheld.",
       ],
     },
@@ -68,7 +68,7 @@ const post: AnswerPost = {
   ],
   related: ["what-can-football-match-data-prove", "what-is-full-time"],
   datePublished: "2026-10-21",
-  dateModified: "2026-12-22",
+  dateModified: "2026-12-30",
   keywords: ["AI fact checking", "AI football show accuracy", "evidence pack", "Show me why"],
 };
 

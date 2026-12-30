@@ -166,6 +166,20 @@ async function playToday(context) {
     await progress.press("ArrowRight");
     assert.equal(Number(await progress.inputValue()), before + 1);
   });
+  // Sharing sends this exact show, plain, and nothing else from the address.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: async (data) => {
+        window.shared = data;
+      },
+    });
+  });
+  await button(page, "Share this show").press("Enter");
+  const sent = await page.waitForFunction(() => window.shared);
+  const { title, url } = await sent.jsonValue();
+  assert.match(title, /^The Reporter on /);
+  assert.match(new URL(url).search, /^\?drop=[^&]+&pundit=zen$/);
   await button(page, "The Gaffer").press("Enter");
   await button(page, /^Play The Gaffer/).waitFor();
   await button(page, /^Earlier match:/).press("Enter");

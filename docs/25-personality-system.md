@@ -43,8 +43,9 @@ license an unsupported title, relegation or tactical claim in a product show.
   no shouting or cartoon villain delivery. The actual ad's roast belongs to
   that story, not every subsequent show.
 
-Reporter, Gaffer and Numbers Guy keep their existing identities and timing
-ranges. Reporter B remains the separately approved recording. Five short
+Reporter, Gaffer and Numbers Guy keep their existing identities. Gaffer and
+Numbers Guy keep their timing ranges; The Reporter's changed on 28 December
+2026. Reporter B remains the separately approved recording. Five short
 product auditions have now been generated and heard by Krish; the feedback
 below separates casting from performance acceptance. No profile asserts
 automated narration is equivalent to its reference, and no code test approves a voice.
@@ -81,7 +82,12 @@ feedback and artifact hashes are linked from
 
 ## A script remembers the standard that made it
 
-Local candidate `product-personas-2026-10-26.3` retains shared speech
+**Current release (30 December 2026):** `product-personas-2026-12-28.2`. The Reporter is on profile
+`1.3.0`: 220 to 500 words, one to three minutes. The other five are on `1.1.0`: 330 to 450 words, two
+to three minutes. `src/lib/pundit/personality/release.json` is the owner. The rest of this section
+records how the October release, `product-personas-2026-10-26.3`, was made.
+
+That October release retains shared speech
 version `1.1.0` from the earlier local candidate. It includes the accepted writing contrasts, explicit reference-only
 scope and a plain-delivery clarity standard. The writer's output contract and
 all qualitative reviewers receive the examples through `spokenStyleBrief`;

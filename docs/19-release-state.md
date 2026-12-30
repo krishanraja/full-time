@@ -7,7 +7,7 @@
 
 ## Match mornings engineering closeout
 
-The code at `72ceed9` was tested against a disposable database. On 23 December, before merging, the public Today endpoint returned HTTP 200, no drop for 22 December and a latest edition covering 19 October. Playback was not checked. The branch was merged to `main` the same day (`109b1d4`, PR #154). Where another guide calls this work of 22 and 23 December local or proposed, it is now in `main`. A GitHub merge alone establishes neither the running revision (read live in Vercel) nor the schema (read live in Supabase).
+The code at `72ceed9` was tested against a disposable database. On 23 December, before merging, the public Today endpoint returned HTTP 200, no drop for 22 December and a latest edition covering 19 October. Playback was not checked. The branch was merged to `main` the same day (`109b1d4`, PR #154). A GitHub merge alone establishes neither the running revision (read live in Vercel) nor the schema (read live in Supabase).
 
 | Evidence | Result | What remains open |
 | --- | --- | --- |
@@ -52,7 +52,7 @@ The founder decided to launch publicly before the external launch gates are met.
 
 Waived by that snapshot: evaluation manifest and scripts, hard-gate evaluation approval, founder gold and humour samples, voice auditions and licensing review, forecast backtest and calibration, seven consecutive rehearsals, prediction receipts, the nine revision-bound sign-offs, research rights review, the 1.5 million character TTS floor, TTS alerting, and the pre-launch truthfulness gate.
 
-Still enforced on every drop by `publish_daily_drop()` and the workflow: sealed evidence and licensed claims, the 25 required harnesses per AI Pundit, distinct audio and a distinct licensed voice per published edition, transcript fidelity, script identity, loudness, true peak, speaking rate, five to eight minute duration, a measured 99 percent proper-name rate, share cards, asset reachability, and immutability after publication. Every one of those is a per-edition condition. From 2026-09-05 a drop publishes the editions that met them, and withholds the ones that did not, rather than withholding all six because one fell short. The length is now 120 to 180 seconds ([`24-listening-standard.md`](./24-listening-standard.md)).
+Still enforced on every drop by the workflow and `publish_reviewed_drop`: sealed evidence and licensed claims, the 25 required harnesses per AI Pundit, distinct audio and a distinct licensed voice per published edition, transcript fidelity, script identity, loudness, true peak, speaking rate, duration, a measured 99 percent proper-name rate, share cards, asset reachability, and immutability after publication. Every one of those is a per-edition condition. From 2026-09-05 a drop publishes the editions that met them, and withholds the ones that did not, rather than withholding all six because one fell short. The length is now 120 to 180 seconds, or 60 to 180 for The Reporter ([`24-listening-standard.md`](./24-listening-standard.md)).
 
 Code changes in the same revision:
 
@@ -98,7 +98,7 @@ Ruling (Krish, 2026-12-28): "get this feature live in a separate tab on the full
 | Reporter RSS                    | Retained                                                                          |
 | `/feed` page                    | Redirects to Today                                                                |
 | Supabase project                | `hzadscrqmyilbisexvyz`                                                            |
-| Release migrations              | Applied through `20260905060000` per commit records `ce44014` and `d4bc163`; `20260905080000` reflected in the regenerated types (`c0e2ed8`) |
+| Release migrations              | Applied through `20261228150000`, read back on 28 December 2026 ([data model](./04-data-model.md)). Earlier record: through `20260905060000` per commit records `ce44014` and `d4bc163`; `20260905080000` reflected in the regenerated types (`c0e2ed8`) |
 | First published drop            | One edition (The Romantic) published 2026-09-05 per commits `407be64` and `5ed4712`; four later matches carry a show, the newest covering 2026-10-19 (public readback, 2026-12-21) |
 
 Durable docs do not pin a deployment ID or SHA because committing that value immediately creates a newer revision. Deployment metadata and live readback remain authoritative.
@@ -125,7 +125,7 @@ The table above was reconciled against the repository record at `adddf64` on 202
 
 These are implementation facts, not external launch gates:
 
-- **Track record:** `/receipts` has no in-app entry since Today's entry was removed on 2026-09-27. In `main` since 2026-12-23 it shows only checked, settled results (`src/routes/receipts.tsx`). The raw table and the broader predictions endpoint still expose more and need review before registration is switched on.
+- **Track record:** `/receipts` has no in-app entry since Today's entry was removed on 2026-09-27. In `main` since 2026-12-23 it shows only checked, settled results (`src/routes/receipts.tsx`). Direct reads of the raw table were closed on 27 December 2026. The broader predictions endpoint still exposes more and needs review before registration is switched on.
 - **Legacy routes:** `/receipts`, `/archive`, `/episode/:id`, `/pro`, `/waitlist`, and the legal pages were not re-laid-out for the no-scroll frame and scroll inside the screen region.
 - **Personalization:** saved follows exist; a private club-built playlist does not.
 - **Local build limitation:** the 2026-08-11 Windows build emitted client, SSR, and Nitro bundles under Node 24.19.0, but Workflow registered zero steps and zero workflows. The manifest checker failed as designed. GitHub Actions run `31533126034` passed the same production gate on Ubuntu and Node 24 for merge `0933a63`; use Linux CI or a matching Vercel build as build authority.
@@ -146,7 +146,7 @@ These gates were waived by the founder override on 2026-09-04 and remain open wo
 - seven consecutive on-time six-variant rehearsals;
 - revision-bound legal, privacy, accessibility, monitoring, rollback, feed, and operational sign-offs.
 
-No public material may claim any of these were completed. The API-Football Pro plan confirmed on 2026-08-11 worked at the time: the ingest populated fixtures, events, statistics, lineups, and head-to-head data daily through 2026-09-03. It no longer holds: by 20 December 2026 the provider answered that free plans do not have access to this season. Restoring the plan, or replacing the source, is on Krish's list.
+No public material may claim any of these were completed. The API-Football Pro plan confirmed on 2026-08-11 worked at the time: the ingest populated fixtures, events, statistics, lineups, and head-to-head data daily through 2026-09-03. It no longer holds: by 20 December 2026 the provider answered that free plans do not have access to this season. Krish renewed it and the data came back on 28 December 2026 ([`28-match-data-access.md`](./28-match-data-access.md)).
 
 ## Go-live sequence
 
@@ -162,16 +162,16 @@ The commit record shows steps 1 to 5 completed by 2026-09-05: the override migra
 
 ## Pilot beta and December target, 2026-10-16
 
-Three rulings (Krish, 2026-10-16), recorded in the [roadmap decision log](./12-roadmap.md): Full Time is a B2C product in a pilot beta for invited Premier League fans; public release is targeted for December 2026 against the written bar in [`22-vision-and-beta.md`](./22-vision-and-beta.md); testers send feedback to krish@fulltime.fm. Settings gained **Send feedback** and the privacy page names the inbox (`src/lib/feedback.ts`). **Send feedback** and the privacy page were read back on production on 2026-12-21. The December target will be missed: the bar needs ten match days in a row with a show, and none has published since October. The bar stays and the release waits ([`22-vision-and-beta.md`](./22-vision-and-beta.md)). The release claims none of the waived gates above.
+Three rulings (Krish, 2026-10-16), recorded in the [roadmap decision log](./12-roadmap.md): Full Time is a B2C product in a pilot beta for invited Premier League fans; public release is targeted for December 2026 against the written bar in [`22-vision-and-beta.md`](./22-vision-and-beta.md); testers send feedback to krish@fulltime.fm. Settings gained **Send feedback** and the privacy page names the inbox (`src/lib/feedback.ts`). **Send feedback** and the privacy page were read back on production on 2026-12-21. The December target was missed: the bar needs ten match days in a row with a show, and none has published since October. The bar stays and the release waits ([`22-vision-and-beta.md`](./22-vision-and-beta.md)). The release claims none of the waived gates above.
 
 ## Next product sequence
 
-**First, publish a show again.** No match reaches the daily run because the match-data account is on a free plan that refuses this season ([`28-match-data-access.md`](./28-match-data-access.md)). Krish decides on the plan, and a session checks one match day with the evidence intake. The 16 waiting migrations were applied on 26 December, so the nightly import can store a match once the plan is paid. A public night also needs at least one approved voice, and none passes the live voice check today. Krish decided on 27 December that one to five shows are enough, and the two database changes that allow it were applied the same day ([data model](./04-data-model.md#a-public-night-with-fewer-than-six-shows)). The proof is a new coverage date read back from `/api/public/drops/today` ([`../NOW.md`](../NOW.md), "What is next"). Nothing below brings a listener back while the newest show is from October.
+**First, publish a show again.** The match data came back on 28 December 2026 ([`28-match-data-access.md`](./28-match-data-access.md)), the 16 waiting migrations were applied on 26 December, and The Reporter's voice has passed the live voice check since 28 December. What is missing is a show that clears every check and that Krish approves after hearing it. Krish decided on 27 December that one to five shows are enough for a public night, and the two database changes that allow it were applied the same day ([data model](./04-data-model.md#a-public-night-with-fewer-than-six-shows)). The proof is a new coverage date read back from `/api/public/drops/today` ([`../NOW.md`](../NOW.md), "What is next"). Nothing below brings a listener back while the newest show is from October.
 
 Second, open the beta: confirm `?utm_source=beta` reaches PostHog, with one test visit that presses Allow on the consent banner, then invite the first testers. Then:
 
 1. Read back the 2026-09-27 change on the matching deployment: twenty clubs on Teams, one Premier League match on Today, and no document scroll at phone sizes.
-2. Read back the settled-only `/receipts` page on the matching deployment, resolve the raw table and predictions endpoint, then decide whether to give it an entry in the product.
+2. Read back the settled-only `/receipts` page on the matching deployment, review the predictions endpoint, then decide whether to give it an entry in the product.
 3. Verify the sitemap, metadata, and legal copy against the matching deployment (`llms.txt`, Settings and the answer hub were read back on 2026-12-21).
 4. Backfill two seasons in bounded batches.
 5. Work the waived gates above in order of listener impact: voice review, humour review, legal and privacy sign-off, then evaluation and forecast evidence.

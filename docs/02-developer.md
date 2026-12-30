@@ -108,7 +108,7 @@ These rules protect the product contract:
 4. **Repair is targeted and bounded.** Passed beats stay frozen; failed beats receive at most `PUNDIT_MAX_ATTEMPTS` rounds (default two, ceiling ten), the first draft a free check refuses gives one round back, a run may only lower the limit, and the loop stops early when a round leaves the failed set unchanged.
 5. **Scripts and performance plans are separate.** Code renders only allowlisted delivery directions.
 6. **Audio verification fails closed.** Transcription or pronunciation outages cannot approve a take.
-7. **Publication is per edition.** The local workflow stops at listening review. Release requires distinct decisions for the exact approved revision, full private media verification and matching readback. See [the release runbook](./06-ops.md#review-and-release).
+7. **Publication is per edition.** The workflow stops at listening review. Release requires distinct decisions for the exact approved revision, full private media verification and matching readback. See [the release runbook](./06-ops.md#review-and-release).
 8. **Predictions are immutable after kickoff.** Settlement uses the original rule.
 9. **Player analytics come from real media events.** Never restore timer-based progress or simulated completion.
 10. **AI Pundit switching is transactional.** Load the requested media before committing UI state or saved preference.
@@ -148,7 +148,7 @@ The older `recap-generator.server.ts` and `episode-pipeline.functions.ts` remain
 - Cron and internal routes use the shared timing-safe `isCronAuthorized` helper. No public-key fallback is permitted.
 - New pages include title, description, canonical URL, social metadata, and honest loading, empty, error, and unavailable states.
 - `/feed` is a compatibility redirect to Today. Do not rebuild a standalone Feed tab.
-- The public shell contains Today, You're on, Teams, and Settings only. The local `/receipts` view stays unlisted and uses the settled-results endpoint. Do not equate a filtered page with database access control.
+- The public shell contains Today, You're on, Teams, and Settings only. The `/receipts` view stays unlisted and uses the settled-results endpoint. Do not equate a filtered page with database access control.
 
 ## Supabase rules
 
@@ -161,7 +161,7 @@ The older `recap-generator.server.ts` and `episode-pipeline.functions.ts` remain
 - Published variants, sealed evidence, registered predictions, and receipts preserve immutability.
 - Do not hand-edit `src/integrations/supabase/types.ts`; regenerate it from the confirmed target after schema changes.
 
-The local 23 December type snapshot was generated from the public schema on a disposable database with the repository migrations through `20261223003000`, using `@supabase/postgres-meta@0.96.9` and the existing PostgREST 14.5 type setting. It describes the proposed schema. Reconcile with an approved target before rollout and inspect any drift separately. Keep the matching schema probe in `daily-listen.ts` until that rollout is verified.
+The 23 December type snapshot was generated from the public schema on a disposable database with the repository migrations through `20261223003000`, using `@supabase/postgres-meta@0.96.9` and the existing PostgREST 14.5 type setting. Those migrations were applied to the live database on 26 December 2026. Reconcile with an approved target before rollout and inspect any drift separately. Keep the matching schema probe in `daily-listen.ts` until that rollout is verified.
 
 See [`04-data-model.md`](./04-data-model.md).
 

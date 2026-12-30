@@ -27,9 +27,9 @@ export const Route = createFileRoute("/archive")({
   head: () =>
     pageSeo({
       path: "/archive",
-      title: "Archive • Full Time",
+      title: "Archive · Full Time",
       description:
-        "Labelled archive and demo football audio. New narration is paused in pre-launch.",
+        "Older Full Time recordings, labelled as archive or demo. New shows are on Today.",
     }),
   component: ArchivePage,
 });
@@ -115,10 +115,7 @@ function ArchiveLocked() {
         </Link>
       </div>
       <div className="mt-6 text-center">
-        <Link
-          to="/"
-          className="textlink inline-flex min-h-11 items-center px-2 text-[15px]"
-        >
+        <Link to="/" className="textlink inline-flex min-h-11 items-center px-2 text-[15px]">
           Back to Today
         </Link>
       </div>
@@ -361,7 +358,9 @@ function ArchiveRow({
             className="flex min-h-11 flex-col justify-center gap-1"
           >
             {date}
-            <span className="textlink text-balance text-[17px] [overflow-wrap:anywhere]"><MatchLine label={match.matchLabel} /></span>
+            <span className="textlink text-balance text-[17px] [overflow-wrap:anywhere]">
+              <MatchLine label={match.matchLabel} />
+            </span>
           </Link>
         ) : (
           <>
@@ -379,11 +378,7 @@ function ArchiveRow({
           aria-label={`${playing ? "Pause" : status === "error" ? "Retry" : "Play"} ${match.matchLabel} · ${dateLabel(match.kickoffAt)}`}
           className="grid h-11 w-11 shrink-0 place-items-center bg-primary text-primary-foreground"
         >
-          {playing ? (
-            <PauseGlyph className="size-[18px]" />
-          ) : (
-            <PlayGlyph className="size-[18px]" />
-          )}
+          {playing ? <PauseGlyph className="size-[18px]" /> : <PlayGlyph className="size-[18px]" />}
         </HapticButton>
       ) : match.generatable && generationEnabled ? (
         <HapticButton

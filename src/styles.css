@@ -1547,10 +1547,19 @@ span.match-split-crest > img {
   min-height: 44px;
   flex: none;
   align-items: center;
-  column-gap: clamp(14px, 5vw, 24px);
+  /* Larger text takes a second line here and never prints one word on another. */
+  flex-wrap: wrap;
+  column-gap: clamp(10px, 3.2vw, 24px);
   margin-top: var(--options-gap);
   padding-inline: var(--gutter);
   white-space: nowrap;
+}
+
+/* The speed alone says enough where four controls share a narrow row. */
+@media (max-width: 374px), (max-width: 699px) and (max-height: 480px) {
+  .today-options svg {
+    display: none;
+  }
 }
 
 .today-spacer {
@@ -1762,6 +1771,7 @@ span.match-split-crest > img {
     align-self: center;
     margin-top: 0;
     padding: 0;
+    column-gap: clamp(10px, 2vw, 24px);
   }
   .today-screen > [role="alert"] {
     grid-area: message;

@@ -8,7 +8,7 @@ import { SITE_URL } from "@/lib/site-url";
 export const LLMS_ORIENTATION: readonly string[] = [
   "# Full Time",
   "",
-  "> One real football match. Six AI Pundits. Pick the brain you fancy.",
+  "> One real match. Six AI Pundits. Pick the brain you fancy.",
   "",
   "Full Time is an AI-native football audio product in a pilot beta. One set of checked",
   "match facts can support six distinct AI Pundits. Each writes a separate show",

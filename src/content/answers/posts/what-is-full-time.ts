@@ -20,7 +20,7 @@ const post: AnswerPost = {
       heading: "What you see when you open it",
       paragraphs: [
         "Check the date above the score. When there is no new show, Today can show an earlier match with its original date. A dimmed cover means there is no recording from that AI Pundit for this match.",
-        "Save the clubs you follow in Teams. Everyone gets the same match. In Settings you can choose your usual AI Pundit, sign in or send feedback.",
+        "Save the clubs you follow in Teams. Everyone gets the same match. You’re on is a phone-in: record fifteen seconds about your club, name three mates and send them the video. The recording stays on your device. In Settings you can choose your usual AI Pundit, sign in or send feedback.",
       ],
     },
     {
@@ -59,7 +59,7 @@ const post: AnswerPost = {
   ],
   related: ["who-are-the-six-ai-pundits", "how-does-full-time-check-the-facts"],
   datePublished: "2026-10-21",
-  dateModified: "2026-12-22",
+  dateModified: "2026-12-30",
   keywords: ["Full Time", "AI football podcast", "Premier League audio", "AI Pundit"],
 };
 

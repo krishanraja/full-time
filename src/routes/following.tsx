@@ -11,7 +11,7 @@ export const Route = createFileRoute("/following")({
   head: () =>
     pageSeo({
       path: "/following",
-      title: "Teams • Full Time",
+      title: "Teams · Full Time",
       description:
         "Save the Premier League clubs you care about, and listen to the featured match.",
       noindex: true,
@@ -57,11 +57,11 @@ function Following() {
             ? "This tab only. Storage unavailable."
             : !count
               ? follows.signedIn
-                ? "Choose teams for your account. Same match for everyone."
-                : "Choose teams on this device. Same match for everyone."
+                ? "Choose teams for your account. Today shows everyone the same match."
+                : "Choose teams on this device. Today shows everyone the same match."
               : follows.signedIn
-                ? "Saved to your account. Same match for everyone."
-                : "Saved on this device. Same match for everyone.";
+                ? "Saved to your account. Today shows everyone the same match."
+                : "Saved on this device. Today shows everyone the same match.";
 
   return (
     <div className="teams-screen flex min-h-0 flex-1 flex-col">

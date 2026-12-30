@@ -13,7 +13,7 @@ Full Time turns one set of checked football facts into six complete shows, each 
 
 The product should feel great because it is AI. It does not try to hide the machine or recreate a human studio. AI makes six full, genuinely different readings of one match practical. Deterministic evidence controls keep the shared facts real and show where those facts stop.
 
-Full Time is a B2C product for football fans, in a pilot beta since 2026-10-16. Public release was targeted for December 2026 (Rulings, Krish, 2026-10-16) and will be missed; the bar stands and the release waits. Why it exists, where it is going, the beta, and the December release bar live in [`22-vision-and-beta.md`](./22-vision-and-beta.md). This document is the contract the product keeps along the way.
+Full Time is a B2C product for football fans, in a pilot beta since 2026-10-16. Public release has no date: it happens when the written bar is met (Ruling, Krish, 2026-12-30). December 2026 was the first target and was missed. Why it exists, where it is going, the beta, and the release bar live in [`22-vision-and-beta.md`](./22-vision-and-beta.md). This document is the contract the product keeps along the way.
 
 ## The first experience
 
@@ -104,7 +104,7 @@ The simple public form is: **The data shows what happened, but not always why.**
 2. up to three recorded facts or derivations supporting it;
 3. a short boundary saying what the facts cannot prove.
 
-Cards come from a sealed evidence pack and licensed claim IDs selected by the published edition. The 22 December local release process fixes that edition to the reviewed pack. Historical editions use the pack identified by licensed claims or the latest eligible sealed pack. Missing support removes the card. A recording with a factual error needs a separate hold.
+Cards come from a sealed evidence pack and licensed claim IDs selected by the published edition. Since 23 December 2026 the release process fixes that edition to the reviewed pack. Historical editions use the pack identified by licensed claims or the latest eligible sealed pack. Missing support removes the card. A recording with a factual error needs a separate hold.
 
 ## Switching and fallback
 
@@ -124,7 +124,7 @@ Accountability supports the show; it is not the front door and it is never a bet
 
 Predictions lock before kickoff when that system is enabled. Settlement uses the original test. Wrong calls remain part of the record. Primary public copy should say what the AI Pundit said, what happened, and what it missed. Internal metrics such as calibration, Brier score, and log loss belong behind optional detail and only after release evidence allows them to be public.
 
-The 22 December local branch gives the unlisted `/receipts` route a settled-only view. It pairs the original result call and recorded test with the outcome, including losses and partial misses. The current registration process tests shot count or expected goals. A conflicting record waits for review. Each share link identifies one call. Today’s entry was removed on 27 September and stays absent. Registration remains off. The direct database policy and legacy predictions API require a separate review before activation.
+Since 23 December 2026 the unlisted `/receipts` route has a settled-only view. It pairs the original result call and recorded test with the outcome, including losses and partial misses. The current registration process tests shot count or expected goals. A conflicting record waits for review. Each share link identifies one call. Today’s entry was removed on 27 September and stays absent. Registration remains off. The direct database policy and legacy predictions API require a separate review before activation.
 
 ## Beta and personalization
 
@@ -138,7 +138,7 @@ Full Time is a live beta by founder override since 2026-09-04, run as a pilot be
 
 - All six AI Pundits are free and selectable without an account.
 - Testers send feedback to krish@fulltime.fm, from Settings or directly.
-- Public release was targeted for December 2026, will miss that date, and waits for the bar in [`22-vision-and-beta.md`](./22-vision-and-beta.md).
+- Public release has no date (Ruling, Krish, 2026-12-30). It missed December 2026 and waits for the bar in [`22-vision-and-beta.md`](./22-vision-and-beta.md).
 - The daily run makes each AI Pundit edition and withholds one that falls short. In `main` since 2026-12-23, an edition that passes waits for a private listening review before a person releases it. Nothing has published since the show covering 2026-10-19 (public readback, 2026-12-21; [`19-release-state.md`](./19-release-state.md)).
 - New checkout, paid promotion, prediction registration, and public forecast scores remain disabled.
 - Existing subscribers can still manage billing.
@@ -167,7 +167,7 @@ Full Time is not:
 Launch requires one exact revision to pass:
 
 - every hard gate, with no unsupported film or tactical claim;
-- median 4/5 or higher on every required qualitative dimension;
+- median 4/5 or higher on every required qualitative dimension, and 3/5 or higher on humour;
 - 80% blind AI Pundit identification and casual-fan comprehension;
 - 70% preference over the current and generic baselines;
 - zero incorrect audio numbers and 99% verified proper-name pronunciation;
