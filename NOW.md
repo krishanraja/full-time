@@ -40,6 +40,7 @@ Objection it answers: "AI-generated editorial cannot be held to a standard." Her
 
 <!-- north-star-state {"week_of":"2026-12-28","week_target":268,"current":0,"current_as_of":"2026-12-28","current_source":"Supabase FullTime listens: listeners with listens on two or more days in the last 7, read-only","urgency":5,"urgency_reason":"under 40% of the week's target two weeks running (0% now)"} --> **North Star number: U5, needs a new plan.** Listeners who come back within the same week: 0, against 268 this week, 268 to go, on the way to 10,000 by 31 May 2027. This number needs a new plan. The next step that moves it goes first, every time, and other building carries on.
 
+- The saved Brentford 1-4 Newcastle script now says "an afternoon Brentford had led early", because their goal came in the fourth minute and "began with Brentford in front" was not exact. It passes the free checks. Nothing was spent. (2026-12-30)
 - The second recording of the Brentford 1-4 Newcastle script was refused for the same reason, and the record now names it: "Ouattara" was heard as "Wataru". The two recordings are nearly identical, so repeating the same words would fail again. The saved script now leaves that one name out and passes the free checks. The changed words need a new paid review, about $0.25. AI fees for this match stay at $1.37. For later shows, a pronunciation entry for Ouattara needs Krish to approve it by ear. (2026-12-30)
 - Krish approved one more recording of the Brentford 1-4 Newcastle script, with voice credits and no AI fees. A script that passed its review can now be recorded again on that same review. Each further recording has its own number and can run once. (2026-12-30)
 - No Brentford 1-4 Newcastle show. The corrected script passed every check, and its recording was withheld because 28 of 29 names were recognised. Every other audio check passed. AI fees for this match are $1.37. Of 17 measured recordings since 31 August, 6 failed the names check, each by one name, and the record never said which. A refused recording now keeps the missed names and what was heard. The pass mark is unchanged. The earlier explanation, that two initials caused the first refusal, was an inference and is not proven. (2026-12-30)
@@ -74,7 +75,7 @@ Earlier bullets are archived verbatim in `docs/history/LOG.md`, newest first.
 
 ## What is next and what is waiting on Krish
 
-- Next (2026-12-30): Krish says yes or no to one review and one recording of the changed script, at most $0.45 in AI fees.
+- Next (2026-12-30): Krish says yes or no to one review and one recording of this script, at most $0.45 in AI fees.
 - Waiting on Krish, separate from the next show: choose a lawyer to check the consent banner's wording and answer the open questions in `docs/11-legal.md`. The banner is already live. Clears when the answers are recorded there.
 - Hold launch and new checkout. The [engineering closeout](docs/19-release-state.md#match-mornings-engineering-closeout) records a simulated return and a direct database access gap. Follow the [release checklist](docs/launch-checklist.md) before resuming publication.
 - Open: one signed-in test play, to prove the count works. Clears when that play appears in `listens`.
