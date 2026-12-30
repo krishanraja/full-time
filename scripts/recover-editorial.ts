@@ -30,7 +30,12 @@ import {
   finishRun,
   queueListeningReview,
 } from "../src/lib/pundit/daily-orchestrator.server";
-import { savedReview, reviewRequestId, type ReviewedRun } from "../src/lib/pundit/saved-review";
+import {
+  savedReview,
+  recordingRequestId,
+  reviewRequestId,
+  type ReviewedRun,
+} from "../src/lib/pundit/saved-review";
 import type { HarnessResult, PunditVariantCandidate } from "../src/lib/pundit/types";
 
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -42,13 +47,17 @@ const manifest = JSON.parse(await readFile(file, "utf8")) as {
   dropId: string;
   matchId: string;
   evidencePackId: string;
+  /** 2 or more: record a reviewed script again. Such a run never pays for a review. */
+  recording?: number;
   coverageDate: string;
   originalScriptSha256: string;
   /** The most this one review may spend on models. */
   reviewBudgetUsd: number;
   candidate: PunditVariantCandidate;
 };
-const { dropId, coverageDate, reviewBudgetUsd } = manifest;
+const { dropId, coverageDate, reviewBudgetUsd, recording = 1 } = manifest;
+if (!Number.isSafeInteger(recording) || recording < 1 || recording > 5)
+  throw Error("Invalid recording number.");
 if (!(reviewBudgetUsd > 0 && reviewBudgetUsd <= 1))
   throw Error("The manifest needs a review budget of at most one dollar.");
 const candidate: PunditVariantCandidate = {
@@ -146,14 +155,19 @@ try {
     lastRun,
     scriptSha256,
     REQUIRED_HARNESS_NAMES.filter((name) => !freeChecks.has(name)),
+    recording,
   );
   report.reusedReview = reviewed !== null;
+  if (recording > 1 && !reviewed)
+    throw Error("A further recording needs the passing review of the same words.");
   // The day lock excludes other writers. This request name comes from the exact
   // words, so the database refuses a second paid review of the same script.
   const run = await claimRun({
     coverageDate,
     mode: "publication",
-    requestId: reviewed ? `manual:recorded-${scriptSha256}` : reviewRequestId(scriptSha256),
+    requestId: reviewed
+      ? recordingRequestId(scriptSha256, recording)
+      : reviewRequestId(scriptSha256),
   });
   if (!run) throw Error("Recovery was not claimed.");
   runId = run.id;
