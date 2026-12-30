@@ -1,0 +1,3 @@
+Status: No Brentford 1-4 Newcastle show. The corrected script passed every check, and its recording was withheld because 28 of 29 names were recognised. Every other audio check passed. AI fees for this match are $1.37. Of 17 measured recordings since 31 August, 6 failed the names check, each by one name, and the record never said which. A refused recording now keeps the missed names and what was heard. The pass mark is unchanged. The earlier explanation, that two initials caused the first refusal, was an inference and is not proven.
+Next: Krish decides whether to record this script once more, now that a refusal names its cause.
+North Star check (2026-12-30): holds.

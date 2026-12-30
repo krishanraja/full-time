@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { countVerifiedProperNames, normalize, usedProperNames } from "./pronunciation.server";
+import {
+  countVerifiedProperNames,
+  missedProperNames,
+  normalize,
+  usedProperNames,
+} from "./pronunciation.server";
 
 const entities = ["Erling Haaland", "Bukayo Saka", "Manchester City", "Ødegaard", "Arsenal"];
 
@@ -92,5 +97,17 @@ describe("transcript-based proper-name verification", () => {
 
   it("normalises diacritics and punctuation", () => {
     expect(normalize("Ødegaard's")).toBe("odegaard s");
+  });
+});
+
+describe("missedProperNames", () => {
+  it("names each mention it could not hear and agrees with the count", () => {
+    const mentions = ["Brentford", "Valdimarsson", "Damsgaard", "Newcastle"];
+    const heard = "Brentford bring on Valdemarsen for Damsgard against Newcastle";
+    expect(missedProperNames(mentions, heard)).toEqual(["Valdimarsson"]);
+    expect(countVerifiedProperNames(mentions, heard)).toBe(3);
+  });
+  it("is empty when every name was heard", () => {
+    expect(missedProperNames(["Barnes"], "Barnes scores")).toEqual([]);
   });
 });
