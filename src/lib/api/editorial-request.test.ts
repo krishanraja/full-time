@@ -1,5 +1,10 @@
-import { expect, it, vi } from "vitest";
-import { editorialRequest, publicRunOutcome } from "./editorial-request";
+import { describe, expect, it, vi } from "vitest";
+import {
+  editorialMode,
+  editorialRequest,
+  manualRunToken,
+  publicRunOutcome,
+} from "./editorial-request";
 import { showBlocker } from "../pundit/show-eligibility";
 
 const input = (query: string) =>
@@ -297,3 +302,17 @@ it("keeps an unkeyed manual dispatch stable across equivalent requests and a cha
     vi.stubEnv("PRELAUNCH_MODE", "true");
     expect(await key(day)).toBe(release);
   }));
+
+describe("a lower model budget for one manual run", () => {
+  const read = (budget: string) =>
+    editorialRequest(new URLSearchParams({ date: "2026-12-19", budget }), new Date("2026-12-30"));
+  it("is read in dollars and leaves the run able to reach review", () => {
+    const parsed = read("1.30");
+    expect(parsed?.budgetUsd).toBe(1.3);
+    expect(editorialMode(parsed!, false)).toBe("publication");
+    expect(manualRunToken(parsed!, null)).toMatch(/budget-1\.3$/);
+  });
+  it.each(["", "0", "0.00", "6.01", "9", "-1", "1e1", "1.305"])("refuses %j", (budget) => {
+    expect(read(budget)).toBeNull();
+  });
+});

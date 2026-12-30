@@ -50,7 +50,7 @@ async function handle({ request }: { request: Request }) {
       { error: "Invalid request. A manual run needs an explicit completed London date." },
       { status: 400 },
     );
-  const { coverageDate, matchId, punditIds, maxAttempts } = parsed;
+  const { coverageDate, matchId, punditIds, maxAttempts, budgetUsd } = parsed;
   const mode = editorialMode(parsed, process.env.PRELAUNCH_MODE !== "false");
   if (mode === "full_rehearsal" && process.env.ENABLE_PRIVATE_REHEARSALS !== "true")
     return Response.json({ error: "Private rehearsals are disabled." }, { status: 409 });
@@ -86,6 +86,7 @@ async function handle({ request }: { request: Request }) {
         matchId,
         punditIds: punditIds?.length ? punditIds : undefined,
         maxAttempts,
+        budgetUsd,
       },
     ]);
     console.log(

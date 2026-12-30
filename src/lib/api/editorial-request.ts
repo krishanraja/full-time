@@ -5,7 +5,7 @@ import { PUNDIT_IDS } from "@/lib/pundit/types";
 // Validate before allocating a durable run. An empty or misspelled subset
 // must never turn a one-voice diagnostic into six writing attempts.
 export function editorialRequest(query: URLSearchParams, now = new Date()) {
-  const allowed = new Set(["date", "matchId", "pundits", "attempts", "token"]);
+  const allowed = new Set(["date", "matchId", "pundits", "attempts", "budget", "token"]);
   for (const key of query.keys()) {
     if (!allowed.has(key) || query.getAll(key).length !== 1) return null;
   }
@@ -16,11 +16,15 @@ export function editorialRequest(query: URLSearchParams, now = new Date()) {
   const coverageDate = query.get("date") ?? currentCoverageDate(now);
   const matchId = query.get("matchId") ?? undefined;
   const attempts = query.get("attempts");
+  // Dollars. It can only lower the run's own limit, which the workflow checks.
+  const budget = query.get("budget");
   if (
     !z.iso.date().safeParse(coverageDate).success ||
     coverageDate > currentCoverageDate(now) ||
     (matchId !== undefined && !/^[a-zA-Z0-9_-]{1,100}$/.test(matchId)) ||
-    (attempts !== null && !/^([1-9]|10)$/.test(attempts))
+    (attempts !== null && !/^([1-9]|10)$/.test(attempts)) ||
+    (budget !== null &&
+      (!/^\d(\.\d{1,2})?$/.test(budget) || Number(budget) <= 0 || Number(budget) > 6))
   )
     return null;
   const subset = z
@@ -41,6 +45,7 @@ export function editorialRequest(query: URLSearchParams, now = new Date()) {
     matchId,
     punditIds: subset.data,
     maxAttempts: attempts ? Number(attempts) : undefined,
+    budgetUsd: budget ? Number(budget) : undefined,
   };
 }
 
@@ -52,9 +57,10 @@ export function manualRunToken(
   token: string | null,
 ) {
   if (token) return `manual:${token}`;
-  const { coverageDate, matchId, punditIds, maxAttempts } = input;
+  const { coverageDate, matchId, punditIds, maxAttempts, budgetUsd } = input;
   const voices = punditIds?.slice().sort().join(",");
-  return ["manual:daily", coverageDate, matchId, voices, maxAttempts].join("/");
+  const key = ["manual:daily", coverageDate, matchId, voices, maxAttempts].join("/");
+  return budgetUsd === undefined ? key : `${key}/budget-${budgetUsd}`;
 }
 
 export function editorialMode(
