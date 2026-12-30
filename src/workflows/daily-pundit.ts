@@ -56,6 +56,9 @@ export type DailyPunditWorkflowInput = {
   /** Cap the repair rounds for this run. Only ever lowers the environment's
    *  ceiling, so a diagnostic cannot quietly make the daily show cheaper. */
   maxAttempts?: number;
+  /** Spend at most this many dollars on models, never more than the run limit.
+   *  It changes no check, so a run with a budget can still go to review. */
+  budgetUsd?: number;
 };
 
 export type DailyRunMode = "full_rehearsal" | "publication";
@@ -68,7 +71,13 @@ function assertCoverageDate(value: string) {
   return value;
 }
 
-function validateRun({ mode, punditIds, maxAttempts, matchId }: DailyPunditWorkflowInput) {
+function validateRun({
+  mode,
+  punditIds,
+  maxAttempts,
+  matchId,
+  budgetUsd,
+}: DailyPunditWorkflowInput) {
   if (mode !== "full_rehearsal" && mode !== "publication") throw new Error("Unknown run mode.");
   if (mode === "publication" && (punditIds !== undefined || maxAttempts !== undefined))
     throw new Error("An explicit diagnostic cannot publish.");
@@ -86,6 +95,11 @@ function validateRun({ mode, punditIds, maxAttempts, matchId }: DailyPunditWorkf
   )
     throw new Error("Invalid attempt limit.");
   if (
+    budgetUsd !== undefined &&
+    (typeof budgetUsd !== "number" || !(budgetUsd > 0 && budgetUsd <= RUN_MODEL_LIMIT_USD))
+  )
+    throw new Error("Invalid model budget.");
+  if (
     matchId !== undefined &&
     (typeof matchId !== "string" || !/^[a-zA-Z0-9_-]{1,100}$/.test(matchId))
   )
@@ -96,6 +110,7 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
   "use workflow";
   validateRun(input);
   const coverageDate = assertCoverageDate(input.coverageDate);
+  const runLimitUsd = input.budgetUsd ?? RUN_MODEL_LIMIT_USD;
   const run = await claimEditorialRunStep({ ...input, coverageDate });
   if (!run) return { skipped: true, reason: "An idempotent run is already active or passed." };
 
@@ -113,7 +128,7 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
       coverageDate,
       owner,
       input.punditIds,
-      RUN_MODEL_LIMIT_USD,
+      runLimitUsd,
     );
     if ("failed" in prepared) {
       ledger.claim = prepared;
@@ -123,7 +138,7 @@ export async function dailyPunditWorkflow(input: DailyPunditWorkflowInput) {
     // Preparation returns only the requested pundits whose voice is cleared.
     const writing = PUNDIT_IDS.filter((punditId) => prepared.clearedPundits.includes(punditId));
     if (!writing.length) throw new Error("No requested AI Pundit has a cleared voice.");
-    const limitUsd = (RUN_MODEL_LIMIT_USD - prepared.claimCostUsd) / writing.length;
+    const limitUsd = (runLimitUsd - prepared.claimCostUsd) / writing.length;
     const replies = await Promise.allSettled(
       writing.map((punditId) =>
         generatePunditStep({

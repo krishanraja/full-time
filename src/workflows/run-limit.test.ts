@@ -135,3 +135,18 @@ it("keeps the money for an unconfirmed call set aside and stops waiting requests
   expect(reading).toMatchObject({ failed: true, unpricedRequests: 1 });
   expect(requests).toBe(1);
 });
+
+it("holds a run to a lower budget and still treats it as a public run", async () => {
+  cleared = ["zen"];
+  await expect(dailyPunditWorkflow({ ...publish, budgetUsd: 1.3 })).rejects.toThrow(
+    /spending limit/,
+  );
+  expect(steps.prepareEditorialStep.mock.calls[0][4]).toBe(1.3);
+  expect(requests).toBeGreaterThan(1);
+  expect(billed).toBeLessThanOrEqual(1.3);
+});
+
+it.each([0, -1, 6.01, Number.NaN])("refuses a budget of %s before any work", async (budgetUsd) => {
+  await expect(dailyPunditWorkflow({ ...publish, budgetUsd })).rejects.toThrow(/model budget/);
+  expect(steps.claimEditorialRunStep).not.toHaveBeenCalled();
+});
