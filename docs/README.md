@@ -80,7 +80,7 @@ For the current alpha sprint, read the [alpha readiness handoff](./26-alpha-read
 | [`19-release-state.md`](./19-release-state.md)                         | Current                          | Live source, enabled state, gaps, blockers, and next operator sequence                 |
 | [`20-research-intake.md`](./20-research-intake.md)                     | Current                          | Private source intake, rights attestation, and corpus procedure                        |
 | [`21-go-to-market-agent.md`](./21-go-to-market-agent.md)               | Current and binding              | Autonomous marketing and sales briefing, proof map, objections, and action limits      |
-| [`22-vision-and-beta.md`](./22-vision-and-beta.md)                     | Current                          | Why Full Time exists, where it is going, the pilot beta, feedback, and the December release bar |
+| [`22-vision-and-beta.md`](./22-vision-and-beta.md)                     | Current                          | Why Full Time exists, where it is going, the pilot beta, feedback, and the release bar        |
 | [`23-answer-hub.md`](./23-answer-hub.md)                               | Current                          | The `/answers` hub: quality bar, question sourcing, weekly brief, and how to add a post |
 | [`24-listening-standard.md`](./24-listening-standard.md)               | Current                          | Spoken writing, audition, recording and complete listening review bar                 |
 | [`25-personality-system.md`](./25-personality-system.md)               | Current                          | Versioned product persona ownership, voice continuity and growth boundary            |
@@ -110,7 +110,7 @@ Three files in this folder never direct current work: `14-build-plan.md` and `15
 | Settled record     | A completed AI Pundit claim showing what was said, what happened, and what was missed                   |
 | Pre-launch         | The state before 2026-09-04: preview visible while automated publication, billing, and public launch stayed disabled |
 | Live beta          | The state since the 2026-09-04 founder override: public, free, each edition released by a person after listening, external launch gates waived and open                                                                                         |
-| Pilot beta         | The live beta run as a B2C pilot since 2026-10-16: invited Premier League fans, feedback to krish@fulltime.fm, and a written bar for the release, which will miss its December 2026 target ([`22-vision-and-beta.md`](./22-vision-and-beta.md)) |
+| Pilot beta         | The live beta run as a B2C pilot since 2026-10-16: invited Premier League fans, feedback to krish@fulltime.fm, and a written bar for the release, which has no date until the bar is met ([`22-vision-and-beta.md`](./22-vision-and-beta.md)) |
 | Launch-ready       | Every revision-bound editorial, audio, operational, rights, legal, accessibility, and human gate passes |
 
 ## Documentation rules

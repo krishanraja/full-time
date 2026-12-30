@@ -68,7 +68,8 @@
   ],
   "implemented": {
     "today": [
-      "Read show opens the released display script with the match, date, AI Pundit and synthetic audio disclosure. Reading and checking proof are silent and keep the selected edition while a new match arrives. With no written version, About this show explains the omission.",
+      "Share sends a link to the exact show through the phone's own menu. Shared links are plain and not counted.",
+      "Read opens the released display script with the match, date, AI Pundit and synthetic audio disclosure. Reading and checking proof are silent and keep the selected edition while a new match arrives. With no written version, About explains the omission.",
       "Today shows one Premier League match at a time and says plainly which game it is: the competition and a short date, then a scoreboard with both club crests, the clubs' short names, and the score, the score in a seal in both clubs’ colours and the losing side muted.",
       "Chevrons beside the date step to an earlier or later match. GET /api/public/drops/today?pundit=<id>[&drop=<uuid>] returns up to eight Premier League matches with at least one published show, newest first by coverage date, plus an explicitly requested older match when available, each with its fixture, crests, the AI Pundits who published for it in the fixed six-pundit order, and its canonical AI Pundit. The recent field is gone.",
       "The six printed AI Pundit covers form a rail under the scoreboard. It is the one novelty element: one match, six AI Pundits. An AI Pundit without a show for this match is dimmed, and a tap on it says \"No show from X for this match.\" The rail always names who made the show on screen.",
@@ -177,7 +178,7 @@
       "A guaranteed daily publishing service, or a guarantee that all six AI Pundits appear on any given day",
       "A commercial sponsor package",
       "An approved white-label offer",
-      "A public release date. The December 2026 target (Ruling, Krish, 2026-10-16) will be missed according to the 2026-12-21 update in docs/22-vision-and-beta.md. The bar is unchanged and only Krish sets a new target.",
+      "A public release date. There is none until the release bar in docs/22-vision-and-beta.md is met (Ruling, Krish, 2026-12-30). The bar is unchanged.",
       "A forecast-performance claim"
     ]
   },

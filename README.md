@@ -12,7 +12,7 @@ The product is meant to feel brilliant because it is AI, not like a cheaper imit
 
 ## Where it is going
 
-Full Time is a B2C product for football fans, in a pilot beta. Public release was targeted for December 2026; that date will be missed, because the written bar has not been met and does not relax. Why it exists, where it is going, and the bar the release has to clear are in [`docs/22-vision-and-beta.md`](./docs/22-vision-and-beta.md). Testers: tell us what you think at **krish@fulltime.fm**, or tap **Send feedback** in Settings.
+Full Time is a B2C product for football fans, in a pilot beta. Public release has no date: it happens when the written bar is met. December 2026 was the first target and was missed. Why it exists, where it is going, and the bar the release has to clear are in [`docs/22-vision-and-beta.md`](./docs/22-vision-and-beta.md). Testers: tell us what you think at **krish@fulltime.fm**, or tap **Send feedback** in Settings.
 
 ## Restoring daily coverage
 
@@ -24,7 +24,7 @@ Operators should [trace one missing match day](docs/06-ops.md) before retrying a
 
 | Surface     | Repository and public site read on 2026-12-21; details in [`docs/19-release-state.md`](./docs/19-release-state.md) |
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Lifecycle   | Live beta by founder override since 2026-09-04, run as a pilot beta for invited fans since 2026-10-16; the December 2026 release target will be missed |
+| Lifecycle   | Live beta by founder override since 2026-09-04, run as a pilot beta for invited fans since 2026-10-16; public release has no date until the written bar is met |
 | Production  | [fulltime.fm](https://fulltime.fm) serves the four-tab AI Pundit shell                                                                  |
 | Navigation  | Today, You're on, Teams, Settings, in a frame that never scrolls                                                                        |
 | Today       | One Premier League match at a time: competition, date, crests, score, the six AI Pundits as a rail, the player, and Show me why proof  |

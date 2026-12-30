@@ -213,7 +213,7 @@ generic message only, which is why the fault stayed undiagnosed from
    verify it reaches the intended club-first listener flow and measure same-
    week returning listeners against `docs/NORTH_STAR.md`. The recorded 27
    October value was 0 against 10 for the week (U4); the current reading is in
-   `NOW.md`. Quote that one, with its date. The December release bar and tester questions
+   `NOW.md`. Quote that one, with its date. The release bar and tester questions
    are in `docs/22-vision-and-beta.md`.
 
 **Immediate next action:** step 2 above, on the match named in `NOW.md`, with

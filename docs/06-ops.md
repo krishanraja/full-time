@@ -186,7 +186,7 @@ The other GitHub workflows that reach production are manual recovery only. Every
 
 ### Check ten match mornings
 
-The release operator owns the first two measures in the [beta release bar](22-vision-and-beta.md#the-december-release-bar). The alarm can clear after a gap. A new show does not erase a missed morning.
+The release operator owns the first two measures in the [beta release bar](22-vision-and-beta.md#the-release-bar). The alarm can clear after a gap. A new show does not erase a missed morning.
 
 1. With approval for the named database and dates, start from a separately verified Premier League calendar. Set `DAY` to the last coverage date whose 07:00 London deadline the **following morning** has passed. For a weekly reading include every intervening calendar date back through at least ten match days, up to 366 dates. A day with three finals counts once.
 2. Set `CALENDAR_FILE` to a private JSON file. Supply dates in order, with a verified final count from 0 to 10. Only use 0 for a confirmed day without a final. Never fill gaps from missing intake rows. Here is an illustrative two-day input.

@@ -41,7 +41,7 @@ No name, email, network address or raw token is stored. The token is taken out o
 1. Counsel approves the consent wording, and says how long rows are kept and how a listener has theirs deleted. Neither is built.
 2. The privacy page and [the legal record](./11-legal.md) say what is collected, in the same release.
 3. Krish approves the live database change, `20261226190000_share_count.sql`.
-4. A share button calls `shareShowPath` (`src/lib/share-count.ts`). There is none on Today yet. The share buttons on the unlisted `/episode/:id` and `/receipts` pages send plain links that are never counted. Until a button calls it, no link carries a token.
+4. Done on 30 December 2026: the **Share** button on Today calls `shareShowPath` (`src/lib/share-count.ts`), and sends a plain link while counting is off. The share buttons on the unlisted `/episode/:id` and `/receipts` pages send plain links that are never counted.
 5. The switch is set to a Monday, and one real week is compared with the tables before anyone uses the number.
 
 ## Limits

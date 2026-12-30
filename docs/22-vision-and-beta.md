@@ -3,11 +3,11 @@
 - **Status:** Current
 - **Owner:** Founder
 - **Purpose:** Say what Full Time is for, where it is going, and how the pilot beta decides when it releases.
-- **Last reviewed:** 2026-12-26
+- **Last reviewed:** 2026-12-30
 
-Three rulings set this page (Krish, 2026-10-16). Full Time is a B2C product for football fans, now in a pilot beta. Public release was targeted for December 2026, against the written bar below. Testers send feedback to **krish@fulltime.fm**. The [roadmap decision log](./12-roadmap.md) records all three.
+Three rulings set this page (Krish, 2026-10-16). Full Time is a B2C product for football fans, now in a pilot beta. Public release waits for the written bar below. Testers send feedback to **krish@fulltime.fm**. The [roadmap decision log](./12-roadmap.md) records all three.
 
-**Status on 2026-12-21: December will be missed, and the bar has not moved.** No show has published since the one covering 19 October, no tester is recorded as invited, and no weekly reading of the bar exists. The first unblock is a published show ([`../NOW.md`](../NOW.md), "What is next"); the second is a new target date, which only Krish sets.
+**Status on 2026-12-30: December was missed, no new date is set, and the bar has not moved.** No show has published since the one covering 19 October, no tester is recorded as invited, and no weekly reading of the bar exists. The first unblock is a published show ([`../NOW.md`](../NOW.md), "What is next"); the second is the first testers.
 
 What runs today lives in [`product-state.json`](./product-state.json), and [`../NOW.md`](../NOW.md) says where the product is right now. This page says why it exists and where it goes.
 
@@ -36,7 +36,7 @@ The lines stay where the roadmap draws them, whatever happens: no betting, no li
 
 ## The pilot beta
 
-**Who it is for.** Premier League fans who already know the score by breakfast and want a sharper way to talk about the match. They need no account and pay nothing. Krish invites them himself, one at a time; paid promotion stays off.
+**Who it is for.** Premier League fans who already know the score by breakfast and want a sharper way to talk about the match. They need no account and pay nothing. Krish invites people himself, one at a time. Organic posts from Full Time accounts may also recruit testers, on the terms in the [release gate](./07-marketing.md#release-gate). Paid promotion stays off.
 
 **What a tester does.**
 
@@ -60,11 +60,11 @@ The first shows whether the six really feel different. The second catches anythi
 
 **What we promise testers.** Only what is true today ([`product-state.json`](./product-state.json), `commercialState`): free, no account, and a show on mornings when one passes its checks. Not every AI Pundit appears every day, because Full Time withholds an edition that falls short rather than publishing it. Say so in the invite, so a dimmed AI Pundit reads as the standard working, not the app breaking.
 
-## The December release bar
+## The release bar
 
 Release means Full Time stops being an invite-led beta and is marketed openly to football fans. It does not turn on checkout.
 
-December 2026 was the target, and it will be missed: the bar needs ten match days in a row with a show, only ten mornings of December were left after 21 December, and the league does not play every day. A new date needs a ruling from Krish. The bar decides, not the calendar: if Full Time misses the bar, the release waits and the bar stays where it is ([`00-product.md`](./00-product.md): thresholds do not relax to rescue a date).
+There is no release date. Full Time is released when the bar below is met (Ruling, Krish, 2026-12-30). December 2026 was the first target and was missed. The bar decides, not the calendar, and it stays where it is ([`00-product.md`](./00-product.md): thresholds do not relax to rescue a date).
 
 Krish confirmed these numbers on 2026-10-16. Only a ruling from him, recorded in the decision log, changes them.
 

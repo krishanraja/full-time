@@ -42,9 +42,9 @@ publication contract, price or runtime release changes merely because this
 roadmap was recorded. The next bounded proof is a solo written review, then
 an exactly quoted audio test after script acceptance.
 
-**Status on 2026-12-21:** December will be missed, no show has published since the one covering 19 October, and restoring the daily match comes first ([`../NOW.md`](../NOW.md)).
+**Status on 2026-12-30:** December was missed and no new date is set: release waits for the bar. No show has published since the one covering 19 October, and publishing one comes first ([`../NOW.md`](../NOW.md)).
 
-Get Full Time to release (targeted for December 2026, new date to be ruled) by meeting the bar in [`22-vision-and-beta.md`](./22-vision-and-beta.md) with invited Premier League fans: a show every match morning, no wrong facts reaching a listener, and testers who come back and try a second AI Pundit (Rulings, Krish, 2026-10-16). Underneath that sits the standing objective: prove, in public, that all six AI Pundits are consistently useful, distinct, funny, evidence-grounded, and listenable. Since the founder launch override of 2026-09-04 ([`19-release-state.md`](./19-release-state.md)) that proof happens on the live beta rather than before a launch.
+Get Full Time to release by meeting the bar in [`22-vision-and-beta.md`](./22-vision-and-beta.md) with invited Premier League fans: a show every match morning, no wrong facts reaching a listener, and testers who come back and try a second AI Pundit (Rulings, Krish, 2026-10-16). Underneath that sits the standing objective: prove, in public, that all six AI Pundits are consistently useful, distinct, funny, evidence-grounded, and listenable. Since the founder launch override of 2026-09-04 ([`19-release-state.md`](./19-release-state.md)) that proof happens on the live beta rather than before a launch.
 
 Today and the four-tab shell are live at fulltime.fm, and the 04:45 UTC workflow makes the day's editions. In `main` since 2026-12-23 it holds each one that passes its automated checks for a private listening review before a person releases it ([`06-ops.md`](./06-ops.md#review-and-release)). Premier League only Teams, a one-match Today, the no-scroll frame, and the Settings screen shipped in code on 2026-09-27 (decision log below). The immediate implementation gaps are the older predictions endpoint behind the settled-only track record, which has no in-app entry, and the language pass on metadata, legal copy, sitemap, and machine-facing docs. The external critical path, licensed inputs, forecast proof, founder-approved scripts and voices, blind listener results, seven rehearsals, and revision-bound sign-offs, was waived as a launch condition by the override and remains open work.
 
@@ -153,6 +153,17 @@ Four product steps that hold whichever show Krish chooses. A step is ticked when
 
 Use: **Decision - Context - Tradeoff - Reversible?** Add new entries at the top.
 
+### 2026-12-30 - Share on Today, no release date until the bar is met, two older rules settled
+
+- **Decision:** Four rulings (Krish, 2026-12-30), each chosen from a written question.
+  1. "Add it now (Recommended)": Today gets a **Share** button beside **Show me why** and **Read**. It opens the phone's own share menu with a link to that exact show.
+  2. "Posts may invite (Recommended)": his 27 October ruling stands. Organic Full Time posts may recruit pilot testers before release, on the terms in the 27 October entry below.
+  3. "No date until the bar is met (Recommended)": the December 2026 date was missed, and no new date is set. Release happens when the bar in [`22-vision-and-beta.md`](./22-vision-and-beta.md) is met.
+  4. "Signed-in only for now (Recommended)": the count of listeners who come back stays a count of signed-in listeners. Guests can still hear everything and are not counted.
+- **Context:** The growth number counts new listeners who arrive through a link a fan shared, and the screen where people listen had no way to share. This log had never recorded the 27 October ruling, so the product said personal invitations only while the growth engine said posts were allowed.
+- **Tradeoff:** Shared links are plain and uncounted until the steps in [`29-share-count.md`](./29-share-count.md) are done. Without a date nothing presses on the calendar, so the weekly reading of the bar has to show the distance left. Leaving guests out keeps the returning number lower than the truth, and easy to trust.
+- **Reversible?** Yes, each by a new ruling recorded here.
+
 ### 2026-12-28 - You're on goes live as a fourth tab
 
 - **Decision:** Ruling (Krish, 2026-12-28): "get this feature live in a separate tab on the fulltime app", and then "merge everthing to main when ready". He had used the private prototype the same day.
@@ -195,6 +206,13 @@ Use: **Decision - Context - Tradeoff - Reversible?** Add new entries at the top.
   apart; nothing on screen says it is a kit. The look does not move the returning-listener
   number, and a published show still comes first.
 - **Reversible?** Yes. It is styling and one pure colour module; no data changed.
+
+### 2026-10-27 - Organic brand posts may recruit pilot testers before release, per-take gate
+
+- **Decision:** Ruling (Krish, 2026-10-27): "Go now, per-take gate (Recommended). Reserve all, push three (Recommended)." He confirmed on 2026-12-30 that it stands, and it was written here that day.
+- **What it allows:** an organic post from a Full Time account may recruit pilot testers before release, once the exact AI Pundit show it links to is released and its facts check. Promoting a whole match still needs four of the six AI Pundits.
+- **What it does not change:** the release decision, paid promotion, which stays off, or consent. A lawyer's check of the consent banner ([`11-legal.md`](./11-legal.md)) comes before the first public post, and Krish approves each post.
+- **Reversible?** Yes, by a new ruling.
 
 ### 2026-10-26 - Solo analysis first; paid conversation after quality and adoption
 

@@ -134,15 +134,15 @@ Do not claim:
 - a completed quiet settled-only track-record route;
 - public forecast performance;
 - daily publication reliability;
-- a guaranteed release date (December 2026 was the target and will be missed; no new date is set);
+- a guaranteed release date (December 2026 was missed; release has no date until the bar is met);
 - a paid offer or future price;
 - use of club, league, broadcaster, player, or competition marks without rights.
 
 ## Release gate
 
-Open marketing to football fans starts only when the December release bar in [`22-vision-and-beta.md`](./22-vision-and-beta.md) is met (Rulings, Krish, 2026-10-16). Until then, growth is invited testers only. The full launch standard in [`00-product.md`](./00-product.md) stays open work, and no material may claim its waived gates ([`19-release-state.md`](./19-release-state.md)).
+Open marketing to football fans starts only when the release bar in [`22-vision-and-beta.md`](./22-vision-and-beta.md) is met (Rulings, Krish, 2026-10-16). Until then, growth means recruiting pilot testers: people Krish invites himself, and organic posts from Full Time accounts, each linking to a released AI Pundit show whose facts check (Ruling, Krish, 2026-10-27, confirmed 2026-12-30). Promoting a whole match needs four of the six AI Pundits. A lawyer's check of the consent banner comes before the first public post, and paid promotion stays off. The full launch standard in [`00-product.md`](./00-product.md) stays open work, and no material may claim its waived gates ([`19-release-state.md`](./19-release-state.md)).
 
-Until then, say **beta**, **invite only for now**, or **free while we prove the daily system**. Do not manufacture urgency, and do not promise December.
+Until then, say **beta**, **invite only for now**, or **free while we prove the daily system**. Do not manufacture urgency, and do not promise a release date.
 
 ## Asset acceptance
 

@@ -13,7 +13,7 @@ Full Time turns one set of checked football facts into six complete shows, each 
 
 The product should feel great because it is AI. It does not try to hide the machine or recreate a human studio. AI makes six full, genuinely different readings of one match practical. Deterministic evidence controls keep the shared facts real and show where those facts stop.
 
-Full Time is a B2C product for football fans, in a pilot beta since 2026-10-16. Public release was targeted for December 2026 (Rulings, Krish, 2026-10-16) and will be missed; the bar stands and the release waits. Why it exists, where it is going, the beta, and the December release bar live in [`22-vision-and-beta.md`](./22-vision-and-beta.md). This document is the contract the product keeps along the way.
+Full Time is a B2C product for football fans, in a pilot beta since 2026-10-16. Public release has no date: it happens when the written bar is met (Ruling, Krish, 2026-12-30). December 2026 was the first target and was missed. Why it exists, where it is going, the beta, and the release bar live in [`22-vision-and-beta.md`](./22-vision-and-beta.md). This document is the contract the product keeps along the way.
 
 ## The first experience
 
@@ -138,7 +138,7 @@ Full Time is a live beta by founder override since 2026-09-04, run as a pilot be
 
 - All six AI Pundits are free and selectable without an account.
 - Testers send feedback to krish@fulltime.fm, from Settings or directly.
-- Public release was targeted for December 2026, will miss that date, and waits for the bar in [`22-vision-and-beta.md`](./22-vision-and-beta.md).
+- Public release has no date (Ruling, Krish, 2026-12-30). It missed December 2026 and waits for the bar in [`22-vision-and-beta.md`](./22-vision-and-beta.md).
 - The daily run makes each AI Pundit edition and withholds one that falls short. In `main` since 2026-12-23, an edition that passes waits for a private listening review before a person releases it. Nothing has published since the show covering 2026-10-19 (public readback, 2026-12-21; [`19-release-state.md`](./19-release-state.md)).
 - New checkout, paid promotion, prediction registration, and public forecast scores remain disabled.
 - Existing subscribers can still manage billing.

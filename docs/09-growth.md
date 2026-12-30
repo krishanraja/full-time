@@ -28,7 +28,7 @@ Do not optimize opens, page views, or outrage in isolation.
 
 ### Pilot beta
 
-The [pilot release bar](./22-vision-and-beta.md) is evaluated on invited testers. Confirm `utm_source=beta` attribution before inviting anyone. A completion uses `listen_completed`. A subsequent start uses `play_started`. For a second AI Pundit require two distinct `punditId` values heard on the same `dropId` by that tester. The player also signals an immediate switch with `pundit_switch_committed` and `verified=true`. Ignore earlier switch events without that marker. They could mean a silent preload or a different match. Exclude missing identity, previews and repeats. A device event cannot establish an individual across sessions. Keep this analysis separate from the signed-in weekly measure below. Feedback replies remain a manual count.
+The [pilot release bar](./22-vision-and-beta.md) is evaluated on pilot testers. A tester recruited by a post carries that post's own campaign tag, not `beta`, so a reading of `beta` alone misses them. Confirm `utm_source=beta` attribution before inviting anyone. A completion uses `listen_completed`. A subsequent start uses `play_started`. For a second AI Pundit require two distinct `punditId` values heard on the same `dropId` by that tester. The player also signals an immediate switch with `pundit_switch_committed` and `verified=true`. Ignore earlier switch events without that marker. They could mean a silent preload or a different match. Exclude missing identity, previews and repeats. A device event cannot establish an individual across sessions. Keep this analysis separate from the signed-in weekly measure below. Feedback replies remain a manual count.
 
 ### Public product
 

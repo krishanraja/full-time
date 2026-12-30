@@ -162,7 +162,7 @@ The commit record shows steps 1 to 5 completed by 2026-09-05: the override migra
 
 ## Pilot beta and December target, 2026-10-16
 
-Three rulings (Krish, 2026-10-16), recorded in the [roadmap decision log](./12-roadmap.md): Full Time is a B2C product in a pilot beta for invited Premier League fans; public release is targeted for December 2026 against the written bar in [`22-vision-and-beta.md`](./22-vision-and-beta.md); testers send feedback to krish@fulltime.fm. Settings gained **Send feedback** and the privacy page names the inbox (`src/lib/feedback.ts`). **Send feedback** and the privacy page were read back on production on 2026-12-21. The December target will be missed: the bar needs ten match days in a row with a show, and none has published since October. The bar stays and the release waits ([`22-vision-and-beta.md`](./22-vision-and-beta.md)). The release claims none of the waived gates above.
+Three rulings (Krish, 2026-10-16), recorded in the [roadmap decision log](./12-roadmap.md): Full Time is a B2C product in a pilot beta for invited Premier League fans; public release is targeted for December 2026 against the written bar in [`22-vision-and-beta.md`](./22-vision-and-beta.md); testers send feedback to krish@fulltime.fm. Settings gained **Send feedback** and the privacy page names the inbox (`src/lib/feedback.ts`). **Send feedback** and the privacy page were read back on production on 2026-12-21. The December target was missed: the bar needs ten match days in a row with a show, and none has published since October. The bar stays and the release waits ([`22-vision-and-beta.md`](./22-vision-and-beta.md)). The release claims none of the waived gates above.
 
 ## Next product sequence
 
