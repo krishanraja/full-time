@@ -73,7 +73,7 @@ function spend() {
   const totalUsd = (report.costUsd as number | undefined) ?? null;
   return { totalUsd, knownUsd: totalUsd ?? 0, claimCostUsd: 0, byPundit: { zen: totalUsd } };
 }
-async function runtime(path: string, body?: unknown) {
+async function runtime(path: string, body?: unknown, accept: number[] = []) {
   const response = await fetch(base + path, {
     method: body === undefined ? "GET" : "POST",
     headers: {
@@ -85,7 +85,7 @@ async function runtime(path: string, body?: unknown) {
     signal: AbortSignal.timeout(780_000),
   });
   const result = await response.json();
-  if (!response.ok) throw Error(`Runtime operation failed (${response.status}).`);
+  if (!response.ok && !accept.includes(response.status)) throw Error(`Runtime operation failed (${response.status}).`);
   return result;
 }
 try {
@@ -103,11 +103,19 @@ try {
     hash(stored[0].display_script) !== manifest.originalScriptSha256
   )
     throw Error("Saved script changed since review.");
+  // "Ready" needs all six voices, and the route answers 409 without them. A
+  // nightly run asks whether it can start with the voices it has; so does this.
   const preflight = await runtime(
     `/api/internal/preflight?date=${coverageDate}&matchId=${manifest.matchId}`,
+    undefined,
+    [409],
   );
-  if (!preflight.ready || !preflight.publicationEnabled || preflight.prelaunchMode)
-    throw Error("Production preflight is not ready.");
+  if (
+    preflight.canStart !== true ||
+    preflight.mode !== "publication" ||
+    !preflight.punditsWithSelectedVoice?.includes("zen")
+  )
+    throw Error(`Production preflight is not ready. ${preflight.blockers?.join(" ") ?? ""}`);
   const { pack, claims } = await loadSealedEvidence(dropId);
   if (pack.matchId !== manifest.matchId) throw Error("Sealed match mismatch.");
   const { spans: originalitySources, version: originalityVersion } = await verifiedOriginality();
