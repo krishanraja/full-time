@@ -1,21 +1,32 @@
-/** One operator-approved review of a saved script. Never writes new prose,
- * regenerates claims, weakens a gate, or repeats a paid pass automatically. */
+/** One operator-approved review of a saved script, then its recording. Never
+ * writes new prose, regenerates claims, weakens a gate or repeats a paid pass.
+ * A recording that passes joins the listening queue like any daily show; it is
+ * published only after Krish has heard it. */
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve, relative } from "node:path";
 import { createHash } from "node:crypto";
 import { loadSealedEvidence } from "../src/lib/pundit/judge-calibration.server";
 import { serviceRest } from "../src/lib/pundit/service-rest.server";
 import { runHardGates, publicationDecision } from "../src/lib/pundit/harness";
-import { onOwnMeter } from "../src/lib/pundit/model-cost";
-import { remainingRecoveryBudget } from "../src/lib/pundit/recovery-budget";
+import { measureModelStep } from "../src/lib/pundit/model-cost";
 import { judgeCandidate } from "../src/lib/pundit/pundit-generator.server";
-import { persistEditorialRehearsal } from "../src/lib/pundit/editorial-repository.server";
+import {
+  persistEditorialRehearsal,
+  recordDraftOutcome,
+} from "../src/lib/pundit/editorial-repository.server";
+import { startEditorialStep } from "../src/lib/pundit/editorial-step.server";
+import { runDropPromiseChecks } from "../src/lib/pundit/promise-checks.server";
+import { compilePersonalityBaseline } from "../src/lib/pundit/personality/registry";
 import {
   verifiedOriginality,
   unchangedOriginality,
 } from "../src/lib/pundit/research-originality.server";
 import { maxSourceSimilarity } from "../src/lib/pundit/research-originality";
-import { claimRun, finishRun } from "../src/lib/pundit/daily-orchestrator.server";
+import {
+  claimRun,
+  finishRun,
+  queueListeningReview,
+} from "../src/lib/pundit/daily-orchestrator.server";
 import type { HarnessResult, PunditVariantCandidate } from "../src/lib/pundit/types";
 
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -28,12 +39,17 @@ const manifest = JSON.parse(await readFile(file, "utf8")) as {
   matchId: string;
   coverageDate: string;
   originalScriptSha256: string;
-  maxReviewPasses?: number;
-  totalReviewBudgetUsd?: number;
-  maxPassCostUsd?: number;
+  /** The most this one review may spend on models. */
+  reviewBudgetUsd: number;
   candidate: PunditVariantCandidate;
 };
-const { candidate, dropId, coverageDate } = manifest;
+const { dropId, coverageDate, reviewBudgetUsd } = manifest;
+if (!(reviewBudgetUsd > 0 && reviewBudgetUsd <= 1))
+  throw Error("The manifest needs a review budget of at most one dollar.");
+const candidate: PunditVariantCandidate = {
+  ...manifest.candidate,
+  personalityBaseline: await compilePersonalityBaseline(manifest.candidate.punditId),
+};
 const base = process.env.FULL_TIME_URL?.replace(/\/$/, "");
 if (
   base !== "https://fulltime.fm" ||
@@ -46,11 +62,17 @@ const report: Record<string, unknown> = {
   dropId,
   matchId: manifest.matchId,
   punditId: candidate.punditId,
-  approvedModelCapUsd: manifest.totalReviewBudgetUsd ?? 1,
+  approvedModelCapUsd: reviewBudgetUsd,
   published: false,
 };
+let savedRevision: string | undefined;
 let runId: string | undefined;
 let claimToken: string | undefined;
+/** Null means a call was made and its charge is not known, never zero. */
+function spend() {
+  const totalUsd = (report.costUsd as number | undefined) ?? null;
+  return { totalUsd, knownUsd: totalUsd ?? 0, claimCostUsd: 0, byPundit: { zen: totalUsd } };
+}
 async function runtime(path: string, body?: unknown) {
   const response = await fetch(base + path, {
     method: body === undefined ? "GET" : "POST",
@@ -67,29 +89,6 @@ async function runtime(path: string, body?: unknown) {
   return result;
 }
 try {
-  if (process.env.API_FOOTBALL_KEY) {
-    const headers = { "x-apisports-key": process.env.API_FOOTBALL_KEY };
-    const statusResponse = await fetch("https://v3.football.api-sports.io/status", {
-      headers,
-      signal: AbortSignal.timeout(15_000),
-    });
-    const status = await statusResponse.json();
-    const fixtureResponse = await fetch("https://v3.football.api-sports.io/fixtures?id=1557436", {
-      headers,
-      signal: AbortSignal.timeout(15_000),
-    });
-    const fixture = await fixtureResponse.json();
-    // No account/profile fields or credential values enter the receipt.
-    report.apiFootball = {
-      plan: status.response?.subscription?.plan,
-      active: status.response?.subscription?.active,
-      requests: status.response?.requests,
-      fixtureHttp: fixtureResponse.status,
-      fixtureAvailable: fixture.response?.[0]?.fixture?.id === 1557436,
-      fixtureSeason: fixture.response?.[0]?.league?.season,
-      dailyRemaining: fixtureResponse.headers.get("x-ratelimit-requests-remaining"),
-    };
-  }
   const drops = await serviceRest<Array<{ status: string; generation_cost_usd: number }>>(
     `daily_drops?id=eq.${dropId}&select=status,generation_cost_usd`,
   );
@@ -121,23 +120,12 @@ try {
   });
   report.hardChecks = hard;
   if (hard.some((item) => !item.passed)) throw Error("Free publication gates refused the repair.");
-  // The shared day lock excludes live writers. The exact recovery key
-  // remains single-use even when the previous review was refused.
-  const remainingBudget = async (exclude?: string) => {
-    const prior = await serviceRest<Parameters<typeof remainingRecoveryBudget>[0]>(
-      `editorial_runs?idempotency_key=like.${encodeURIComponent(`approved-recovery:${dropId}:%`)}&select=status,promise_checks${exclude ? `&id=neq.${exclude}` : ""}`,
-    );
-    return Math.min(
-      manifest.maxPassCostUsd ?? 1,
-      remainingRecoveryBudget(prior, manifest.maxReviewPasses, manifest.totalReviewBudgetUsd),
-    );
-  };
-  await remainingBudget();
+  // The day lock excludes other writers. This request name comes from the exact
+  // words, so the database refuses a second paid review of the same script.
   const run = await claimRun({
     coverageDate,
-    mode: "editorial",
-    requestId: process.env.GITHUB_RUN_ID ? `manual:gh-${process.env.GITHUB_RUN_ID}` : null,
-    recovery: { dropId, scriptSha256: hash(candidate.displayScript) },
+    mode: "publication",
+    requestId: `manual:recovery-${hash(candidate.displayScript)}`,
   });
   if (!run) throw Error("Recovery was not claimed.");
   runId = run.id;
@@ -148,13 +136,22 @@ try {
   );
   if (!current || hash(current.display_script) !== manifest.originalScriptSha256)
     throw Error("The reviewed script changed before recovery.");
-  const remainingUsd = await remainingBudget(runId);
-  report.remainingModelBudgetBeforeUsd = remainingUsd;
   await unchangedOriginality(originalityVersion);
-  const judged = await onOwnMeter(remainingUsd, () => judgeCandidate({ candidate, pack, claims }));
-  report.costUsd = judged.costUsd;
-  report.editorialChecks = judged.result;
-  const results = [...hard, ...judged.result];
+  // The database accepts a recording only after the claims and writing steps
+  // are logged. Both are reused here, so logging them costs nothing.
+  const owner = { runId, claimToken, mode: "publication" as const };
+  await startEditorialStep(owner, coverageDate, "claims");
+  await startEditorialStep(owner, coverageDate, "write:zen");
+  // The approved amount is set aside before each call, so it cannot be passed.
+  const judged = await measureModelStep(
+    () => judgeCandidate({ candidate, pack, claims }),
+    Date.now(),
+    reviewBudgetUsd,
+  );
+  if (!judged.failed || !judged.unpricedRequests) report.costUsd = judged.costUsd;
+  if (judged.failed) throw Error(judged.failure);
+  report.editorialChecks = judged.value;
+  const results = [...hard, ...judged.value];
   if (!publicationDecision(results).publishable)
     throw Error("Independent editorial checks refused the repair.");
   const prior = await serviceRest<Array<{ attempt: number; result: HarnessResult }>>(
@@ -165,6 +162,7 @@ try {
   const persisted = await persistEditorialRehearsal({
     originalityVersion,
     claimToken,
+    publicationRequested: true,
     coverageDate,
     pack,
     claims,
@@ -187,33 +185,40 @@ try {
   });
   if (persisted.dropId !== dropId || persisted.approvedPundits.join() !== "zen")
     throw Error("Recovery persistence mismatch.");
+  const { revision } = persisted;
+  savedRevision = revision;
   const variantId = persisted.variantIds[0].variantId;
   report.variantId = variantId;
+  report.revision = revision;
+  await startEditorialStep(owner, coverageDate, "record:zen", revision);
   report.production = await runtime("/api/internal/produce-variant", { variantId });
   if (!(report.production as { passed: boolean }).passed)
     throw Error("Audio production refused the edition.");
-  report.revision = persisted.revision;
-  report.awaitingListeningReview = true;
-  await finishRun({
+  const promise = await runDropPromiseChecks({ dropId, revision, coverageDate });
+  report.promise = promise;
+  if (!promise.passed) throw Error("The finished edition did not pass the promise checks.");
+  await queueListeningReview({
     claimToken,
     runId,
-    status: "passed",
-    matchId: manifest.matchId,
-    promiseChecks: {
-      passed: true,
-      recovery: report,
-      spend: { totalUsd: judged.costUsd, byPundit: { zen: judged.costUsd } },
-    },
+    dropId,
+    revision,
+    report: { ...promise, spend: spend(), revision },
   });
+  report.awaitingListeningReview = true;
 } catch (error) {
   report.failure = error instanceof Error ? error.message : "Recovery failed closed.";
+  if (savedRevision)
+    await recordDraftOutcome(dropId, savedRevision, {
+      passed: false,
+      checks: [{ name: "zen_withheld", passed: true, detail: report.failure }],
+    });
   if (runId && claimToken)
     await finishRun({
       claimToken,
       runId,
       status: "quarantined",
       matchId: manifest.matchId,
-      promiseChecks: report,
+      promiseChecks: { passed: false, ...report, spend: spend() },
       failure: String(report.failure),
     });
   process.exitCode = 1;

@@ -1,0 +1,127 @@
+{
+  "dropId": "17ca3a31-b2b5-486f-96e6-9bc0e45d84ee",
+  "matchId": "af_1557519",
+  "coverageDate": "2026-12-19",
+  "originalScriptSha256": "a51a68ff3b60d416488f26232df689f295001b03b4a9a82ccc2ac90015361b1d",
+  "reviewBudgetUsd": 0.45,
+  "candidate": {
+    "punditId": "zen",
+    "specVersion": "2",
+    "thesis": {
+      "headline": "The dismissal was the hinge, but Newcastle's accuracy and Harvey Barnes made it decisive.",
+      "judgment": "This was a ruthless Newcastle response rather than proof they had controlled the match from the start.",
+      "punditId": "zen",
+      "changeMyMind": "Period-specific data showing Newcastle had already built their accuracy advantage before the dismissal would weaken the reading of the red card as the match's hinge.",
+      "counterpoint": "Brentford recorded more shots from inside the box, so the final score exaggerates the difference between the teams' attacking totals.",
+      "rejectedClaimIds": [
+        "9db8c198-d173-207b-6a1d-c5baf789b3c2",
+        "5418d326-d8b9-4346-5dae-e74b1b063214"
+      ],
+      "selectedClaimIds": [
+        "e3364761-818b-f689-79fb-40cf19044a6a",
+        "50980220-6b7a-5d60-76ca-3cf92cd32308",
+        "809b29eb-5a19-60f2-9d59-73155ec8c8c7"
+      ]
+    },
+    "outline": {
+      "hook": "Brentford are one-nil up when Caoimhin Kelleher is sent off at 31 minutes. Valdimarsson comes on for Damsgaard. Can that early lead survive with Brentford a player down?",
+      "close": "Newcastle fans get the big away win and a Barnes performance stamped across it. Brentford fans are left with the harder thought: they found the early lead, but after Kelleher’s dismissal every scoring event belonged to Newcastle.",
+      "humour": "The scoreline wants to present this as a lecture. The early lead and the red card have submitted a fairly strong correction.",
+      "evidence": "Here’s the thing. The shot totals were 19 to 16, so this wasn’t a vast gap in attempts. On target, though, it was 10 to three. That’s the telling separation.",
+      "judgment": "So I’d take this as a ruthless Newcastle response, not evidence that they’d steamrolled Brentford from the opening whistle. The score was built on where the attempts finished, not a huge gap in dangerous-area access.",
+      "explanation": "The red card is the clearest hinge in the recorded sequence, but it doesn’t explain the size of the score by itself. Barnes is the other part: the equaliser, the assist for the lead, then the goal that stretched it. Newcastle’s small edge in attempts became a much bigger edge on target.",
+      "match_story": "Harvey Barnes supplies the answer in stages. He equalises, then sets up Joelinton to put Newcastle ahead. Barnes scores again before Fernandez-Pardo adds another, and an afternoon that began with Ouattara putting Brentford in front ends four-one to Newcastle.",
+      "counterpoint": "Brentford did record 12 shots from inside the box to Newcastle’s 11, which pushes back against any claim that the score reflects a complete attacking mismatch. Those totals don’t measure the quality of every chance, but they matter.",
+      "portable_line": "Newcastle won the important moments after the dismissal, and Barnes was involved whenever the game moved firmly their way.",
+      "prediction_or_receipt": "What this record can’t settle is whether Newcastle’s accuracy advantage was already developing before Kelleher went. The totals cover the full match, so that part remains open; the sequence of scoring events still makes the dismissal the strongest turning point."
+    },
+    "displayScript": "Brentford are one-nil up when Caoimhin Kelleher is sent off at 31 minutes. Valdimarsson comes on for Damsgaard. Can that early lead survive with Brentford a player down? Harvey Barnes supplies the answer in stages. He equalises, then sets up Joelinton to put Newcastle ahead. Barnes scores again before Fernandez-Pardo adds another, and an afternoon that began with Ouattara putting Brentford in front ends four-one to Newcastle. Here’s the thing. The shot totals were 19 to 16, so this wasn’t a vast gap in attempts. On target, though, it was 10 to three. That’s the telling separation. The red card is the clearest hinge in the recorded sequence, but it doesn’t explain the size of the score by itself. Barnes is the other part: the equaliser, the assist for the lead, then the goal that stretched it. Newcastle’s small edge in attempts became a much bigger edge on target. So I’d take this as a ruthless Newcastle response, not evidence that they’d steamrolled Brentford from the opening whistle. The score was built on where the attempts finished, not a huge gap in dangerous-area access. Brentford did record 12 shots from inside the box to Newcastle’s 11, which pushes back against any claim that the score reflects a complete attacking mismatch. Those totals don’t measure the quality of every chance, but they matter. The scoreline wants to present this as a lecture. The early lead and the red card have submitted a fairly strong correction. Newcastle won the important moments after the dismissal, and Barnes was involved whenever the game moved firmly their way. What this record can’t settle is whether Newcastle’s accuracy advantage was already developing before Kelleher went. The totals cover the full match, so that part remains open; the sequence of scoring events still makes the dismissal the strongest turning point. Newcastle fans get the big away win and a Barnes performance stamped across it. Brentford fans are left with the harder thought: they found the early lead, but after Kelleher’s dismissal every scoring event belonged to Newcastle.",
+    "spokenScript": "Brentford are one-nil up when Caoimhin Kelleher is sent off at 31 minutes. Valdimarsson comes on for Damsgaard. Can that early lead survive with Brentford a player down? Harvey Barnes supplies the answer in stages. He equalises, then sets up Joelinton to put Newcastle ahead. Barnes scores again before Fernandez-Pardo adds another, and an afternoon that began with Ouattara putting Brentford in front ends four-one to Newcastle. Here’s the thing. The shot totals were 19 to 16, so this wasn’t a vast gap in attempts. On target, though, it was 10 to three. That’s the telling separation. The red card is the clearest hinge in the recorded sequence, but it doesn’t explain the size of the score by itself. Barnes is the other part: the equaliser, the assist for the lead, then the goal that stretched it. Newcastle’s small edge in attempts became a much bigger edge on target. So I’d take this as a ruthless Newcastle response, not evidence that they’d steamrolled Brentford from the opening whistle. The score was built on where the attempts finished, not a huge gap in dangerous-area access. Brentford did record 12 shots from inside the box to Newcastle’s 11, which pushes back against any claim that the score reflects a complete attacking mismatch. Those totals don’t measure the quality of every chance, but they matter. The scoreline wants to present this as a lecture. The early lead and the red card have submitted a fairly strong correction. Newcastle won the important moments after the dismissal, and Barnes was involved whenever the game moved firmly their way. What this record can’t settle is whether Newcastle’s accuracy advantage was already developing before Kelleher went. The totals cover the full match, so that part remains open; the sequence of scoring events still makes the dismissal the strongest turning point. Newcastle fans get the big away win and a Barnes performance stamped across it. Brentford fans are left with the harder thought: they found the early lead, but after Kelleher’s dismissal every scoring event belonged to Newcastle.",
+    "performancePlan": [
+      {
+        "pace": "brisk",
+        "text": "Brentford are one-nil up when Caoimhin Kelleher is sent off at 31 minutes. Valdimarsson comes on for Damsgaard. Can that early lead survive with Brentford a player down?",
+        "energy": 4,
+        "intent": "setup",
+        "emphasis": ["sent off", "survive"],
+        "direction": "building tension"
+      },
+      {
+        "pace": "brisk",
+        "text": "Harvey Barnes supplies the answer in stages. He equalises, then sets up Joelinton to put Newcastle ahead. Barnes scores again before Fernandez-Pardo adds another, and an afternoon that began with Ouattara putting Brentford in front ends four-one to Newcastle.",
+        "energy": 4,
+        "intent": "explanation",
+        "emphasis": ["Harvey Barnes", "in stages"],
+        "direction": "animated"
+      },
+      {
+        "pace": "measured",
+        "text": "Here’s the thing. The shot totals were 19 to 16, so this wasn’t a vast gap in attempts. On target, though, it was 10 to three. That’s the telling separation.",
+        "energy": 4,
+        "intent": "evidence",
+        "emphasis": ["10 to three"],
+        "direction": "matter of fact"
+      },
+      {
+        "pace": "brisk",
+        "text": "The red card is the clearest hinge in the recorded sequence, but it doesn’t explain the size of the score by itself. Barnes is the other part: the equaliser, the assist for the lead, then the goal that stretched it. Newcastle’s small edge in attempts became a much bigger edge on target.",
+        "energy": 4,
+        "intent": "explanation",
+        "direction": "thoughtful"
+      },
+      {
+        "pace": "measured",
+        "text": "So I’d take this as a ruthless Newcastle response, not evidence that they’d steamrolled Brentford from the opening whistle. The score was built on where the attempts finished, not a huge gap in dangerous-area access.",
+        "energy": 4,
+        "intent": "verdict",
+        "emphasis": ["ruthless Newcastle response"],
+        "direction": "measured"
+      },
+      {
+        "pace": "measured",
+        "text": "Brentford did record 12 shots from inside the box to Newcastle’s 11, which pushes back against any claim that the score reflects a complete attacking mismatch. Those totals don’t measure the quality of every chance, but they matter.",
+        "energy": 3,
+        "intent": "pivot",
+        "emphasis": ["12 shots", "Newcastle’s 11"],
+        "direction": "thoughtful"
+      },
+      {
+        "pace": "measured",
+        "text": "The scoreline wants to present this as a lecture. The early lead and the red card have submitted a fairly strong correction.",
+        "energy": 3,
+        "intent": "punchline",
+        "emphasis": ["fairly strong correction"],
+        "direction": "wry"
+      },
+      {
+        "pace": "measured",
+        "text": "Newcastle won the important moments after the dismissal, and Barnes was involved whenever the game moved firmly their way.",
+        "energy": 3,
+        "intent": "verdict",
+        "emphasis": ["Barnes"],
+        "direction": "matter of fact"
+      },
+      {
+        "pace": "measured",
+        "text": "What this record can’t settle is whether Newcastle’s accuracy advantage was already developing before Kelleher went. The totals cover the full match, so that part remains open; the sequence of scoring events still makes the dismissal the strongest turning point.",
+        "energy": 3,
+        "intent": "receipt",
+        "emphasis": ["remains open", "strongest turning point"],
+        "direction": "quietly"
+      },
+      {
+        "pace": "measured",
+        "text": "Newcastle fans get the big away win and a Barnes performance stamped across it. Brentford fans are left with the harder thought: they found the early lead, but after Kelleher’s dismissal every scoring event belonged to Newcastle.",
+        "energy": 3,
+        "intent": "verdict",
+        "direction": "resigned",
+        "pauseBeforeMs": 250
+      }
+    ],
+    "claimIds": [
+      "e3364761-818b-f689-79fb-40cf19044a6a",
+      "50980220-6b7a-5d60-76ca-3cf92cd32308",
+      "809b29eb-5a19-60f2-9d59-73155ec8c8c7"
+    ]
+  }
+}
