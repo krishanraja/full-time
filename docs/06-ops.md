@@ -278,6 +278,8 @@ The older `POST /api/internal/rehearsal` commissions all six scripts and no narr
 
 An approved historical script repair also takes that lock. The drop and exact script digest can have only one paid evaluation, even after a refusal. The operator checks prior spending and the original script again after acquiring ownership. A missing receipt blocks further expenditure. Never edit the digest, approval or run row to try again.
 
+To record a script again after its recording failed, commit a manifest under `scripts/editorial-recovery/` with the corrected script and a `reviewBudgetUsd` that Krish approved, then dispatch `recoveryCandidate`. It runs the free checks first, then one paid review that stops at that amount, then one recording. The same words can be reviewed only once. A pass joins the listening queue as a daily show does and is never published by this route.
+
 The recording branch accepts only `inspect` with no manifest or `stage` with a frozen manifest. The previous `publish` wording misdescribed staging. Do not combine recovery, voice production, listening review or recording inputs with one another or with daily options. Roll back this workflow with its route, keep the dispatch and publication flags off during rollback and inspect active durable runs first. All execution, spending and publication authority remain separate.
 
 ## Morning listening handoff

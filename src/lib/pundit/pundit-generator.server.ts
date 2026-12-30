@@ -1,3 +1,4 @@
+import { sayableNames } from "./spoken-names";
 import { evidenceHash } from "./evidence";
 import { z } from "zod";
 import { DIMENSION_STANDARDS, SCORE_ANCHORS, SCORING_INSTRUCTION } from "./dimensions";
@@ -367,6 +368,20 @@ export async function generateClaimLaboratory(pack: EvidencePack): Promise<Analy
   // script and then punishes each of them for repeating themselves. See
   // dedupeClaims.
   return dedupeClaims(licensed.map((item) => item.claim));
+}
+
+function speakable(
+  draft: z.infer<typeof draftSchema>,
+  say: (text: string) => string,
+): z.infer<typeof draftSchema> {
+  return {
+    ...draft,
+    beats: draft.beats.map((beat) => ({
+      ...beat,
+      text: say(beat.text),
+      emphasis: beat.emphasis?.map(say),
+    })),
+  };
 }
 
 function assembleCandidate(
@@ -943,12 +958,16 @@ async function writeAndJudge(input: WritingInput): Promise<GeneratedPunditVarian
   // no round left to repair it. The first such refusal now gives one round
   // back, unless the caller set its own limit. The spending limit still holds.
   let roundReturned = input.maxAttempts !== undefined;
+  const say = sayableNames(input.pack);
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const write = async () =>
       assembleCandidate(
         input.punditId,
-        freezePassedBeats(await writeDraft({ ...input, prior, failures }), prior, failures),
+        speakable(
+          freezePassedBeats(await writeDraft({ ...input, prior, failures }), prior, failures),
+          say,
+        ),
         input.predictionTiming,
       );
     // One unreadable answer used to lose the run and the claims already paid
