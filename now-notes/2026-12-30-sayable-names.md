@@ -1,3 +1,0 @@
-Status: The Brentford 1-4 Newcastle run cost $0.85 of the $1.30 Krish approved. Its script passed every editorial check on the second draft; the recording was refused because 26 of 28 names were recognised. The script used the match feed's short names, "H. Valdimarsson" and "M. Damsgaard", and leaving out those two initials gives exactly 26 of 28. New scripts now say the surname alone, unless two players share it. The route that reviews a saved script and records it again now ends in Krish's listening queue, with its own spending limit. No check is looser.
-Next: record the corrected Brentford 1-4 Newcastle script inside the $0.45 left of the approval, then Krish listens.
-North Star check (2026-12-30): holds.
