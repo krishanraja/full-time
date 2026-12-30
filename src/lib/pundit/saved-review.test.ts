@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { reviewRequestId, savedReview, type ReviewedRun } from "./saved-review";
+import { recordingRequestId, reviewRequestId, savedReview, type ReviewedRun } from "./saved-review";
 import type { HarnessResult } from "./types";
 
 const required = ["factual_entailment", "insight"];
@@ -18,6 +18,15 @@ const read = (value: ReviewedRun | undefined) => savedReview(value, "abc", requi
 describe("savedReview", () => {
   it("reuses a passing review of the same words", () => {
     expect(read(run())).toMatchObject({ costUsd: 0.25, checks: [{}, {}] });
+  });
+  it("allows the next approved recording to follow the last one only", () => {
+    const recorded = run({ request_id: recordingRequestId("abc"), draft_revision: "revision" });
+    const again = (value: ReviewedRun, recording: number) =>
+      savedReview(value, "abc", required, recording);
+    expect(again(recorded, 2)?.checks).toHaveLength(2);
+    expect(again(recorded, 3)).toBeNull();
+    expect(again(run(), 2)).toBeNull();
+    expect(recordingRequestId("abc", 2)).not.toBe(recordingRequestId("abc"));
   });
   it.each([
     ["no run", undefined],

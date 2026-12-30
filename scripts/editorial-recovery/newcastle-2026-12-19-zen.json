@@ -2,9 +2,10 @@
   "dropId": "17ca3a31-b2b5-486f-96e6-9bc0e45d84ee",
   "matchId": "af_1557519",
   "coverageDate": "2026-12-19",
-  "originalScriptSha256": "a51a68ff3b60d416488f26232df689f295001b03b4a9a82ccc2ac90015361b1d",
+  "originalScriptSha256": "70028a7504127558a28811c87ff4f9150d6e1be93d934f1d8a1ca7d39d98686e",
   "reviewBudgetUsd": 0.45,
   "evidencePackId": "49548292-9ae4-40f8-8460-55196eaeff6e",
+  "recording": 2,
   "candidate": {
     "punditId": "zen",
     "specVersion": "2",
