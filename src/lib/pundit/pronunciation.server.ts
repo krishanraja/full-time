@@ -104,13 +104,18 @@ export function usedProperNames(entities: readonly string[], script: string) {
  * Allow one transcription edit on longer tokens. A human still checks
  * pronunciation by ear before release. */
 export function countVerifiedProperNames(mentions: readonly string[], transcript: string) {
+  return mentions.length - missedProperNames(mentions, transcript).length;
+}
+
+/** The mentions the check could not hear, in script order. */
+export function missedProperNames(mentions: readonly string[], transcript: string) {
   const spoken = normalize(transcript).split(" ").filter(Boolean);
   let cursor = 0;
-  let verified = 0;
+  const missed: string[] = [];
   for (const name of mentions) {
     const words = normalize(name).split(" ").filter(Boolean);
-    if (!words.length) continue;
-    for (let i = cursor; i + words.length <= spoken.length; i++) {
+    let found = false;
+    for (let i = cursor; words.length && i + words.length <= spoken.length; i++) {
       const heard = words.every((word, j) => {
         const token = spoken[i + j];
         return (
@@ -122,11 +127,12 @@ export function countVerifiedProperNames(mentions: readonly string[], transcript
       });
       if (!heard) continue;
       cursor = i + words.length;
-      verified++;
+      found = true;
       break;
     }
+    if (!found) missed.push(name);
   }
-  return verified;
+  return missed;
 }
 
 export function matchesPronunciation(

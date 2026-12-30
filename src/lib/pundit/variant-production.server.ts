@@ -9,6 +9,7 @@ import {
   countVerifiedProperNames,
   loadPronunciationPlan,
   matchesPronunciation,
+  missedProperNames,
 } from "./pronunciation.server";
 import { assertCurrentOriginality } from "./research-originality.server";
 import { renderPunditShareCard } from "./share-card.server";
@@ -222,6 +223,7 @@ export async function producePunditVariant(input: {
       synthesisArtifacts:
         narration.fidelity.wer > 0.05 || !pronunciation.performanceChecks.synthesisArtifacts,
     };
+    const missedNames = missedProperNames(pronunciation.mentions, narration.fidelity.transcript);
     const quality = evaluateAudioQuality(metrics, candidate.punditId);
     const identityVerified = spokenIdentity(narration.spokenScript, candidate.displayScript);
     if (!identityVerified)
@@ -230,11 +232,15 @@ export async function producePunditVariant(input: {
       await quarantine(quality.failures.join(" "), {
         metrics,
         mastering: mastered.mastering,
+        // A refused recording is not kept, so keep what was heard in it.
+        missedNames,
+        transcript: narration.fidelity.transcript,
       });
       return {
         punditId: candidate.punditId,
         passed: false,
         failures: quality.failures,
+        missedNames,
       } as const;
     }
 
