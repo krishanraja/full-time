@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "asOf": "2026-12-28",
+  "asOf": "2026-12-30",
   "authority": {
     "repository": "https://github.com/krishanraja/full-time",
     "branch": "main",
@@ -68,16 +68,16 @@
   ],
   "implemented": {
     "today": [
-      "On the 2026-12-22 local branch Read show opens the released display script with the match, date, AI Pundit and synthetic audio disclosure. Reading and checking proof are silent and keep the selected edition while a new match arrives. With no written version, About this show explains the omission.",
+      "Read show opens the released display script with the match, date, AI Pundit and synthetic audio disclosure. Reading and checking proof are silent and keep the selected edition while a new match arrives. With no written version, About this show explains the omission.",
       "Today shows one Premier League match at a time and says plainly which game it is: the competition and a short date, then a scoreboard with both club crests, the clubs' short names, and the score, the score in a seal in both clubs’ colours and the losing side muted.",
       "Chevrons beside the date step to an earlier or later match. GET /api/public/drops/today?pundit=<id>[&drop=<uuid>] returns up to eight Premier League matches with at least one published show, newest first by coverage date, plus an explicitly requested older match when available, each with its fixture, crests, the AI Pundits who published for it in the fixed six-pundit order, and its canonical AI Pundit. The recent field is gone.",
       "The six printed AI Pundit covers form a rail under the scoreboard. It is the one novelty element: one match, six AI Pundits. An AI Pundit without a show for this match is dimmed, and a tap on it says \"No show from X for this match.\" The rail always names who made the show on screen.",
-      "A match opens on the requested AI Pundit's edition when they made one, else the drop's canonical AI Pundit, else the first that did (src/lib/edition-pundit.ts). Switching AI Pundit never changes the match. On the 2026-12-22 local branch a valid unavailable match link offers a way back to the latest show. If a requested AI Pundit has no recording, Today explains the fallback on that match. A single available AI Pundit is labelled in the singular.",
-      "Under the rail the screen shows the AI Pundit's name and tag, play or pause, seek and real-media progress. On the 2026-12-22 local branch the speed button opens the full player on Today. It offers 0.75× to 2×, 15-second skips and a starting position without starting playback. A background refresh preserves that choice until Play or close. Reading a show, checking its evidence or setting a cue and speed leaves any archive episode playing underneath unchanged until Play.",
-      "Switching AI Pundit or match is one load-before-commit transaction that keeps play or pause intent. The 2026-12-22 local branch keeps the current show controllable until the next audio is ready. First Play on the visible show carries over even if the new audio is still buffering. A failed switch keeps the current show and offers retry. Leaving Today cancels a pending choice. One unfinished daily edition on this device can resume for up to seven days. The paused player and saved position expire in a sleeping tab on return. An active player keeps its available AI Pundits beyond the eight-match list.",
-      "Show me why presents up to three cards, one at a time, from sealed evidence and licensed claims. The 2026-12-22 local release process pins the reviewed pack. For earlier editions licensed claims select the pack, with the latest eligible sealed version as a fallback. A refresh can remove withdrawn evidence. Confirmed withdrawal of a recording clears the matching player.",
+      "A match opens on the requested AI Pundit's edition when they made one, else the drop's canonical AI Pundit, else the first that did (src/lib/edition-pundit.ts). Switching AI Pundit never changes the match. A valid unavailable match link offers a way back to the latest show. If a requested AI Pundit has no recording, Today explains the fallback on that match. A single available AI Pundit is labelled in the singular.",
+      "Under the rail the screen shows the AI Pundit's name and tag, play or pause, seek and real-media progress. The speed button opens the full player on Today. It offers 0.75× to 2×, 15-second skips and a starting position without starting playback. A background refresh preserves that choice until Play or close. Reading a show, checking its evidence or setting a cue and speed leaves any archive episode playing underneath unchanged until Play.",
+      "Switching AI Pundit or match is one load-before-commit transaction that keeps play or pause intent. Today keeps the current show controllable until the next audio is ready. First Play on the visible show carries over even if the new audio is still buffering. A failed switch keeps the current show and offers retry. Leaving Today cancels a pending choice. One unfinished daily edition on this device can resume for up to seven days. The paused player and saved position expire in a sleeping tab on return. An active player keeps its available AI Pundits beyond the eight-match list.",
+      "Show me why presents up to three cards, one at a time, from sealed evidence and licensed claims. The release process pins the reviewed pack. For earlier editions licensed claims select the pack, with the latest eligible sealed version as a fallback. A refresh can remove withdrawn evidence. Confirmed withdrawal of a recording clears the matching player.",
       "Placeholder sides (Home, Away, Competition) are never rendered as a result. A first-load failure shows an error with retry instead of an endless skeleton.",
-      "On the 2026-12-22 local branch Today, direct edition links and RSS check parent and edition publication, London coverage date and playable metadata. A confirmed other league stays off those routes. When evidence cannot be read, Today and direct links can still play releases covering 1 September 2026 onward without a verified fixture. An RSS league outage gives a temporary error. A stale selection shows Archive and year. An inconclusive refresh preserves the active player and offers retry. Today, direct edition links and RSS revalidate HTTP responses against the current release. The visible player checks again after a failed read and clears a withdrawn recording only on an explicit direct response.",
+      "Today, direct edition links and RSS check parent and edition publication, London coverage date and playable metadata. A confirmed other league stays off those routes. When evidence cannot be read, Today and direct links can still play releases covering 1 September 2026 onward without a verified fixture. An RSS league outage gives a temporary error. A stale selection shows Archive and year. An inconclusive refresh preserves the active player and offers retry. Today, direct edition links and RSS revalidate HTTP responses against the current release. The visible player checks again after a failed read and clears a withdrawn recording only on an explicit direct response.",
       "The model-written headline and dek, the More to play list of other matches, and the How did they do? entry were removed from Today on 2026-09-27. The published 2026-08-31 La Liga edition stays in the database and does not reach Today."
     ],
     "scope": [
@@ -90,16 +90,16 @@
       "The app is one screen with no document scroll (Ruling, Krish, 2026-09-27). src/styles.css sets html and body to overflow hidden, and the app-frame utility is a 100dvh (100vh fallback) flex column that holds the header, the screen region, the mini player and the tab bar in normal flow (src/routes/__root.tsx).",
       "The screen region (#screen) scrolls only as a last resort, for legal text or zoom. The unlisted match results and other direct URLs (/archive, /episode/:id, /pro, /waitlist and legal pages) scroll inside it.",
       "The header carries no status chip. A hard-coded Pre-launch chip that read no flag, and was false from the 2026-09-04 founder override, was removed on 2026-09-27.",
-      "On the 2026-12-22 local branch the mini player names the match and appears after a play request, including while a start is pending or needs retry. A silent switch alone does not display it. On a confirmed withdrawal the mini player explains why the recording disappeared. Keyboard focus moves to Dismiss if the listener was using the player. Lock-screen metadata, the completion toast and the expanded player name the match instead of the old \"Full Time 0-0 The Reporter\" label.",
+      "The mini player names the match and appears after a play request, including while a start is pending or needs retry. A silent switch alone does not display it. On a confirmed withdrawal the mini player explains why the recording disappeared. Keyboard focus moves to Dismiss if the listener was using the player. Lock-screen metadata, the completion toast and the expanded player name the match instead of the old \"Full Time 0-0 The Reporter\" label.",
       "Playwright measured zero document scroll and zero screen-region overflow on Today, Teams, Settings, and Teams with the mini player, at 412x765, 390x664, 375x548 and 1280x800."
     ],
     "teams": [
-      "The 2026-12-22 local Teams route (/following) reads the current season’s twenty distinct clubs from the latest standings or falls back to stored matches. Earlier seasons and partial lists are labelled.",
+      "The Teams route (/following) reads the current season’s twenty distinct clubs from the latest standings or falls back to stored matches. Earlier seasons and partial lists are labelled.",
       "The featured match stays the same for everyone. Guests save clubs on this device or just this tab when storage is unavailable. Guest clubs stay separate when signing in. A lost reply on an account save offers an explicit retry.",
       "Follows saved before 2026-09-27 (other leagues' clubs, league: ids, legacy ids) stay in storage and are excluded from the followed count."
     ],
     "settings": [
-      "The 2026-12-22 local Settings route keeps the AI Pundit picker, account, morning recap status, feedback and management for linked subscriptions. Recap opt-in stays paused without a configured sender. An existing subscriber can turn the device off.",
+      "The Settings route keeps the AI Pundit picker, account, morning recap status, feedback and management for linked subscriptions. Recap opt-in stays paused without a configured sender. An existing subscriber can turn the device off.",
       "Send feedback opens an email to krish@fulltime.fm, the product inbox, with the three beta questions from docs/22-vision-and-beta.md written in (src/lib/feedback.ts, added 2026-10-16). The privacy page names the same address for deletion requests.",
       "Settings explains that AI Pundits write from checked match data, voices are synthetic, no copyrighted broadcast audio is used and errors can occur. Rights clearance remains a distinct release gate.",
       "The Private verification waitlist card, the Pro upsell priced at checkout while checkout is disabled, and six tall AI Pundit cards were removed on 2026-09-27."
@@ -111,25 +111,25 @@
     ],
     "personalization": [
       "All six AI Pundits are free and selectable without an account.",
-      "The 2026-12-22 local branch reads the signed-in preference first. Only an explicit choice writes to the profile. With no saved account pick, choose the current voice again in Settings to save it across browsers. Today and Settings share the result and offer retry on an unconfirmed sync. An incoming link can choose an opening show without changing saved preferences.",
+      "The app reads the signed-in preference first. Only an explicit choice writes to the profile. With no saved account pick, choose the current voice again in Settings to save it across browsers. Today and Settings share the result and offer retry on an unconfirmed sync. An incoming link can choose an opening show without changing saved preferences.",
       "A shared pundit or drop query can preview an edition without silently replacing a saved choice."
     ],
     "distribution": [
       "The standalone /feed page redirects to Today.",
       "A canonical Reporter RSS endpoint remains available at /api/public/feed.rss.",
-      "Legacy archive and episode pages remain available and must stay labelled as archive or demo material. On the 2026-12-22 local branch, the list, share pages and indexes check the release date and finished Premier League match. Only a published recording with usable audio metadata appears in the indexes. Visible recaps and playing archive recordings recheck availability every minute. A confirmed hold removes stale controls, words and page metadata. Access to raw rows remains a separate open review."
+      "Legacy archive and episode pages remain available and must stay labelled as archive or demo material. The list, share pages and indexes check the release date and finished Premier League match. Only a published recording with usable audio metadata appears in the indexes. Visible recaps and playing archive recordings recheck availability every minute. A confirmed hold removes stale controls, words and page metadata. Access to raw rows remains a separate open review."
     ],
     "operations": [
-      "Local change on 2026-12-22. Intake validates the expected league, season, London date, result and events before a service-only transaction per match. Each valid attempt has a request ID. Corrections to a result or its supporting match details can withdraw the affected day and archive clips even when the score stays the same. A missing match context or explicit score disagreement blocks daily selection. Migration and live recovery remain unverified.",
-      "Local change on 2026-12-22. A distinct daily listen requires a signed-in account, a published edition on a published drop, and the server timestamp. The index permits one per account, edition and UTC day. Two simulated dates establish a local test only. No real returning listener is inferred.",
+      "Intake validates the expected league, season, London date, result and events before a service-only transaction per match. Each valid attempt has a request ID. Corrections to a result or its supporting match details can withdraw the affected day and archive clips even when the score stays the same. A missing match context or explicit score disagreement blocks daily selection. The migrations were applied to the live database on 2026-12-26 and read back. Recovery of a missed match day has not been shown.",
+      "A distinct daily listen requires a signed-in account, a published edition on a published drop, and the server timestamp. The index permits one per account, edition and UTC day. Two simulated dates establish a local test only. No real returning listener is inferred.",
       "On 2026-09-04 the founder enabled public launch by recording an explicit override gate snapshot (migration 20260904120000_founder_launch_override.sql). The external human, rights, voice-audition, rehearsal, forecast, and sign-off gates were waived and are listed on that snapshot.",
-      "The September workflow could publish after automated checks. The 2026-12-22 local branch ends the 04:45 UTC run at private listening review and requires a positive factual verdict on every bench. Only separately authorised editions on that exact revision can be released. Production behaviour is unverified.",
-      "The September launch path recorded configured voice references as founder attestations. The local 2026-12-22 branch only reads distinct, rights-cleared selections with full-length review evidence for new production. Historical records are unchanged. Proper-name checks compare the transcript to script entities. Listening to the full take remains separate.",
+      "The September workflow could publish after automated checks. Since 2026-12-23 the 04:45 UTC run ends at private listening review and every bench must return a positive factual verdict. Only separately authorised editions on that exact revision can be released. No show has yet been released this way.",
+      "The September launch path recorded configured voice references as founder attestations. New production only reads distinct, rights-cleared selections with full-length review evidence. Historical records are unchanged. Proper-name checks compare the transcript to script entities. Listening to the full take remains separate.",
       "Since 2026-09-05 each AI Pundit runs as its own workflow step under a per-step model spend ceiling, the drop records its model spend, and a free preflight and a judge calibration harness exist for diagnosis. The judge model was moved to Haiku 4.5 in the production environment on 2026-09-06 as an unverified quality bet recorded in docs/06-ops.md.",
       "New checkout, public forecast scores, prediction registration, evaluation runs, and legacy on-demand narration remain disabled by flags.",
-      "The 2026-12-22 local branch also requires both prelaunch flags to be false before a legacy archive request. Browsing stays available when usage cannot be checked. Each new request requires a database reservation for the account and match. No access change was made.",
-      "On the 2026-12-22 local branch the scheduled GET retains its London date default. Manual intake and daily rehearsal POSTs require the approved date in the query. Identical daily options or the same script-only match reuse a single attempt unless given a fresh, explicit identifier. The recovery workflow and historical backfill stop on contradictory results or a missing independent score confirmation.",
-      "The proposed local changes of 2026-12-22 check independent finals even when events are missing. A contradictory partial timeline preserves the older events and withholds the show. A revision to a cited supplemental estimate, its model or its rights basis puts the affected recording back on hold. Neither replay nor a new rights label authorises publication.",
+      "Both prelaunch flags must be false before a legacy archive request. Browsing stays available when usage cannot be checked. Each new request requires a database reservation for the account and match. No access change was made.",
+      "The scheduled GET retains its London date default. Manual intake and daily rehearsal POSTs require the approved date in the query. Identical daily options or the same script-only match reuse a single attempt unless given a fresh, explicit identifier. The recovery workflow and historical backfill stop on contradictory results or a missing independent score confirmation.",
+      "The intake checks independent finals even when events are missing. A contradictory partial timeline preserves the older events and withholds the show. A revision to a cited supplemental estimate, its model or its rights basis puts the affected recording back on hold. Neither replay nor a new rights label authorises publication.",
       "Since 2026-09-21 the ingest records one row per run and one row per tracked statistic per day, and reports whether a statistic that arrived yesterday is a withdrawal or a provider rename. Both readings are reported because the fixes are opposite. The two API-Football clients were replaced by one whose failure policy is an argument: the ingest fails soft so a single bad endpoint cannot cost a day of fixtures, prediction registration fails hard because an empty fixture list there would be acted on as no matches to register.",
       "Since 2026-09-21 a script is compared against what this product has already published: its own pundit's portable lines and hooks from the previous fortnight, and the other five editions of the same day. Neither check fails a variant. The recent lines are shown to the writer before it writes, and same-day convergence is reported because it is a fact about the shared claim set rather than about six writers."
     ]
@@ -142,12 +142,12 @@
     },
     {
       "surface": "Track record",
-      "truth": "Today has had no entry since 2026-09-27. On the 2026-12-22 local branch the unlisted /receipts view checks the locked result call and registered test against the confirmed match. It distinguishes withheld, unavailable and empty results. Only settled calls have links. No live ledger or permission change is implied.",
-      "promiseBoundary": "Do not enable or market forecasts. Registration stays off. Review the broader predictions API and direct reads of prediction_ledger, then verify availability and discovery in an authorised release."
+      "truth": "Today has had no entry since 2026-09-27. The unlisted /receipts view checks the locked result call and registered test against the confirmed match. It distinguishes withheld, unavailable and empty results. Only settled calls have links. No live ledger or permission change is implied.",
+      "promiseBoundary": "Do not enable or market forecasts. Registration stays off. Direct reads of prediction_ledger were limited to settled calls on 2026-12-27. Review the broader predictions API before registration is switched on."
     },
     {
       "surface": "Legacy routes",
-      "truth": "The four tabs target one screen at ordinary sizes. The 2026-12-22 local branch preserves scrolling inside the frame for short viewports, enlarged text, lists, transcripts and longer direct pages.",
+      "truth": "The four tabs target one screen at ordinary sizes. Scrolling stays inside the frame for short viewports, enlarged text, lists, transcripts and longer direct pages.",
       "promiseBoundary": "Describe one match on one screen. Avoid an absolute claim about all pages, devices or text sizes."
     },
     {
@@ -157,8 +157,8 @@
     },
     {
       "surface": "Pipeline",
-      "truth": "Both 2026-09-21 migrations are applied to hzadscrqmyilbisexvyz and read back: ingest_runs, provider_stat_presence and source_match_estimates exist with row level security on and no public policy, standings_snapshots carries captured_on and source with the corrected daily unique constraint, and both versions are recorded. src/integrations/supabase/types.ts is regenerated from the live schema, 45 tables to 48 with none lost, and the CI type canary guards all eight named tables. What has NOT happened is a run: no ingest has executed since the tables appeared, so the league table, the drift ledger and the second expected-goals model are wired and empty rather than proven. The first evidence is the 00:15 UTC ingest. The licence basis for the provider's standings endpoint is still not recorded in release_signoffs, and release_signoffs.gate is a nine-value check constraint with no slot for a data-rights basis, so recording it needs either a gate='legal' row whose notes carry it or a migration widening the enum.",
-      "promiseBoundary": "Do not claim Full Time reads a league table, carries a second expected-goals model, or detects provider drift until a run has produced rows in those tables and they have been read back. Schema existing is not the same as the pipeline working. No published script can make a season-level or league-position claim until the evidence pack actually carries a table, because the gate refuses one without a cited table fact."
+      "truth": "Match data came back on 2026-12-28, when the live site stored three matches of 27 December from the renewed plan. The migrations up to 20261228150000 were applied by 2026-12-28 and read back. The nightly import refills missed match days. No show has been published since the one covering 2026-10-19: four runs on 2026-12-28 were withheld by their checks. The licence basis for the provider's standings endpoint is still not recorded in release_signoffs. The show covering 2026-09-19 left the public list between 2026-12-29 11:15 and 2026-12-30 00:47 UTC. The nightly refill withdraws a show when a stored match fact changes, which is the likely cause and is not confirmed.",
+      "promiseBoundary": "Do not promise a show for any given day. Say match data is arriving, not that daily shows are back, until a new coverage date is read from /api/public/drops/today."
     }
   ],
   "commercialState": {
@@ -182,27 +182,23 @@
     ]
   },
   "verification": {
-    "checkedAt": "2026-09-21",
+    "checkedAt": "2026-12-30",
     "passed": [
       "Documentation contract and relative-link check",
       "TypeScript typecheck",
-      "368 tests across 39 test files",
+      "2199 tests across 118 test files, two skipped",
       "ESLint with zero errors and six existing fast-refresh warnings",
-      "Git diff whitespace check",
-      "Linux production build with the Workflow manifest verified (1 workflow, 10 application steps)",
-      "pnpm audit --prod --audit-level moderate, which had been failing main before 2026-09-21",
-      "Both 2026-09-21 migrations applied to hzadscrqmyilbisexvyz and read back against information_schema and pg_class",
-      "Supabase types regenerated from the live schema: 45 tables to 48, none lost",
-      "The CI type canary loop run locally over all eight guarded tables",
-      "Every column the ingest writes to provider_stat_presence confirmed present in the live schema",
-      "The gate corpus exported and replayed: 192 verdicts across 24 variants, none skipped"
+      "Personality release check",
+      "Linux production build on Node 24 with the Workflow manifest verified (1 workflow, 11 application steps)",
+      "34 listener and You're on browser rehearsals, and one on the production build"
     ],
     "localLimitations": [
       "The Windows production build emits the application bundles but the Workflow plugin registers zero steps and zero workflows under both Node 25.5.0 and the required Node 24.19.0. The manifest gate fails as designed. GitHub Actions run 31533126034 passed the production build on Ubuntu and Node 24 for merge 0933a63, so Linux CI or a matching Vercel build is the current build authority.",
       "The skipped test is the exported gate-corpus replay. It skips because src/lib/pundit/__fixtures__/gate-corpus.json does not exist, which is honest rather than green: the suite reports that it has nothing real to replay instead of passing silently.",
       "The gate replay reports fourteen verdicts that passed when written on 4-6 September and are refused by the gates today. None is a regression from this work, which never touches claim-lab.ts or numbers.ts; they are the tightening those weeks were spent on. Eleven are one pre-existing pattern worth fixing: the numeric check reads the components of a date in a claim thesis as unlicensed numbers, so a claim mentioning 31 August 2026 is refused for stating 2026, 08 and 31.",
       "Whether the provider's standings endpoint is inside the paid plan was not verified: no API_FOOTBALL_KEY was available to the session that applied the migrations. No licence basis was recorded on that assumption."
-    ]
+    ],
+    "earlier": "The September 2026 migration, type and gate-corpus checks are in the history of this file. The database rehearsal (test:operations) was not run on 2026-12-30."
   },
   "claims": {
     "approved": [
@@ -274,7 +270,7 @@
     ]
   },
   "personalitySystem": {
-    "asOf": "2026-10-26",
+    "asOf": "2026-12-28",
     "implementation": "product-owned versioned profiles and shared direction",
     "release": "src/lib/pundit/personality/release.json",
     "guide": "docs/25-personality-system.md",
@@ -287,8 +283,8 @@
     ],
     "storedProvenance": "existing harness_runs personality_baseline metadata",
     "freshNarration": "holds missing or mismatched script baseline; existing audio reuse preserved",
-    "humanListening": "Reporter B reference remains approved; the five other voices were auditioned on 26 October 2026, casting accepted and performances not accepted",
-    "deployed": "PR #99 merged at 43c4ae20846eb6039220ae1fffb2af497a430ba8; Linux production build passed and GitHub reports successful Vercel deployment status; new episode generation not exercised",
-    "newGeneration": "not run; no new audio approved"
+    "humanListening": "The Reporter's voice passed the live voice check on 28 December 2026; Krish found the full show hard to enjoy and follow. The five other voices were auditioned on 26 October 2026, casting accepted and performances not accepted",
+    "deployed": "Release product-personas-2026-12-28.2 is in main",
+    "newGeneration": "Four runs on 2026-12-28 were withheld by their checks; no new show approved"
   }
 }

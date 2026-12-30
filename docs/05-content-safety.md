@@ -58,7 +58,7 @@ New releases carry the exact reviewed pack. Withdrawing a claim removes that lin
 
 `Show me why` is a deterministic projection from licensed claims and sealed evidence. A public card contains a plain claim, one to three supporting fact lines, and an evidence boundary. It never exposes raw provider payloads, private research, internal prompts, or a request-time model explanation. A claim with no supporting referenced evidence produces no card.
 
-The local 22 December change formats the existing sealed rows for supporters. An event names the minute including any added time, the club and the players whose roles the row supports. A substitution and an own goal preserve direction. A running score must match the linked goal's time and both scores in the label. An ambiguous identifier, inconsistent event or impossible date contributes no line. Earlier results carry a date and keep the named side's score first for form. The display cannot amend a pack, supply missing evidence or clear a review.
+The proof cards format the existing sealed rows for supporters. An event names the minute including any added time, the club and the players whose roles the row supports. A substitution and an own goal preserve direction. A running score must match the linked goal's time and both scores in the label. An ambiguous identifier, inconsistent event or impossible date contributes no line. Earlier results carry a date and keep the named side's score first for form. The display cannot amend a pack, supply missing evidence or clear a review.
 
 ## Claim and script sequence
 
@@ -142,7 +142,7 @@ NotebookLM and approved video sources are research workbenches, not production w
 - No general YouTube transcript scraper is permitted.
 - Corpus changes trigger the held-out editorial suite.
 
-The 23 December local worker checks each accepted card against its recorded source IDs. Every referenced source needs a current approval, a recorded basis and `internal_evaluation` permission. The comparison needs at least one usable five-word span on each card. The worker stops if an accepted card cannot be checked. An empty set contributes no comparison and cannot pass the launch evidence check. Nothing about this check grants quotation or public reuse.
+The worker checks each accepted card against its recorded source IDs. Every referenced source needs a current approval, a recorded basis and `internal_evaluation` permission. The comparison needs at least one usable five-word span on each card. The worker stops if an accepted card cannot be checked. An empty set contributes no comparison and cannot pass the launch evidence check. Nothing about this check grants quotation or public reuse.
 
 Private excerpts stay in the worker doing the comparison. The durable handoff carries a fingerprint of the comparison inputs. Before writing, the queued worker or direct rehearsal checks that fingerprint and the permissions again after the claim step. The shared draft store checks the fingerprint before saving. A recovery checks it before commissioning a judge. A script awaiting narration, reuse or a new release is checked against the current approved material again. A new overlap at the existing 0.82 threshold or a lapsed permission stops it. Keep the sources stable through review. If a source changes during a run, hold the result and reconcile all decisions with the rights owner. Historical audit records remain private.
 

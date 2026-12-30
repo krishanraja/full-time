@@ -3,14 +3,14 @@
 - **Status:** Built and switched off. Nothing is stored, and no page asks for it.
 - **Owner:** Product and growth
 - **Purpose:** Say what the share count measures, what it would store, how it is turned on, and what is not built.
-- **Last reviewed:** 2026-12-26
+- **Last reviewed:** 2026-12-30
 
 ## What it answers
 
 How many new listeners finished their first show within seven days of first arriving from a link a fan shared. The growth repository reads it as `attributed_new_completers`, one number a week. Its rules are in that repository's `MEASUREMENT.md`.
 
 - The first visit is written once. A later shared link never changes it.
-- The finish must be the player reaching the end of a published show. Previews do not count.
+- The finish must be the player reaching the end of a published show. Previews do not count. A listener who skips to the end does count, so a finish is not proof the whole show was heard.
 - Seven days is exact: one second later does not count.
 - A listener counts in the London week of that finish, once ever.
 - A valid share link outranks a tagged brand post. A link that is made up or altered counts as neither.
@@ -41,7 +41,7 @@ No name, email, network address or raw token is stored. The token is taken out o
 1. Counsel approves the consent wording, and says how long rows are kept and how a listener has theirs deleted. Neither is built.
 2. The privacy page and [the legal record](./11-legal.md) say what is collected, in the same release.
 3. Krish approves the live database change, `20261226190000_share_count.sql`.
-4. A share button calls `shareShowPath` (`src/lib/share-count.ts`). There is none on Today yet, because the show and its page are being reconsidered. Until there is one, no link carries a token.
+4. A share button calls `shareShowPath` (`src/lib/share-count.ts`). There is none on Today yet. The share buttons on the unlisted `/episode/:id` and `/receipts` pages send plain links that are never counted. Until a button calls it, no link carries a token.
 5. The switch is set to a Monday, and one real week is compared with the tables before anyone uses the number.
 
 ## Limits

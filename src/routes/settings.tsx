@@ -26,7 +26,7 @@ export const Route = createFileRoute("/settings")({
   head: () =>
     pageSeo({
       path: "/settings",
-      title: "Settings - Full Time",
+      title: "Settings · Full Time",
       description: "Choose your Full Time AI Pundit and manage optional account preferences.",
       noindex: true,
     }),
@@ -37,8 +37,7 @@ export const Route = createFileRoute("/settings")({
 const SETTINGS_SEED = "settings";
 
 const row = "settings-row flex w-full items-center justify-between gap-3 text-left";
-const action =
-  "textlink min-h-11 min-w-11 shrink-0 pl-1 text-[15px] disabled:opacity-60";
+const action = "textlink min-h-11 min-w-11 shrink-0 pl-1 text-[15px] disabled:opacity-60";
 // The line over each row's name: plain text at reading size, no tracking.
 const rowLabel = "text-[14px] leading-[1.25] text-ink-2";
 
@@ -352,9 +351,7 @@ function Settings() {
             <div className={row}>
               <span className="min-w-0">
                 <span className={cn(rowLabel, "block")}>Signed in</span>
-                <span className="mt-1 block break-all text-[16px] font-semibold">
-                  {user.email}
-                </span>
+                <span className="mt-1 block break-all text-[16px] font-semibold">{user.email}</span>
               </span>
               <HapticButton
                 hapticPattern="soft"

@@ -54,7 +54,7 @@ Writer's job:
 - the voice of [`01-brand.md`](./01-brand.md): short, concrete, warm, AI Pundit everywhere;
 - nothing internal: no secret or environment variable name, no database identifier, no vendor or data-provider name, no private evidence-intake detail.
 
-The 22 December local copy distinguishes six free AI Pundits from the recordings actually available for one match. Teams may display a partial or older club list and saves a preference only. Do not imply automatic publication, a reply deadline or a new release date. Use the dated status in [the pilot decision](22-vision-and-beta.md) for the December target. Check the HTML, Markdown, Atom, sitemap dates and both machine-readable summaries together after an edit.
+The copy distinguishes six free AI Pundits from the recordings actually available for one match. Teams may display a partial or older club list and saves a preference only. Do not imply automatic publication, a reply deadline or a new release date. Use the dated status in [the pilot decision](22-vision-and-beta.md) for the December target. Check the HTML, Markdown, Atom, sitemap dates and both machine-readable summaries together after an edit.
 
 ## Where questions come from
 

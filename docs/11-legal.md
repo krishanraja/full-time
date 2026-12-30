@@ -22,7 +22,7 @@ Any change to collection, retention, processors, billing, rights, or disclosure 
 
 ## Local account corrections · 22 December 2026
 
-The revised notices describe the beta, guest storage, account choices, the launch email and existing billing. They are local drafts for the founder and counsel. No sign-off or change in the production privacy posture is implied. The header skips both analytics loaders on documents returning sign-in tokens, errors or checkout session IDs. This addresses a specific disclosure risk. The consent, retention and processor work below remains open.
+The revised notices describe the beta, guest storage, account choices, the launch email and existing billing. They are live on the site. Counsel has not signed them off. No sign-off or change in the production privacy posture is implied. The header skips both analytics loaders on documents returning sign-in tokens, errors or checkout session IDs. This addresses a specific disclosure risk. The consent, retention and processor work below remains open.
 
 The account link restores sign-in. A separate button records consent to the launch note. A failed status check offers Retry. A confirmed member can still see confirmation without a queue position when the count cannot be verified. An existing browser subscription can be removed while the legacy recap sender is paused. Settings displays only the active account’s own subscription for this endpoint. Preserve the configured deletion and withdrawal contact.
 
@@ -63,6 +63,7 @@ Questions for counsel:
 1. A fan adds a friend's voice note on their own device. Is the line that says to ask first enough?
 2. The Privacy page asks for adults only and nothing checks an age. Is that enough while no recording reaches us?
 3. The video carries friends' first names, typed by the fan who sends it. Does anything more need saying?
+4. The Terms do not mention You're on. Do they need to?
 
 The voices of Sam, Priya and the host are made by a computer, from computer-made samples. The page says so, and `public/licenses/youre-on-voices.txt` carries the credits.
 
@@ -118,7 +119,7 @@ Two consequences follow in the code rather than only here:
 - a number from one of these sources enters the evidence pack as an estimate with its model named, never as a counted fact, because who may use a number and what the number is are separate questions;
 - every such source is fail-soft, so nothing a listener hears depends on one being reachable, and every line derived from one is individually identifiable for removal if the posture changes.
 
-The 22 December local branch preserves the scope and risk of that decision. The listening inbox shows the model and declared basis for each supplemental expected goals source in the pack. A change of basis stops release against the old evidence. Verify the current terms and scope with legal before any broader use. An attribution or an internal database label grants no additional rights.
+The code in `main` since 23 December 2026 preserves the scope and risk of that decision. The listening inbox shows the model and declared basis for each supplemental expected goals source in the pack. A change of basis stops release against the old evidence. Verify the current terms and scope with legal before any broader use. An attribution or an internal database label grants no additional rights.
 
 The product:
 

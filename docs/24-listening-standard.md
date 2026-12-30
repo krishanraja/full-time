@@ -14,15 +14,15 @@ intonation to deliver. Draft for first hearing: ordinary spoken phrasing, one
 thought at a time, clear referents and a conversational progression. The core
 meaning must survive a plain delivery without emphasis tags. Shortening essay
 sentences, adding filler or asking the narrator to supply more expression is
-not sufficient. Local candidate release `product-personas-2026-10-26.3` now
-carries this criterion in shared version `1.1.0`, with anonymised contrast
+not sufficient. Release `product-personas-2026-10-26.3`
+carried this criterion in shared version `1.1.0`, with anonymised contrast
 examples and a clarity-review instruction. The writer and reviewer consume
 the same pinned source. It was merged to `main` on 27 October 2026 (`ce10e52`)
 and is not proven effective by a fresh recording; the one paid script on it was
 refused ([`26-alpha-readiness-handoff.md`](./26-alpha-readiness-handoff.md)).
 
 The same candidate aligns new alpha reviews to 120-180 seconds for every pundit.
-Drafting budgets are 330-450 words, or 420-500 for the faster calibrated Reporter.
+Drafting budgets are 330-450 words, or 220-500 for The Reporter since 28 December 2026.
 Actual duration and the existing speaking-rate checks both have to pass; never
 race, pad or insert dead air to satisfy the limits. Human review must cover the
 complete recording. Earned humour serves analysis, with no joke-count quota.
@@ -42,7 +42,7 @@ Facts, numbers, names, scope and source disagreements still pass their existing 
 
 `src/lib/pundit/spoken-style.ts` is the executable writing brief used by the generator. Reporter spec version 2 carries the revised persona. The clarity judge also assesses prose as speech. The Reporter measured rate range is 165 to 210 words per minute; the working centre is near 192, the selected audition's approximate rate. The lower limit was 175 until 28 December 2026. The first two shows written as stories were read at 168 and 169, and Krish asked for the product to go live after seeing that choice. He had not yet said how that pace sounds to him. Names and numbers must remain clear. Other personas retain their existing audio gates until their auditions establish their own ranges.
 
-The Reporter reference uses the audition's contemporary conversational voice, speech model and placed delivery directions. The existing production narrator does not yet reproduce that reference: its configured voice and model ladder must be explicitly aligned and verified before future automated runs can claim to reproduce B. The approved remake imports the exact existing ElevenLabs v4 / Joe recording and never re-narrates it during publication. Never silently fall back to a slower model or voice and call it the approved performance.
+The Reporter reference uses the audition's contemporary conversational voice, speech model and placed delivery directions. Since 28 December 2026 the nightly narrator uses the same speech model, `eleven_v4`. Nobody has yet compared a nightly recording with B by ear, so do not claim it matches. The approved remake imports the exact existing ElevenLabs v4 / Joe recording and never re-narrates it during publication. Never silently fall back to a slower model or voice and call it the approved performance.
 
 A loudness-range measurement is a warning signal, not an intonation or enjoyment detector. Automated editorial and audio success does not imply human listening approval. Record those outcomes separately. Listen to the entire candidate before selecting growth excerpts.
 
@@ -50,7 +50,7 @@ Ruling (Krish, 2026-12-28): the Reporter's voice passes, but the 19 October show
 
 Measured with one script on all three: pitch range (10th to 90th percentile) 13.0 semitones for the approved October recording, 5.0 for the rejected sample and 13.9 for the accepted one. This is a warning signal for a flat read, not a measure of enjoyment.
 
-Reporter profile `1.3.0` carries the lesson: one story, one question, one thread, few numbers and a payoff, read only on `eleven_v4`. ElevenLabs serves that model from its text-to-dialogue endpoint, not the text-to-speech one. The accepted sample was written by hand. Ruling (Krish, 2026-12-28): "quality is more important than length, within limits". The Reporter's limits are therefore one to three minutes and 220 to 500 words, and the writer stops when the story is told. This replaces the two-to-three-minute rule for the Reporter only. The accepted sample passes all eleven free script checks under it. Its one paid review on 28 December (14 judge calls, $0.30) passed ten of twelve checks, story and clarity included. It failed on fact: the script said Coventry's shots kept missing, but four were blocked. It has not been through the paid reviewers, and the nightly writer has not yet produced a show this way.
+Reporter profile `1.3.0` carries the lesson: one story, one question, one thread, few numbers and a payoff, read only on `eleven_v4`. ElevenLabs serves that model from its text-to-dialogue endpoint, not the text-to-speech one. The accepted sample was written by hand. Ruling (Krish, 2026-12-28): "quality is more important than length, within limits". The Reporter's limits are therefore one to three minutes and 220 to 500 words, and the writer stops when the story is told. This replaces the two-to-three-minute rule for the Reporter only. The accepted sample passes all eleven free script checks under it. Its one paid review on 28 December (14 judge calls, $0.30) passed ten of twelve checks, story and clarity included. It failed on fact: the script said Coventry's shots kept missing, but four were blocked. So it has not passed. The nightly writer has tried since, and no show written this way has been approved.
 
 ## Six distinct performances
 

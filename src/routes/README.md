@@ -10,7 +10,7 @@ TanStack Start generates routes from files in this directory. Do not create `src
 ## File naming
 
 | File pattern       | URL shape                         |
-| ------------------ | --------------------------------- |
+| ------------------------------------ | -------------------------------------------------------------------------------------- |
 | `index.tsx`        | `/`                               |
 | `episode.$id.tsx`  | `/episode/:id`                    |
 | `feed[.]rss.ts`    | `/feed.rss`                       |
@@ -34,7 +34,7 @@ Only four destinations appear in the app shell:
 | Teams    | `/following` | `following.tsx` | Follow Premier League clubs. A partial list or an older season is labelled.                                                                                              |
 | Settings | `/settings`  | `settings.tsx`  | AI Pundit picker, account, recap, feedback, eligible billing management, AI disclosure and legal links                      |
 
-The route remains `/following` to preserve stored links and compatibility. The user-facing label is Teams. On this local branch guest follows stay on the device and signing in leaves the account list alone. Signed-in saves use an explicit state and readback through `setFollow`. A failed read blocks changes to that account until Retry succeeds. A failed save retains the prior state and offers the same intent again. The four tabs use the existing desktop header on short landscape phones to keep the player and clubs reachable.
+The route remains `/following` to preserve stored links and compatibility. The user-facing label is Teams. Guest follows stay on the device and signing in leaves the account list alone. Signed-in saves use an explicit state and readback through `setFollow`. A failed read blocks changes to that account until Retry succeeds. A failed save retains the prior state and offers the same intent again. The four tabs use the existing desktop header on short landscape phones to keep the player and clubs reachable.
 
 The app is a completely no-scroll experience (Ruling, Krish, 2026-09-27). The document never scrolls: `__root.tsx` holds the header, the screen region (`#screen`), the mini player, and the tab bar in normal flow inside the `app-frame` utility (100dvh, with a 100vh fallback, in `src/styles.css`). `#screen` scrolls only as a last resort, for legal text or zoom. Off Today, the mini player names the match once a listener requests playback. It can pause a pending start or retry a failed stream. Silently preloading a different edition never opens it. The speed button on Today opens the same player dialog as the mini player. The dialog keeps focus until closed, supports a one-second keyboard seek, 15-second skips and speed changes, and returns focus to its opener. Opening the dialog before Play is silent. A new match arriving during that choice waits in the background. On short landscape screens the score and player sit beside the AI Pundits and proof. At larger text sizes the date and score wrap. Legacy direct-URL routes (`/receipts`, `/archive`, `/episode/:id`, `/pro`, `/waitlist`, and the legal pages) were not re-laid-out and scroll inside the screen region.
 
@@ -66,8 +66,8 @@ A returning email link may carry a bearer session in its URL fragment. The brows
 
 ## Other product routes
 
-| URL              | File                | Current state                                                                                    |
-| ---------------- | ------------------- | ------------------------------------------------------------------------------------------------ |
+| URL                    | File                       | Current state                                                           |
+| ------------------------------------------------------- | ------------------------------------------ | ----------------------------------------------------------- |
 | `/feed`          | `feed.tsx`          | Redirects to Today; no standalone Feed page                                                      |
 | `/receipts`      | `receipts.tsx`      | Unlisted settled results. A shared `?pundit=<id>&receipt=<uuid>` selects one call without changing the saved AI Pundit. |
 | `/episode/:id`   | `episode.$id.tsx` | Labelled, released Premier League archive recap. An unavailable score stays unknown. Recheck a visible recap or mini player every minute, including while paused. The player keeps checking when the recap page fails to load. A confirmed hold clears audio and metadata. Published text can remain without audio. |
@@ -83,7 +83,7 @@ A returning email link may carry a bearer session in its URL fragment. The brows
 ## Crawler and distribution routes
 
 | URL                    | File                       | Current state                                                           |
-| ---------------------- | -------------------------- | ----------------------------------------------------------------------- |
+| ------------------------------------------------------- | ------------------------------------------ | ----------------------------------------------------------- |
 | `/api/public/feed.rss` | `api/public/feed[.]rss.ts` | Canonical Reporter RSS feed                                             |
 | `/cards/:id/:file` | `cards.$id.$file.ts` | The picture a shared show link previews, drawn on request for a public show; nothing is stored |
 | `/llms.txt` | `llms[.]txt.ts` | Product orientation, answer hub and recent playable archive entries from the shared release filter |
@@ -96,7 +96,7 @@ A returning email link may carry a bearer session in its URL fragment. The brows
 
 ## Public AI Pundit API
 
-The 23 December local reader sends the released `display_script` and licensed proof cards. Voice directions, the provider transcription and the writer’s notes are excluded from Today, the opening HTML and direct variants. The old response keys remain with empty values (`performance_plan: []`, `transcript: null`, `thesis: {}`). Check consumers outside this repository before promotion. Claim selection stays on the server. This change does not restrict direct database access.
+The reader sends the released `display_script` and licensed proof cards. Voice directions, the provider transcription and the writer’s notes are excluded from Today, the opening HTML and direct variants. The old response keys remain with empty values (`performance_plan: []`, `transcript: null`, `thesis: {}`). Check consumers outside this repository before promotion. Claim selection stays on the server. This change does not restrict direct database access.
 
 Today, direct variants and Reporter RSS recheck the origin before reusing an HTTP response. The origin returns an ETag and only sends 304 after confirming the current release and matching the response body. Failures and withdrawn variants cannot return 304. Simultaneous arrivals for the same endpoint, London coverage date, match and voice can share a read only before the first query starts. No result is kept. The app still uses its own one-minute refresh for a visible listen.
 
@@ -140,9 +140,9 @@ Internal and cron handlers use the shared timing-safe bearer validator. The rele
 
 ## Known route gaps
 
-- The local `/receipts` view uses `/api/public/pundits/:id/receipts`. Each page checks up to 25 original records. `X-Results-More` and `X-Results-Withheld` distinguish additional pages and held records from a genuine empty history. A missing ID cannot select another result. Today has no entry. The legacy predictions endpoint and raw REST table still need a separate access decision before activation.
+- The `/receipts` view uses `/api/public/pundits/:id/receipts`. Each page checks up to 25 original records. `X-Results-More` and `X-Results-Withheld` distinguish additional pages and held records from a genuine empty history. A missing ID cannot select another result. Today has no entry. The legacy predictions endpoint still needs a separate access decision before activation.
 - Longer direct pages (`/receipts`, `/archive`, `/episode/:id`, `/pro`, `/waitlist` and the legal pages) can scroll inside the screen region.
-- The local account and legal copy reflects the free beta. Privacy and terms still need counsel review.
+- The account and legal copy reflects the free beta. Privacy and terms still need counsel review.
 
 Record a gap in `docs/product-state.json` until code and live readback close it.
 

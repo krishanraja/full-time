@@ -22,7 +22,7 @@ Do not begin from the historical build or access plans.
 
 ## Project in one paragraph
 
-Full Time is an AI-native football audio product in live beta by founder override since 2026-09-04. One set of checked match facts can produce six complete AI Pundit editions, each with its own thesis, humour, script, performance, synthetic voice, and generated visual identity. Today puts the player first, offers evidence cards, and switches editions only after the requested media loads. The production pipeline uses sealed evidence, licensed claims, independent gates, audio checks, and a publication boundary that publishes each AI Pundit edition that passed and withholds the rest.
+Full Time is an AI-native football audio product in live beta by founder override since 2026-09-04. One set of checked match facts can produce six complete AI Pundit editions, each with its own thesis, humour, script, performance, synthetic voice, and generated visual identity. Today puts the player first, offers evidence cards, and switches editions only after the requested media loads. The production pipeline uses sealed evidence, licensed claims, independent gates, audio checks, and a publication boundary. An edition that passes is held in private, and a person releases it after Krish has heard it; the rest are withheld.
 
 ## Current truth
 
@@ -30,7 +30,7 @@ Full Time is an AI-native football audio product in live beta by founder overrid
 - Public navigation: Today, You're on, Teams, Settings
 - AI Pundits: six, free, selectable, and named in `product-state.json`
 - Public mode: live beta by founder override, 2026-09-04; the waived gates are listed in [`19-release-state.md`](./19-release-state.md)
-- The 04:45 UTC workflow historically published automatically. The 22 December local revision queues a private listening review. Follow [Review and release](./06-ops.md#review-and-release). The last recorded public match covered 19 October. Recheck logs, configuration and public readback only within an authorised investigation.
+- The 04:45 UTC workflow historically published automatically. Since 23 December 2026 it queues a private listening review. Follow [Review and release](./06-ops.md#review-and-release). The last recorded public match covered 19 October. Recheck logs, configuration and public readback only within an authorised investigation.
 - New checkout, prediction registration, and public forecast scores: disabled
 - `/feed`: redirects to Today
 - Reporter RSS: retained
@@ -38,7 +38,7 @@ Full Time is an AI-native football audio product in live beta by founder overrid
 - Scope: Premier League only across the daily pick, ingest, prediction sync, Teams, and Today (Ruling, Krish, 2026-09-27; `src/lib/premier-league.ts`)
 - Teams: the twenty clubs of the current Premier League season (`getPremierLeagueClubs`), no league rows; older follows stay stored and out of the count
 - Today: one Premier League match at a time, with crests, score, and the six AI Pundits as a rail; the app never scrolls (Ruling, Krish, 2026-09-27)
-- The 22 December local branch shows only checked results in `/receipts`. That page is unlisted. The raw table and the compatibility predictions API expose more data. Resolve both before enabling registration.
+- `/receipts` shows only checked results. That page is unlisted. The compatibility predictions API exposes more data; direct reads of the raw table were closed on 27 December 2026. Resolve the API before enabling registration.
 - Production schema target: Supabase project `hzadscrqmyilbisexvyz`
 - Live and external blockers: [`19-release-state.md`](./19-release-state.md)
 

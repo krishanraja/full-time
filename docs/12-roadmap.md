@@ -16,7 +16,8 @@ priority; the existing public beta's runtime and billing state are separate.
 ### Pundit evolution: solo quality, adoption, paid conversation
 
 1. **Alpha: one pundit per listening experience, two to three minutes.**
-   Krish confirmed this duration target on 26 October. Deliver a concise match
+   Krish confirmed this duration target on 26 October. Since 28 December The
+   Reporter may run from one minute, because quality comes before length. Deliver a concise match
    review with a clear verdict, the decisive evidence, an explanation of why
    the supported events mattered, and a useful opinion. Voice and analytical
    priorities make the pundit recognisable. Personality exhibition, hedged
@@ -45,7 +46,7 @@ an exactly quoted audio test after script acceptance.
 
 Get Full Time to release (targeted for December 2026, new date to be ruled) by meeting the bar in [`22-vision-and-beta.md`](./22-vision-and-beta.md) with invited Premier League fans: a show every match morning, no wrong facts reaching a listener, and testers who come back and try a second AI Pundit (Rulings, Krish, 2026-10-16). Underneath that sits the standing objective: prove, in public, that all six AI Pundits are consistently useful, distinct, funny, evidence-grounded, and listenable. Since the founder launch override of 2026-09-04 ([`19-release-state.md`](./19-release-state.md)) that proof happens on the live beta rather than before a launch.
 
-Today and the three-tab shell are live at fulltime.fm, and the 04:45 UTC workflow makes the day's editions. In `main` since 2026-12-23 it holds each one that passes its automated checks for a private listening review before a person releases it ([`06-ops.md`](./06-ops.md#review-and-release)). Premier League only Teams, a one-match Today, the no-scroll frame, and the Settings screen shipped in code on 2026-09-27 (decision log below). The immediate implementation gaps are the raw data behind the settled-only track record, which has no in-app entry, and the language pass on metadata, legal copy, sitemap, and machine-facing docs. The external critical path, licensed inputs, forecast proof, founder-approved scripts and voices, blind listener results, seven rehearsals, and revision-bound sign-offs, was waived as a launch condition by the override and remains open work.
+Today and the four-tab shell are live at fulltime.fm, and the 04:45 UTC workflow makes the day's editions. In `main` since 2026-12-23 it holds each one that passes its automated checks for a private listening review before a person releases it ([`06-ops.md`](./06-ops.md#review-and-release)). Premier League only Teams, a one-match Today, the no-scroll frame, and the Settings screen shipped in code on 2026-09-27 (decision log below). The immediate implementation gaps are the older predictions endpoint behind the settled-only track record, which has no in-app entry, and the language pass on metadata, legal copy, sitemap, and machine-facing docs. The external critical path, licensed inputs, forecast proof, founder-approved scripts and voices, blind listener results, seven rehearsals, and revision-bound sign-offs, was waived as a launch condition by the override and remains open work.
 
 ## Workstreams
 
@@ -54,7 +55,7 @@ Today and the three-tab shell are live at fulltime.fm, and the 04:45 UTC workflo
 | Truthful public state          | Complete and deployed | Ongoing regression review                                  | Live beta                    |
 | Player-first Today             | Complete and deployed | Physical-device and live-data regression review            | Live beta                    |
 | Premier League Teams beta      | Complete (2026-09-27) | Read back the twenty clubs on the matching deployment      | Premier League only          |
-| Quiet settled track record     | Local verification    | Resolve raw database and legacy API exposure                | Unlisted, no in-app entry    |
+| Quiet settled track record     | Complete              | Review the older predictions API                           | Unlisted, no in-app entry    |
 | Settings language              | Settings screen done  | Metadata, legal copy, sitemap, machine-facing docs         | Needs copy pass beyond Settings |
 | Evidence and claim licensing   | Complete              | Evaluation corpus must prove it                            | Gate waived 2026-09-04; open |
 | Six persona systems            | Complete              | Blind identity and founder taste thresholds                | Gate waived 2026-09-04; open |
@@ -69,11 +70,11 @@ The sequence below was written before the 2026-09-04 override. Steps 2 to 6 rema
 
 ## Growth plan build list, from 26 December 2026
 
-Four product steps that hold whichever show Krish chooses. A step is ticked when its pull request is merged. Steps 2 to 4 carry the `keep` label, so they wait for his yes.
+Four product steps that hold whichever show Krish chooses. A step is ticked when its pull request is merged. All four are merged. The share count is still switched off.
 
-- [x] **FT1, the match data.** Why the match-data service refuses requests, and what restoring it costs: [`28-match-data-access.md`](./28-match-data-access.md). The payment itself is Krish's.
+- [x] **FT1, the match data.** Why the match-data service refuses requests, and what restoring it costs: [`28-match-data-access.md`](./28-match-data-access.md). Krish renewed the plan and the data came back on 28 December.
 - [x] **FT3, the preview card.** A shared link to a show previews that show's match and AI Pundit, not the site. Live since 26 December 2026 (pull request 162).
-- [x] **FT2, the share count.** A shared link carries a random code, and a weekly export counts new listeners who arrived through one. Built and switched off until the consent item in [`11-legal.md`](./11-legal.md) is closed.
+- [x] **FT2, the share count.** A shared link carries a random code, and a weekly export counts new listeners who arrived through one. Built and switched off until the steps in [`29-share-count.md`](./29-share-count.md) are done.
 - [x] **FT4, the consent banner.** Google Analytics and PostHog load only after a yes. Live since 26 December 2026 (pull request 164) by Krish's ruling, before counsel has checked the wording; the open questions are in [`11-legal.md`](./11-legal.md).
 
 ## Delivery sequence
@@ -82,7 +83,7 @@ Four product steps that hold whichever show Krish chooses. A step is ticked when
 
 - Done 2026-09-27: Teams lists the twenty clubs of the current Premier League season, with no league row and no coming-later leagues (the three-team prompt went on 2026-09-06). Old non-Premier-League follows stay stored outside the count.
 - Done in code 2026-10-16: Settings carries **Send feedback**, an email to krish@fulltime.fm with the three beta questions written in. Next for the beta: confirm `?utm_source=beta` reaches PostHog with one test visit, then invite the first testers ([`22-vision-and-beta.md`](./22-vision-and-beta.md)).
-- The 22 December local `/receipts` page shows checked results with individual links. Revisit discovery only once there are eligible records and an approved public data contract.
+- The `/receipts` page shows checked results with individual links. Revisit discovery only once there are eligible records and an approved public data contract.
 - Reconcile metadata, legal copy, sitemap, and machine-facing docs to AI Pundit language. Settings was done on 2026-09-27.
 
 ### 2. Rights and data
@@ -178,7 +179,7 @@ Use: **Decision - Context - Tradeoff - Reversible?** Add new entries at the top.
 
 - **Decision:** Ruling (Krish, 2026-12-26): once match data is back, the nightly run may spend about $6 on models each match day.
 - **Context:** The 16 waiting database changes went live that evening, so the 04:45 UTC run can work again once a match is stored and one voice passes the voice check. About $6 was this repository's older figure. Read after the ruling, the four October runs with a recorded cost came to $5.12 to $8.99. His yes covers about $6 and nothing above it.
-- **Tradeoff:** Money is spent on days when no show passes its checks. The code caps each step, not the whole run. Nothing is released without Krish hearing it.
+- **Tradeoff:** Money is spent on days when no show passes its checks. The code caps each step, not the whole run (since then it also stops each run at $6). Nothing is released without Krish hearing it.
 - **Reversible?** Yes. Pause the 04:45 UTC schedule.
 
 ### 2026-12-25 - The club-colour split look

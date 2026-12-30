@@ -28,7 +28,7 @@ Do not optimize opens, page views, or outrage in isolation.
 
 ### Pilot beta
 
-The [pilot release bar](./22-vision-and-beta.md) is evaluated on invited testers. Confirm `utm_source=beta` attribution before inviting anyone. A completion uses `listen_completed`. A subsequent start uses `play_started`. For a second AI Pundit require two distinct `punditId` values heard on the same `dropId` by that tester. The local player also signals an immediate switch with `pundit_switch_committed` and `verified=true`. Ignore earlier switch events without that marker. They could mean a silent preload or a different match. Exclude missing identity, previews and repeats. A device event cannot establish an individual across sessions. Keep this analysis separate from the signed-in weekly measure below. Feedback replies remain a manual count.
+The [pilot release bar](./22-vision-and-beta.md) is evaluated on invited testers. Confirm `utm_source=beta` attribution before inviting anyone. A completion uses `listen_completed`. A subsequent start uses `play_started`. For a second AI Pundit require two distinct `punditId` values heard on the same `dropId` by that tester. The player also signals an immediate switch with `pundit_switch_committed` and `verified=true`. Ignore earlier switch events without that marker. They could mean a silent preload or a different match. Exclude missing identity, previews and repeats. A device event cannot establish an individual across sessions. Keep this analysis separate from the signed-in weekly measure below. Feedback replies remain a manual count.
 
 ### Public product
 
@@ -71,7 +71,7 @@ All calls pass through `src/lib/analytics.ts`. Without a yes on the consent bann
 | `signin_gate_shown`       | `{ surface }`                        | gated surfaces           | Auth friction                      |
 | `name_a_game`             | `{ generated }`                      | `archive.tsx`            | Legacy archive demand and failures |
 
-The pilot still counts an end with `listen_completed`. Seeking to the end can trigger it. Report the subset with `fullPlayback=true` alongside that total before interpreting a finish as consumption. On the local branch this requires the first end on that element, one played range spanning the track within a quarter second of each edge and no observed jump, muted section or zero volume. A pause can qualify. A bookmark start, unreadable ranges or a replay on the same element can leave a real listen unconfirmed. Older events lack the field. Neither measure can show whether a person heard the speaker or paid attention.
+The pilot still counts an end with `listen_completed`. Seeking to the end can trigger it. Report the subset with `fullPlayback=true` alongside that total before interpreting a finish as consumption. This requires the first end on that element, one played range spanning the track within a quarter second of each edge and no observed jump, muted section or zero volume. A pause can qualify. A bookmark start, unreadable ranges or a replay on the same element can leave a real listen unconfirmed. Older events lack the field. Neither measure can show whether a person heard the speaker or paid attention.
 
 A missing file cannot complete. Blob, data and fixture audio produce no player events, receipts or saved places. Testing an actual HTTP track still requires an isolated analytics sink.
 
@@ -128,7 +128,7 @@ The documented Control Center measure counts distinct signed-in users who
 listened on two or more UTC dates in the last seven days. A daily edition
 uses a published pundit variant ID. The older episode foreign key remains
 for archive clips. A zero-row read recorded on 22 December found `variant_id`.
-The proposed client also probes for `started_on`. The database checks that
+The client also probes for `started_on`. The database checks that
 the observed UTC start day matches the server date. A late or timed-out
 request can lose a measurement. It cannot create a new day of activity.
 Deploy the [reviewed schema](./04-data-model.md) first and reload the page.

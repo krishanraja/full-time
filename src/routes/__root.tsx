@@ -27,7 +27,7 @@ import { GOOGLE_TAG_INIT, guardAnalytics } from "@/lib/google-tag";
 import { playerStore } from "@/lib/player-store";
 import { SHARE_ARRIVAL_INIT, shareCountingSince, startShareCount } from "@/lib/share-count";
 
-const SITE_NAME_TITLE = "Full Time - Six AI Pundits, one real football match";
+const SITE_NAME_TITLE = "Full Time · Six AI Pundits, one real match";
 const SITE_DESCRIPTION =
   "Pick an AI Pundit and play a complete football show built from checked match facts.";
 
@@ -191,7 +191,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         rel: "alternate",
         type: "application/rss+xml",
-        title: "Full Time - AI Pundit football shows",
+        title: "Full Time · AI Pundit football shows",
         href: `${SITE_URL}/api/public/feed.rss`,
       },
       // The answer hub's Atom feed. Discovery for feed readers and crawlers;

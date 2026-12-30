@@ -4,11 +4,11 @@
 
 **What 11 out of 10 means.** The next 20 published shows are each played blind beside a professional broadcast segment on the same match, to thirty fans. At least 55% prefer ours, and at least 40% of them start another show within seven days. Every claim is checked against a second data source, and one false claim fails the show. The 40% is from the bar Krish confirmed on 16 October 2026 ([the release bar](22-vision-and-beta.md)). The rest is a proposal.
 
-**Where it stands, 24 December 2026.** Far from that. No show has been published since the one covering 19 October, and the count of listeners who come back is 0 ([NOW.md](../NOW.md)). Between today and one published show, in order:
+**Where it stands, 30 December 2026.** Far from that. No show has been published since the one covering 19 October, and the count of listeners who come back is 0 ([NOW.md](../NOW.md)). Between today and one published show, in order:
 
-1. **Find the break.** Trace the first missing match day after 19 October. It needs Krish's approval for one read of the live database (`scripts/trace-coverage-day.sql`). The list of applied migrations was read on 26 December (step 3).
-2. **Get this season's match data.** The free plan refuses this season. That is the probable cause, unconfirmed in production. Krish chooses a paid plan or another source.
-3. **Match the database to the code.** Main has 16 migrations added since commit `1cdd416`. Applied to the live database on 26 December 2026 at 22:08 UTC, with Krish's yes, and read back. Until then the 00:15 UTC intake refused to store a match ([operations](06-ops.md#match-intake-and-recovery)). The listening step also needs private storage that somebody has checked.
+1. **Find the break.** Done. The match-data plan refused this season's matches ([how this is known](28-match-data-access.md#how-this-is-known)).
+2. **Get this season's match data.** Done. Krish renewed the plan and the live site read three matches on 28 December 2026 ([match data](28-match-data-access.md)).
+3. **Match the database to the code.** Main has 16 migrations added since commit `1cdd416`. Applied to the live database on 26 December 2026 at 22:08 UTC, with Krish's yes, and read back. Until then the 00:15 UTC intake refused to store a match ([operations](06-ops.md#match-intake-and-recovery)). The private folder for the listening step, `ft-review`, was created on 28 December; one test with a throwaway file is still open ([storage](04-data-model.md#storage)).
 4. **Close the direct reads.** Done. Applied to the live database on 27 December 2026 with Krish's yes, and read back ([closeout](19-release-state.md#match-mornings-engineering-closeout)).
 5. **Write one show that passes.** Krish approves the spend first. The script must clear every check on that edition. The last paid try, on 27 October, did not.
 6. **Krish hears the whole recording and decides.** His decision is recorded against that exact recording. Then somebody runs `.github/workflows/publish-drop.yml` by hand with the show, the revision and the decision ([review and release](06-ops.md#review-and-release)).
@@ -39,7 +39,7 @@ The same road with owners and hours is in the [release checklist](launch-checkli
 
 ### The script
 
-- **Bar.** Twelve qualities, each at 4 out of 5, humour at 3 ([the table](05-content-safety.md#qualitative-harnesses)). 330 to 450 words, or 420 to 500 for the faster voice ([the listening standard](24-listening-standard.md)). A fan follows it on one hearing.
+- **Bar.** Twelve qualities, each at 4 out of 5, humour at 3 ([the table](05-content-safety.md#qualitative-harnesses)). 330 to 450 words, or 220 to 500 for The Reporter ([the listening standard](24-listening-standard.md)). A fan follows it on one hearing.
 - **Good.** The second solo draft, which Krish called "much better" on 26 October. The draft is private. The contrast it taught is in `src/lib/pundit/personality/shared/1.1.0.json`.
 - **Bad.** 26 October: the first solo draft was correct and still failed, because it read as stiff written prose and needed unusual delivery to work ([the listening standard](24-listening-standard.md)).
 - **Check.** Blocks the merge: `pnpm test` runs `src/lib/pundit/spoken-length.test.ts` and `src/lib/pundit/measurement-integrity.test.ts`; `pnpm run personas:check` stops a silent change to a persona. None of them scores the writing. Each paid run does.
@@ -50,12 +50,12 @@ The same road with owners and hours is in the [release checklist](launch-checkli
 
 ### The performance
 
-- **Bar.** Krish hears the whole recording and approves it. Before that: 120 to 180 seconds, -16 LUFS within 1, peak at or below -1 dBTP, pauses that vary by 80 ms, a dynamic range of 2.5 or more (`src/lib/pundit/audio-quality.ts`).
+- **Bar.** Krish hears the whole recording and approves it. Before that: 120 to 180 seconds, or 60 to 180 for The Reporter, -16 LUFS within 1, peak at or below -1 dBTP, pauses that vary by 80 ms, a dynamic range of 2.5 or more (`src/lib/pundit/audio-quality.ts`).
 - **Good.** The full recording he approved on 22 October ([the listening standard](24-listening-standard.md)). It covers one voice only.
 - **Bad.** 26 October: five auditions for the other voices. He accepted the casting and still found the delivery synthetic and not fluid enough ([the personality system](25-personality-system.md)).
 - **Check.** Blocks the merge: `pnpm test` runs `src/lib/pundit/quality-gates.test.ts`, `src/lib/pundit/audio-mastering.test.ts` and `src/lib/pundit/pronunciation.test.ts`. The first holds each limit above at its edge. The others cover reading the length of a file and matching names in the transcript. A flat, dull read can pass all three.
 - **Judge.** Krish, on the complete recording. No number stands in for him.
-- **Last result.** No approval of a recording is on record after 22 October. The table of human listening reviews was empty on 4 December ([voice tools](27-voice-tools.md)).
+- **Last result.** No whole show has been approved since 22 October. On 28 December Krish passed The Reporter's voice and refused the show it was heard in ([decision log](12-roadmap.md#2026-12-28---the-reporters-voice-passes-the-show-does-not)). The table of human listening reviews was empty on 4 December ([voice tools](27-voice-tools.md)).
 - **Raise it.** Make one short audition in one voice with one direction changed, at a cost Krish has approved ([how a change moves](25-personality-system.md#how-a-future-improvement-moves)). Play old and new to him unlabelled and record his answer. `.github/workflows/produce-variant.yml` voices a full script for voice credit and no model money, but only one that has passed step 5 and has no recording yet. It takes no direction.
 - **Stop when.** He approves a full recording in that voice. Do not keep changing directions after that.
 
@@ -191,11 +191,9 @@ Follow [the order of instruments](../AGENTS.md#the-order-of-instruments): read s
 ## Open
 
 - **The wide replay still skips.** `src/lib/pundit/gate-corpus-replay.test.ts` needs a private file of stored scripts. It should run every day in a private place and fail when the file is missing. Krish decides where; the scripts stay out of this public repository.
-- **The probable cause is unconfirmed.** Krish: approve the read in step 1.
-- **Match data for this season.** Krish: a paid plan or another source, with its cost.
 - **The database and the deployment.** Read live on 26 December 2026: all 16 migrations are applied, and the site runs the newest `main`.
 - **One approved voice.** A public night can go out with one to six shows since 27 December 2026, when the two database changes that allow it were applied ([data model](04-data-model.md#a-public-night-with-fewer-than-six-shows)). The Reporter's voice has passed the live voice check since 28 December 2026. Krish also said the show itself is hard to enjoy and to follow ([decision log](12-roadmap.md#2026-12-28---the-reporters-voice-passes-the-show-does-not)). The other five voices have not passed.
-- **The evidence intake.** Read live, on GitHub: the run of Sunday 27 December. The 24 December run started and collected, then failed because the evidence pack refused possession in tenths. Replaying its collected snapshot passes with the fix. A run that ends green, with its live check, is still to come.
+- **The evidence intake.** The 24 December run started and collected, then failed because the evidence pack refused possession in tenths. Replaying its collected snapshot passes with the fix. The scheduled run of 29 December 2026 ended green with its live check ([run 52561580290](https://github.com/krishanraja/full-time/actions/runs/52561580290)).
 - **Five voices have no approved recording.** Krish hears them after one voice is reliable.
 - **The browser and database rehearsals run by hand only.** `pnpm run test:listener` and `pnpm run test:operations` need a browser and a database on the machine.
 - **Built and switched off.** Checkout, prediction registration and public forecast scores ([NOW.md](../NOW.md)). `/receipts` answers but nothing in the app links to it.

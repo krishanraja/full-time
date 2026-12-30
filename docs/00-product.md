@@ -104,7 +104,7 @@ The simple public form is: **The data shows what happened, but not always why.**
 2. up to three recorded facts or derivations supporting it;
 3. a short boundary saying what the facts cannot prove.
 
-Cards come from a sealed evidence pack and licensed claim IDs selected by the published edition. The 22 December local release process fixes that edition to the reviewed pack. Historical editions use the pack identified by licensed claims or the latest eligible sealed pack. Missing support removes the card. A recording with a factual error needs a separate hold.
+Cards come from a sealed evidence pack and licensed claim IDs selected by the published edition. Since 23 December 2026 the release process fixes that edition to the reviewed pack. Historical editions use the pack identified by licensed claims or the latest eligible sealed pack. Missing support removes the card. A recording with a factual error needs a separate hold.
 
 ## Switching and fallback
 
@@ -124,7 +124,7 @@ Accountability supports the show; it is not the front door and it is never a bet
 
 Predictions lock before kickoff when that system is enabled. Settlement uses the original test. Wrong calls remain part of the record. Primary public copy should say what the AI Pundit said, what happened, and what it missed. Internal metrics such as calibration, Brier score, and log loss belong behind optional detail and only after release evidence allows them to be public.
 
-The 22 December local branch gives the unlisted `/receipts` route a settled-only view. It pairs the original result call and recorded test with the outcome, including losses and partial misses. The current registration process tests shot count or expected goals. A conflicting record waits for review. Each share link identifies one call. Today’s entry was removed on 27 September and stays absent. Registration remains off. The direct database policy and legacy predictions API require a separate review before activation.
+Since 23 December 2026 the unlisted `/receipts` route has a settled-only view. It pairs the original result call and recorded test with the outcome, including losses and partial misses. The current registration process tests shot count or expected goals. A conflicting record waits for review. Each share link identifies one call. Today’s entry was removed on 27 September and stays absent. Registration remains off. The direct database policy and legacy predictions API require a separate review before activation.
 
 ## Beta and personalization
 
@@ -167,7 +167,7 @@ Full Time is not:
 Launch requires one exact revision to pass:
 
 - every hard gate, with no unsupported film or tactical claim;
-- median 4/5 or higher on every required qualitative dimension;
+- median 4/5 or higher on every required qualitative dimension, and 3/5 or higher on humour;
 - 80% blind AI Pundit identification and casual-fan comprehension;
 - 70% preference over the current and generic baselines;
 - zero incorrect audio numbers and 99% verified proper-name pronunciation;

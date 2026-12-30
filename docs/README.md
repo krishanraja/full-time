@@ -39,7 +39,7 @@ For persona ownership, versioning and how creative feedback reaches the real pip
 For the current alpha sprint, read the [alpha readiness handoff](./26-alpha-readiness-handoff.md) before changing the writer or evidence intake. It connects the product decision, the latest run evidence, and the next actions; `NOW.md` remains the current status router.
 
 | Need                          | Read first                                               | Then                                                                                   |
-| ----------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| ---------------------------------------------------------------------- | -------------------------------- | -------------------------------------------------------------------------------------- |
 | Know what outcome to push     | [`NORTH_STAR.md`](./NORTH_STAR.md)                       | [`../NOW.md`](../NOW.md), "What is next"                                             |
 | Know where it is right now    | [`../NOW.md`](../NOW.md)                                 | [`19-release-state.md`](./19-release-state.md), [`product-state.json`](./product-state.json) |
 | Know where it is going        | [`22-vision-and-beta.md`](./22-vision-and-beta.md)       | [`12-roadmap.md`](./12-roadmap.md), [`00-product.md`](./00-product.md)                 |
@@ -86,7 +86,7 @@ For the current alpha sprint, read the [alpha readiness handoff](./26-alpha-read
 | [`25-personality-system.md`](./25-personality-system.md)               | Current                          | Versioned product persona ownership, voice continuity and growth boundary            |
 | [`26-alpha-readiness-handoff.md`](./26-alpha-readiness-handoff.md)     | Current continuation route       | Alpha decisions, evidence intake history, editorial limits and next sequence         |
 | [`27-voice-tools.md`](./27-voice-tools.md)                             | Current, local tools only        | Soundbites and the club opener cut at pauses with the disclosure burned in, the morning push disclosure, and the audio critic stop |
-| [`28-match-data-access.md`](./28-match-data-access.md)                 | Finding, payment open           | Why the match-data service has refused requests since October, and the priced options |
+| [`28-match-data-access.md`](./28-match-data-access.md)                       | Restored 28 December 2026        | Why the match-data service has refused requests from October to December, and how it came back                                     |
 | [`29-share-count.md`](./29-share-count.md) | Built, switched off | Counting new listeners who arrive from a shared link: the rules, the two locks, what it would store and what must happen first |
 | [`premier-league-evidence-actions.md`](./premier-league-evidence-actions.md) | Current, internal only | Scheduled private evidence intake to Drive: cadence, secrets by name, failure modes, cutover |
 | [`../src/routes/README.md`](../src/routes/README.md)                   | Current                          | Every route, who can reach it and what it returns |
@@ -109,7 +109,7 @@ Three files in this folder never direct current work: `14-build-plan.md` and `15
 | Harness            | An internal independent review of one qualitative dimension; never primary public copy                  |
 | Settled record     | A completed AI Pundit claim showing what was said, what happened, and what was missed                   |
 | Pre-launch         | The state before 2026-09-04: preview visible while automated publication, billing, and public launch stayed disabled |
-| Live beta          | The state since the 2026-09-04 founder override: public, free, publishing per edition, external launch gates waived and open |
+| Live beta          | The state since the 2026-09-04 founder override: public, free, each edition released by a person after listening, external launch gates waived and open                                                                                         |
 | Pilot beta         | The live beta run as a B2C pilot since 2026-10-16: invited Premier League fans, feedback to krish@fulltime.fm, and a written bar for the release, which will miss its December 2026 target ([`22-vision-and-beta.md`](./22-vision-and-beta.md)) |
 | Launch-ready       | Every revision-bound editorial, audio, operational, rights, legal, accessibility, and human gate passes |
 

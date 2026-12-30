@@ -15,7 +15,7 @@ import { answerSitemapEntries } from "@/lib/answers";
 
 // Below the sitemap protocol limit. Switch to a sitemap index if this grows.
 const EPISODE_LIMIT = 5000;
-const STATIC_PAGES_LASTMOD = "2026-12-22";
+const STATIC_PAGES_LASTMOD = "2026-12-30";
 
 function escapeXml(input: string): string {
   return input
@@ -56,13 +56,10 @@ export const Route = createFileRoute("/sitemap.xml")({
           urlXml("/", null),
           urlXml("/archive", newestEpisodeDate),
           urlXml("/waitlist", null),
-          // /pro is a truthful pre-launch and existing-subscriber page. New
-          // checkout remains disabled.
-          urlXml("/pro", null),
-          // The unlisted AI Pundit results page is noindex.
           // Static copy. Listed because legal pages are a trust signal
-          // engines look for, not because they are traffic. /settings, /following and /auth are
-          // deliberately absent: they are noindex or personalised.
+          // engines look for, not because they are traffic. /settings, /following,
+          // /youre-on, /pro, /receipts and /auth are deliberately absent: each is
+          // noindex, and a sitemap must not list a page it asks engines to skip.
           urlXml("/legal/privacy", null),
           urlXml("/legal/terms", null),
           // The answer hub: unlinked from the app's navigation, so the sitemap

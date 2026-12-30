@@ -86,7 +86,7 @@ export const Route = createFileRoute("/")({
     showPreview(loaderData) ??
     pageSeo({
       path: "/",
-      title: "Full Time - Six AI Pundits, one real match",
+      title: "Full Time · Six AI Pundits, one real match",
       description:
         "Pick an AI Pundit and play a complete Premier League show built from checked match facts.",
     }),
@@ -110,10 +110,7 @@ function OpeningHelp({ audioUrl }: { audioUrl?: string | null }) {
               Open audio
             </a>
           )}
-          <a
-            href=""
-            className="textlink inline-flex min-h-11 shrink-0 items-center"
-          >
+          <a href="" className="textlink inline-flex min-h-11 shrink-0 items-center">
             Reload page
           </a>
           <script dangerouslySetInnerHTML={{ __html: PLAYER_RELOAD }} />

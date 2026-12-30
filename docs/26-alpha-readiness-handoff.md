@@ -7,6 +7,11 @@ page. For implemented and live facts, use the source-of-truth order in
 `docs/00-product.md`; personality ownership is `docs/25-personality-system.md`;
 the feed contract and receipts are in `docs/premier-league-evidence-actions.md`.
 
+> **Status, 2026-12-30.** Match data came back on 28 December, so step 1 of the sequence below is
+> done. The next step is a show that passes every check and that Krish approves after hearing it:
+> `NOW.md`, "What is next", names it. The Reporter's length is now one to three minutes
+> (`docs/24-listening-standard.md`). What follows is the record.
+>
 > **Status, 2026-12-21.** Collection is repaired: runs 50655467605 and
 > 50655587177 (20 December, started by hand) verified five fixtures and 60
 > measurements, both Drive hashes and the live product readback. The refusal is
@@ -177,7 +182,8 @@ generic message only, which is why the fault stayed undiagnosed from
 
 ## Relentless next sequence
 
-1. **Get a match into the daily run again.** Collection itself was repaired
+1. **Get a match into the daily run again.** Done on 28 December 2026: Krish renewed the plan and
+   the live site read three matches (`docs/28-match-data-access.md`). The record: collection itself was repaired
    on 20 December, but it feeds evidence and writes no match rows. The daily
    ingest (`src/routes/api/public/cron.ingest.ts`) still depends on
    API-Football. Since 22 December 2026 a refusal is no longer an empty day:
@@ -210,8 +216,7 @@ generic message only, which is why the fault stayed undiagnosed from
    `NOW.md`. Quote that one, with its date. The December release bar and tester questions
    are in `docs/22-vision-and-beta.md`.
 
-**Immediate next action:** step 1 above, for $0 in model spend: read the
-production ingest log, name the cause here, and open the pull request that
-fixes it. Then resume the solo pundit quality loop on a sealed pack.
+**Immediate next action:** step 2 above, on the match named in `NOW.md`, with
+Krish's yes to its cost.
 This sequence is the alpha sprint, not a request for another personality or ad
 exploration round.

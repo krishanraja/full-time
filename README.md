@@ -18,7 +18,7 @@ Full Time is a B2C product for football fans, in a pilot beta. Public release wa
 
 Start with the [engineering closeout](docs/19-release-state.md#match-mornings-engineering-closeout) and the [release checklist](docs/launch-checklist.md). The last recorded public check found coverage through 19 October. A local test listener returned on a second morning. The live return count still needs a fresh reading.
 
-Operators should [trace one missing match day](docs/06-ops.md) before retrying a job. Keep paid generation, new checkout and show publication on hold pending review.
+Operators should [trace one missing match day](docs/06-ops.md) before retrying a job. Making a paid show, releasing a show and opening checkout each need Krish's yes first.
 
 ## Current state
 
@@ -36,7 +36,7 @@ Operators should [trace one missing match day](docs/06-ops.md) before retrying a
 | Publication | The workflow in `main` since 23 December holds each edition for [listening review](./docs/06-ops.md#review-and-release). The last recorded public match covered 19 October 2026. Check [NOW](./NOW.md) before investigating. |
 | Billing     | New checkout is disabled; existing subscribers retain billing management                                                                |
 
-One secondary surface is unlisted: `/receipts` shows checked, settled results and has no in-app entry. This and the other known gaps are recorded in [`docs/product-state.json`](./docs/product-state.json) and must not be marketed as complete.
+One surface with a known gap is unlisted: `/receipts` shows checked, settled results and has no in-app entry. This and the other known gaps are recorded in [`docs/product-state.json`](./docs/product-state.json) and must not be marketed as complete.
 
 ## Try it locally
 

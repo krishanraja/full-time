@@ -21,7 +21,7 @@ export const Route = createFileRoute("/answers/")({
   head: () => {
     const seo = pageSeo({
       path: ANSWERS_PATH,
-      title: `${ANSWERS_TITLE} • Full Time`,
+      title: ANSWERS_TITLE,
       description: ANSWERS_DESCRIPTION,
     });
     return {

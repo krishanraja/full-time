@@ -26,7 +26,7 @@ export const Route = createFileRoute("/answers/$slug")({
     if (!loaderData) {
       return {
         meta: [
-          { title: "Answer not found • Full Time" },
+          { title: "Answer not found · Full Time" },
           { name: "robots", content: "noindex, follow" },
         ],
       };
@@ -34,7 +34,7 @@ export const Route = createFileRoute("/answers/$slug")({
     const post = loaderData;
     const seo = pageSeo({
       path: answerPath(post.slug),
-      title: `${post.title} • Full Time`,
+      title: `${post.title} · Full Time`,
       description: post.description,
       type: "article",
     });

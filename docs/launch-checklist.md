@@ -25,9 +25,9 @@ Allow **about 20–32 working hours, plus the observation periods below**. Allow
 
   **You'll know it worked when** one date has a documented chain of evidence, or a precise gap and a way to resolve it. An old season refusal is a lead only.
 
-- [ ] 🤖 **3–5 h** · Close the direct-read gaps on an isolated copy. Hiding fields in a page cannot protect data that a listener can still request from the database.
+- [x] 🤖 **Done 27 December 2026** · The direct-read gaps are closed on the live database ([data model](04-data-model.md#what-a-listener-role-can-read-directly)). The older predictions endpoint still needs a review before registration is switched on. Hiding fields in a page cannot protect data that a listener can still request from the database.
 
-  > Inventory every reader of pundit_variants, daily_drops, prediction_ledger, episodes and their media. Reproduce the current access tests and the rollback-only proposals in tests/. Prepare the narrowest reviewed public results. Demonstrate denial for held and future scripts, unapproved audio, open forecasts and hidden scores as a guest, signed-in listener and anonymous client. Check existing public links and service access. Keep all changes on a disposable copy and submit proposed access changes for separate approval.
+  > Inventory every reader of pundit_variants, daily_drops, prediction_ledger, episodes and their media. Reproduce the current access tests and the rollback-only checks in tests/. Prepare the narrowest reviewed public results. Demonstrate denial for held and future scripts, unapproved audio, open forecasts and hidden scores as a guest, signed-in listener and anonymous client. Check existing public links and service access. Keep all changes on a disposable copy and submit proposed access changes for separate approval.
 
   **You'll know it worked when** the only accessible rows, fields and files are the intended public ones. Include the legacy archive, forecasts, raw database requests and object URLs.
 
@@ -41,7 +41,7 @@ Allow **about 20–32 working hours, plus the observation periods below**. Allow
 
   **You'll know it worked when** a signed register identifies each service, permitted use, applicable dates, account limit, cost, alert recipient and renewal owner. An available key proves none of those things.
 
-- [ ] 🧑 **1–2 h plus counsel** · Open the proposed site’s `/legal/privacy` and `/legal/terms` alongside [the legal checklist](11-legal.md). Verify synthetic voice disclosure, deletion requests, listening records, launch emails, analytics, processor choices, age and accessibility provisions. Check the feedback inbox. Obtain a quote before booking counsel.
+- [ ] 🧑 **1–2 h plus counsel** · Open the site’s `/legal/privacy` and `/legal/terms` alongside [the legal checklist](11-legal.md). Verify synthetic voice disclosure, deletion requests, listening records, launch emails, analytics, processor choices, age and accessibility provisions. Check the feedback inbox. Obtain a quote before booking counsel.
 
   **You'll know it worked when** the founder and qualified reviewers have approved the notices and the actual collection, retention, consent, support and takedown procedures for this revision.
 
@@ -73,7 +73,7 @@ Allow **about 20–32 working hours, plus the observation periods below**. Allow
 
   **You'll know it worked when** the release operator has recorded the exact deployment, database and rollback revision, a verified backup and the result of the phone check. A preview cannot publish to the public domain.
 
-- [ ] 🤝 **2–4 h plus rehearsal days** · Check [release readiness](19-release-state.md) for the proposed revision. Obtain a separate cap for any paid rehearsal. Run the free checks first. Verify a complete match day, a real rest day and a withheld run. Use the [founder’s full beta bar](22-vision-and-beta.md) before widening access. Require at least one approved release by 07:00 London on each of ten consecutive Premier League match days and a median of four of six voices. Require four weeks without a tester reporting a wrong score, name or fact, with every earlier report traced to its gate and fixed.
+- [ ] 🤝 **2–4 h plus rehearsal days** · Check [release readiness](19-release-state.md) for the current revision. Obtain a separate cap for any paid rehearsal. Run the free checks first. Verify a complete match day, a real rest day and a withheld run. Use the [founder’s full beta bar](22-vision-and-beta.md) before widening access. Require at least one approved release by 07:00 London on each of ten consecutive Premier League match days and a median of four of six voices. Require four weeks without a tester reporting a wrong score, name or fact, with every earlier report traced to its gate and fixed.
 
   At least 30 distinct testers must each finish a show. At least 40% of those finishers must start another within seven days. At least half of returning testers must play a second AI Pundit on the same match. At least 40% of respondents must answer “very disappointed” to question 3. Close the PostHog and Google Analytics consent item before open marketing. Track these separately from the same-week count. Do not replay old costs or treat a private rehearsal as a publishable show.
 
@@ -93,4 +93,4 @@ Allow **about 20–32 working hours, plus the observation periods below**. Allow
 
   **You'll know it worked when** a named person sees the first missed match day, a second miss fails the alarm, the first response is traceable and the next clean day is verified. On failure, hold publication, preserve the old show with its true date, keep the receipts and use [the rollback procedure](06-ops.md#rollback).
 
-**Payment remains a separate decision.** The intended payer is a supporter. The available evidence does not establish a price or willingness to pay. Before any new offer, require a useful free habit, evidence that the extra benefit is wanted, commercial and legal approval, and a separately authorised purchase, cancellation and refund test. Keep [existing subscriber support](06-ops.md#existing-subscriber-management--2026-12-22-local-revision) working in the meantime.
+**Payment remains a separate decision.** The intended payer is a supporter. The available evidence does not establish a price or willingness to pay. Before any new offer, require a useful free habit, evidence that the extra benefit is wanted, commercial and legal approval, and a separately authorised purchase, cancellation and refund test. Keep [existing subscriber support](06-ops.md#existing-subscriber-management) working in the meantime.

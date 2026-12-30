@@ -13,7 +13,7 @@ export const Route = createFileRoute("/auth")({
   head: () =>
     pageSeo({
       path: "/auth",
-      title: "Sign in • Full Time",
+      title: "Sign in · Full Time",
       description: "Sign in by email. No password.",
       noindex: true,
     }),

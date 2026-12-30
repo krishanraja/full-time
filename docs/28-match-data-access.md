@@ -11,11 +11,11 @@ Krish paid for the Pro plan on a second account and put its key in GitHub and Ve
 
 ## The answer during the outage
 
-Full Time buys its match facts (fixtures, scores, goals, line-ups and statistics) from a service called API-Football. The account behind the stored key is now on that service's free plan, and the free plan cannot read the 2026 season. The service says so itself:
+Full Time buys its match facts (fixtures, scores, goals, line-ups and statistics) from a service called API-Football. The account behind the stored key had moved to that service's free plan, and the free plan cannot read the 2026 season. The service said so itself:
 
 > Free plans do not have access to this season, try from 2022 to 2024.
 
-It is not a fault in our code, a daily request limit or an outage. Until the account is on a paid plan, or another supplier is built in, no new show can be made, because a show needs the day's match data first.
+It was not a fault in our code, a daily request limit or an outage. A show needs the day's match data first, so none could be made until the account was on a paid plan.
 
 ## How this is known
 
@@ -39,7 +39,7 @@ So the paid access ended between 14:00 on 20 October and 12:49 on 22 October. "S
 
 ## The options
 
-Prices were read on 26 December 2026. Tax may be added. None of these has been bought.
+Prices were read on 26 December 2026. Tax may be added. None had been bought that day; Krish bought option 1 by 28 December.
 
 | Option | Cost | What it takes | What it gives |
 | --- | --- | --- | --- |
@@ -53,6 +53,8 @@ Option 1 is the cheapest of the three that bring shows back, and the only one th
 **Guard against a repeat.** A review of the service describes its plans as prepaid. Before choosing a length, check on the dashboard whether the plan renews by itself. If it does not, a longer period or a calendar reminder a week before the end avoids losing the shows again. The supplier advertises lower prices for longer periods.
 
 ## After the payment
+
+Steps 1 to 3 are done, and step 4 has run every night since 28 December 2026. Step 5 is where the work is now: four runs on 28 December were withheld by the show's own checks. The steps below are kept as they were written.
 
 1. **Krish** renews the plan on the account whose key is stored as `API_FOOTBALL_KEY`. If it is a different account, the key must be replaced in both places: the GitHub repository secrets and the Vercel project settings.
 2. **A session** runs the evidence intake (`premier-league-evidence.yml`) for one recent match day. It writes no match rows. The check is that its receipt says API-Football answered for the 2026 season.

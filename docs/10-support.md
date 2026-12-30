@@ -63,6 +63,10 @@ No. Full Time is football commentary, not betting advice. Public forecast scores
 
 Premier League only. Teams says when clubs are missing or the list comes from last season. Older follows from other leagues stay saved but do not count.
 
+### What is You're on?
+
+It is a football phone-in on your own phone. Record fifteen seconds about your club, name three mates and send them the video. The host tells you what the league table shows; the host does not decide who is right. Your recording and the names stay on your device, and Full Time never hears them. To add a mate's answer, open their reply on your phone and add it yourself.
+
 ### What does following a team change?
 
 Everyone gets the same match. Following saves your choice on this device as a guest. Sign in and follow the club to keep that choice with your account. Signing in leaves the choices already saved there alone.
@@ -89,7 +93,7 @@ Yes, as a web app. On iPhone or iPad, use Share then Add to Home Screen. On supp
 
 ### Why are notifications unavailable?
 
-Morning notifications are paused during private verification. They stay off until the daily system proves reliable.
+Morning notifications are not switched on yet. They stay off until new shows arrive reliably.
 
 ### I want my account or data deleted.
 
