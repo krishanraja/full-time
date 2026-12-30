@@ -40,6 +40,7 @@ Objection it answers: "AI-generated editorial cannot be held to a standard." Her
 
 <!-- north-star-state {"week_of":"2026-12-28","week_target":268,"current":0,"current_as_of":"2026-12-28","current_source":"Supabase FullTime listens: listeners with listens on two or more days in the last 7, read-only","urgency":5,"urgency_reason":"under 40% of the week's target two weeks running (0% now)"} --> **North Star number: U5, needs a new plan.** Listeners who come back within the same week: 0, against 268 this week, 268 to go, on the way to 10,000 by 31 May 2027. This number needs a new plan. The next step that moves it goes first, every time, and other building carries on.
 
+- The documents, public words, page titles and screens now tell the same story, and Today has a Share button that sends a link to the exact show. Four rulings by Krish on 30 December are in the decision log: the Share button; organic posts may recruit pilot testers on the 27 October terms; public release has no date until the bar is met; and the returning number counts signed-in listeners only. (2026-12-30)
 - The Newcastle 1-2 Manchester City show of 28 December has not been published. Four runs cost $0.46 to $0.76 each in models and were withheld: one stopped for a writer answer that could not be read, one for an unknown reading speed, and the latest on insight, the one check its second draft failed, because three scripts leaned on the same thought. The hand-written sample that held Krish scored 4 on that check, so the check stays as it is. Matches of 19 and 20 December are loaded. (2026-12-28)
 - The Reporter, the AI Pundit that tells one match as one story, now has a brief for one to three minutes, quality deciding the length (Krish, 28 December), on the voice model of the sample that held him. Its voice passed the live voice check; Krish said the show itself is hard to enjoy and follow. Its lowest accepted pace is 165 words a minute, and with Krish's yes `20261228150000_release_story_length.sql` was applied to the live database and read back, so a show from 60 seconds can be released. The writer is asked once more after an unusable answer. No show written this way by the nightly writer has been heard. (2026-12-28)
 - You're on, a football phone-in, is built as the app's fourth tab (Krish, 28 December). A fan records fifteen seconds, names three mates and sends a video; the host says what the league table shows. Recordings and names stay on the fan's device, it costs nothing to run, and it was tested in a real browser on four screen sizes and never on a real phone. A call does not count towards listeners who come back. (2026-12-28)
@@ -51,6 +52,7 @@ Objection it answers: "AI-generated editorial cannot be held to a standard." Her
 
 ## What changed recently
 
+- 2026-12-30 Corrections to earlier notes. A person releases each edition after listening; `publish_daily_drop()` does not do it alone. The Reporter's voice passes the live voice check. Direct database access was closed on 27 December. The scheduled evidence intake of 29 December was green. The public list holds three matches, not four: the show for 19 September, Tottenham 2-3 Aston Villa, left it between 29 December 11:15 and 30 December 00:47 UTC. The nightly refill withdraws a show when a stored match fact changes, so that is the likely cause; nobody has confirmed it in the database, and the other three shows could go the same way.
 - 2026-12-27 The podcast cover now carries the name under the logo and has no transparency. The ball mark was started from a Canva template, so it may not be exclusive to Full Time; the question of keeping or redrawing the old ball is settled by the new logo (src/assets, public, docs/01-brand.md).
 - 2026-12-26 `docs/22-vision-and-beta.md` and `docs/09-growth.md` say that PostHog sees only listeners who said yes to the consent banner, so testers who say no are missing from three rows of the release bar.
 - 2026-12-26 `docs/29-share-count.md` says what the count would store and what must happen before it is turned on.
@@ -61,7 +63,7 @@ Earlier bullets are archived verbatim in `docs/history/LOG.md`, newest first.
 
 ## What is next and what is waiting on Krish
 
-- Next (2026-12-28): With Krish's yes, make the 19 December show on Brentford 1-4 Newcastle, where Brentford led, lost their goalkeeper to a red card after 31 minutes and still had the higher expected goals.
+- Next (2026-12-30): With Krish's yes, make the 19 December show on Brentford 1-4 Newcastle, about 60 cents.
 - Waiting on Krish, separate from the next show: choose a lawyer to check the consent banner's wording and answer the open questions in `docs/11-legal.md`. The banner is already live. Clears when the answers are recorded there.
 - Hold launch and new checkout. The [engineering closeout](docs/19-release-state.md#match-mornings-engineering-closeout) records a simulated return and a direct database access gap. Follow the [release checklist](docs/launch-checklist.md) before resuming publication.
 - Open: one signed-in test play, to prove the count works. Clears when that play appears in `listens`.
@@ -69,7 +71,7 @@ Earlier bullets are archived verbatim in `docs/history/LOG.md`, newest first.
 - Waiting on the schedule: the scheduled intake of 22 December failed on the possession figure, since fixed (PR #157). Clears when a scheduled receipt says `complete`; if it fails, a Full Time session fixes the step the receipt names.
 - Waiting on Krish, asked 2026-11-01, no answer recorded as of 2026-12-21, not yet filed: release the growth-full-time engine in Control Center. There is nothing new to promote until a show publishes, so this waits for the next show. The Codex lane stays shut until then.
 - Waiting on Krish, asked 2026-10-29, no answer recorded as of 2026-12-21, not yet filed: the RSS owner address, whether a one-pundit diagnostic may publish, the licence basis for standings, and whether the OpenAI judges outlast 2026-10-01 (`docs/history/LOG.md`, 2026-10-29).
-- North Star check (2026-12-28): holds.
+- North Star check (2026-12-30): holds.
 
 ## Read next
 
