@@ -85,7 +85,8 @@ async function runtime(path: string, body?: unknown, accept: number[] = []) {
     signal: AbortSignal.timeout(780_000),
   });
   const result = await response.json();
-  if (!response.ok && !accept.includes(response.status)) throw Error(`Runtime operation failed (${response.status}).`);
+  if (!response.ok && !accept.includes(response.status))
+    throw Error(`Runtime operation failed (${response.status}).`);
   return result;
 }
 try {
