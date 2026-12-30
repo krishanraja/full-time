@@ -4,6 +4,7 @@
   "coverageDate": "2026-12-19",
   "originalScriptSha256": "a51a68ff3b60d416488f26232df689f295001b03b4a9a82ccc2ac90015361b1d",
   "reviewBudgetUsd": 0.45,
+  "evidencePackId": "49548292-9ae4-40f8-8460-55196eaeff6e",
   "candidate": {
     "punditId": "zen",
     "specVersion": "2",

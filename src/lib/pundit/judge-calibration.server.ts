@@ -116,9 +116,10 @@ async function loadDropId(input: { dropId?: string; variantId?: string }): Promi
  *  same evidence rather than two different readings of the same match. */
 export async function loadSealedEvidence(
   dropId: string,
+  packId?: string,
 ): Promise<{ pack: EvidencePack; claims: AnalysisClaim[] }> {
   const packs = await serviceRest<StoredPack[]>(
-    `evidence_packs?drop_id=eq.${encodeURIComponent(dropId)}&select=id,match_id,version,sealed_at,facts,derivations,unavailable_evidence&order=version.desc&limit=1`,
+    `evidence_packs?drop_id=eq.${encodeURIComponent(dropId)}${packId ? `&id=eq.${encodeURIComponent(packId)}` : ""}&select=id,match_id,version,sealed_at,facts,derivations,unavailable_evidence&order=version.desc&limit=1`,
   );
   const stored = packs[0];
   if (!stored) throw new Error(`Drop ${dropId} has no sealed evidence pack to judge against.`);

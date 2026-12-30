@@ -174,6 +174,9 @@ export async function persistEditorialRehearsal(input: {
   claimCostUsd?: number;
   publicationRequested?: boolean;
   claimToken?: string;
+  /** Reuse this stored pack and its claims. The database reorders the fields of
+   * a stored pack, so hashing one again would seal a copy without claims. */
+  sealedPackId?: string;
 }) {
   const costs = [input.claimCostUsd ?? 0, ...input.variants.map((item) => item.costUsd)];
   if (costs.some((amount) => !Number.isFinite(amount) || amount < 0))
@@ -184,8 +187,8 @@ export async function persistEditorialRehearsal(input: {
   await unchangedOriginality(input.originalityVersion);
   const dropId = await createDrop(input.coverageDate);
   await assertSingleMatchRehearsalSlot(dropId, input.pack.matchId);
-  const evidencePackId = await persistEvidence(dropId, input.pack);
-  await persistClaims(evidencePackId, input.claims);
+  const evidencePackId = input.sealedPackId ?? (await persistEvidence(dropId, input.pack));
+  if (!input.sealedPackId) await persistClaims(evidencePackId, input.claims);
   const approvedPundits = approvedPunditsOf(input.variants);
   const approved = approvedPundits.length > 0;
   // A harness that fails for every pundit at once is not six writers each

@@ -1,0 +1,3 @@
+Status: The corrected Brentford 1-4 Newcastle script passed all 14 paid checks for $0.25, then could not be saved, so it was not recorded. The database returns stored evidence with its fields in another order, and the route took that for new evidence and sealed a copy without claims. The route now names the evidence a script was written from, and uses a passing review once more when only the saving failed. The empty copy (evidence version 2 for 19 December) stays in the database; sealed evidence cannot be changed.
+Next: record the script with its passing review, then Krish listens.
+North Star check (2026-12-30): holds.
