@@ -40,6 +40,7 @@ Objection it answers: "AI-generated editorial cannot be held to a standard." Her
 
 <!-- north-star-state {"week_of":"2026-12-28","week_target":268,"current":0,"current_as_of":"2026-12-28","current_source":"Supabase FullTime listens: listeners with listens on two or more days in the last 7, read-only","urgency":5,"urgency_reason":"under 40% of the week's target two weeks running (0% now)"} --> **North Star number: U5, needs a new plan.** Listeners who come back within the same week: 0, against 268 this week, 268 to go, on the way to 10,000 by 31 May 2027. This number needs a new plan. The next step that moves it goes first, every time, and other building carries on.
 
+- Retry a missing listen column on the next UTC day, reject port zero and distinguish excluded accounts in the operator count. 225 focused tests passed. On the North Star: No change to the target. Live impact is unknown. (2027-01-02)
 - The Reporter's show for Brentford 1-4 Newcastle, 19 December, passed every script, audio and edition check and waits for Krish to listen. It lasts 113 seconds, is private in the `ft-review` storage bucket and is not published. AI fees for this match are $1.63. A recording was twice refused on names heard wrongly ("Ouattara" as "Wataru"), so the saved script leaves that name out, and a refused recording now keeps the missed names. A pronunciation entry for Ouattara needs Krish to approve it by ear. (2026-12-30)
 - Getting that show through exposed faults, now fixed: a review that passed but could not be saved left an empty sealed evidence copy (version 2 for 19 December) that stays in the database; the route now names its evidence and reuses a passing review. A manual run can take a lower spending limit. One review also passed lines that were wrong, so a review can miss a real mistake. (2026-12-30)
 - New shows are refused for more ways of saying the false kind of line that reached listeners, such as "zero points from two games", because stored results can have gaps. The show for 19 September (Tottenham 2-3 Aston Villa) left the public list and was not published again, because it says something false. Two published shows (19 and 11 October) have the same kind of error. Nothing in the live database was changed. (2026-12-30)
@@ -62,7 +63,7 @@ Earlier bullets are archived verbatim in `docs/history/LOG.md`, newest first.
 
 ## What is next and what is waiting on Krish
 
-- Next (2026-12-30): Krish listens to the whole recording and says publish or not.
+- Next (2027-01-02): Check the next eligible signed-in play. Keep publication and checkout holds in place.
 - Waiting on Krish, separate from the next show: choose a lawyer to check the consent banner's wording and answer the open questions in `docs/11-legal.md`. The banner is already live. Clears when the answers are recorded there.
 - Hold launch and new checkout. The [engineering closeout](docs/19-release-state.md#match-mornings-engineering-closeout) records a simulated return and a direct database access gap. Follow the [release checklist](docs/launch-checklist.md) before resuming publication.
 - Open: one signed-in test play, to prove the count works. Clears when that play appears in `listens`.
@@ -70,7 +71,7 @@ Earlier bullets are archived verbatim in `docs/history/LOG.md`, newest first.
 - Waiting on the schedule: the scheduled intake of 22 December failed on the possession figure, since fixed (PR #157). Clears when a scheduled receipt says `complete`; if it fails, a Full Time session fixes the step the receipt names.
 - Waiting on Krish, asked 2026-11-01, no answer recorded as of 2026-12-21, not yet filed: release the growth-full-time engine in Control Center. There is nothing new to promote until a show publishes, so this waits for the next show. The Codex lane stays shut until then.
 - Waiting on Krish, asked 2026-10-29, no answer recorded as of 2026-12-21, not yet filed: the RSS owner address, whether a one-pundit diagnostic may publish, the licence basis for standings, and whether the OpenAI judges outlast 2026-10-01 (`docs/history/LOG.md`, 2026-10-29).
-- North Star check (2026-12-30): holds.
+- North Star check (2027-01-02): holds.
 
 ## Read next
 
