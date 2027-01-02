@@ -183,12 +183,13 @@ function checkDayTrace(copy) {
 function checkListenerCount(copy) {
   const read = (role) =>
     sql(copy, ["-At", "-c", "set role " + role, "-f", "scripts/check-returning-listeners.sql"]);
-  const { listeners, returning } = JSON.parse(read("local_admin"));
+  const { listeners, returning, excludedReturning } = JSON.parse(read("local_admin"));
+  assert.equal(excludedReturning, 0);
   assert.deepEqual([listeners, returning], [0, 0]);
   sql(copy, ["-f", "tests/listener-count.fixture.sql"]);
   const { from, through, ...counts } = JSON.parse(read("local_admin"));
   assert.equal(Date.parse(through) - Date.parse(from), 168 * 60 * 60 * 1000);
-  assert.deepEqual(counts, { listeners: 6, returning: 3, dailyListeners: 4, dailyReturning: 1 });
+  assert.deepEqual(counts, { listeners: 6, returning: 3, dailyListeners: 4, dailyReturning: 1, excludedReturning: 2 });
   for (const role of ["anon", "authenticated"])
     assert.throws(() => read(role), /row-filtered connection/);
   // The local service role bypasses RLS but lacks access to auth.users.

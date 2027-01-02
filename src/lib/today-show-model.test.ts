@@ -76,6 +76,7 @@ describe("Today delivery", () => {
   });
   it.each([
     { audio_url: "" },
+    { audio_url: "https://audio.example:0/show.mp3" },
     { audio_duration_sec: 0 },
     { audio_bytes: null },
     { pundit_id: "unknown" },

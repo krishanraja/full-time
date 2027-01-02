@@ -147,7 +147,7 @@ it("forgets a saved place on time and rechecks a restored page or a change in an
   expect(onChange).not.toHaveBeenCalled();
 });
 
-it("avoids inserts into an unmigrated database and probes once per page", async () => {
+it("avoids inserts into an unmigrated database and suppresses same-day repeat probes", async () => {
   vi.resetModules();
   const fresh = await import("./daily-listen");
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -289,3 +289,30 @@ it.each([null, 0])("keeps the insert when the first probe has no match (%s)", as
   await fresh.recordDailyListen(show);
   expect(insert).toHaveBeenCalledOnce();
 });
+
+it.each(["42703", "PGRST204"])(
+  "rechecks a missing daily column (%s) on the next UTC day in the same tab",
+  async (code) => {
+    vi.resetModules();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-29T23:59:55Z"));
+    const fresh = await import("./daily-listen");
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    getSession.mockResolvedValue({ data: { session: { user: { id: "fan" } } } });
+    probe.mockResolvedValueOnce({ error: { code } }).mockResolvedValue({ error: null, count: 0 });
+    insert.mockResolvedValue({ error: null });
+    await fresh.recordDailyListen(show);
+    await fresh.recordDailyListen(show);
+    expect(probe).toHaveBeenCalledTimes(1);
+    expect(insert).not.toHaveBeenCalled();
+
+    vi.setSystemTime(new Date("2026-12-30T00:00:05Z"));
+    await Promise.all([fresh.recordDailyListen(show), fresh.recordDailyListen(show)]);
+    await fresh.recordDailyListen(show);
+    expect(probe).toHaveBeenCalledTimes(2);
+    expect(insert).toHaveBeenCalledExactlyOnceWith(
+      { variant_id: "edition", user_id: "fan", started_on: "2026-12-30" },
+      expect.any(AbortSignal),
+    );
+  },
+);

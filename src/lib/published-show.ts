@@ -59,7 +59,7 @@ export function safePublishedUrl(value: unknown): value is string {
   if (typeof value !== "string" || value.trim() !== value) return false;
   try {
     const url = new URL(value);
-    if (url.username || url.password) return false;
+    if (url.username || url.password || url.port === "0") return false;
     if (url.protocol === "https:") return true;
     // The test bridge on loopback has no TLS. Never send a public listener
     // to a local HTTP service.

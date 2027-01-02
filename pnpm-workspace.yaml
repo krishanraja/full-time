@@ -74,7 +74,7 @@ overrides:
   # (high), fixed in 8.23.0. Both reach production only through the workflow
   # runtime's Vercel helpers. Latest patch on each fixed line, pinned exactly.
   "cross-spawn@>=7.0.0 <7.1.0": 7.1.2
-  "ws@>=8.0.0 <8.23.2": 8.23.2
+  "ws@>=8.0.0 <8.23.4": 8.23.4
   # 19 December audit: semver GHSA-rfgr-cjwv-66j6 (moderate, ReDoS) turned the
   # prod audit red on every pull request from 2026-12-16. Patch release on each
   # line already in use, pinned exactly.

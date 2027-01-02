@@ -25,6 +25,14 @@ describe("common availability checks on a published show", () => {
       true,
     );
   });
+  it.each(["0", "00000"])("rejects a recording on port %s", (port) => {
+    const audio_url = `https://audio.example:${port}/edition.mp3`;
+    expect(hasReleasedAudio({ ...present, audio_url }, at)).toBe(false);
+  });
+  it.each(["443", "8443", "65535"])("accepts a recording on port %s", (port) => {
+    const audio_url = `https://audio.example:${port}/edition.mp3`;
+    expect(hasReleasedAudio({ ...present, audio_url }, at)).toBe(true);
+  });
   it.each([
     { published_at: "2026-12-22T05:01:00Z" },
     { published_at: "2026-11-31T03:31:00Z" },
