@@ -4,6 +4,10 @@ Newest first. Entries are written by the docs steward (see the steward link in
 NOW.md) and by humans doing the same job by hand. Nothing in this file
 describes current behaviour; NOW.md and `docs/19-release-state.md` do.
 
+## 2027-01-02
+
+- re-stamped at `b91b129`: no non-steward commits since the last run. Fixed the audit finding for an open-sounding line with no recent date: the "No new show has reached listeners" bullet now says it was checked against the commit record on 2027-01-02. The live API and alarm were not re-read. No other docs checked, no stamps bumped. The North Star check line is left as written.
+
 ## 2027-01-01
 
 - reconciled at `b91b129`: fixed the audit (too long, too many bullets in "Where it is right now"). Merged the 22 bullets there into eight and rolled the originals below; the later bullets that the merge keeps are unchanged in substance. Re-stamped head and as_of. No other docs checked, no stamps bumped. The North Star check line is left as written.

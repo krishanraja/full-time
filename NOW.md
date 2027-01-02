@@ -1,7 +1,7 @@
 ---
 repo: krishanraja/full-time
 product: Full Time
-as_of: 2027-01-01
+as_of: 2027-01-02
 head: b91b129
 lifecycle: beta
 production_url: https://fulltime.fm
@@ -36,7 +36,7 @@ It is also proof, and that part survives anonymisation. The room_face buyer (`co
 Objection it answers: "AI-generated editorial cannot be held to a standard." Here is one held to twenty-five of them, every edition, with the ledger open.
 
 
-## Where it is right now (as of 2027-01-01)
+## Where it is right now (as of 2027-01-02)
 
 <!-- north-star-state {"week_of":"2026-12-28","week_target":268,"current":0,"current_as_of":"2026-12-28","current_source":"Supabase FullTime listens: listeners with listens on two or more days in the last 7, read-only","urgency":5,"urgency_reason":"under 40% of the week's target two weeks running (0% now)"} --> **North Star number: U5, needs a new plan.** Listeners who come back within the same week: 0, against 268 this week, 268 to go, on the way to 10,000 by 31 May 2027. This number needs a new plan. The next step that moves it goes first, every time, and other building carries on.
 
@@ -47,7 +47,7 @@ Objection it answers: "AI-generated editorial cannot be held to a standard." Her
 - The documents, public words and screens tell the same story, and Today has a Share button that sends a link to the exact show. Four rulings by Krish on 30 December are in the decision log: the Share button; organic posts may recruit pilot testers on the 27 October terms; public release has no date until the bar is met; and the returning number counts signed-in listeners only. Full Time has the side-eye football logo and club-colour look Krish approved, and the consent banner is live before counsel has checked it. None of this moves the returning-listener number. (2026-12-30)
 - The Newcastle 1-2 Manchester City show of 28 December has not been published. Four runs cost $0.46 to $0.76 each in models and were withheld: a writer answer that could not be read, an unknown reading speed, and insight, the one check its second draft failed. The check stays as it is. The Reporter now has a brief for one to three minutes, a lowest pace of 165 words a minute, and a live database that accepts a show from 60 seconds (applied with Krish's yes on 28 December). Krish said the Reporter's show is hard to enjoy and follow. (2026-12-28)
 - A public night can start with one approved AI Pundit voice instead of six (Krish, 27 December), and the Reporter's voice passed the live voice check, but a person releases each edition after listening. One nightly run cannot spend more than $6. Unreleased shows cannot be read straight from the database. Match data is back from the renewed API-Football plan; the second source, football-data.org, gave no accepted rows on 28 December. You're on, a football phone-in, is the fourth tab, tested in a browser and never on a real phone, and a call does not count towards returning listeners. (2026-12-28)
-- **No new show has reached listeners since 19 October, and the December release will be missed.** The public API lists three matches with a show; the newest feed item was published on 22 October. The bar needs ten match days in a row with a show and thirty testers; no tester is recorded as invited (`docs/22-vision-and-beta.md`). No signed-in play has been confirmed. A daily alarm (`show-alarm.yml`) is red until a show follows. **Live as a free pilot beta** at fulltime.fm since 2026-09-04; **editorial quality is unproven** (`docs/26-alpha-readiness-handoff.md`). **Built but not live** (flags false): checkout, prediction registration, forecast training, public forecast scores, evaluation runs, release snapshot writes; gaps are in `docs/product-state.json`, `currentGaps`.
+- **No new show has reached listeners since 19 October, and the December release will be missed.** The public API lists three matches with a show; the newest feed item was published on 22 October. The bar needs ten match days in a row with a show and thirty testers; no tester is recorded as invited (`docs/22-vision-and-beta.md`). No signed-in play has been confirmed. A daily alarm (`show-alarm.yml`) is red until a show follows (no commit since 2026-12-30 has published a show, checked 2027-01-02). **Live as a free pilot beta** at fulltime.fm since 2026-09-04; **editorial quality is unproven** (`docs/26-alpha-readiness-handoff.md`). **Built but not live** (flags false): checkout, prediction registration, forecast training, public forecast scores, evaluation runs, release snapshot writes; gaps are in `docs/product-state.json`, `currentGaps`.
 
 ## What changed recently
 
