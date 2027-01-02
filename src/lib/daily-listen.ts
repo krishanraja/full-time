@@ -10,7 +10,9 @@ type Client = typeof import("@/integrations/supabase/client").supabase;
 // fire several playing events before the first insert returns.
 const receipts = new Set<string>();
 let receiptDay = "";
-let variantColumn: boolean | undefined;
+let variantColumnReady = false;
+// A long-lived tab should notice a repaired schema on the next listening day.
+let missingColumnDay = "";
 
 // All work for this play shares one deadline. A token refresh may block
 // before PostgREST can even start the fetch. Release the local reservation
@@ -33,7 +35,8 @@ async function bounded<T>(request: PromiseLike<T>, signal: AbortSignal): Promise
 // start in one request. Self-read RLS scopes the count, so the URL needs
 // no user ID. Return zero rows even when a receipt already exists.
 async function probeEdition(supabase: Client, variantId: string, day: string, signal: AbortSignal) {
-  if (variantColumn !== undefined) return variantColumn ? "write" : "missing";
+  if (variantColumnReady) return "write";
+  if (missingColumnDay === day) return "missing";
   const { error, count } = await bounded(
     supabase
       .from("listens")
@@ -45,12 +48,12 @@ async function probeEdition(supabase: Client, variantId: string, day: string, si
     signal,
   );
   if (!error) {
-    variantColumn = true;
+    variantColumnReady = true;
     return count === 1 ? "recorded" : "write";
   }
   if (error.code === "42703" || error.code === "PGRST204") {
     console.warn("[listens] Daily edition storage is not available yet.");
-    variantColumn = false;
+    missingColumnDay = day;
     return "missing";
   }
   throw error;

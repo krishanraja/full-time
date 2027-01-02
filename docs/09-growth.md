@@ -157,6 +157,10 @@ archive and daily receipts. The current player writes signed-in receipts
 only for daily editions. Existing archive receipts can contribute to the
 aggregate. A new archive playback event alone does not create a signed-in
 database receipt. `dailyReturning` helps isolate the daily show.
+`excludedReturning` counts distinct non-null IDs with plays on two or more UTC
+dates in the same window where the account is anonymous, missing or of unknown
+status. Use it to check differences with ID-only readers. Keep it out of the
+returning listener total.
 Both count only accounts currently marked non-anonymous. Historical account
 conversions and older client timestamps can limit interpretation. Presence
 of a user ID alone cannot establish a signed-in listen. Future timestamps
